@@ -1,0 +1,25 @@
+---
+name: verify
+description: Independently check that a change does what its proposal says, using evidence from the real artifact. Use at the Verify station or before calling any task done.
+---
+
+# Verify
+
+Verification means proving a change works by checking the real thing, not by trusting the author. This skill follows Lauren Tan's approach in [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT): deterministic checks first, agent judgement last, and evidence for every claim.
+
+## Steps
+
+1. Read the approved proposal linked from the pull request. If there is none, the verdict is "not verifiable" and you stop.
+2. Run the deterministic layers and record their output:
+    1. `npm run lint` and `npx tsc -p tsconfig.json --noEmit`
+    2. `npm test`
+    3. `npm run factory -- check all origin/main..HEAD`
+3. Exercise the change the way a user would: run the CLI command, open the page, call the endpoint. Capture the output.
+4. Compare what you observed with each point of the proposal.
+5. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence.
+
+## Rules
+
+- A self-report, "it compiles" or a cached result is not evidence. Re-run it.
+- When a check fails, suspect your observation first: re-run it before reporting.
+- If the same problem shows up in several pull requests, recommend turning it into a check in `src/checks/` instead of another rule in prose.
