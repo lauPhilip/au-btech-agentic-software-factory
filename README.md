@@ -27,11 +27,12 @@ cd au-btech-agentic-software-factory
 npm install
 npm test
 npm run factory -- check all main..HEAD
+npm run desk -- --repo .
 
 uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory
 ```
 
-See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository.
+See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, and [docs/desk.md](docs/desk.md) for Factory Desk, the local app for running agents under the factory's rules.
 
 ## Contributing
 

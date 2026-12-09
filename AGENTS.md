@@ -30,4 +30,7 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 
 ## Commands
 
-The tooling commands are added with the TypeScript tooling. Until then, there is nothing to build or test.
+- `npm test`: unit tests for the checks and Factory Desk
+- `npm run lint` and `npm run typecheck`
+- `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
+- `npm run desk -- --repo <path>`: Factory Desk, the local app people use to run and review agents (see `docs/desk.md`)
