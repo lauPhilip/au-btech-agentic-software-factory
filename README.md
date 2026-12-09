@@ -28,7 +28,7 @@ npm install
 npm test
 npm run factory -- check all main..HEAD
 
-uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ../my-factory
+uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory
 ```
 
 See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository.
