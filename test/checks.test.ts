@@ -21,6 +21,7 @@ import { Hub, type DeskEvent } from "../desk/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
 import { judge, pickOption, type AutonomyMap } from "../desk/server/gate.ts";
 import { parseChecks } from "../desk/server/review.ts";
+import { decideProposal, readFactory, readProposals } from "../desk/server/factory.ts";
 import { parse as parseYaml } from "yaml";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
@@ -269,4 +270,18 @@ test("desk reads factory check output into results", () => {
     { name: "commits", ok: true, details: [] },
     { name: "files", ok: false, details: ["a.ts [file-size] 301 lines"] },
   ]);
+});
+
+test("desk reads the factory and records proposal decisions", () => {
+  const factory = readFactory(".");
+  assert.ok((factory.autonomy as AutonomyMap).zones.some((z) => z.name === "desk"));
+  assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false]]);
+
+  const dir = mkdtempSync(join(tmpdir(), "desk-proposal-"));
+  execFileSync("mkdir", ["-p", join(dir, "specs/x")]);
+  writeFileSync(join(dir, "specs/x/proposal.md"), "# Proposal: X\n\n- **Status:** draft\n");
+  assert.deepEqual(readProposals(dir, ["specs/x/proposal.md", "src/a.ts"]).map((p) => p.status), ["draft"]);
+  assert.equal(decideProposal(dir, "specs/x/proposal.md", "approved").status, "approved");
+  assert.match(readText(join(dir, "specs/x/proposal.md"), "utf8"), /- \*\*Status:\*\* approved/);
+  assert.throws(() => decideProposal(dir, "../etc/proposal.md", "approved"));
 });

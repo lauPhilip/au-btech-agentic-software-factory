@@ -10,6 +10,7 @@ import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } 
 import type { DeskEvent, Hub } from "./hub.ts";
 import { judge, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
+import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { fileLog, noLog, type Log } from "./log.ts";
 
 export interface DeskConfig {
@@ -97,6 +98,8 @@ export class Sessions {
       safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply),
     );
     handle("checks.run", (e) => this.check(e.session));
+    this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
+    handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
     handle("pr.open", (e) => this.openPr(e.session));
   }
 
@@ -136,7 +139,18 @@ export class Sessions {
 
   review(session: string | undefined) {
     const s = this.get(session);
-    return { base: s.base, files: changes(s.worktree, s.base, readGate(this.repo).map) };
+    const files = changes(s.worktree, s.base, readGate(this.repo).map);
+    return { base: s.base, files, proposals: readProposals(s.worktree, files.map((f) => f.path)) };
+  }
+
+  async decide(session: string | undefined, path: string, status: string, note: string): Promise<void> {
+    if (status !== "approved" && status !== "rejected") throw new Error("a proposal is approved or rejected");
+    const s = this.get(session);
+    const proposal = decideProposal(s.worktree, path, status);
+    this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
+    this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
+    const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
+    await s.runner.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
 
   async check(session: string | undefined) {
