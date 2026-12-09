@@ -17,6 +17,22 @@ A template that companies copy into their existing repositories to run coding ag
 
 Every change starts with a proposal, agents open draft pull requests only, and people approve the proposal and the merge.
 
+## Try it
+
+Requires Node 22+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+git clone https://github.com/lauPhilip/au-btech-agentic-software-factory
+cd au-btech-agentic-software-factory
+npm install
+npm test
+npm run factory -- check all main..HEAD
+
+uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ../my-factory
+```
+
+See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues go through [SECURITY.md](SECURITY.md), and decision rights are described in [GOVERNANCE.md](GOVERNANCE.md).

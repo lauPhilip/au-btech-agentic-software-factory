@@ -5,11 +5,10 @@ How a company starts using the Agentic Software Factory in an existing repositor
 ## 1. Copy the template
 
 ```bash
-pipx install copier
-copier copy gh:lauPhilip/au-btech-agentic-software-factory path/to/your-repo
+uvx copier copy gh:lauPhilip/au-btech-agentic-software-factory path/to/your-repo
 ```
 
-Copier asks for your organisation, the accountable owner and a starting autonomy level, then copies the factory files into your repository. Later, `copier update` pulls new template versions and shows you the differences.
+This runs Copier through [uv](https://docs.astral.sh/uv/) without installing it. Copier asks for your organisation, the accountable owner and a starting autonomy level, then copies the factory files into your repository. Later, `uvx copier update` pulls new template versions and shows you the differences.
 
 ## 2. Map your zones
 
