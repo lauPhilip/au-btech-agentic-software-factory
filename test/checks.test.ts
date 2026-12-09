@@ -13,11 +13,13 @@ import { startDesk } from "../desk/server/main.ts";
 import { WebSocket } from "ws";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../desk/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
+import { judge, pickOption, type AutonomyMap } from "../desk/server/gate.ts";
+import { parse as parseYaml } from "yaml";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -178,5 +180,36 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.equal((await waitFor("agent.stop"))?.data, "end_turn");
   await sessions.closeAll();
   assert.equal(sessions.list().length, 0);
+  const [logFile] = readdirSync(join(repo, ".factory/desk"));
+  const logged = readText(join(repo, ".factory/desk", logFile), "utf8").trim().split("\n").map((l) => JSON.parse(l).type);
+  assert.deepEqual(logged.slice(0, 3), ["session.started", "agent.update", "permission.request"]);
+  assert.ok(logged.includes("permission.answer") && logged.includes("agent.stop"));
   assert.equal(branchName("desk/", "  ", "abcdef12"), "desk/session-abcdef");
+});
+
+test("desk zone gate allows what the autonomy map allows and asks for the rest", () => {
+  const map = parseYaml(readFileSync(new URL("../factory/autonomy.yaml", import.meta.url), "utf8")) as AutonomyMap;
+  const tools = { approval: ["mcp__economic__economic_book_draft_invoice"], deny: ["mcp__economic__economic_delete"] };
+  const call = (kind: acp.ToolKind, path?: string, title = "tool") => ({ toolCallId: "t", kind, title, locations: path ? [{ path }] : [] });
+  const verdict = (kind: acp.ToolKind, path?: string, title?: string) => judge(map, tools, call(kind, path, title), "/w").verdict;
+
+  assert.equal(verdict("edit", "/w/src/cli.ts"), "allow");
+  assert.equal(verdict("edit", "/w/factory/autonomy.yaml"), "ask");
+  assert.equal(verdict("edit", "docs/adoption-guide.md"), "allow");
+  assert.equal(verdict("edit", "/w/rules/code.md"), "ask");
+  assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
+  assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
+  assert.equal(verdict("edit", "/etc/passwd"), "ask");
+  assert.equal(verdict("edit"), "ask");
+  assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
+  assert.equal(verdict("execute", undefined, "mcp__economic__economic_book_draft_invoice"), "ask");
+  assert.equal(verdict("read", undefined, "mcp__economic__economic_delete"), "deny");
+
+  const options = [
+    { optionId: "a", name: "Allow", kind: "allow_once" as const },
+    { optionId: "r", name: "Reject", kind: "reject_once" as const },
+  ];
+  assert.equal(pickOption(options, "allow"), "a");
+  assert.equal(pickOption(options, "deny"), "r");
+  assert.equal(pickOption(options.slice(1), "allow"), undefined);
 });

@@ -1,4 +1,5 @@
-// Desk sessions: reads factory/desk.yaml, gives each agent session its own git worktree and branch, and wires the UI's messages to the agent runner.
+// Desk sessions: reads factory/desk.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
+// lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -7,11 +8,14 @@ import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
+import { judge, pickOption, readGate } from "./gate.ts";
+import { fileLog, noLog, type Log } from "./log.ts";
 
 export interface DeskConfig {
   agent: AgentCommand;
   worktrees: string;
   branchPrefix: string;
+  eventLog: boolean;
 }
 
 export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
@@ -29,6 +33,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
   agent: { command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"] },
   worktrees: ".factory/worktrees",
   branchPrefix: "desk/",
+  eventLog: true,
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -39,6 +44,7 @@ export function readConfig(repo: string): DeskConfig {
     agent: { ...DEFAULT_CONFIG.agent, ...raw.agent },
     worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
+    eventLog: raw.event_log ?? DEFAULT_CONFIG.eventLog,
   };
 }
 
@@ -60,13 +66,16 @@ const spawnConnect: Connect = (agent, cwd) => {
 
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
+  private readonly log: Log;
 
   constructor(
     private readonly repo: string,
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
-  ) {}
+  ) {
+    this.log = config.eventLog ? fileLog(repo) : noLog;
+  }
 
   register(): void {
     const text = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
@@ -92,9 +101,12 @@ export class Sessions {
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
     const worktree = addWorktree(this.repo, this.config.worktrees, branch);
-    const emit = (type: string, data: unknown) => this.hub.broadcast({ type, session: id, data });
+    const emit = (type: string, data: unknown) => {
+      this.log(id, type, data);
+      this.hub.broadcast({ type, session: id, data });
+    };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
-    const runner = new AgentRunner(worktree, emit, this.ask(id, pending));
+    const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
     const { target, stop } = this.connect(this.config.agent, worktree);
     this.sessions.set(id, { id, branch, worktree, runner, stop, pending });
     await runner.start(target);
@@ -107,7 +119,9 @@ export class Sessions {
     const s = this.get(session);
     const resolve = s.pending.get(requestId);
     s.pending.delete(requestId);
-    resolve?.(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
+    if (!resolve) return;
+    this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   }
 
   async cancel(session: string | undefined): Promise<void> {
@@ -129,13 +143,21 @@ export class Sessions {
     await Promise.all([...this.sessions.keys()].map((id) => this.close(id)));
   }
 
-  private ask(session: string, pending: Session["pending"]): Decide {
-    return (request) =>
-      new Promise((resolve) => {
+  private gate(session: string, worktree: string, pending: Session["pending"], emit: (type: string, data: unknown) => void): Decide {
+    const { map, tools } = readGate(this.repo);
+    return async (request) => {
+      const verdict = judge(map, tools, request.toolCall, worktree);
+      const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
+      if (optionId) {
+        emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });
+        return { outcome: "selected", optionId };
+      }
+      return new Promise((resolve) => {
         const id = randomUUID();
         pending.set(id, resolve);
-        this.hub.broadcast({ type: "permission.request", session, data: { id, ...request } });
+        emit("permission.request", { id, verdict, ...request });
       });
+    };
   }
 
   private get(session: string | undefined): Session {
