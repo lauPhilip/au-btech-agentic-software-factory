@@ -1,4 +1,4 @@
-// Tests for the rule checks in src/checks/ and the Factory Desk server in desk/server/, using an in-process ACP agent.
+// Tests for the rule checks in src/checks/, the Factory Desk server in desk/server/ (using an in-process ACP agent) and the Desk UI state in desk/ui/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +9,8 @@ import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { isLocalHost, isLocalOrigin, readCookie, tokenMatches } from "../desk/server/auth.ts";
-import { csp, startDesk } from "../desk/server/main.ts";
+import { csp, startDesk, uiFile } from "../desk/server/main.ts";
+import { initial, reduce, type Action } from "../desk/ui/state.ts";
 import { WebSocket } from "ws";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
@@ -216,4 +217,35 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(pickOption(options, "allow"), "a");
   assert.equal(pickOption(options, "deny"), "r");
   assert.equal(pickOption(options.slice(1), "allow"), undefined);
+});
+
+test("desk serves only files inside the built UI folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "desk-ui-"));
+  writeFileSync(join(dir, "index.html"), "<!doctype html>");
+  assert.equal(uiFile(dir, "/"), join(dir, "index.html"));
+  assert.equal(uiFile(dir, "/missing.js"), undefined);
+  assert.equal(uiFile(dir, "/../package.json"), undefined);
+  assert.equal(uiFile(dir, "/%2e%2e/package.json"), undefined);
+});
+
+test("desk UI state folds events into a session transcript", () => {
+  const events: Action[] = [
+    { type: "session.started", session: "s", data: { branch: "desk/x", prompt: "Fix it" } },
+    { type: "agent.update", session: "s", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Look" } } },
+    { type: "agent.update", session: "s", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ing" } } },
+    { type: "agent.update", session: "s", data: { sessionUpdate: "tool_call", toolCallId: "t", title: "npm test", kind: "execute", status: "in_progress" } },
+    { type: "agent.update", session: "s", data: { sessionUpdate: "tool_call_update", toolCallId: "t", status: "completed", content: [{ type: "content", content: { type: "text", text: "# pass 1" } }] } },
+    { type: "permission.request", session: "s", data: { id: "p", toolCall: { title: "Edit rules/code.md" }, verdict: { reason: "edit needs level 2" }, options: [{ optionId: "ok", name: "Allow", kind: "allow_once" }] } },
+  ];
+  let state = events.reduce(reduce, initial);
+  const s = state.sessions.s;
+  assert.equal(s.status, "waiting");
+  assert.deepEqual(s.items.map((i) => i.kind), ["message", "message", "tool", "permission"]);
+  assert.deepEqual(s.items[1], { kind: "message", role: "agent", text: "Looking" });
+  assert.deepEqual([s.items[2].kind === "tool" && s.items[2].status, s.items[2].kind === "tool" && s.items[2].output], ["completed", "# pass 1"]);
+  state = reduce(state, { type: "permission.answer", session: "s", data: { id: "p", optionId: "ok" } });
+  const answered = state.sessions.s.items[3];
+  assert.equal(answered.kind === "permission" && answered.answer, "ok");
+  assert.equal(state.sessions.s.status, "running");
+  assert.equal(reduce(state, { type: "agent.stop", session: "s", data: "end_turn" }).sessions.s.status, "stopped");
 });
