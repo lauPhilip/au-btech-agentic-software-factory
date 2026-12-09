@@ -9,6 +9,7 @@ import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { judge, pickOption, readGate } from "./gate.ts";
+import { changes, openDraftPr, runChecks } from "./review.ts";
 import { fileLog, noLog, type Log } from "./log.ts";
 
 export interface DeskConfig {
@@ -24,6 +25,8 @@ interface Session {
   id: string;
   branch: string;
   worktree: string;
+  base: string;
+  prompt: string;
   runner: AgentRunner;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
@@ -90,6 +93,11 @@ export class Sessions {
     handle("session.cancel", (e) => this.cancel(e.session));
     handle("session.close", (e) => this.close(e.session));
     handle("permission.answer", (e) => this.answer(e.session, text(e, "id"), text(e, "optionId") || undefined));
+    this.hub.on("review.get", (e, reply) =>
+      safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply),
+    );
+    handle("checks.run", (e) => this.check(e.session));
+    handle("pr.open", (e) => this.openPr(e.session));
   }
 
   list(): { id: string; branch: string; worktree: string }[] {
@@ -101,14 +109,16 @@ export class Sessions {
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
     const worktree = addWorktree(this.repo, this.config.worktrees, branch);
+    const base = execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const emit = (type: string, data: unknown) => {
       this.log(id, type, data);
       this.hub.broadcast({ type, session: id, data });
+      if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
     const { target, stop } = this.connect(this.config.agent, worktree);
-    this.sessions.set(id, { id, branch, worktree, runner, stop, pending });
+    this.sessions.set(id, { id, branch, worktree, base, prompt, runner, stop, pending });
     await runner.start(target);
     emit("session.started", { branch, worktree, prompt });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
@@ -122,6 +132,31 @@ export class Sessions {
     if (!resolve) return;
     this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
     resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
+  }
+
+  review(session: string | undefined) {
+    const s = this.get(session);
+    return { base: s.base, files: changes(s.worktree, s.base, readGate(this.repo).map) };
+  }
+
+  async check(session: string | undefined) {
+    const s = this.get(session);
+    const result = await runChecks(this.repo, s.worktree, s.base);
+    this.log(s.id, "checks", result);
+    this.hub.broadcast({ type: "checks", session: s.id, data: result });
+    return result;
+  }
+
+  async openPr(session: string | undefined): Promise<string> {
+    const s = this.get(session);
+    const checks = await this.check(session);
+    if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
+    const title = s.prompt.split("\n")[0].slice(0, 72);
+    const body = `Opened from Factory Desk as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
+    const url = await openDraftPr(s.worktree, s.branch, title, body);
+    this.log(s.id, "pr.opened", { url });
+    this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
+    return url;
   }
 
   async cancel(session: string | undefined): Promise<void> {

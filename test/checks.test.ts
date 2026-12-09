@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { Hub, type DeskEvent } from "../desk/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
 import { judge, pickOption, type AutonomyMap } from "../desk/server/gate.ts";
+import { parseChecks } from "../desk/server/review.ts";
 import { parse as parseYaml } from "yaml";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
@@ -183,6 +184,14 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.ok(events.some((e) => e.type === "agent.update"));
   sessions.answer(id, (request?.data as { id: string }).id, "allow");
   assert.equal((await waitFor("agent.stop"))?.data, "end_turn");
+  writeFileSync(join(session.worktree, "a.ts"), "export const a = 1;\n");
+  writeFileSync(join(session.worktree, "b.md"), "# B\n");
+  const review = sessions.review(id);
+  assert.deepEqual(
+    review.files.map((f) => [f.path, f.status, f.zone, f.committed]),
+    [["a.ts", "modified", "default", false], ["b.md", "added", "default", false]],
+  );
+  assert.equal(review.files[0].oldText, "export {};\n");
   await sessions.closeAll();
   assert.equal(sessions.list().length, 0);
   const [logFile] = readdirSync(join(repo, ".factory/desk"));
@@ -248,4 +257,12 @@ test("desk UI state folds events into a session transcript", () => {
   assert.equal(answered.kind === "permission" && answered.answer, "ok");
   assert.equal(state.sessions.s.status, "running");
   assert.equal(reduce(state, { type: "agent.stop", session: "s", data: "end_turn" }).sessions.s.status, "stopped");
+});
+
+test("desk reads factory check output into results", () => {
+  const output = "✓ commits: no violations\n✗ files: 1 violation(s)\n  a.ts [file-size] 301 lines\n";
+  assert.deepEqual(parseChecks(output), [
+    { name: "commits", ok: true, details: [] },
+    { name: "files", ok: false, details: ["a.ts [file-size] 301 lines"] },
+  ]);
 });
