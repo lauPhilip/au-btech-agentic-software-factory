@@ -1,0 +1,33 @@
+# Copier configuration: lets companies copy this template into their repository and later pull new versions with `copier update`.
+_min_copier_version: "9.0.0"
+
+_exclude:
+  - copier.yml
+  - .git
+  - node_modules
+  - dist
+  - brand
+  - CITATION.cff
+  - "specs/20*"
+  - "factory/decisions/0*"
+
+_message_after_copy: |
+  The factory is in place. Next:
+    1. Replace @lauPhilip in .github/CODEOWNERS and factory/autonomy.yaml with your owners.
+    2. Map your code zones in factory/autonomy.yaml, starting at level {{ starting_level }}.
+    3. Read docs/adoption-guide.md.
+
+organisation:
+  type: str
+  help: Name of your organisation, used in docs and decision records
+
+owner:
+  type: str
+  help: GitHub handle of the person accountable for the factory, starting with @
+  validator: "{% if not owner.startswith('@') %}Start the handle with @{% endif %}"
+
+starting_level:
+  type: int
+  help: Autonomy level for zones you have not mapped yet (0 to 5; 1 is recommended)
+  default: 1
+  validator: "{% if starting_level < 0 or starting_level > 5 %}Choose a level from 0 to 5{% endif %}"
