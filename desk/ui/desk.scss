@@ -6,9 +6,7 @@
   box-sizing: border-box;
 }
 
-html,
-body,
-#root {
+html, body, #root {
   height: 100%;
   margin: 0;
 }
@@ -74,9 +72,7 @@ body {
   }
 }
 
-.sessions {
-  grid-area: sessions;
-}
+.sessions { grid-area: sessions; }
 
 .agent {
   grid-area: agent;
@@ -86,9 +82,7 @@ body {
     align-items: center;
     gap: map.get($fds-space, 2);
 
-    .field {
-      flex: 1;
-    }
+    .field { flex: 1; }
   }
 }
 
@@ -132,6 +126,53 @@ body {
     text-align: right;
   }
 }
+
+.document {
+  @include fds-sunken;
+  flex: 1;
+  padding: map.get($fds-space, 2) map.get($fds-space, 3);
+  min-height: 0;
+  overflow: auto;
+  line-height: 1.4;
+
+  h3, h4 {
+    margin: map.get($fds-space, 3) 0 map.get($fds-space, 1);
+    color: $fds-accent-factory;
+  }
+
+  p, ul {
+    margin: map.get($fds-space, 1) 0;
+  }
+}
+
+.grid {
+  border-collapse: collapse;
+  width: 100%;
+  font: 17px $fds-font-mono;
+
+  th, td {
+    border: 1px solid $fds-surface-shadow;
+    padding: 2px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    @include fds-raised;
+    font: 600 14px $fds-font-ui;
+  }
+
+  tbody tr:nth-child(even) {
+    background: $fds-surface-rowAlt;
+  }
+}
+
+.meter {
+  color: $fds-accent-factory;
+  letter-spacing: 1px;
+}
+
+.connector { margin-bottom: map.get($fds-space, 4); }
 
 .diff {
   @include fds-sunken;
@@ -310,14 +351,8 @@ body {
   }
 }
 
-.ok {
-  color: $fds-status-ok;
-}
+.ok { color: $fds-status-ok; }
 
-.warn {
-  color: $fds-status-warn;
-}
+.warn { color: $fds-status-warn; }
 
-.error {
-  color: $fds-status-error;
-}
+.error { color: $fds-status-error; }

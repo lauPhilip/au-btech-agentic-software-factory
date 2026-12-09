@@ -36,7 +36,10 @@ function Diff(props: { file?: FileChange }) {
       renderSideBySide: true,
       minimap: { enabled: false },
     });
-    return () => editor.current?.dispose();
+    return () => {
+      editor.current?.dispose();
+      editor.current = null;
+    };
   }, []);
   useEffect(() => {
     const e = editor.current;
@@ -47,7 +50,7 @@ function Diff(props: { file?: FileChange }) {
     const modified = monaco.editor.createModel(props.file.newText, language, uri(`b${Date.now()}`));
     e.setModel({ original, modified });
     return () => {
-      e.setModel(null);
+      if (editor.current === e) e.setModel(null);
       original.dispose();
       modified.dispose();
     };
