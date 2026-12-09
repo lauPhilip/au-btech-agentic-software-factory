@@ -1,0 +1,75 @@
+// Factory Desk base styles: page reset, the desktop grid and the bevelled window frame.
+@use "sass:map";
+@use "../../brand/tokens/tokens" as *;
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: $fds-accent-desktop;
+  color: $fds-accent-ink;
+  font: 15px $fds-font-ui;
+}
+
+.desk {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  height: 100%;
+}
+
+.desktop {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) 2.4fr;
+  grid-template-rows: auto 2fr 1fr;
+  grid-template-areas:
+    "sessions tabs"
+    "sessions agent"
+    "sessions terminal";
+  gap: map.get($fds-space, 4);
+  padding: map.get($fds-space, 4);
+  min-height: 0;
+}
+
+.window {
+  @include fds-raised;
+  display: flex;
+  flex-direction: column;
+  padding: map.get($fds-space, 1);
+  min-height: 0;
+
+  &__title {
+    @include fds-titlebar;
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 2);
+    height: 30px;
+    padding: 0 map.get($fds-space, 1) 0 6px;
+
+    h2 {
+      flex: 1;
+      margin: 0;
+      font: inherit;
+    }
+  }
+
+  &--inactive &__title {
+    @include fds-titlebar(false);
+  }
+
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: map.get($fds-space, 2);
+    padding: map.get($fds-space, 2);
+    min-height: 0;
+  }
+}
+
+.sessions { grid-area: sessions; }

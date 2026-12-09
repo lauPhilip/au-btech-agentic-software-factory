@@ -72,6 +72,9 @@ test("comments are allowed only in the file header", () => {
   assert.deepEqual(checkFile("a.ts", "#!/usr/bin/env node\n// header\n\nconst a = 1;\n"), []);
   const rules = checkFile("a.ts", "// header\nconst a = 1;\n// later\n/* block */\n").map((v) => v.rule);
   assert.deepEqual(rules, ["comment-placement", "comment-placement"]);
+  assert.deepEqual(checkFile("a.scss", "// header\n* {\n  margin: 0;\n}\n"), []);
+  assert.deepEqual(checkFile("a.ts", "/**\n * header\n */\nconst a = 1;\n"), []);
+  assert.equal(checkFile("a.ts", "const a = 1;\n/*\n * later\n */\n").length, 3);
 });
 
 test("files over 300 lines of code are flagged, blank lines excluded", () => {

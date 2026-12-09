@@ -1,0 +1,183 @@
+// Factory Desk content styles: agent transcript, tabs, review, factory documents, diff and terminal panes.
+@use "sass:map";
+@use "../../brand/tokens/tokens" as *;
+
+.agent {
+  grid-area: agent;
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 2);
+
+    .field { flex: 1; }
+  }
+}
+
+.tabs {
+  display: flex;
+  grid-area: tabs;
+  gap: 2px;
+  margin-bottom: -#{map.get($fds-space, 4)};
+
+  &__tab {
+    @include fds-raised;
+    border: 0;
+    padding: 6px 16px;
+    color: $fds-accent-ink;
+    font: 15px $fds-font-ui;
+    cursor: pointer;
+
+    &[aria-selected="true"] {
+      @include fds-titlebar;
+    }
+  }
+}
+
+.review {
+  &__top {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: map.get($fds-space, 2);
+    height: 30%;
+    min-height: 120px;
+  }
+
+  &__detail {
+    padding-left: 18px;
+    color: $fds-accent-ink;
+    font-size: 16px;
+  }
+
+  &__hint {
+    flex: 1;
+    text-align: right;
+  }
+}
+
+.document {
+  @include fds-sunken;
+  flex: 1;
+  padding: map.get($fds-space, 2) map.get($fds-space, 3);
+  min-height: 0;
+  overflow: auto;
+  line-height: 1.4;
+
+  h3, h4 {
+    margin: map.get($fds-space, 3) 0 map.get($fds-space, 1);
+    color: $fds-accent-factory;
+  }
+
+  p, ul {
+    margin: map.get($fds-space, 1) 0;
+  }
+}
+
+.grid {
+  border-collapse: collapse;
+  width: 100%;
+  font: 17px $fds-font-mono;
+
+  th, td {
+    border: 1px solid $fds-surface-shadow;
+    padding: 2px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    @include fds-raised;
+    font: 600 14px $fds-font-ui;
+  }
+
+  tbody tr:nth-child(even) {
+    background: $fds-surface-rowAlt;
+  }
+}
+
+.meter {
+  color: $fds-accent-factory;
+  letter-spacing: 1px;
+}
+
+.connector { margin-bottom: map.get($fds-space, 4); }
+
+.diff {
+  @include fds-sunken;
+  flex: 1;
+  padding: 2px;
+  min-height: 0;
+}
+
+.terminal {
+  grid-area: terminal;
+
+  &__screen {
+    @include fds-sunken($fds-accent-ink);
+    flex: 1;
+    padding: map.get($fds-space, 1);
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
+.list.transcript {
+  font: 15px $fds-font-ui;
+}
+
+.entry {
+  padding: 4px 6px;
+  white-space: pre-wrap;
+
+  &--user {
+    font-weight: 600;
+  }
+
+  &--thought {
+    color: $fds-accent-desktop;
+    font-style: italic;
+  }
+
+  &--tool {
+    font: 18px $fds-font-mono;
+  }
+
+  &--permission {
+    @include fds-raised($fds-accent-glow);
+    margin: 4px 2px;
+    padding: 8px;
+  }
+
+  &--auto {
+    @include fds-raised($fds-surface-light);
+  }
+
+  &__paths {
+    color: $fds-accent-desktop;
+  }
+
+  &__actions {
+    display: flex;
+    gap: map.get($fds-space, 2);
+    margin-top: map.get($fds-space, 2);
+
+    .button {
+      display: inline-block;
+      width: auto;
+    }
+  }
+}
+
+.plan {
+  @include fds-sunken($fds-surface-light);
+  margin: 0;
+  padding: 4px 8px;
+  max-height: 30%;
+  overflow: auto;
+  list-style: none;
+  font: 17px $fds-font-mono;
+
+  .plan--completed {
+    color: $fds-status-ok;
+  }
+}

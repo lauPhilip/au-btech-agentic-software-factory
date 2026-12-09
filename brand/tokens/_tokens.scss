@@ -59,8 +59,13 @@ $fds-colors: (
 }
 
 @mixin fds-titlebar($active: true) {
-  background: if($active, $fds-accent-factory, $fds-surface-shadow);
-  color: if($active, $fds-accent-glow, $fds-surface-light);
+  @if $active {
+    background: $fds-accent-factory;
+    color: $fds-accent-glow;
+  } @else {
+    background: $fds-surface-shadow;
+    color: $fds-surface-light;
+  }
   font: 600 16px $fds-font-ui;
 }
 
