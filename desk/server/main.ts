@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Factory Desk server: serves the local UI and its WebSocket on 127.0.0.1 only. Usage: npm run desk -- [--repo <path>] [--port <n>]
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { authorize, authorizeSocket, newToken, sessionCookie, tokenMatches } from "./auth.ts";
@@ -13,6 +14,7 @@ export interface DeskOptions {
   port: number;
   token?: string;
   connect?: Connect;
+  uiDir?: string;
 }
 
 export interface Desk {
@@ -24,18 +26,39 @@ export interface Desk {
   close(): Promise<void>;
 }
 
-const PLACEHOLDER = `<!doctype html><title>Factory Desk</title><p>Factory Desk server is running. The UI arrives in a later version.</p>`;
+const UI_DIR = resolve(import.meta.dirname, "../../dist/desk-ui");
+const NOT_BUILT = `<!doctype html><title>Factory Desk</title><p>The Desk UI is not built yet. Run <code>npm run desk:build</code>.</p>`;
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".svg": "image/svg+xml",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+};
 
-function send(res: ServerResponse, status: number, type: string, body: string): void {
-  res.writeHead(status, { "content-type": type, "x-content-type-options": "nosniff" });
+function send(res: ServerResponse, status: number, type: string, body: string | Buffer, port = 0): void {
+  res.writeHead(status, {
+    "content-type": type,
+    "x-content-type-options": "nosniff",
+    "content-security-policy": `default-src 'self'; connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; img-src 'self' data:`,
+  });
   res.end(body);
 }
 
-function route(req: IncomingMessage, res: ServerResponse, repo: string): void {
+export function uiFile(dir: string, path: string): string | undefined {
+  const file = resolve(dir, `.${path === "/" ? "/index.html" : decodeURIComponent(path)}`);
+  if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return undefined;
+  return file;
+}
+
+function route(req: IncomingMessage, res: ServerResponse, repo: string, port: number, uiDir: string): void {
   const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-  if (path === "/api/health") return send(res, 200, "application/json", JSON.stringify({ ok: true, repo }));
-  if (path === "/") return send(res, 200, "text/html; charset=utf-8", PLACEHOLDER);
-  send(res, 404, "text/plain", "not found");
+  if (path === "/api/health") return send(res, 200, "application/json", JSON.stringify({ ok: true, repo }), port);
+  const file = uiFile(uiDir, path);
+  if (file) return send(res, 200, TYPES[extname(file)] ?? "application/octet-stream", readFileSync(file), port);
+  if (path === "/") return send(res, 200, TYPES[".html"], NOT_BUILT, port);
+  send(res, 404, "text/plain", "not found", port);
 }
 
 export async function startDesk(options: DeskOptions): Promise<Desk> {
@@ -54,7 +77,7 @@ export async function startDesk(options: DeskOptions): Promise<Desk> {
       return res.end();
     }
     if (!authorize(req, token, port)) return send(res, 403, "text/plain", "forbidden");
-    route(req, res, repo);
+    route(req, res, repo, port, options.uiDir ?? UI_DIR);
   });
 
   server.on("upgrade", (req, socket, head) => {
