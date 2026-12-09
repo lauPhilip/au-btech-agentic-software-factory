@@ -9,7 +9,7 @@ import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { isLocalHost, isLocalOrigin, readCookie, tokenMatches } from "../desk/server/auth.ts";
-import { startDesk } from "../desk/server/main.ts";
+import { csp, startDesk } from "../desk/server/main.ts";
 import { WebSocket } from "ws";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
@@ -119,7 +119,11 @@ test("desk server needs the token cookie for pages and sockets", async () => {
     const login = await fetch(`${base}/?token=secret`, { redirect: "manual" });
     assert.equal(login.status, 302);
     const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
-    assert.equal((await fetch(`${base}/api/health`, { headers: { cookie } })).status, 200);
+    const health = await fetch(`${base}/api/health`, { headers: { cookie } });
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get("content-security-policy"), csp(desk.port));
+    assert.match(csp(desk.port), /script-src|default-src 'self'/);
+    assert.doesNotMatch(csp(desk.port), /script-src[^;]*unsafe/);
 
     const hello = await new Promise<string>((done, fail) => {
       const ws = new WebSocket(`ws://127.0.0.1:${desk.port}/ws`, { headers: { cookie, origin: base } });
