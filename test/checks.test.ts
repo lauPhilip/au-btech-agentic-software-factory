@@ -6,6 +6,8 @@ import { checkCommit, checkCommits } from "../src/checks/commits.ts";
 import { checkPrSize } from "../src/checks/pr-size.ts";
 import { checkFile, isCodeFile } from "../src/checks/files.ts";
 import { checkAutonomy } from "../src/checks/autonomy.ts";
+import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
+import { serverEntry, toolPolicy } from "../src/integrations.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -61,4 +63,22 @@ test("the autonomy map is validated against its schema", () => {
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone] }, schema), []);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, level: 7 }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
+});
+
+test("connector modules are validated and each tool sits in one class", () => {
+  const connectorSchema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
+  const economic = loadConnector("economic");
+  assert.deepEqual(checkConnector(economic, connectorSchema, "economic"), []);
+  const twice = { ...economic, tools: { ...economic.tools, deny: [...economic.tools.deny, "economic_book_draft_invoice"] } };
+  assert.deepEqual(checkConnector(twice, connectorSchema, "economic").map((v) => v.rule), ["connector-tool-class"]);
+  assert.deepEqual(checkConnector({ ...economic, environment: "production" }, connectorSchema, "economic").map((v) => v.rule), ["connector-schema"]);
+});
+
+test("a connector becomes a pinned MCP server and a tool policy", () => {
+  const economic = loadConnector("economic");
+  assert.deepEqual(serverEntry(economic).args, ["-y", "@available-dev/e-conomic-mcp@0.3.0"]);
+  assert.equal(serverEntry(economic).env.ECONOMIC_APP_SECRET_TOKEN, "${ECONOMIC_APP_SECRET_TOKEN}");
+  const policy = toolPolicy(economic);
+  assert.ok(policy.approval.includes("mcp__economic__economic_book_draft_invoice"));
+  assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
 });

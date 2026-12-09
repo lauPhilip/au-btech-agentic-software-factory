@@ -23,7 +23,6 @@ e-conomic is a cloud accounting system widely used by Danish companies. The conn
 
 ## Known quirks
 
-- Booking turns a draft into a booked invoice with a new number; the draft number stops existing.
 - Add quirks here as you find them, with the date and who found them.
 
 ## Who to ask
