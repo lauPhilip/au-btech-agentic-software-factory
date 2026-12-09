@@ -17,6 +17,12 @@ zones:
     owner: "@lauPhilip"
     gates: [ci, human-review]
 
+  - name: desk
+    paths: ["desk/**"]
+    level: 2
+    owner: "@lauPhilip"
+    gates: [ci, human-review]
+
   - name: governance
     paths: ["AGENTS.md", "rules/**", "factory/**", ".github/**"]
     level: 1
