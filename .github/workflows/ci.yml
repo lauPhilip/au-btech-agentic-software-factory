@@ -1,0 +1,57 @@
+# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -p tsconfig.json --noEmit
+      - run: npm test
+
+      - name: Rule checks
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: npx tsx src/cli.ts check all "origin/${BASE_REF}..HEAD"
+
+      - name: Autonomy map
+        if: github.event_name == 'push'
+        run: npx tsx src/cli.ts check autonomy
+
+      - name: List new test files for the reviewer
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          added=$(git diff --diff-filter=A --name-only "origin/${BASE_REF}...HEAD" -- test/)
+          if [ -n "$added" ]; then
+            {
+              echo "### New test files"
+              echo "rules/tests.md asks to extend an existing test first. Reviewer: check the PR explains why these were needed."
+              echo "$added" | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
