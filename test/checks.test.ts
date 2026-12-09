@@ -1,7 +1,13 @@
-// Tests for the commit check in src/checks/commits.ts.
+// Tests for the rule checks in src/checks/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { checkCommit, checkCommits } from "../src/checks/commits.ts";
+import { checkPrSize } from "../src/checks/pr-size.ts";
+import { checkFile, isCodeFile } from "../src/checks/files.ts";
+import { checkAutonomy } from "../src/checks/autonomy.ts";
+
+const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
 const trailer = "\n\nCo-authored-by: Lau <92298088+lauPhilip@users.noreply.github.com>";
 const ok = { sha: "a".repeat(40), message: `(add): new check${trailer}`, files: ["a.ts", "b.ts"] };
@@ -30,4 +36,29 @@ test("a missing co-author trailer is flagged", () => {
 test("violations from several commits are collected", () => {
   const bad = { sha: "b".repeat(40), message: "oops", files: ["a"] };
   assert.equal(checkCommits([ok, bad, ok]).length, 3);
+});
+
+test("a pull request with more than 8 files is flagged", () => {
+  const files = (n: number) => Array.from({ length: n }, (_, i) => `f${i}.ts`);
+  assert.deepEqual(checkPrSize(files(8), "main..HEAD"), []);
+  assert.deepEqual(checkPrSize(files(9), "main..HEAD").map((v) => v.rule), ["pr-size"]);
+});
+
+test("comments are allowed only in the file header", () => {
+  assert.deepEqual(checkFile("a.ts", "#!/usr/bin/env node\n// header\n\nconst a = 1;\n"), []);
+  const rules = checkFile("a.ts", "// header\nconst a = 1;\n// later\n/* block */\n").map((v) => v.rule);
+  assert.deepEqual(rules, ["comment-placement", "comment-placement"]);
+});
+
+test("files over 300 lines of code are flagged, blank lines excluded", () => {
+  assert.deepEqual(checkFile("a.scss", "a{}\n\n".repeat(300)), []);
+  assert.deepEqual(checkFile("a.scss", "a{}\n".repeat(301)).map((v) => v.rule), ["file-size"]);
+  assert.equal(isCodeFile("README.md"), false);
+});
+
+test("the autonomy map is validated against its schema", () => {
+  const zone = { name: "docs", paths: ["**/*.md"], level: 3, owner: "@lau", gates: ["ci"] };
+  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone] }, schema), []);
+  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, level: 7 }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
+  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
 });
