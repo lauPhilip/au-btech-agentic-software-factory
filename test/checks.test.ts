@@ -35,6 +35,13 @@ test("a missing co-author trailer is flagged", () => {
   assert.deepEqual(checkCommit({ ...ok, message: "(fix): bug" }).map((v) => v.rule), ["co-author"]);
 });
 
+test("Dependabot is exempt from file count and co-author, but not from the tag", () => {
+  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]" };
+  assert.deepEqual(checkCommit(bump), []);
+  assert.deepEqual(checkCommit({ ...bump, message: "Bump x" }).map((v) => v.rule), ["tag-prefix"]);
+  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]" }).map((v) => v.rule), ["files-per-commit", "co-author"]);
+});
+
 test("violations from several commits are collected", () => {
   const bad = { sha: "b".repeat(40), message: "oops", files: ["a"] };
   assert.equal(checkCommits([ok, bad, ok]).length, 3);

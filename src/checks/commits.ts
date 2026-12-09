@@ -1,10 +1,11 @@
-// Commit check from rules/commits.md: 2 to 3 files per commit, a tag prefix, and a Co-authored-by trailer.
+// Commit check from rules/commits.md: 2 to 3 files per commit, a tag prefix, and a Co-authored-by trailer. Trusted bots are exempt from the first and last.
 import { execFileSync } from "node:child_process";
 
 export interface Commit {
   sha: string;
   message: string;
   files: string[];
+  author?: string;
 }
 
 export interface Violation {
@@ -16,6 +17,7 @@ export interface Violation {
 export const TAGS = ["add", "fix", "refactor", "test", "docs", "chore"] as const;
 export const MIN_FILES = 2;
 export const MAX_FILES = 3;
+export const EXEMPT_BOTS = ["dependabot[bot]"];
 
 const TAG_PATTERN = new RegExp(`^\\((${TAGS.join("|")})\\): \\S`);
 const CO_AUTHOR_PATTERN = /^Co-authored-by: .+ <.+@.+>$/im;
@@ -24,8 +26,9 @@ export function checkCommit(commit: Commit): Violation[] {
   const violations: Violation[] = [];
   const subject = commit.message.split("\n")[0] ?? "";
   const count = commit.files.length;
+  const exempt = EXEMPT_BOTS.includes(commit.author ?? "");
 
-  if (count < MIN_FILES || count > MAX_FILES) {
+  if (!exempt && (count < MIN_FILES || count > MAX_FILES)) {
     violations.push({
       sha: commit.sha,
       rule: "files-per-commit",
@@ -39,7 +42,7 @@ export function checkCommit(commit: Commit): Violation[] {
       detail: `subject "${subject}" must start with one of ${TAGS.map((t) => `(${t}):`).join(" ")}`,
     });
   }
-  if (!CO_AUTHOR_PATTERN.test(commit.message)) {
+  if (!exempt && !CO_AUTHOR_PATTERN.test(commit.message)) {
     violations.push({
       sha: commit.sha,
       rule: "co-author",
@@ -62,6 +65,7 @@ export function readCommits(range: string): Commit[] {
   return shas.map((sha) => ({
     sha,
     message: git(["log", "-1", "--format=%B", sha]).trim(),
+    author: git(["log", "-1", "--format=%an", sha]).trim(),
     files: git(["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean),
   }));
 }
