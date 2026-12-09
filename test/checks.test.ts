@@ -1,4 +1,4 @@
-// Tests for the rule checks in src/checks/.
+// Tests for the rule checks in src/checks/ and the Factory Desk server in desk/server/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,6 +8,9 @@ import { checkFile, isCodeFile } from "../src/checks/files.ts";
 import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { serverEntry, toolPolicy } from "../src/integrations.ts";
+import { isLocalHost, isLocalOrigin, readCookie, tokenMatches } from "../desk/server/auth.ts";
+import { startDesk } from "../desk/server/main.ts";
+import { WebSocket } from "ws";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -88,4 +91,40 @@ test("a connector becomes a pinned MCP server and a tool policy", () => {
   const policy = toolPolicy(economic);
   assert.ok(policy.approval.includes("mcp__economic__economic_book_draft_invoice"));
   assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
+});
+
+test("desk auth accepts only the run token on a local host and origin", () => {
+  assert.ok(tokenMatches("abc", "abc"));
+  assert.ok(!tokenMatches("abd", "abc") && !tokenMatches(undefined, "abc") && !tokenMatches("ab", "abc"));
+  assert.ok(isLocalHost("127.0.0.1:4545", 4545) && isLocalHost("localhost:4545", 4545));
+  assert.ok(!isLocalHost("evil.example:4545", 4545) && !isLocalHost("127.0.0.1:80", 4545));
+  assert.ok(isLocalOrigin("http://localhost:4545", 4545) && !isLocalOrigin("https://evil.example", 4545));
+  assert.equal(readCookie("a=1; factory_desk=t0k=n"), "t0k=n");
+});
+
+test("desk server needs the token cookie for pages and sockets", async () => {
+  const desk = await startDesk({ repo: ".", port: 0, token: "secret" });
+  const base = `http://127.0.0.1:${desk.port}`;
+  try {
+    assert.equal((await fetch(`${base}/api/health`)).status, 403);
+    const login = await fetch(`${base}/?token=secret`, { redirect: "manual" });
+    assert.equal(login.status, 302);
+    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
+    assert.equal((await fetch(`${base}/api/health`, { headers: { cookie } })).status, 200);
+
+    const hello = await new Promise<string>((done, fail) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${desk.port}/ws`, { headers: { cookie, origin: base } });
+      ws.on("message", (m) => (ws.close(), done(JSON.parse(m.toString()).type)));
+      ws.on("error", fail);
+    });
+    assert.equal(hello, "hello");
+    const refused = await new Promise<boolean>((done) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${desk.port}/ws`, { headers: { cookie, origin: "https://evil.example" } });
+      ws.on("open", () => (ws.close(), done(false)));
+      ws.on("error", () => done(true));
+    });
+    assert.ok(refused);
+  } finally {
+    await desk.close();
+  }
 });
