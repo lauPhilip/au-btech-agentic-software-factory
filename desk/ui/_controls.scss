@@ -1,0 +1,106 @@
+// Factory Desk control styles: buttons, fields, lists, labels, badges, the start bar and status colours.
+@use "sass:map";
+@use "../../brand/tokens/tokens" as *;
+
+.button {
+  @include fds-raised;
+  border: 0;
+  padding: 6px 14px;
+  min-height: 32px;
+  color: $fds-accent-ink;
+  font: 15px $fds-font-ui;
+  cursor: pointer;
+
+  &:active {
+    @include fds-sunken($fds-surface-face);
+  }
+
+  &:focus-visible {
+    outline: 1px dotted $fds-accent-ink;
+    outline-offset: -5px;
+  }
+
+  &:disabled {
+    color: $fds-surface-shadow;
+    cursor: default;
+  }
+}
+
+.field {
+  @include fds-sunken;
+  border: 0;
+  padding: 6px 8px;
+  width: 100%;
+  color: $fds-accent-ink;
+  font: 15px $fds-font-ui;
+  resize: vertical;
+}
+
+.list {
+  @include fds-sunken;
+  flex: 1;
+  margin: 0;
+  padding: 2px;
+  overflow: auto;
+  list-style: none;
+  font: 19px $fds-font-mono;
+
+  li button {
+    display: block;
+    border: 0;
+    padding: 2px 6px;
+    width: 100%;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  > li:nth-child(even):not(.entry--permission) {
+    background: $fds-surface-rowAlt;
+  }
+
+  [aria-current="true"] {
+    @include fds-selected;
+  }
+}
+
+.label {
+  color: $fds-accent-ink;
+  font-size: 14px;
+}
+
+.badge {
+  @include fds-selected;
+  padding: 0 4px;
+  font: 13px $fds-font-ui;
+}
+
+.startbar {
+  @include fds-raised;
+  display: flex;
+  align-items: center;
+  gap: map.get($fds-space, 3);
+  padding: map.get($fds-space, 1) map.get($fds-space, 2);
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 2);
+    font: 10px $fds-font-wordmark;
+  }
+
+  &__status {
+    @include fds-sunken($fds-surface-face);
+    margin-left: auto;
+    padding: 4px 10px;
+    font: 17px $fds-font-mono;
+  }
+}
+
+.ok { color: $fds-status-ok; }
+
+.warn { color: $fds-status-warn; }
+
+.error { color: $fds-status-error; }
