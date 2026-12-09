@@ -18,7 +18,7 @@
     "factory": "tsx src/cli.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
+    "@types/node": "^26.6.11",
     "eslint": "^10.0.0",
     "tsx": "^4.21.0",
     "typescript": "~6.0.3",
