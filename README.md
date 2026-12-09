@@ -11,6 +11,20 @@
 
 <p align="center">An open-source template for running coding agents safely in brownfield software organisations.<br>Part of a PhD study at AU BTech.</p>
 
+## What this is
+
+A template that companies copy into their existing repositories to run coding agents with clear rules, verification gates and human accountability. It composes existing open standards (AGENTS.md, Agent Skills, MCP, Spec Kit) rather than inventing a new framework.
+
+Every change starts with a proposal, agents open draft pull requests only, and people approve the proposal and the merge.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues go through [SECURITY.md](SECURITY.md), and decision rights are described in [GOVERNANCE.md](GOVERNANCE.md).
+
+## License
+
+[Apache-2.0](LICENSE). To cite this work, see [CITATION.cff](CITATION.cff).
+
 ## Brand
 
 The visual identity, design tokens and icons live in [`brand/`](brand/README.md).

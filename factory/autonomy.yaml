@@ -1,0 +1,31 @@
+# Autonomy map: which level agents may work at in each code zone, who owns it, and which gates apply.
+# Levels follow Dan Shapiro's scale: 0 autocomplete, 1 intern, 2 junior, 3 developer, 4 team, 5 dark factory.
+
+version: 1
+default_level: 1
+
+zones:
+  - name: docs
+    paths: ["**/*.md"]
+    level: 3
+    owner: "@lauPhilip"
+    gates: [ci]
+
+  - name: tooling
+    paths: ["src/**", "test/**"]
+    level: 2
+    owner: "@lauPhilip"
+    gates: [ci, human-review]
+
+  - name: governance
+    paths: ["AGENTS.md", "rules/**", "factory/**", ".github/**"]
+    level: 1
+    owner: "@lauPhilip"
+    gates: [ci, human-review, decision-record]
+
+  - name: integrations
+    paths: ["integrations/**"]
+    level: 1
+    owner: "@lauPhilip"
+    legacy: false
+    gates: [ci, human-review, connector-owner]
