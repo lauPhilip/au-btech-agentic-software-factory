@@ -13,6 +13,21 @@ export type Item =
   | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
   | { kind: "permission"; id: string; title: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
 
+export interface FileChange {
+  path: string;
+  status: "added" | "modified" | "deleted";
+  zone: string;
+  level: number;
+  committed: boolean;
+  oldText: string;
+  newText: string;
+}
+
+export interface Checks {
+  ok: boolean;
+  results: { name: string; ok: boolean; details: string[] }[];
+}
+
 export interface SessionView {
   id: string;
   branch: string;
@@ -21,6 +36,9 @@ export interface SessionView {
   pending: number;
   items: Item[];
   plan: PlanEntry[];
+  files?: FileChange[];
+  checks?: Checks;
+  prUrl?: string;
 }
 
 export interface State {
@@ -147,6 +165,12 @@ export function reduce(state: State, action: Action): State {
         status: "running",
         items: s.items.map((i) => (i.kind === "permission" && i.id === data.id ? { ...i, answer: String(data.optionId ?? "cancelled") } : i)),
       }));
+    case "review":
+      return update(state, id, () => ({ files: (data.files as FileChange[] | undefined) ?? [] }));
+    case "checks":
+      return update(state, id, () => ({ checks: data as unknown as Checks }));
+    case "pr.opened":
+      return update(state, id, () => ({ prUrl: String(data.url) }));
     case "agent.stop":
       return update(state, id, () => ({ status: "stopped" }));
     case "session.closed":

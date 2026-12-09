@@ -28,8 +28,9 @@ body {
 .desktop {
   display: grid;
   grid-template-columns: minmax(260px, 1fr) 2.4fr;
-  grid-template-rows: 2fr 1fr;
+  grid-template-rows: auto 2fr 1fr;
   grid-template-areas:
+    "sessions tabs"
     "sessions agent"
     "sessions terminal";
   gap: map.get($fds-space, 4);
@@ -89,6 +90,54 @@ body {
       flex: 1;
     }
   }
+}
+
+.tabs {
+  display: flex;
+  grid-area: tabs;
+  gap: 2px;
+  margin-bottom: -#{map.get($fds-space, 4)};
+
+  &__tab {
+    @include fds-raised;
+    border: 0;
+    padding: 6px 16px;
+    color: $fds-accent-ink;
+    font: 15px $fds-font-ui;
+    cursor: pointer;
+
+    &[aria-selected="true"] {
+      @include fds-titlebar;
+    }
+  }
+}
+
+.review {
+  &__top {
+    display: grid;
+    grid-template-columns: 3fr 2fr;
+    gap: map.get($fds-space, 2);
+    height: 30%;
+    min-height: 120px;
+  }
+
+  &__detail {
+    padding-left: 18px;
+    color: $fds-accent-ink;
+    font-size: 16px;
+  }
+
+  &__hint {
+    flex: 1;
+    text-align: right;
+  }
+}
+
+.diff {
+  @include fds-sunken;
+  flex: 1;
+  padding: 2px;
+  min-height: 0;
 }
 
 .terminal {

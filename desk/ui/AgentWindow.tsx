@@ -47,7 +47,9 @@ export function AgentWindow(props: { session?: SessionView; send: (e: DeskEvent)
   const end = useRef<HTMLLIElement>(null);
   const s = props.session;
   const count = s?.items.length ?? 0;
-  useEffect(() => end.current?.scrollIntoView?.({ block: "end" }), [count]);
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [count]);
   if (!s) {
     return (
       <Window title="Agent" active={false} className="agent">
