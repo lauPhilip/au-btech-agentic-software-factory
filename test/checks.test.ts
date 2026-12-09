@@ -1,4 +1,4 @@
-// Tests for the rule checks in src/checks/ and the Factory Desk server in desk/server/.
+// Tests for the rule checks in src/checks/ and the Factory Desk server in desk/server/, using an in-process ACP agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,6 +11,13 @@ import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { isLocalHost, isLocalOrigin, readCookie, tokenMatches } from "../desk/server/auth.ts";
 import { startDesk } from "../desk/server/main.ts";
 import { WebSocket } from "ws";
+import * as acp from "@agentclientprotocol/sdk";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Hub, type DeskEvent } from "../desk/server/hub.ts";
+import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -127,4 +134,49 @@ test("desk server needs the token cookie for pages and sockets", async () => {
   } finally {
     await desk.close();
   }
+});
+
+const fakeAgent = () =>
+  acp
+    .agent({ name: "fake" })
+    .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "s1" }))
+    .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
+      const update = { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "working" } } as const;
+      await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update });
+      const toolCall = { toolCallId: "t1", title: "Edit src/a.ts", kind: "edit" as const };
+      const options = [{ optionId: "allow", name: "Allow", kind: "allow_once" as const }];
+      const answer = await client.request(acp.methods.client.session.requestPermission, { sessionId: params.sessionId, toolCall, options });
+      return { stopReason: answer.outcome.outcome === "selected" ? ("end_turn" as const) : ("cancelled" as const) };
+    });
+
+test("desk sessions run an ACP agent in its own worktree and route permission requests", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "desk-"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(repo, "a.ts"), "export {};\n");
+  git("add", ".");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+
+  const events: DeskEvent[] = [];
+  const hub = new Hub(() => ({ type: "hello" }));
+  hub.broadcast = (e) => void events.push(e);
+  const waitFor = async (type: string) => {
+    for (let i = 0; i < 100 && !events.some((e) => e.type === type); i++) await new Promise((r) => setTimeout(r, 10));
+    return events.find((e) => e.type === type);
+  };
+  const sessions = new Sessions(repo, hub, DEFAULT_CONFIG, () => ({ target: fakeAgent() }));
+  const id = await sessions.start("Fix the login bug!");
+  const [session] = sessions.list();
+  assert.match(session.branch, /^desk\/fix-the-login-bug-/);
+  assert.match(git("worktree", "list"), /\.factory\/worktrees\/desk-fix-the-login-bug/);
+
+  const request = await waitFor("permission.request");
+  assert.equal((request?.data as { toolCall: { title: string } }).toolCall.title, "Edit src/a.ts");
+  assert.ok(events.some((e) => e.type === "agent.update"));
+  sessions.answer(id, (request?.data as { id: string }).id, "allow");
+  assert.equal((await waitFor("agent.stop"))?.data, "end_turn");
+  await sessions.closeAll();
+  assert.equal(sessions.list().length, 0);
+  assert.equal(branchName("desk/", "  ", "abcdef12"), "desk/session-abcdef");
 });
