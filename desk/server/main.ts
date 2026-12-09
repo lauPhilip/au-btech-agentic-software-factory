@@ -37,11 +37,22 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
+export function csp(port: number): string {
+  return [
+    "default-src 'self'",
+    `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    "worker-src 'self' blob:",
+  ].join("; ");
+}
+
 function send(res: ServerResponse, status: number, type: string, body: string | Buffer, port = 0): void {
   res.writeHead(status, {
     "content-type": type,
     "x-content-type-options": "nosniff",
-    "content-security-policy": `default-src 'self'; connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}; img-src 'self' data:`,
+    "content-security-policy": csp(port),
   });
   res.end(body);
 }
