@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lauPhilip/au-btech-agentic-software-factory/factory/autonomy.schema.json",
+  "title": "Autonomy map",
+  "type": "object",
+  "required": ["version", "default_level", "zones"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "const": 1 },
+    "default_level": { "$ref": "#/$defs/level" },
+    "zones": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "paths", "level", "owner", "gates"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "paths": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "level": { "$ref": "#/$defs/level" },
+          "owner": { "type": "string", "pattern": "^@" },
+          "legacy": { "type": "boolean" },
+          "gates": {
+            "type": "array",
+            "items": { "enum": ["ci", "human-review", "decision-record", "connector-owner", "domain-expert"] }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "level": { "type": "integer", "minimum": 0, "maximum": 5 }
+  }
+}
