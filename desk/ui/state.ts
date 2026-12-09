@@ -28,6 +28,36 @@ export interface Checks {
   results: { name: string; ok: boolean; details: string[] }[];
 }
 
+export interface Proposal {
+  path: string;
+  status: string;
+  text: string;
+}
+
+export interface Zone {
+  name: string;
+  paths: string[];
+  level: number;
+  owner: string;
+  legacy?: boolean;
+  gates: string[];
+}
+
+export interface Connector {
+  name: string;
+  description: string;
+  owner: string;
+  environment: string;
+  server: { package: string; version: string };
+  tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
+  added: boolean;
+}
+
+export interface FactoryView {
+  autonomy: { default_level: number; zones: Zone[] } | null;
+  connectors: Connector[];
+}
+
 export interface SessionView {
   id: string;
   branch: string;
@@ -37,6 +67,7 @@ export interface SessionView {
   items: Item[];
   plan: PlanEntry[];
   files?: FileChange[];
+  proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
 }
@@ -45,6 +76,7 @@ export interface State {
   connected: boolean;
   repo: string;
   sessions: Record<string, SessionView>;
+  factory?: FactoryView;
   error?: string;
 }
 
@@ -136,6 +168,7 @@ export function reduce(state: State, action: Action): State {
   const data = (action.data ?? {}) as Data;
   if (action.type === "socket") return { ...state, connected: action.data as boolean };
   if (action.type === "error") return { ...state, error: String(action.data) };
+  if (action.type === "factory") return { ...state, factory: action.data as FactoryView };
   if (action.type === "hello") {
     const known = (data.sessions as { id: string; branch: string }[] | undefined) ?? [];
     const next: State = { ...state, repo: String(data.repo ?? ""), error: undefined };
@@ -166,7 +199,16 @@ export function reduce(state: State, action: Action): State {
         items: s.items.map((i) => (i.kind === "permission" && i.id === data.id ? { ...i, answer: String(data.optionId ?? "cancelled") } : i)),
       }));
     case "review":
-      return update(state, id, () => ({ files: (data.files as FileChange[] | undefined) ?? [] }));
+      return update(state, id, () => ({
+        files: (data.files as FileChange[] | undefined) ?? [],
+        proposals: (data.proposals as Proposal[] | undefined) ?? [],
+      }));
+    case "proposal.decided":
+      return update(state, id, (s) => ({
+        status: "running",
+        proposals: s.proposals?.map((p) => (p.path === data.path ? { ...p, status: String(data.status) } : p)),
+        items: say(s.items, "user", `Proposal ${String(data.status)}: ${String(data.path)}${data.note ? ` (${String(data.note)})` : ""}`),
+      }));
     case "checks":
       return update(state, id, () => ({ checks: data as unknown as Checks }));
     case "pr.opened":
