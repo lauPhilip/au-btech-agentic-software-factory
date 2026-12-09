@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range]. Exits non-zero when a rule is broken.
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add <name>. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
 import { readAutonomy } from "./checks/autonomy.js";
+import { readConnectors } from "./checks/connectors.js";
+import { addIntegration } from "./integrations.js";
+import { existsSync } from "node:fs";
 
 type Check = (range: string) => Violation[];
 
@@ -12,10 +15,12 @@ const checks: Record<string, Check> = {
   "pr-size": (range) => checkPrSize(changedFiles(range), range),
   files: (range) => checkFiles(changedFiles(range)),
   autonomy: () => readAutonomy(),
+  connectors: () => readConnectors(),
 };
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
+  console.error("       factory integrations add <name>");
   process.exit(2);
 }
 
@@ -31,7 +36,24 @@ function report(name: string, violations: Violation[]): void {
   process.exitCode = 1;
 }
 
-const [command, name, range = "origin/main..HEAD"] = process.argv.slice(2);
+function integrations(action: string | undefined, name: string | undefined): void {
+  if (action !== "add" || !name) usage();
+  if (!existsSync(`integrations/${name}/connector.yaml`)) {
+    console.error(`✗ no connector module at integrations/${name}/connector.yaml`);
+    process.exit(1);
+  }
+  const problems = addIntegration(name);
+  for (const p of problems) console.error(`✗ ${name}: ${p}`);
+  if (problems.length > 0) process.exit(1);
+  console.log(`✓ ${name}: added to .mcp.json and factory/permissions.json`);
+}
+
+const args = process.argv.slice(2);
+if (args[0] === "integrations") {
+  integrations(args[1], args[2]);
+  process.exit(0);
+}
+const [command, name, range = "origin/main..HEAD"] = args;
 if (command !== "check" || !name || !(name in checks || name === "all")) usage();
 const selected = name === "all" ? Object.keys(checks) : [name];
 for (const n of selected) report(n, checks[n](range));

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lauPhilip/au-btech-agentic-software-factory/integrations/connector.schema.json",
+  "title": "Connector module",
+  "type": "object",
+  "required": ["name", "description", "owner", "environment", "server", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "description": { "type": "string", "minLength": 1 },
+    "owner": { "type": "string", "pattern": "^@" },
+    "environment": { "enum": ["sandbox", "test"] },
+    "server": {
+      "type": "object",
+      "required": ["package", "version", "secrets"],
+      "additionalProperties": false,
+      "properties": {
+        "package": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "source": { "type": "string", "pattern": "^https://" },
+        "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["read", "write", "irreversible", "deny"],
+      "additionalProperties": false,
+      "properties": {
+        "read": { "$ref": "#/$defs/names" },
+        "write": { "$ref": "#/$defs/names" },
+        "irreversible": { "$ref": "#/$defs/names" },
+        "deny": { "$ref": "#/$defs/names" }
+      }
+    }
+  },
+  "$defs": {
+    "names": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]+$" } }
+  }
+}

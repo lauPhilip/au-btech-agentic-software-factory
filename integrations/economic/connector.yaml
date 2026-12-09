@@ -1,0 +1,33 @@
+# e-conomic connector: Danish accounting system, reached through a community MCP server. Sandbox agreement only.
+name: economic
+description: e-conomic accounting (customers, invoices, vouchers) through the REST API
+owner: "@lauPhilip"
+environment: sandbox
+
+server:
+  package: "@available-dev/e-conomic-mcp"
+  version: 0.3.0
+  source: https://github.com/available-dev/e-conomic-mcp
+  secrets:
+    - ECONOMIC_APP_SECRET_TOKEN
+    - ECONOMIC_AGREEMENT_GRANT_TOKEN
+
+tools:
+  read:
+    - economic_list_resources
+    - economic_describe_endpoint
+    - economic_get_collection
+    - economic_get_voucher_attachment
+    - economic_list_profiles
+  write:
+    - economic_use_profile
+    - economic_create_customer
+    - economic_update_customer
+    - economic_create_draft_invoice
+    - economic_upload_file
+    - economic_upload_voucher_attachment
+  irreversible:
+    - economic_book_draft_invoice
+    - economic_delete_voucher_attachment
+  deny:
+    - economic_request
