@@ -257,6 +257,10 @@ test("desk UI state folds events into a session transcript", () => {
   assert.equal(answered.kind === "permission" && answered.answer, "ok");
   assert.equal(state.sessions.s.status, "running");
   assert.equal(reduce(state, { type: "agent.stop", session: "s", data: "end_turn" }).sessions.s.status, "stopped");
+  state = reduce(state, { type: "review", session: "s", data: { files: [{ path: "a.ts", status: "modified", zone: "tooling", level: 2, committed: true }] } });
+  state = reduce(state, { type: "checks", session: "s", data: { ok: true, results: [{ name: "commits", ok: true, details: [] }] } });
+  state = reduce(state, { type: "pr.opened", session: "s", data: { url: "https://github.com/o/r/pull/1" } });
+  assert.deepEqual([state.sessions.s.files?.[0].zone, state.sessions.s.checks?.ok, state.sessions.s.prUrl], ["tooling", true, "https://github.com/o/r/pull/1"]);
 });
 
 test("desk reads factory check output into results", () => {
