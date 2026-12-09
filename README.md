@@ -4,6 +4,11 @@
 
 <h1 align="center">Agentic Software Factory</h1>
 
+<p align="center">
+  <a href="https://github.com/lauPhilip/au-btech-agentic-software-factory/actions/workflows/ci.yml"><img src="https://github.com/lauPhilip/au-btech-agentic-software-factory/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/lauPhilip/au-btech-agentic-software-factory"><img src="https://api.scorecard.dev/projects/github.com/lauPhilip/au-btech-agentic-software-factory/badge" alt="OpenSSF Scorecard"></a>
+</p>
+
 <p align="center">An open-source template for running coding agents safely in brownfield software organisations.<br>Part of a PhD study at AU BTech.</p>
 
 ## Brand
