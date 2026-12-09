@@ -1,5 +1,6 @@
-# Factory Desk settings: which ACP agent the Desk starts for each session, and where session worktrees and branches go.
+# Factory Desk settings: which ACP agent the Desk starts for each session, where session worktrees and branches go, and whether it keeps a local event log.
 # Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
+# event_log writes every prompt, tool call, permission decision and stop to .factory/desk/<session>.jsonl (git-ignored, local only).
 
 agent:
   command: npx
@@ -7,3 +8,4 @@ agent:
 
 worktrees: .factory/worktrees
 branch_prefix: desk/
+event_log: true
