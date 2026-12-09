@@ -20,6 +20,10 @@
 
 The `Co-authored-by:` trailer names the person who directed the work and is accountable for it. An agent's own trailer may be added as well, but never replaces the human one.
 
+## Bots
+
+Commits authored by `dependabot[bot]` are exempt from the file count and co-author rules, because a bot cannot name a human co-author and a grouped update touches as many files as it needs. They must still start with a tag; Dependabot is configured to use `(chore):`. The person who merges a Dependabot PR is accountable for it. Other bots are exempt only when added to `EXEMPT_BOTS` in `src/checks/commits.ts` through a reviewed PR.
+
 ## Why small changes
 
 Small commits and pull requests keep review real. A reviewer who sees 8 files can read them; a reviewer who sees 80 approves on trust.
