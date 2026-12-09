@@ -1,0 +1,76 @@
+// Factory Design System v3 tokens: retro desktop software, generated from tokens.json
+
+$fds-surface-face: #D6D3C8;
+$fds-surface-highlight: #FFFFFF;
+$fds-surface-light: #ECE9DF;
+$fds-surface-shadow: #8A877D;
+$fds-surface-dark: #2B2B28;
+$fds-surface-field: #FFFFFF;
+$fds-surface-rowAlt: #F4F2EA;
+
+$fds-accent-ink: #1B2A1E;
+$fds-accent-factory: #3F5F3A;
+$fds-accent-moss: #8AAE5E;
+$fds-accent-glow: #D9E8A8;
+$fds-accent-desktop: #4E6E46;
+
+$fds-status-ok: #3F7F3A;
+$fds-status-warn: #B8801A;
+$fds-status-error: #A8322A;
+
+$fds-font-ui: 'Pixelify Sans', sans-serif;
+$fds-font-mono: VT323, monospace;
+$fds-font-wordmark: 'Press Start 2P', monospace;
+$fds-radius: 0;
+$fds-space: (1: 4px, 2: 8px, 3: 12px, 4: 16px, 6: 24px);
+
+$fds-colors: (
+  'surface-face': $fds-surface-face,
+  'surface-highlight': $fds-surface-highlight,
+  'surface-light': $fds-surface-light,
+  'surface-shadow': $fds-surface-shadow,
+  'surface-dark': $fds-surface-dark,
+  'surface-field': $fds-surface-field,
+  'surface-rowAlt': $fds-surface-rowAlt,
+  'accent-ink': $fds-accent-ink,
+  'accent-factory': $fds-accent-factory,
+  'accent-moss': $fds-accent-moss,
+  'accent-glow': $fds-accent-glow,
+  'accent-desktop': $fds-accent-desktop,
+  'status-ok': $fds-status-ok,
+  'status-warn': $fds-status-warn,
+  'status-error': $fds-status-error,
+);
+
+@mixin fds-raised($bg: $fds-surface-face) {
+  background: $bg;
+  box-shadow: inset -1px -1px 0 $fds-surface-dark, inset 1px 1px 0 $fds-surface-highlight,
+    inset -2px -2px 0 $fds-surface-shadow, inset 2px 2px 0 $fds-surface-light;
+}
+
+@mixin fds-sunken($bg: $fds-surface-field) {
+  background: $bg;
+  box-shadow: inset 1px 1px 0 $fds-surface-shadow, inset -1px -1px 0 $fds-surface-highlight,
+    inset 2px 2px 0 $fds-surface-dark, inset -2px -2px 0 $fds-surface-light;
+}
+
+@mixin fds-etched {
+  border: 2px groove $fds-surface-light;
+}
+
+@mixin fds-titlebar($active: true) {
+  background: if($active, $fds-accent-factory, $fds-surface-shadow);
+  color: if($active, $fds-accent-glow, $fds-surface-light);
+  font: 600 16px $fds-font-ui;
+}
+
+@mixin fds-selected {
+  background: $fds-accent-ink;
+  color: $fds-accent-glow;
+}
+
+:root {
+  @each $name, $value in $fds-colors {
+    --fds-#{$name}: #{$value};
+  }
+}
