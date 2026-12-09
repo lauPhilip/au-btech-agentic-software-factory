@@ -22,7 +22,7 @@ The `Co-authored-by:` trailer names the person who directed the work and is acco
 
 ## Bots
 
-Commits authored by `dependabot[bot]` are exempt from the file count and co-author rules, because a bot cannot name a human co-author and a grouped update touches as many files as it needs. They must still start with a tag; Dependabot is configured to use `(chore):`. The person who merges a Dependabot PR is accountable for it. Other bots are exempt only when added to `EXEMPT_BOTS` in `src/checks/commits.ts` through a reviewed PR.
+Commits authored by `dependabot[bot]` are exempt from the file count and co-author rules, because a bot cannot name a human co-author and a grouped update touches as many files as it needs. They must still start with a tag; Dependabot is configured to use `(chore):`. The person who merges a Dependabot PR is accountable for it. Dependabot ignores major versions of `@types/node`, so the types match the oldest Node version in `engines` (22) that CI runs; raise both together in one PR. Other bots are exempt only when added to `EXEMPT_BOTS` in `src/checks/commits.ts` through a reviewed PR.
 
 ## Why small changes
 
