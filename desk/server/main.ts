@@ -6,16 +6,19 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { authorize, authorizeSocket, newToken, sessionCookie, tokenMatches } from "./auth.ts";
 import { Hub } from "./hub.ts";
+import { readConfig, Sessions, type Connect } from "./sessions.ts";
 
 export interface DeskOptions {
   repo: string;
   port: number;
   token?: string;
+  connect?: Connect;
 }
 
 export interface Desk {
   server: Server;
   hub: Hub;
+  sessions: Sessions;
   url: string;
   port: number;
   close(): Promise<void>;
@@ -38,7 +41,9 @@ function route(req: IncomingMessage, res: ServerResponse, repo: string): void {
 export async function startDesk(options: DeskOptions): Promise<Desk> {
   const token = options.token ?? newToken();
   const repo = resolve(options.repo);
-  const hub = new Hub(() => ({ type: "hello", data: { repo } }));
+  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list() } }));
+  const sessions: Sessions = new Sessions(repo, hub, readConfig(repo), options.connect);
+  sessions.register();
   let port = options.port;
 
   const server = createServer((req, res) => {
@@ -64,8 +69,12 @@ export async function startDesk(options: DeskOptions): Promise<Desk> {
   await new Promise<void>((done) => server.listen(options.port, "127.0.0.1", done));
   const address = server.address();
   port = typeof address === "object" && address ? address.port : options.port;
-  const close = () => new Promise<void>((done) => (hub.close(), server.close(() => done())));
-  return { server, hub, port, url: `http://127.0.0.1:${port}/?token=${token}`, close };
+  const close = async () => {
+    await sessions.closeAll();
+    hub.close();
+    await new Promise<void>((done) => server.close(() => done()));
+  };
+  return { server, hub, sessions, port, url: `http://127.0.0.1:${port}/?token=${token}`, close };
 }
 
 async function main(): Promise<void> {
