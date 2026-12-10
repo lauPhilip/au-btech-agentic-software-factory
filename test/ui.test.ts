@@ -10,6 +10,7 @@ import { readFont, toggleFont } from "../wizard/ui/font.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
+import { steps } from "../wizard/ui/welcome.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -83,4 +84,16 @@ test("the About window shows the version and only https links leave the app", ()
   assert.equal(external("file:///etc/passwd"), false);
   assert.equal(external("http://example.com"), false);
   assert.equal(external("not a url"), false);
+});
+
+test("the first-run steps tick from the app's own state", () => {
+  assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
+  const ready = {
+    ...initial,
+    setup: [{ name: "git", ok: true, fix: "" }],
+    agents: [{ name: "claude", local: false, state: "authenticated", accounts: [], methods: [] }],
+    projects: [{ name: "invoices", description: "d", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } }],
+    project: "invoices",
+  };
+  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
 });
