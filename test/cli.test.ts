@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events` and `factory deliver` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up` and `factory deliver` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -81,6 +81,20 @@ test("factory export-events writes the CSV and OCEL files", () => {
   assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
 });
 
+test("factory metrics reads the Wizard log and git, as text or JSON", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
+  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  const run = factory(dir, "metrics");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /Factory metrics from 1 Wizard threads/);
+  assert.match(run.out, /Check failure rate\s+100%/);
+  assert.match(run.out, /Tokens per thread\s+4000/);
+  const json = JSON.parse(factory(dir, "metrics", "--json").out);
+  assert.equal(json.threads, 1);
+});
+
 test("factory integrations new makes a TypeScript connector that passes its own contract check", () => {
   const { dir } = repo();
   cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
@@ -93,6 +107,18 @@ test("factory integrations new makes a TypeScript connector that passes its own 
   assert.equal(verify.code, 0, verify.err);
   assert.match(verify.out, /✓ contract sap-orders: no violations/);
   assert.match(factory(dir, "integrations", "new", "sap-orders").err, /already exists/);
+});
+
+test("factory follow-up lists reverts with their zone, and the export counts them", () => {
+  const { dir, commit } = repo();
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
+  execFileSync("git", ["-C", dir, "-c", "user.name=Ada", "-c", "user.email=ada@example.org", "revert", "--no-edit", "HEAD"]);
+  const run = factory(dir, "follow-up", "--no-github");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /↩ commit [0-9a-f]{7} reverts [0-9a-f]{7} \(zone tooling, level 2\)/);
+  assert.match(run.out, /✓ 1 revert\(s\); skipped GitHub/);
+  assert.equal(factory(dir, "export-events").code, 0);
+  assert.match(readFileSync(join(dir, ".factory/export/events.csv"), "utf8"), /change\.reverted,human/);
 });
 
 test("factory deliver runs the example commands, records the commit, and refuses work that is not merged", () => {

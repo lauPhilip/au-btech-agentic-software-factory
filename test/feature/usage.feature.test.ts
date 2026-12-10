@@ -21,7 +21,7 @@ before(async () => {
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
-  await wizard.waitFor(/No threads yet/);
+  await wizard.waitFor(/factory/);
 });
 
 after(() => {
@@ -31,7 +31,7 @@ after(() => {
 });
 
 test("the thread header shows tokens, time and cost, and the log has agent.usage", async () => {
-  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: "Count the cost" } })`);
+  await wizard.startThread("Count the cost");
   await wizard.waitFor(/Count the cost\s+(working|idle|blocked)/);
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
   await wizard.waitFor(/Count the cost · claude · \w+[^\n]*· 2k tokens, \d+ s, 0\.25 USD/);
