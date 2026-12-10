@@ -1,9 +1,9 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -17,6 +17,7 @@ before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
+  appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], level: 0, owner: "@x", gates: [] }\n`);
   const agent = (signedIn: string) => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}" } }`;
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\nevent_log: off\n`);
   execFileSync("git", ["init", "-q"], { cwd: repo });
@@ -57,7 +58,7 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
   await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings?"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello, which settings\? \(settings user\)/);
+  await wizard.waitFor(/Done: say hello, which settings\? \(settings user .*Read\(vault\) Edit\(vault\)\)/);
 });
 
 test("the agent's steps fold into one line that opens to show each step", async () => {
@@ -103,4 +104,20 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
   assert.ok(await wizard.click("Plain font"));
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
+});
+
+test("New project writes factory/projects/<name>/ and selects the new project", async () => {
+  assert.ok(await wizard.click("New project"));
+  await wizard.eval(`(() => {
+    const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
+    fill("Project name", "invoices");
+    fill("What it is for", "Invoice app for finance");
+    fill("GitHub repo", "acme/invoices");
+  })()`);
+  assert.ok(await wizard.click("Create"));
+  const text = await wizard.waitFor(/Invoice app for finance/);
+  assert.match(text, /acme\/invoices \(main\)/);
+  const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
+  assert.match(yaml, /^name: invoices$/m);
+  assert.match(yaml, /github: acme\/invoices/);
 });

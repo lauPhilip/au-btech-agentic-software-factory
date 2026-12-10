@@ -91,7 +91,7 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
     if (child.exitCode === null) child.kill();
     xvfb?.kill();
-    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { app, page, repo, close };
 }

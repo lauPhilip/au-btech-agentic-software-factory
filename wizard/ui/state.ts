@@ -221,6 +221,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, selected: event.session };
     case "project":
       return { ...state, project: String(data.name) };
+    case "project.created":
+      return { ...state, projects: [...state.projects.filter((p) => p.name !== data.name), event.data as ProjectView], project: String(data.name) };
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
     case "project.connector":

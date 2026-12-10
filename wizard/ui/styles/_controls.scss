@@ -130,3 +130,11 @@
 .warn { color: $fds-status-warn; }
 
 .error { color: $fds-status-error; }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($fds-space, 2);
+
+  &__row { display: flex; flex-direction: column; gap: 2px; }
+}

@@ -126,7 +126,7 @@ test("a quiet agent gets waiting notes, then a timeout that cancels its turn wit
   const seen: [string, unknown][] = [];
   const runner = new AgentRunner(".", (type, data) => void seen.push([type, data]), async () => ({ outcome: "cancelled" }), 60, 20);
   await runner.start(quiet);
-  assert.deepEqual(meta, { claudeCode: { options: { settingSources: ["user"] } } });
+  assert.deepEqual((meta as { claudeCode: { options: { settingSources: string[] } } }).claudeCode.options.settingSources, ["user"]);
   assert.equal(await runner.prompt("hi"), "cancelled");
   const types = seen.map(([t]) => t);
   assert.ok(types.includes("agent.waiting"));

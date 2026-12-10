@@ -1,6 +1,6 @@
 // Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
-// The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you.
+// The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you. The open thread gets the widest column, and Ctrl = zooms.
 // A read of .env is refused with no card, for the lead and for the thread.
 // Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card.
 import { after, before, test } from "node:test";
@@ -42,6 +42,13 @@ test("an approval card never offers Always allow, and the agent gets a one-time 
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
   const card = await wizard.waitFor(/Run npm test[\s\S]*Allow/);
   assert.match(card, /Waiting for you: 1/);
+  const widths = await wizard.eval<number[]>(`["wizard-lead", "wizard-threads"].map((t) => document.querySelector(t).getBoundingClientRect().width)`);
+  assert.ok(widths[1] > widths[0], "an open thread gets the widest column");
+  await wizard.key("=", "Equal", 187, 2);
+  let zoomed = false;
+  for (let i = 0; i < 20 && !zoomed; i++) zoomed = await wizard.eval<boolean>(`(new Promise((r) => setTimeout(r, 100))).then(() => window.devicePixelRatio > 1.05)`);
+  assert.ok(zoomed, "Ctrl = zooms in");
+  await wizard.key("0", "Digit0", 48, 2);
   assert.doesNotMatch(card, /Always allow/);
   assert.match(card, /The agent wants to run a command/);
   assert.match(card, /The tooling zone is at level 2 \(junior\)\. Agents there may not run a command on their own\./);

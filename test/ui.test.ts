@@ -1,5 +1,5 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// A blocked thread says why in one line, the header counts what waits for a person, and the plain font setting sticks.
+// Also: blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps and the About window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, why } from "../wizard/ui/approve.ts";
@@ -7,6 +7,9 @@ import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { readFont, toggleFont } from "../wizard/ui/font.ts";
+import { zoomStep } from "../wizard/zoom.ts";
+import { external } from "../wizard/links.ts";
+import { about } from "../wizard/ui/about.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -63,4 +66,21 @@ test("the plain font setting is kept on this machine", () => {
   assert.equal(readFont(storage), "plain");
   assert.equal(toggleFont("plain", storage), "pixel");
   assert.equal(readFont(undefined), "pixel");
+});
+
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
+  const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
+  assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
+  assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
+});
+
+test("the About window shows the version and only https links leave the app", () => {
+  const info = about();
+  assert.match(info.version, /^\d+\.\d+\.\d+/);
+  assert.equal(info.licence, "Apache-2.0");
+  assert.deepEqual(info.links.map((link) => link.label), ["Read the docs", "Report a bug", "What changed"]);
+  assert.ok(info.links.every((link) => external(link.href)));
+  assert.equal(external("file:///etc/passwd"), false);
+  assert.equal(external("http://example.com"), false);
+  assert.equal(external("not a url"), false);
 });

@@ -17,7 +17,7 @@ import type { Handler, Hub } from "../wizard/server/hub.ts";
 import { event } from "../wizard/server/log.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { counts, filterConnectors } from "../wizard/ui/store.ts";
-import { allowed, startProxy } from "../wizard/server/proxy.ts";
+import { AGENT, allowed, startProxy } from "../wizard/server/proxy.ts";
 import { request } from "node:http";
 import { createServer as tcpServer } from "node:net";
 import { spawn } from "node:child_process";
@@ -105,7 +105,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   const [minted] = projectServers(repo, { connectors: ["economic"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo", ECONOMIC_AGREEMENT_GRANT_TOKEN: "long-lived" });
   assert.deepEqual(minted.env, [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }, { name: "ECONOMIC_AGREEMENT_GRANT_TOKEN", value: "minted" }]);
   writeFileSync(join(repo, "factory/delivery.yaml"), "version: 1\nenvironments:\n  - { name: prod, deploy: x, smoke: x, rollback: x, secrets: [DEPLOY_TOKEN, ECONOMIC_APP_SECRET_TOKEN] }\n");
-  assert.deepEqual(secretNames(repo), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "DEPLOY_TOKEN"]);
+  assert.deepEqual(secretNames(repo), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"]);
   assert.throws(() => setConnector(repo, "factory", "sap", true), /no connector module/);
   const file = join(repo, "factory/projects/factory/project.yaml");
   writeFileSync(file, readFileSync(file, "utf8").replace("- economic", "- sap"));
@@ -152,7 +152,7 @@ const tunnel = (port: number, target: string, auth?: string) =>
       .end();
   });
 
-test("the host proxy only opens tunnels to a connector's own hosts and logs what it refuses", async () => {
+test("the host proxy only opens tunnels to a connector's or the agents' own hosts and logs what it refuses", async () => {
   assert.ok(allowed("api.sap.example.com", ["*.example.com"]) && allowed("restapi.e-conomic.com", ["restapi.e-conomic.com"]));
   assert.ok(!allowed("evil.com", ["*.example.com"]) && !allowed("example.com.evil.com", ["example.com"]));
   const echo = tcpServer((s) => s.pipe(s)).listen(0, "127.0.0.1");
@@ -166,7 +166,10 @@ test("the host proxy only opens tunnels to a connector's own hosts and logs what
     assert.equal(await tunnel(proxy.port, "example.com:443", login("fake")), 403);
     assert.equal(await tunnel(proxy.port, target, "fake:wrong"), 407);
     assert.equal(await tunnel(proxy.port, target), 407);
-    assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "fake", host: "example.com" } }]);
+    assert.equal(await tunnel(proxy.port, "evil.example.net:443", login(AGENT)), 403);
+    assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "fake", host: "example.com" } }, { type: "agent.blocked", data: { host: "evil.example.net" } }]);
+    const env = (name: string) => Object.fromEntries(proxy.env(name).map((e) => [e.name, e.value]));
+    assert.deepEqual([env(AGENT).NO_PROXY, env("fake").NO_PROXY], ["localhost,127.0.0.1,::1", ""]);
   } finally {
     proxy.close();
     echo.close();
