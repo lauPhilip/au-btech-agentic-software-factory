@@ -1,28 +1,18 @@
-// Diff and checks for a thread: changed files with their zone and level, the factory check results, a Monaco side-by-side diff, and the
-// button that opens a draft pull request once every file is committed and every check passes.
+// Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
+// only when this tab first opens), and the button that opens a draft pull request once every file is committed and every check passes.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
-import * as monaco from "monaco-editor/editor/editor.api";
-import "monaco-editor/basic-languages/monaco.contribution";
-import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { store } from "./app.ts";
+import type { Diff } from "./diff.ts";
 import type { ConversationView, FileChange } from "./types.ts";
 
-self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
-monaco.editor.defineTheme("factory", {
-  base: "vs",
-  inherit: true,
-  rules: [],
-  colors: { "editor.background": "#FFFFFF", "diffEditor.insertedTextBackground": "#D9E8A880", "diffEditor.removedTextBackground": "#A8322A33", "editorLineNumber.foreground": "#8A877D" },
-});
-
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
-const LANGUAGE: Record<string, string> = { ts: "typescript", tsx: "typescript", js: "javascript", md: "markdown", yml: "yaml", yaml: "yaml", json: "json", scss: "scss" };
 
 export class Review extends LitElement {
   static properties = { thread: { attribute: false } };
   thread?: ConversationView;
   private file = 0;
-  private editor?: monaco.editor.IStandaloneDiffEditor;
+  private editor?: Diff;
+  private loading = false;
   private asked?: string;
 
   protected createRenderRoot(): HTMLElement {
@@ -40,24 +30,22 @@ export class Review extends LitElement {
       this.ask("review.get");
     }
     const host = this.querySelector<HTMLElement>(".diff");
-    if (host && !this.editor) {
-      this.editor = monaco.editor.createDiffEditor(host, { readOnly: true, automaticLayout: true, theme: "factory", fontFamily: "VT323, monospace", fontSize: 17, minimap: { enabled: false } });
+    if (host && !this.editor && !this.loading) {
+      this.loading = true;
+      void import("./diff.ts").then(({ createDiff }) => {
+        this.loading = false;
+        if (!this.isConnected) return;
+        this.editor = createDiff(host);
+        this.requestUpdate();
+      });
     }
     const f = t?.files?.[this.file];
-    if (!this.editor || !f) return;
-    const old = this.editor.getModel();
-    const language = LANGUAGE[f.path.split(".").pop() ?? ""] ?? "plaintext";
-    this.editor.setModel({ original: monaco.editor.createModel(f.oldText, language), modified: monaco.editor.createModel(f.newText, language) });
-    old?.original.dispose();
-    old?.modified.dispose();
+    if (this.editor && f) this.editor.show(f.path, f.oldText, f.newText);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    const model = this.editor?.getModel();
     this.editor?.dispose();
-    model?.original.dispose();
-    model?.modified.dispose();
     this.editor = undefined;
   }
 
