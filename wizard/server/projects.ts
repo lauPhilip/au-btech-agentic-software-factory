@@ -12,6 +12,7 @@ export interface ProjectRepo {
 export interface Project {
   name: string;
   description: string;
+  agent?: string;
   repos: ProjectRepo[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   context: string;
