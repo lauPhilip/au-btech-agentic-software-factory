@@ -53,9 +53,12 @@ export class Review extends LitElement {
   render(): TemplateResult {
     const t = this.thread;
     const files = t?.files ?? [];
-    const pass = t?.checks?.ok === true;
+    const c = t?.checks;
+    const current = Boolean(c && c.clean !== false && !c.stale);
+    const pass = c?.ok === true && current;
     const committed = files.length > 0 && files.every((f) => f.committed);
-    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}</li>` : nothing;
     return html`<div class="review__top">
         <ul class="list review__files" aria-label="Changed files">
           ${files.length === 0 ? html`<li>No changes yet</li>` : nothing}
@@ -63,6 +66,7 @@ export class Review extends LitElement {
             ${LETTER[f.status]} ${f.path} <span class="badge">${f.zone}:${f.level}</span>${f.committed ? nothing : html`<span class="warn"> uncommitted</span>`}</button></li>`)}
         </ul>
         <ul class="list review__checks" aria-label="Checks">
+          ${at}
           ${t?.checks && t.checks.results.length === 0 ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
