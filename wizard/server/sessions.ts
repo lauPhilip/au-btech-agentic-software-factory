@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
-import { DEFAULT_AGENTS, pickAgent, readAgents, type Agents } from "./agents.ts";
+import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { judge, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
@@ -155,12 +155,13 @@ export class Sessions {
       if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
-    const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
     const agent = pickAgent(this.config.agents, agentName);
+    const local = isLocal(agent.profile);
+    const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local));
     const { target, stop } = this.connect(agent.profile, worktree);
     this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
     await runner.start(target);
-    emit("session.started", { branch, worktree, prompt, agent: agent.name, local: agent.profile.local });
+    emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
     return id;
   }
@@ -233,10 +234,10 @@ export class Sessions {
     await Promise.all([...this.sessions.keys()].map((id) => this.close(id)));
   }
 
-  private gate(session: string, worktree: string, pending: Session["pending"], emit: (type: string, data: unknown) => void): Decide {
+  private gate(session: string, worktree: string, pending: Session["pending"], emit: (type: string, data: unknown) => void, local: boolean): Decide {
     const { map, tools } = readGate(this.repo);
     return async (request) => {
-      const verdict = judge(map, tools, request.toolCall, worktree);
+      const verdict = judge(map, tools, request.toolCall, worktree, local);
       const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
       if (optionId) {
         emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });

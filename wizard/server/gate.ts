@@ -1,6 +1,7 @@
 // Zone gate for the Wizard: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
-// Each verdict names the rule that made it: permissions.json, the autonomy map, or the lead rule. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
+// Each verdict names the rule that made it: permissions.json, the autonomy map, the lead rule or local-only. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
+// Zones marked local_only refuse any agent that is not on a local model; calls that name no file then ask a person.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
 import { parse } from "yaml";
@@ -10,6 +11,7 @@ export interface Zone {
   name: string;
   paths: string[];
   level: number;
+  local_only?: boolean;
 }
 
 export interface AutonomyMap {
@@ -24,7 +26,7 @@ export interface ToolLists {
 
 export interface Verdict {
   verdict: "allow" | "ask" | "deny";
-  rule: "permissions" | "autonomy" | "lead";
+  rule: "permissions" | "autonomy" | "lead" | "local-only";
   reason: string;
   zone?: string;
   level?: number;
@@ -48,9 +50,21 @@ export function zoneFor(map: AutonomyMap, path: string): { zone: string; level: 
   return { zone: strictest.name, level: strictest.level };
 }
 
-export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpdate, worktree: string): Verdict {
+export function localOnly(map: AutonomyMap, call: acp.ToolCallUpdate, root: string, local: boolean): Verdict | undefined {
+  const zones = map.zones.filter((z) => z.local_only);
+  if (local || zones.length === 0 || `${call.name ?? ""} ${call.title ?? ""}`.includes(WIZARD_TOOLS)) return undefined;
+  const paths = (call.locations ?? []).map((l) => (isAbsolute(l.path) ? relative(root, l.path) : l.path));
+  const hit = zones.find((z) => paths.some((p) => z.paths.some((g) => matchesGlob(p, g))));
+  if (hit) return { verdict: "deny", rule: "local-only", reason: `zone ${hit.name} only runs on a local model`, zone: hit.name, level: hit.level };
+  if (paths.length === 0 && call.kind !== "think") return { verdict: "ask", rule: "local-only", reason: "this repo has local-only zones and the call names no file" };
+  return undefined;
+}
+
+export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpdate, worktree: string, local = false): Verdict {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   if (tools.deny.some((t) => label.includes(t))) return { verdict: "deny", rule: "permissions", reason: "tool is on a connector deny list" };
+  const guard = localOnly(map, call, worktree, local);
+  if (guard) return guard;
   if (tools.approval.some((t) => label.includes(t))) return { verdict: "ask", rule: "permissions", reason: "irreversible connector tool" };
 
   const needed = call.kind ? LEVEL_FOR_KIND[call.kind] : undefined;

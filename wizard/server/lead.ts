@@ -3,8 +3,8 @@
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
-import { pickAgent } from "./agents.ts";
-import { judgeLead, pickOption } from "./gate.ts";
+import { isLocal, pickAgent } from "./agents.ts";
+import { judgeLead, localOnly, pickOption, readGate } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { readProject, type Project } from "./projects.ts";
@@ -31,6 +31,7 @@ export class Lead {
   private runner?: AgentRunner;
   private stop?: () => void;
   private primed = false;
+  private local = false;
   private busy = false;
   private readonly reports: string[] = [];
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
@@ -49,10 +50,11 @@ export class Lead {
     const emit = (type: string, data: unknown) => this.emit(type, data);
     this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request));
     const agent = pickAgent(this.config.agents, this.project.agent);
+    this.local = isLocal(agent.profile);
     const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;
     await this.runner.start(target, this.mcpServers);
-    this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: agent.profile.local });
+    this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local });
   }
 
   async prompt(text: string): Promise<acp.StopReason> {
@@ -106,7 +108,7 @@ export class Lead {
   }
 
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
-    const verdict = judgeLead(request.toolCall);
+    const verdict = localOnly(readGate(this.repo).map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
     const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
     if (optionId) {
       this.emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });

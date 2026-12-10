@@ -21,6 +21,7 @@
           "level": { "$ref": "#/$defs/level" },
           "owner": { "type": "string", "pattern": "^@" },
           "legacy": { "type": "boolean" },
+          "local_only": { "type": "boolean" },
           "gates": {
             "type": "array",
             "items": { "enum": ["ci", "human-review", "decision-record", "connector-owner", "domain-expert"] }
