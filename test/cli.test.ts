@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -77,4 +77,18 @@ test("factory export-events writes the CSV and OCEL files", () => {
   assert.match(run.out, /✓ \d+ events written/);
   assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
   assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});
+
+test("factory integrations new makes a TypeScript connector that passes its own contract check", () => {
+  const { dir } = repo();
+  cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
+  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), "junction");
+  const made = factory(dir, "integrations", "new", "sap-orders");
+  assert.equal(made.code, 0, made.err);
+  assert.match(made.out, /✓ sap-orders: made integrations\/sap-orders\//);
+  assert.equal(factory(dir, "check", "connectors").code, 0);
+  const verify = factory(dir, "integrations", "verify", "sap-orders");
+  assert.equal(verify.code, 0, verify.err);
+  assert.match(verify.out, /✓ contract sap-orders: no violations/);
+  assert.match(factory(dir, "integrations", "new", "sap-orders").err, /already exists/);
 });
