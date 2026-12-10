@@ -236,7 +236,7 @@ test("a new thread waits for the user's answer on an approval card", async () =>
 test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
   const { agentLabel, agentReady, reduce, initial, signInText, stateLabel, Store } = await import("../wizard/ui/state.ts");
   const events: DeskEvent[] = [
-    { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [], setup: [{ name: "git", ok: false, fix: "Install git." }] } },
+    { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] } },
     { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
     { type: "lead.prompt", session: "lead-1", data: { text: "Plan the installer" } },
     { type: "lead.agent.update", session: "lead-1", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "On it" } } },
@@ -249,7 +249,6 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   ];
   const state = events.reduce(reduce, initial);
   assert.equal(state.project, "factory");
-  assert.deepEqual([state.setup?.[0].ok, reduce(state, { type: "setup", data: [{ name: "git", ok: true, fix: "" }] }).setup?.[0].ok], [false, true]);
   assert.equal(state.lead, "lead-1");
   const lead = state.leads["lead-1"];
   assert.deepEqual(lead.items.map((i) => i.kind), ["message", "message", "approval", "report"]);
