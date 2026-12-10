@@ -122,4 +122,7 @@ test("factory init gives every CODEOWNERS rule and every zone the new owner, and
   );
   assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", level: 1 }), autonomy);
   assert.equal(setCodeowners(codeowners, "@lauPhilip"), codeowners);
+  const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
+  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", level: 1 }), crlf(autonomy));
+  assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
 });

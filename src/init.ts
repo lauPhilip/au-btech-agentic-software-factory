@@ -19,14 +19,23 @@ export function readAnswers(dir: string): Answers | string {
   return { owner: answers.owner, level };
 }
 
+function keepEol(text: string, change: (lf: string) => string): string {
+  const out = change(text.replace(/\r\n/g, "\n"));
+  return text.includes("\r\n") ? out.replace(/\n/g, "\r\n") : out;
+}
+
 export function setCodeowners(text: string, owner: string): string {
-  return text
+  return keepEol(text, (lf) => lf
     .split("\n")
     .map((line) => (line.trim() === "" || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0].padEnd(20)} ${owner}`))
-    .join("\n");
+    .join("\n"));
 }
 
 export function setAutonomy(text: string, answers: Answers): string {
+  return keepEol(text, (lf) => setAutonomyLf(lf, answers));
+}
+
+function setAutonomyLf(text: string, answers: Answers): string {
   const doc = parseDocument(text);
   doc.set("default_level", answers.level);
   const zones = doc.get("zones");
