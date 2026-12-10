@@ -24,29 +24,21 @@ We followed [Getting started](getting-started-windows.md) from commit `4da8212` 
 uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory .
 ```
 
-Copier added 153 files and asked about four that already existed: `README.md`, `LICENSE`, `.gitignore` and `.github/dependabot.yml`. **Say no to all four.** Saying yes to `LICENSE` would replace the shop's MIT licence with ours (#357).
+On our first run, Copier asked to overwrite the shop's `README.md`, `LICENSE`, `.gitignore` and `.github/dependabot.yml`, and copied our own specs. Now it keeps those files and copies only `specs/README.md` and the templates (#357).
 
-Three more things to know:
-
-- The factory's own TypeScript lands in `src/`, next to the shop's code (#359).
-- `CODEOWNERS` and `factory/autonomy.yaml` still name `@lauPhilip`. Replace them by hand (#358).
-- Some of our own proposals in `specs/` come along. You can delete them (#357).
+One thing to know: the factory's own TypeScript lands in `src/`, next to the shop's code (#359).
 
 ## 2. Install and check
 
 ```powershell
 npm install
+npm run factory -- init
 npm run factory -- check all
 ```
 
-All checks passed. Then we committed the setup in one commit, and two checks failed:
+`factory init` puts the owner from Copier in `CODEOWNERS` and `factory/autonomy.yaml` (#358). All checks passed.
 
-```text
-✗ commits: touches 153 files; each commit must touch 2 to 3
-✗ pr-size: changes 153 files; a pull request may change at most 8
-```
-
-The setup is the one change that cannot be small. Merge it as an exception and say so in the pull request, until #351 is fixed.
+On our first run, committing the setup failed the size checks (153 files in one commit). The checks now let a commit through when it adds `.copier-answers.yml`, because Copier writes the whole factory at once (#351).
 
 ## 3. Map the zones
 
@@ -105,18 +97,18 @@ Why these choices:
 The rules in `rules/` were written for a TypeScript repo. For a .NET team:
 
 - In `rules/tests.md`, change `npm test` to `dotnet test`.
-- The file checks (comments at the top, at most 300 lines) only read TypeScript, JavaScript and CSS, so they do not check C# yet (#360). `ManageController.cs` has 550 lines; leave it until an agent works there.
+- The file checks (comments at the top, at most 300 lines) now read C#, set in `factory/files.yaml` (#360). They only check files a change touches. `ManageController.cs` has 550 lines, so the first agent change there must split it, or the zone owner records an exception.
 - Add the team's own conventions, such as nullable reference types or the repository pattern, each with the check that enforces it, or "review" if there is none yet.
 
 ## What we learned
 
-| Found | Issue |
-| --- | --- |
-| Copier can overwrite the company's licence and readme | #357 |
-| Copier's owner question is not used | #358 |
-| Factory tooling mixes with the app's `src/` | #359 |
-| The first setup PR fails the size checks | #351 |
-| File checks skip C# | #360 |
+| Found | Issue | Status |
+| --- | --- | --- |
+| Copier can overwrite the company's licence and readme | #357 | Fixed |
+| Copier's owner question is not used | #358 | Fixed: `factory init` |
+| Factory tooling mixes with the app's `src/` | #359 | Open |
+| The first setup PR fails the size checks | #351 | Fixed |
+| File checks skip C# | #360 | Fixed: `factory/files.yaml` |
 
 ## Next
 
