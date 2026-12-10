@@ -57,9 +57,9 @@ export class Lead {
     this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local });
   }
 
-  async prompt(text: string): Promise<acp.StopReason> {
+  async prompt(text: string, show = true): Promise<acp.StopReason> {
     if (!this.runner) throw new Error("the lead has not started");
-    this.emit("lead.prompt", { text });
+    if (show) this.emit("lead.prompt", { text });
     const full = this.primed ? text : `${primer(this.project)}\n\n## The user's message\n\n${text}`;
     this.primed = true;
     this.busy = true;
@@ -75,16 +75,17 @@ export class Lead {
     return this.project.name;
   }
 
-  report(text: string): void {
-    this.reports.push(text);
+  report(text: string, ask = true): void {
     this.emit("lead.report", { text });
+    if (!ask) return;
+    this.reports.push(text);
     this.flush();
   }
 
   private flush(): void {
     if (this.busy || !this.primed || this.reports.length === 0) return;
     const text = `Thread reports from the Wizard:\n\n${this.reports.splice(0).join("\n\n")}`;
-    void this.prompt(text).catch((err: Error) => this.emit("error", err.message));
+    void this.prompt(text, false).catch((err: Error) => this.emit("error", err.message));
   }
 
   answer(requestId: string, optionId?: string): void {
@@ -156,8 +157,8 @@ export class Leads {
     return lead.id;
   }
 
-  report(project: string, text: string): void {
-    for (const lead of this.leads.values()) if (lead.projectName === project) lead.report(text);
+  report(project: string, text: string, ask = true): void {
+    for (const lead of this.leads.values()) if (lead.projectName === project) lead.report(text, ask);
   }
 
   get(id: string | undefined): Lead {
