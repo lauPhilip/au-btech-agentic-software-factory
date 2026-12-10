@@ -55,7 +55,7 @@ after(() => {
 
 test("the Store tab shows every connector as a card with its tool counts", async () => {
   assert.ok(await wizard.click("Store"));
-  await wizard.waitFor(/5 read · 6 write · 2 irreversible/);
+  await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
   assert.deepEqual(await names(), ["economic", "sap", "signals"]);
 });
 
@@ -79,7 +79,7 @@ test("opening a card shows its hosts, the draft warning and what each tool may d
   await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
   const text = await wizard.waitFor(/Calls: restapi\.e-conomic\.com/);
   assert.match(text, /Draft: not reviewed yet/);
-  assert.match(text, /always asks\s+economic_book_draft_invoice/);
+  assert.match(text, /allowed\s+economic_get_agreement/);
 });
 
 test("Add to project writes project.yaml, the tool policy and the event log, and the card shows it as added", async () => {
