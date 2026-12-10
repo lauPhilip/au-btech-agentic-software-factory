@@ -3,7 +3,7 @@
 One pull request per issue. Every feature has unit tests in `test/` and a feature test in `test/feature/`.
 
 - [ ] #305 This proposal and task list
-- [ ] #234 Delivery config and runner: `factory/delivery.yaml`, deploy then smoke then rollback, `factory deliver <env> [sha]`
+- [ ] #234 Delivery config and runner: `factory/delivery.yaml`, only commits on `main`, `before` commands, deploy then smoke then rollback, `factory deliver <env> [sha]`
 - [ ] #306 Deliver tab in the Wizard: a person presses Deploy, rollback asks unless the zone allows it
 - [ ] #236 Short-lived credentials: `mint` command per secret, value only for that process, agents never inherit secrets
 - [ ] #235 Production signals connector: `integrations/signals/`, `factory signals pull`, one issue per alert fingerprint
