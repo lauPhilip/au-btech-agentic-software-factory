@@ -13,26 +13,9 @@
 
 ## What this is
 
-A template that companies copy into their existing repositories to run coding agents with clear rules, verification gates and human accountability. It composes existing open standards (AGENTS.md, Agent Skills, MCP, Spec Kit) rather than inventing a new framework.
+A template for running coding agents under human governance in existing (brownfield) codebases, built on open standards (AGENTS.md, Agent Skills, MCP, Spec Kit).
 
-Every change starts with a proposal, agents open draft pull requests only, and people approve the proposal and the merge.
-
-## Try it
-
-Requires Node 22+ and [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/lauPhilip/au-btech-agentic-software-factory
-cd au-btech-agentic-software-factory
-npm install
-npm test
-npm run factory -- check all main..HEAD
-npm run wizard -- --repo .
-
-uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory
-```
-
-See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, and [docs/wizard.md](docs/wizard.md) for Factory Wizard, the desktop app for running agents under the factory's rules.
+The project is in active development and not ready to use yet.
 
 ## Contributing
 
@@ -41,7 +24,3 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Security issues go through [SECUR
 ## License
 
 [Apache-2.0](LICENSE). To cite this work, see [CITATION.cff](CITATION.cff).
-
-## Brand
-
-The visual identity, design tokens and icons live in [`brand/`](brand/README.md).
