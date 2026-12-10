@@ -1,4 +1,4 @@
-// ACP agent runner for the Desk: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
+// ACP agent runner for the Wizard: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
