@@ -5,6 +5,7 @@ import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
 import { readAutonomy } from "./checks/autonomy.js";
 import { readConnectors } from "./checks/connectors.js";
+import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration } from "./integrations.js";
 import { existsSync } from "node:fs";
 
@@ -16,6 +17,7 @@ const checks: Record<string, Check> = {
   files: (range) => checkFiles(changedFiles(range)),
   autonomy: () => readAutonomy(),
   connectors: () => readConnectors(),
+  projects: () => readProjectChecks(),
 };
 
 function usage(): never {
