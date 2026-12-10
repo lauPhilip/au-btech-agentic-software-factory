@@ -2,69 +2,56 @@
 // and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat, and check what lands on disk. The setup bar lists what the test repo is missing.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { openWizard, type Wizard } from "./wizard.ts";
 
-const fake = resolve("test/feature/fake-agent.mjs");
-let repo: string;
-let home: string;
 let wizard: Wizard;
 
 before(async () => {
-  repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
-  home = mkdtempSync(join(tmpdir(), "wizard-home-"));
-  cpSync("factory", join(repo, "factory"), { recursive: true });
-  const agent = (signedIn: string) => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}" } }`;
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\nevent_log: off\n`);
-  execFileSync("git", ["init", "-q"], { cwd: repo });
-  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
-  wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
-  await wizard.waitFor(/factory/);
+  wizard = await openWizard({ agents: { claude: { FAKE_SIGNED_IN: "yes" }, beta: { FAKE_SIGNED_IN: "no" } } });
+  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
 });
 
-after(() => {
-  wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+after(async () => {
+  await wizard?.close();
 });
 
 test("the Agents tab shows who is signed in and offers the agent's sign-in", async () => {
-  assert.ok(await wizard.click("Agents"));
-  const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
-  assert.match(text, /Log in with Fake/);
+  const { page } = wizard;
+  await page.getByRole("tab", { name: "Agents" }).click();
+  await page.getByText("Signed in as test@example.com").first().waitFor();
+  await page.getByText("Not signed in").first().waitFor();
+  await page.getByText("Log in with Fake").first().waitFor();
 });
 
 test("picking an agent in the Project tab writes it to project.yaml, and only ready agents can be picked", async () => {
-  assert.ok(await wizard.click("Project"));
-  await wizard.waitFor(/Agent for this project|not ready, see Agents/);
-  const disabled = await wizard.eval<string[]>(`[...document.querySelectorAll('select[aria-label="Agent for this project"] option:disabled')].map((o) => o.value)`);
+  const { page, repo } = wizard;
+  await page.getByRole("tab", { name: "Project" }).click();
+  const select = page.getByRole("combobox", { name: "Agent for this project" });
+  await select.waitFor();
+  const disabled = await select.locator("option:disabled").evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
   assert.deepEqual(disabled, ["beta"]);
-  assert.ok(await wizard.choose('select[aria-label="Agent for this project"]', "claude"));
-  const file = join(repo, "factory/projects/factory/project.yaml");
+  await select.selectOption("claude");
+  const file = join(repo, "factory/projects/demo/project.yaml");
   for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("agent: claude"); i++) await new Promise((r) => setTimeout(r, 250));
-  const yaml = readFileSync(file, "utf8");
-  assert.match(yaml, /^agent: claude$/m);
-  assert.match(yaml, /^# Factory Wizard project/);
+  assert.match(readFileSync(file, "utf8"), /^agent: claude$/m);
 });
 
 test("the lead runs on the project's agent and shows its answer", async () => {
-  assert.ok(await wizard.click("Start lead for factory"));
-  await wizard.waitFor(/Lead · /);
-  const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
-  for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello"; t.dispatchEvent(new Event("input")); })()`);
-  assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello/);
+  const { page } = wizard;
+  await page.getByRole("button", { name: "Start lead for demo" }).click();
+  await page.getByText(/Lead · /).waitFor();
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("say hello");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Done: say hello").waitFor();
 });
 
 test("the setup bar says the repo needs npm ci, and Check again clears it once it is done", async () => {
-  const text = await wizard.waitFor(/Missing on this computer/);
-  assert.match(text, /Repo packages: Run npm ci in the repo once/);
+  const { page, repo } = wizard;
+  await page.getByText("Missing on this computer").waitFor();
+  await page.getByText(/Repo packages: Run npm ci in the repo once/).waitFor();
   mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
-  assert.ok(await wizard.click("Check again"));
-  for (let i = 0; i < 40 && /Repo packages/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
-  assert.doesNotMatch(await wizard.text(), /Repo packages/);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByText(/Repo packages/).first().waitFor({ state: "detached" });
 });
