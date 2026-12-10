@@ -1,8 +1,9 @@
-// Export of factory events for a study: merges the Wizard logs in .factory/wizard/ with the git history, swaps names for stable codes,
+// Export of factory events for a study: merges the Wizard logs in .factory/wizard/ with the git history (autonomy, decisions, reverts), swaps names for stable codes,
 // and drops prompts, file content and paths unless asked. Writes CSV and OCEL 2.0 JSON (https://www.ocel-standard.org). Nothing is sent anywhere.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { autonomyHistory, decisionHistory, type FactoryEvent } from "./history.js";
+import { revertHistory } from "./followup.js";
 
 const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "level", "on_behalf_of", "outcome"] as const;
 const PARTICIPANT = /^p-\d+$/;
@@ -18,7 +19,7 @@ export function readLogs(repo = "."): FactoryEvent[] {
 
 export function outcome(e: FactoryEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>;
-  const value = d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
+  const value = d.decision ?? d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
   return typeof value === "object" || value === undefined || value === null ? "" : String(value);
 }
 
@@ -67,7 +68,7 @@ export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
 }
 
 export function exportEvents(repo = ".", out = ".factory/export", withContent = false): number {
-  const all = [...readLogs(repo), ...autonomyHistory(repo), ...decisionHistory(repo)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const all = [...readLogs(repo), ...autonomyHistory(repo), ...decisionHistory(repo), ...revertHistory(repo)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const events = pseudonymise(all, withContent);
   mkdirSync(join(repo, out), { recursive: true });
   writeFileSync(join(repo, out, "events.csv"), toCsv(events));

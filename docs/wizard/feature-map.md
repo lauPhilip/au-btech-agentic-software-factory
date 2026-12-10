@@ -1,0 +1,90 @@
+# Factory Wizard feature map
+
+Every feature in Factory Wizard: what it does, where its code is, and which tests cover it. Use it to find your way around the app, to review a change, or to spot what is not tested yet.
+
+It describes `main` on 10 December 2026. Screenshots come from the real app, run with the fake agent from the feature tests (`test/feature/fake-agent.mjs`), so no model was called.
+
+![Factory Wizard with a project, the lead chat and one thread](img/overview.png)
+
+## The window
+
+The window has a header bar and three columns. Each area has its own page:
+
+| Area | What you do there | Page |
+| --- | --- | --- |
+| Header and setup bar | See the project and repo, collapse the projects column, reload, see missing tools | [Window and safety](window.md) |
+| Projects column | Pick a project, its agent, sign in to agents, read the autonomy map, add connectors | [Projects column](projects.md) |
+| Lead chat | Talk to the lead agent, approve new threads, read thread reports | [Lead chat](lead.md) |
+| Threads column | Start and follow threads, answer permission requests, review the diff and checks, open a draft PR | [Threads](threads.md) |
+
+Under the window sit the parts you do not see: the zone gate, the event log, the agent runner, the tool bridge for the lead, and the host proxy for connectors. They are on the same pages, next to the UI parts that use them.
+
+## Features and tests
+
+Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wizard with the fake agent: `test/feature/*.feature.test.ts` (`npm run test:feature`), plus a few end-to-end tests inside `test/connectors.test.ts` and `test/cli.test.ts`. A dash means no test.
+
+| # | Feature | Code | Unit test | Feature test |
+| --- | --- | --- | --- | --- |
+| W1 | Header bar: project, repo, error text, Projects and Reload | `ui/app.ts` | dash | window.feature: header and Projects |
+| W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
+| W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | dash |
+| W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | dash |
+| W5 | Waiting for you: count in the header, jump to it, desktop notification | `ui/attention.ts`, `ui/app.ts` | ui.test.ts: the header counts what waits… | approvals.feature (Waiting for you: 1) |
+| P1 | Project list and Project tab: description, repos, thread settings | `ui/projects.ts`, `server/projects.ts` | wizard.test.ts: UI folds projects… | agents.feature (opens it) |
+| P2 | Agent per project, saved in `project.yaml`, and the project's fixed model | `ui/projects.ts`, `server/projects.ts` | agents.test.ts: setting a project's agent… | agents.feature: picking an agent…; project-model.feature |
+| P3 | Collapse the projects column | `ui/projects.ts` | dash | window.feature: collapse survives a reload |
+| P4 | Agents tab: sign-in status and Sign in buttons | `ui/agents.ts`, `server/signin.ts` | agents.test.ts: sign-in methods; each agent checked on its own; terminal sign-in | agents.feature: Agents tab; agent-check.feature |
+| P5 | Agents tab: GitHub row | `ui/agents.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
+| P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
+| P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
+| P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
+| P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
+| P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
+| P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
+| P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
+| L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
+| L2 | Chat with the lead: Markdown replies, folded steps | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/markdown.ts` | properties.test.ts: folding; Markdown | agents.feature: steps fold; Markdown |
+| L3 | Lead gate: reads and thread tools only, never code | `server/gate.ts` | wizard.test.ts: lead's gate | dash |
+| L4 | Thread tools for the lead (start, list, read, message, stop, context) | `server/tools.ts`, `server/bridge.ts`, `mcp.ts` | wizard.test.ts: thread tools; MCP server | dash |
+| L5 | "Start a thread?" card when approval is ask | `ui/items.ts`, `server/approvals.ts` | wizard.test.ts: new thread waits for an answer | dash |
+| L6 | Thread reports in the lead chat | `server/lead.ts`, `ui/items.ts` | wizard.test.ts: UI folds… approval cards | review.feature: Done sends a report |
+| L7 | The lead knows if GitHub is signed in, and asks you first | `server/lead.ts`, `server/github.ts` | wizard.test.ts: lead starts with the project context | dash |
+| T1 | Thread list with state, LOCAL and pending badges | `ui/threads.ts`, `server/states.ts` | wizard.test.ts: UI folds… thread states | threads.feature (list line) |
+| T2 | Each thread in its own worktree and branch; only the lead starts threads | `server/sessions.ts` | checks.test.ts: desk sessions run an ACP agent… | approvals.feature: no New thread bar |
+| T3 | Agent tab: plan, transcript, follow up, Stop, Done | `ui/threads.ts`, `ui/items.ts` | checks.test.ts: UI state folds a thread's events | review.feature: Done |
+| T4 | Permission cards in plain words, and the zone gate | `ui/items.ts`, `ui/approve.ts`, `server/gate.ts` | ui.test.ts: approval cards; checks.test.ts: zone gate | approvals.feature: no Always allow |
+| T5 | Quiet agent notes and turn timeout | `server/runner.ts` | wizard.test.ts: a quiet agent… | window.feature: quiet agent |
+| T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
+| T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts` | dash | window.feature: Terminal tab |
+| T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
+| T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | dash | dash |
+| T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
+
+Paths are under `wizard/`.
+
+## Gaps
+
+Features with no feature test: W3, W4, P6, P7, L3, L4, L5, L7, T9. Features with no unit test: W1, P3, T7, T9.
+
+Most of these are already tracked under #177:
+
+- #182 lead chat, threads and approvals (L5, L6, T1, T3)
+- #185 review, Rules and Connectors tabs (P9, T6, T8, T9)
+- #187 agent profiles and sign-in status (P6; P7 done)
+- PR #219 added feature tests for threads, approvals and review, PR #204 a Playwright helper, and PR #412 runs them all on Windows
+
+The rest is in #347: W1 and P3 (header and collapse), T5 (quiet agent in the UI), T7 (terminal tab).
+
+## Things found while mapping
+
+- An opened step group in the transcript has large empty gaps between steps (#346, see the lead chat screenshot).
+- The threads panel used to have a New thread bar that skipped the project's agent, connectors and approval setting. #320 removed it, so only the lead starts threads.
+
+## Open work that changes this map
+
+- PR #302 check runner with results tied to a commit (T8)
+- PR #209 pick the repo in the Wizard (W1)
+- PR #219 and #204 feature tests for threads, approvals and review
+- UX audit fixes, parent #284
+
+Update this page in the same pull request as the change.

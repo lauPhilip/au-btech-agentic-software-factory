@@ -1,4 +1,6 @@
-# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the tests on Windows.
+# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
+# (real app under Xvfb with a fake agent) and the tests on Windows. The installer job builds the Windows setup .exe, installs it,
+# runs a feature test on the installed app, uninstalls it, and keeps the setup file as a CI download for 7 days. Nothing is released.
 name: CI
 
 on:
@@ -36,6 +38,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          PR_OPENER: ${{ github.event.pull_request.user.login }}
         run: npx tsx src/cli.ts check all "origin/${BASE_REF}..HEAD"
 
       - name: Autonomy map
@@ -56,6 +59,38 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Warn about code changes with no test change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          code=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- src/ wizard/ integrations/ ':!*.md' ':!*.scss')
+          tests=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- test/ 'integrations/*/test/')
+          if [ -n "$code" ] && [ -z "$tests" ]; then
+            echo "::warning::This PR changes code but no test. rules/tests.md: every feature needs unit tests and a feature test."
+            {
+              echo "### Code changed, no test changed"
+              echo "rules/tests.md asks for unit tests and a feature test. Reviewer: check the PR says why none was needed."
+              echo "$code" | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  features:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - run: npm ci
+      - run: npm run test:feature
+
   windows:
     runs-on: windows-latest
     steps:
@@ -71,3 +106,51 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:feature
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Build the setup .exe
+        run: npm run wizard:dist
+
+      - name: Install it for this user, silently
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/installer -Filter "Factory-Wizard-Setup-*.exe" | Select-Object -First 1
+          Start-Process -Wait -FilePath $setup.FullName -ArgumentList "/S"
+          $exe = Get-Item "$env:LOCALAPPDATA\Programs\factory-wizard\factory-wizard.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw "factory-wizard.exe is not installed" }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Factory Wizard.lnk"
+          if (-not (Test-Path $menu)) { throw "no Start menu shortcut" }
+          "WIZARD_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Feature test on the installed app
+        run: npx tsx --test --test-timeout=180000 test/feature/app.feature.test.ts
+
+      - name: Uninstall it, silently
+        shell: pwsh
+        run: |
+          $dir = Split-Path $env:WIZARD_EXE
+          $uninstall = Get-ChildItem $dir -Filter "Uninstall*.exe" | Select-Object -First 1
+          if (-not $uninstall) { Get-ChildItem $dir | Select-Object Name; throw "no uninstaller" }
+          Start-Process -Wait -FilePath $uninstall.FullName -ArgumentList "/S"
+          Start-Sleep -Seconds 5
+          if (Test-Path $env:WIZARD_EXE) { throw "the uninstaller left factory-wizard.exe" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-wizard-setup
+          path: dist/installer/Factory-Wizard-Setup-*.exe
+          retention-days: 7
+          if-no-files-found: error

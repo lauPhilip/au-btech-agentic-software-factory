@@ -12,7 +12,7 @@ export type Item =
   | { kind: "approval"; id: string }
   | { kind: "message"; role: "user" | "agent" | "thought"; text: string }
   | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
-  | { kind: "permission"; id: string; title: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
+  | { kind: "permission"; id: string; title: string; ask: string; why: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
 
 export interface FileChange {
   path: string;
@@ -26,6 +26,10 @@ export interface FileChange {
 
 export interface Checks {
   ok: boolean;
+  commit?: string;
+  clean?: boolean;
+  stale?: boolean;
+  scope?: "full" | "related";
   output?: string;
   results: { name: string; ok: boolean; details: string[] }[];
 }
@@ -50,7 +54,8 @@ export interface Connector {
   description: string;
   owner: string;
   environment: string;
-  server: { package: string; version: string };
+  status: "draft" | "reviewed";
+  hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
   added: boolean;
 }
@@ -75,17 +80,30 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
+  verdict?: { commit: string; verdict?: string; verifier: string };
+  gap?: string;
   agent?: string;
   local?: boolean;
   quiet?: number;
+  usage?: Usage;
+  error?: string;
+}
+
+export interface Usage {
+  seconds: number;
+  tokens: number;
+  turns: number;
+  cost?: { amount: number; currency: string };
 }
 
 export interface ProjectView {
   name: string;
   description: string;
   agent?: string;
+  model?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
+  connectors?: string[];
 }
 
 export interface ApprovalCard {
@@ -107,10 +125,23 @@ export interface AgentStatusView {
   model?: boolean;
 }
 
+export interface GitHubView {
+  installed: boolean;
+  signedIn: boolean;
+  account?: string;
+  error?: string;
+}
+
 export interface LocalModelsView {
   ollama: boolean;
   lmstudio: boolean;
   models: { server: string; id: string; bytes?: number; fits: boolean; reason?: string }[];
+}
+
+export interface SetupItemView {
+  name: string;
+  ok: boolean;
+  fix: string;
 }
 
 export interface State {
@@ -124,10 +155,38 @@ export interface State {
   approvals: ApprovalCard[];
   selected?: string;
   factory?: FactoryView;
+  metrics?: MetricsView;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   signingIn?: string;
+  github?: GitHubView;
+  setup?: SetupItemView[];
+  deliver?: DeliverState;
+  log?: { mode: "off" | "local" | "research"; participant?: string };
+  notes?: number;
 }
 
+export interface EnvironmentView {
+  name: string;
+  current?: string;
+  previous?: string;
+  at?: string;
+  waiting?: string;
+  auto: boolean;
+}
+
+export interface DeliverState {
+  environments: EnvironmentView[];
+  error?: string;
+  running?: string;
+  ask?: { env: string; question: string };
+  result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
+
+export interface MetricsView {
+  threads: number;
+  measures: { name: string; value: string; detail: string }[];
+  zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+}

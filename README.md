@@ -17,20 +17,32 @@ A template that companies copy into their existing repositories to run coding ag
 
 Every change starts with a proposal, agents open draft pull requests only, and people approve the proposal and the merge.
 
-## Try it
+## Start in three steps
 
-Requires Node 22+ and [uv](https://docs.astral.sh/uv/).
+![Factory Wizard: projects on the left, the lead chat in the middle, and a thread asking for an OK on the right](docs/images/factory-wizard.png)
 
-```bash
-git clone https://github.com/lauPhilip/au-btech-agentic-software-factory
-cd au-btech-agentic-software-factory
-npm install
-npm test
-npm run factory -- check all main..HEAD
-npm run wizard -- --repo .
+You need Node 22+ and git.
 
-uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory
-```
+1. Get the code:
+
+   ```bash
+   git clone https://github.com/lauPhilip/au-btech-agentic-software-factory
+   cd au-btech-agentic-software-factory
+   ```
+
+2. Install it:
+
+   ```bash
+   npm install
+   ```
+
+3. Open Factory Wizard on your repository, then sign in an agent in the Agents tab and ask the lead for a task:
+
+   ```bash
+   npm run wizard -- --repo /path/to/your/repo
+   ```
+
+To copy the template into a new repository, use [uv](https://docs.astral.sh/uv/): `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory`. To run the tests and checks: `npm test` and `npm run factory -- check all main..HEAD`.
 
 See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, [docs/wizard.md](docs/wizard.md) for Factory Wizard, the desktop app for running agents under the factory's rules, and [docs/install.md](docs/install.md) to install it on Windows.
 

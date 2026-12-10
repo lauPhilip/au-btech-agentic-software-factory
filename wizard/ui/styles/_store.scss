@@ -1,0 +1,84 @@
+// Factory Wizard connector store: search bar, shelf buttons and connector cards drawn as small bevelled windows.
+@use "sass:map";
+@use "../../../brand/tokens/tokens" as *;
+
+.store {
+  overflow-x: hidden;
+
+  &__bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: map.get($fds-space, 1);
+    margin-bottom: map.get($fds-space, 2);
+
+    .field { flex: 1 1 140px; }
+  }
+
+  &__shelves {
+    display: flex;
+    gap: 2px;
+
+    .button { min-height: 0; padding: 2px 8px; }
+    .button[aria-pressed="true"] { @include fds-sunken($fds-accent-glow); }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: map.get($fds-space, 2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__card {
+    @include fds-raised;
+    padding: map.get($fds-space, 1) map.get($fds-space, 2) map.get($fds-space, 2);
+
+    &--open { grid-column: 1 / -1; }
+
+    .label { margin: map.get($fds-space, 1) 0 0; }
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 1);
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: $fds-accent-ink;
+    text-align: left;
+    cursor: pointer;
+
+    &:focus-visible { outline: 1px dotted $fds-accent-ink; }
+  }
+
+  &__icon { flex: none; image-rendering: pixelated; }
+
+  &__name {
+    flex: 1;
+    color: $fds-accent-factory;
+    font: 600 16px $fds-font-ui;
+  }
+
+  &__meta {
+    margin: map.get($fds-space, 1) 0 0;
+    font: 15px $fds-font-mono;
+  }
+
+  &__details {
+    @include fds-sunken;
+    margin-top: map.get($fds-space, 2);
+    padding: map.get($fds-space, 1) map.get($fds-space, 2);
+
+    .grid { table-layout: fixed; }
+    .grid td { overflow-wrap: anywhere; }
+  }
+}
+
+.badge--draft {
+  background: $fds-status-warn;
+  color: $fds-surface-highlight;
+}

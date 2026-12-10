@@ -1,0 +1,144 @@
+// Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
+// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Wizard } from "./cdp.ts";
+
+const fake = resolve("test/feature/fake-agent.mjs");
+let repo: string;
+let home: string;
+let wizard: Wizard;
+
+before(async () => {
+  repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
+  home = mkdtempSync(join(tmpdir(), "wizard-home-"));
+  cpSync("factory", join(repo, "factory"), { recursive: true });
+  appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], level: 0, owner: "@x", gates: [] }\n`);
+  const agent = (signedIn: string, extra = "") => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
+  const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`).replace("{ command", "{ local: true, command");
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\n  local: ${local}\nevent_log: off\n`);
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
+  wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
+  await wizard.waitFor(/factory/);
+});
+
+after(() => {
+  wizard?.close();
+  rmSync(repo, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
+});
+
+test("the lead column shows the first-run steps, ticked from what is already done", async () => {
+  await wizard.waitFor(/Get started/);
+  const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
+  assert.deepEqual(ticks, ["", "ok", "ok", ""]);
+});
+
+test("the Agents tab shows who is signed in and offers the agent's sign-in", async () => {
+  assert.ok(await wizard.click("Agents"));
+  const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
+  assert.match(text, /Log in with Fake/);
+  const badges = await wizard.eval<string[]>(`[...document.querySelectorAll("h3")].filter((h) => h.querySelector(".badge")).map((h) => h.textContent.trim())`);
+  assert.deepEqual(badges.map((b) => b.replace(/\s+/g, " ")), ["local LOCAL"]);
+});
+
+test("picking an agent in the Project tab writes it to project.yaml, and only ready agents can be picked (a local one needs a model server)", async () => {
+  assert.ok(await wizard.click("Project"));
+  await wizard.waitFor(/Agent for this project|not ready, see Agents/);
+  const disabled = await wizard.eval<string[]>(`[...document.querySelectorAll('select[aria-label="Agent for this project"] option:disabled')].map((o) => o.value)`);
+  assert.deepEqual(disabled, ["beta", "local"]);
+  assert.ok(await wizard.choose('select[aria-label="Agent for this project"]', "claude"));
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("agent: claude"); i++) await new Promise((r) => setTimeout(r, 250));
+  const yaml = readFileSync(file, "utf8");
+  assert.match(yaml, /^agent: claude$/m);
+  assert.match(yaml, /^# Factory Wizard project/);
+});
+
+test("the lead runs on the project's agent and shows its answer", async () => {
+  assert.ok(await wizard.click("Start lead for factory"));
+  await wizard.waitFor(/Lead · /);
+  const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
+  for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
+  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings and proxy?"; t.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Send"));
+  await wizard.waitFor(/Done: say hello, which settings and proxy\? \(settings user rule .*Read\(vault\) Edit\(vault\)\) \(proxy on\)/);
+});
+
+test("the agent's steps fold into one line that opens to show each step", async () => {
+  const send = `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "show your steps"; t.dispatchEvent(new Event("input")); })()`;
+  const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
+  for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
+  await wizard.eval(send);
+  assert.ok(await wizard.click("Send"));
+  const folded = await wizard.waitFor(/✓ 2 steps · last: List files[\s\S]*Done: show your steps/);
+  assert.doesNotMatch(folded, /Read README\.md|Look at the readme/);
+  await wizard.eval(`[...document.querySelectorAll(".entry--steps summary")].at(-1).click()`);
+  await wizard.waitFor(/Look at the readme first\.[\s\S]*Read README\.md[\s\S]*List files/);
+  const heights = await wizard.eval<number[]>(`[...[...document.querySelectorAll(".entry--steps .steps")].at(-1).children].map((li) => li.getBoundingClientRect().height)`);
+  assert.ok(heights.length === 3 && heights.every((h) => h < 40), `each step is one line, got ${heights}`);
+});
+
+test("the agent's Markdown shows as formatted text and code blocks, not raw marks", async () => {
+  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "reply in markdown"; t.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Send"));
+  await wizard.waitFor(/Done: reply in markdown/);
+  const code = `[...document.querySelectorAll(".entry--agent pre.code")].map((p) => p.textContent)`;
+  for (let i = 0; i < 40 && (await wizard.eval<string[]>(code)).length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(await wizard.eval<string[]>(code), ["npm test"]);
+  assert.equal(await wizard.eval<string>(`[...document.querySelectorAll(".entry--agent strong")].at(-1)?.textContent`), "this");
+  assert.doesNotMatch(await wizard.text(), /```|\*\*this\*\*/);
+});
+
+test("the setup bar says the repo needs npm ci, and Check again clears it once it is done", async () => {
+  const text = await wizard.waitFor(/Missing on this computer/);
+  assert.match(text, /Repo packages: Run npm ci in the repo once/);
+  mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
+  assert.ok(await wizard.click("Check again"));
+  for (let i = 0; i < 40 && /Repo packages/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.doesNotMatch(await wizard.text(), /Repo packages/);
+});
+
+test("basic accessibility: main heading, keyboard-reachable transcript, readable inactive titles, plain font", async () => {
+  assert.equal(await wizard.eval<string>(`document.querySelector("h1")?.textContent.trim()`), "FACTORY WIZARD");
+  assert.equal(await wizard.eval<string | null>(`document.querySelector(".transcript")?.getAttribute("tabindex")`), "0");
+  const inactive = await wizard.eval<string | null>(`(() => { const h = document.querySelector(".window--inactive h2"); return h ? getComputedStyle(h).color : null; })()`);
+  if (inactive) assert.equal(inactive, "rgb(27, 42, 30)");
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
+});
+
+test("New project writes factory/projects/<name>/ and selects the new project", async () => {
+  assert.ok(await wizard.click("New project"));
+  await wizard.eval(`(() => {
+    const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
+    fill("Project name", "invoices");
+    fill("What it is for", "Invoice app for finance");
+    fill("GitHub repo", "acme/invoices");
+  })()`);
+  assert.ok(await wizard.click("Create"));
+  const text = await wizard.waitFor(/Invoice app for finance/);
+  assert.match(text, /acme\/invoices \(main\)/);
+  const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
+  assert.match(yaml, /^name: invoices$/m);
+  assert.match(yaml, /github: acme\/invoices/);
+});
+
+test("the Projects tabs move with the arrow keys, and only the open tab is in the Tab order", async () => {
+  assert.ok(await wizard.click("Project"));
+  const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
+  const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
+  await press("ArrowRight");
+  assert.deepEqual(await open(), ["Agents", "-1", "0", "-1", "-1", "-1", "-1"]);
+  await press("End");
+  assert.deepEqual((await open())[0], "Deliver");
+  await press("ArrowRight");
+  assert.deepEqual((await open())[0], "Project");
+});

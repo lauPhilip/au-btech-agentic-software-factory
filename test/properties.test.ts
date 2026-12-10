@@ -1,10 +1,12 @@
-// Property-based tests (fast-check) for the rule checks in src/checks/ and the pseudonymised event export; kept apart from checks.test.ts to stay under the 300-line limit.
+// Property-based tests (fast-check) for the rule checks in src/checks/, the pseudonymised event export, and the Wizard's folded steps and Markdown reader; kept apart from checks.test.ts to stay under the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { checkCommit, MAX_FILES, MIN_FILES, TAGS } from "../src/checks/commits.ts";
 import { checkPrSize, MAX_PR_FILES } from "../src/checks/pr-size.ts";
 import { pseudonymise } from "../src/events/export.ts";
+import { fold, summary } from "../wizard/ui/steps.ts";
+import { inline, parse } from "../wizard/ui/markdown.ts";
 
 const trailer = "\n\nCo-authored-by: Lau <92298088+lauPhilip@users.noreply.github.com>";
 const sha = "a".repeat(40);
@@ -63,4 +65,39 @@ test("the event export never keeps a person's name or the event content", () => 
       assert.equal(new Set(out.map((e) => e.on_behalf_of)).size, new Set(names).size);
     }),
   );
+});
+
+test("folding a transcript keeps every item in order and never puts two step groups side by side", () => {
+  const tool = (n: number, status: string) => ({ kind: "tool" as const, id: `t${n}`, title: `Read file ${n}`, status, output: "", paths: [] });
+  const entry = fc.oneof(
+    fc.nat(9).map((n) => tool(n, "completed")),
+    fc.string().map((text) => ({ kind: "message" as const, role: "thought" as const, text })),
+    fc.string().map((text) => ({ kind: "message" as const, role: "agent" as const, text })),
+    fc.string().map((text) => ({ kind: "report" as const, text })),
+  );
+  fc.assert(
+    fc.property(fc.array(entry), (items) => {
+      const rows = fold(items);
+      assert.deepEqual(rows.flatMap((r) => (r.kind === "steps" ? r.steps : [r])), items);
+      rows.forEach((r, n) => assert.ok(!(r.kind === "steps" && rows[n + 1]?.kind === "steps")));
+    }),
+  );
+  assert.equal(summary([tool(1, "completed"), tool(2, "in_progress")]), "▶ Read file 2");
+  assert.equal(summary([tool(1, "completed"), tool(2, "completed")]), "✓ 2 steps · last: Read file 2");
+  assert.equal(summary([tool(1, "failed")]), "✗ 1 step, 1 failed · last: Read file 1");
+  assert.equal(summary([{ kind: "message", role: "thought", text: "hm" }]), "✓ Thought it through");
+});
+
+test("Markdown: any text inside a fence stays one code block, a longer outer fence keeps inner fences, and inline marks split cleanly", () => {
+  fc.assert(
+    fc.property(fc.array(fc.string().filter((s) => !s.includes("`") && !s.includes("~"))), (lines) => {
+      const body = lines.join("\n").replace(/\r/g, "");
+      assert.deepEqual(parse("```ts\n" + body + "\n```"), [{ kind: "code", lang: "ts", text: body }]);
+    }),
+  );
+  const pr = "Body:\n\n````markdown\nCloses #1\n\n```bash\nnpm test\n```\n````\n\n- one\n- **two**";
+  assert.deepEqual(parse(pr).map((b) => b.kind), ["para", "code", "list"]);
+  assert.equal((parse(pr)[1] as { text: string }).text, "Closes #1\n\n```bash\nnpm test\n```");
+  assert.deepEqual(inline("run `npm test` in **repo** [PR](https://x/1)").map((s) => s.kind), ["text", "code", "text", "strong", "text", "link"]);
+  assert.deepEqual(parse("| A | B |\n|---|---|\n| 1 | 2 |"), [{ kind: "table", rows: [["A", "B"], ["1", "2"]] }]);
 });

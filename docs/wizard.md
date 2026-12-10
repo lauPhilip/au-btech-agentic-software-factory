@@ -29,11 +29,15 @@ On npm 11 and later, `allowScripts` in `package.json` approves the install scrip
 
 ## How it works
 
+For every feature, how each part of the window works and which tests cover it, see the [feature map](wizard/feature-map.md).
+
 The window has three columns.
 
-1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Connectors tab shows what each connector tool may do.
+1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Store tab lists the connectors, so you can add them to the project. See [Connectors](connectors.md).
 2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report.
-3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. You can also start one by hand. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small.
+3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads, so each one uses the project's agent, connectors and approval setting. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
+
+   **No duplicate work.** When a thread's task names an issue (`#12`), the Wizard first looks for an open thread or open pull request on the same issue. If it finds one, the thread does not start and the message says which one to continue. Open draft PR does the same check. If a proposal for the issue is already in `specs/`, the thread is told to build on it. Open pull requests are read with the GitHub CLI; without it, only threads are checked.
 
 Open a thread to see these tabs:
 
@@ -49,7 +53,17 @@ Open a thread to see these tabs:
   The strictest zone wins. Paths outside the worktree, edits without a path and irreversible connector tools always ask you. Tools on a deny list are refused.
 - **Proposal:** approve or reject the agent's `specs/<change>/proposal.md`, with an optional note.
 - **Terminal:** the commands the agent ran, read-only.
-- **Diff and checks:** changed files with their zone and level, a side-by-side diff, and `factory check all`, which runs after every agent turn. Open draft PR works once every file is committed and every check passes. Merging stays with people on GitHub.
+- **Diff and checks:** changed files with their zone and level, a side-by-side diff, the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
+
+## Verify loop
+
+Checks, verification and fixes run on your computer, inside the Wizard. GitHub CI stays as a backstop.
+
+1. **Checks after each turn.** The Wizard runs the `checks:` commands from `factory/wizard.yaml` in the thread's worktree, for example lint, types, tests and `factory check all`. A result only counts for the commit it ran on. If the agent or you change a file afterwards, the tab says "Out of date". The commands come from your main checkout, so an agent cannot weaken its own checks.
+2. **Related tests first.** After a turn, a check with a `related:` command runs only the tests that import a changed file. Changes to package or config files run everything. **Run all checks** and **Open draft PR** always run the full suite.
+3. **Repair loop.** When checks fail, the Wizard sends the failing output back to the agent, up to `repair_tries` times (default 3). It stops early and asks a person when a check could not run, when a governance check (autonomy, connectors, projects) or a check with `on_fail: person` fails, or when a fix changed nothing. The thread then says "Needs a person:" and why.
+4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's.
+5. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event: who, what, which commit, and the checks and verdict it was based on.
 
 ## Settings
 
@@ -59,6 +73,7 @@ Open a thread to see these tabs:
 - the worktree folder
 - the branch prefix
 - the event log
+- `checks`, `repair_tries` and `verify_agent` for the [verify loop](#verify-loop)
 
 ## Event log
 
@@ -77,5 +92,5 @@ The folder is git-ignored and nothing is sent anywhere. To take part in a study,
 ## Not yet
 
 - A shell for people inside the Wizard, because it would bypass the zone gate
-- Editing the autonomy map or adding connectors from the UI
+- Editing the autonomy map from the UI
 - A packaged installer (#61)

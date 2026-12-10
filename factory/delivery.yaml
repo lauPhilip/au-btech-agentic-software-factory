@@ -1,0 +1,20 @@
+# Delivery: how this company deploys, checks and rolls back each environment (station 7, Deliver). See specs/after-merge/proposal.md.
+# The template ships no deploy of its own: these commands only print what they would do. Replace them with your own scripts.
+# In a command, {sha} is the commit to deploy, {previous} the last commit that deployed well, and {env} the environment name.
+# Only commits on branch are deployed. before: commands that must pass first. smoke: a quick check after the deploy.
+# When smoke fails: rollback ask means a person decides; auto rolls back at once, but only if every zone the change touched is level 3+.
+# secrets: names of environment variables the commands need, never the values. timeout_minutes stops a command that hangs.
+# mint: per secret, a command that prints a short-lived token (at most 60 minutes), run fresh before each step. Prefer it over a stored secret.
+
+version: 1
+branch: main
+environments:
+  - name: staging
+    before:
+      - echo build {sha}
+    deploy: echo deploy {sha} to {env}
+    smoke: echo smoke check {env}
+    rollback: echo roll back {env} to {previous}
+    on_smoke_fail: ask
+    secrets: []
+    timeout_minutes: 15

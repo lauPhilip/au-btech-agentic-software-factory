@@ -1,0 +1,74 @@
+// Connector store in the Wizard: every connector module in integrations/ as a card, with search and Draft, Reviewed or Added filters.
+// Opening a card shows what each of its tools may do, and adds it to or removes it from the current project. Drafts carry a warning. Connectors are our own code; nothing here fetches from outside.
+import { html, nothing, type TemplateResult } from "lit";
+import type { Connector, FactoryView, ProjectView } from "./types.ts";
+
+const icons = new URL("../../brand/icons.svg", import.meta.url).href;
+
+export const SHELVES = ["All", "Draft", "Reviewed", "Added"] as const;
+export type Shelf = (typeof SHELVES)[number];
+
+export interface StoreState {
+  query: string;
+  shelf: Shelf;
+  open?: string;
+}
+
+const CLASS = { read: "allowed", write: "asks", irreversible: "always asks", deny: "denied" } as const;
+
+type Toggle = (connector: string, on: boolean) => void;
+
+export function filterConnectors(list: Connector[], query: string, shelf: Shelf, added: string[] = []): Connector[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return list
+    .filter((c) => shelf === "All" || (shelf === "Added" ? added.includes(c.name) : c.status === shelf.toLowerCase()))
+    .filter((c) => words.every((w) => `${c.name} ${c.description} ${c.owner} ${(c.hosts ?? []).join(" ")}`.toLowerCase().includes(w)));
+}
+
+export function counts(c: Connector): string {
+  return (["read", "write", "irreversible"] as const).map((k) => `${c.tools[k]?.length ?? 0} ${k}`).join(" · ");
+}
+
+function addButton(c: Connector, project: ProjectView | undefined, added: boolean, set: Toggle): TemplateResult {
+  if (!project) return html`<p>Pick a project to add this connector to it.</p>`;
+  const label = added ? `Remove from ${project.name}` : `Add to ${project.name}${c.status === "draft" ? " (draft)" : ""}`;
+  return html`<button type="button" class="button" @click=${() => set(c.name, !added)}>${label}</button>`;
+}
+
+function card(c: Connector, open: boolean, toggle: (name: string) => void, project: ProjectView | undefined, set: Toggle): TemplateResult {
+  const added = project?.connectors?.includes(c.name) ?? false;
+  return html`<li class="store__card ${open ? "store__card--open" : ""}">
+    <button type="button" class="store__head" aria-expanded=${open} @click=${() => toggle(c.name)}>
+      <svg class="store__icon" width="30" height="30" aria-hidden="true"><use href="${icons}#fds-plug"></use></svg>
+      <span class="store__name">${c.name}</span>
+      <span class="badge ${c.status === "draft" ? "badge--draft" : ""}">${c.status}</span>
+      ${added ? html`<span class="badge">added</span>` : nothing}
+    </button>
+    <p class="label">${c.description}</p>
+    <p class="store__meta">${counts(c)}</p>
+    ${open
+      ? html`<div class="store__details">
+          <p>Owner ${c.owner}. Runs against: ${c.environment}. Calls: ${c.hosts?.join(", ") || "no hosts"}.</p>
+          ${c.status === "draft" ? html`<p class="warn">Draft: not reviewed yet. Use it in the sandbox only.</p>` : nothing}
+          <table class="grid"><tbody>${(Object.keys(CLASS) as (keyof typeof CLASS)[]).map((k) => html`<tr><th>${CLASS[k]}</th><td>${c.tools[k]?.join(", ") || "none"}</td></tr>`)}</tbody></table>
+          ${addButton(c, project, added, set)}
+        </div>`
+      : nothing}
+  </li>`;
+}
+
+export function storeView(factory: FactoryView | undefined, state: StoreState, change: (next: StoreState) => void, project?: ProjectView, set: Toggle = () => undefined): TemplateResult {
+  const list = filterConnectors(factory?.connectors ?? [], state.query, state.shelf, project?.connectors);
+  const toggle = (name: string) => change({ ...state, open: state.open === name ? undefined : name });
+  return html`<div class="document store">
+    <div class="store__bar">
+      <input class="field" type="search" placeholder="Search connectors" aria-label="Search connectors" .value=${state.query}
+        @input=${(e: Event) => change({ ...state, query: (e.target as HTMLInputElement).value })} />
+      <div class="store__shelves" role="group" aria-label="Show">
+        ${SHELVES.map((s) => html`<button type="button" class="button" aria-pressed=${state.shelf === s} @click=${() => change({ ...state, shelf: s })}>${s}</button>`)}
+      </div>
+    </div>
+    ${list.length === 0 ? html`<p>No connectors match. Add one as a folder in integrations/.</p>` : nothing}
+    <ul class="store__grid" aria-label="Connectors">${list.map((c) => card(c, state.open === c.name, toggle, project, set))}</ul>
+  </div>`;
+}

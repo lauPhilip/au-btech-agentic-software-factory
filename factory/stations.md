@@ -1,6 +1,6 @@
 # Stations
 
-Work moves through six stations. Agents run four of them; people decide at the other two.
+Work moves through seven stations. Agents run four of them; people decide at the other three.
 
 | # | Station | Who | Output | Gate to the next station |
 | --- | --- | --- | --- | --- |
@@ -10,8 +10,9 @@ Work moves through six stations. Agents run four of them; people decide at the o
 | 4 | Implement | Agent | Commits on a branch | Agent's own checks pass |
 | 5 | Verify | CI and an independent verifier | Check results and evidence on the PR | All gates for the zones pass |
 | 6 | Review and merge | Developer and zone owner | Merged PR | Human approval |
+| 7 | Deliver | A person, with the company's own deploy commands | Deployed commit, smoke check, rollback if needed | Smoke check passes |
 
-A failed check at station 5 sends the work back to station 4.
+A failed check at station 5 sends the work back to station 4. A failed smoke check at station 7 rolls back; see [Deliver and follow up](../docs/deliver.md).
 
 ## Design sources
 

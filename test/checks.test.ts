@@ -1,4 +1,4 @@
-// Tests for the rule checks in src/checks/, the Factory Wizard server in wizard/server/ (using an in-process ACP agent) and the Desk UI state in desk/ui/.
+// Tests for the rule checks in src/checks/, the Factory Wizard server in wizard/server/ (using an in-process ACP agent) and the Wizard UI state for a thread.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,10 +7,9 @@ import { checkPrSize } from "../src/checks/pr-size.ts";
 import { checkFile, isCodeFile } from "../src/checks/files.ts";
 import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
-import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { CSP, uiResponse } from "../wizard/protocol.ts";
-import { initial, reduce, type Action } from "../desk/ui/state.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
+import type { DeskEvent as Action } from "../wizard/ui/types.ts";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
@@ -21,10 +20,11 @@ import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.
 import { nextState } from "../wizard/server/states.ts";
 import { mainRepo, ProjectStore, readProjects } from "../wizard/server/projects.ts";
 import { checkProject, readProjectChecks } from "../src/checks/projects.ts";
-import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
+import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
+import { sessionMeta, UNTRUSTED_RULE } from "../wizard/server/runner.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -52,11 +52,14 @@ test("a missing co-author trailer is flagged", () => {
   assert.deepEqual(checkCommit({ ...ok, message: "(fix): bug" }).map((v) => v.rule), ["co-author"]);
 });
 
-test("Dependabot is exempt from file count and co-author, but not from the tag", () => {
-  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]" };
+test("Dependabot is exempt from file count and co-author on its own PRs, but not from the tag", () => {
+  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]", opener: "dependabot[bot]" };
+  const both = ["files-per-commit", "co-author"];
   assert.deepEqual(checkCommit(bump), []);
   assert.deepEqual(checkCommit({ ...bump, message: "Bump x" }).map((v) => v.rule), ["tag-prefix"]);
-  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]" }).map((v) => v.rule), ["files-per-commit", "co-author"]);
+  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]", opener: "someone[bot]" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: "lauPhilip" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: undefined }).map((v) => v.rule), both);
 });
 
 test("violations from several commits are collected", () => {
@@ -90,24 +93,6 @@ test("the autonomy map is validated against its schema", () => {
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone] }, schema), []);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, level: 7 }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
-});
-
-test("connector modules are validated and each tool sits in one class", () => {
-  const connectorSchema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
-  const economic = loadConnector("economic");
-  assert.deepEqual(checkConnector(economic, connectorSchema, "economic"), []);
-  const twice = { ...economic, tools: { ...economic.tools, deny: [...economic.tools.deny, "economic_book_draft_invoice"] } };
-  assert.deepEqual(checkConnector(twice, connectorSchema, "economic").map((v) => v.rule), ["connector-tool-class"]);
-  assert.deepEqual(checkConnector({ ...economic, environment: "production" }, connectorSchema, "economic").map((v) => v.rule), ["connector-schema"]);
-});
-
-test("a connector becomes a pinned MCP server and a tool policy", () => {
-  const economic = loadConnector("economic");
-  assert.deepEqual(serverEntry(economic).args, ["-y", "@available-dev/e-conomic-mcp@0.3.0"]);
-  assert.equal(serverEntry(economic).env.ECONOMIC_APP_SECRET_TOKEN, "${ECONOMIC_APP_SECRET_TOKEN}");
-  const policy = toolPolicy(economic);
-  assert.ok(policy.approval.includes("mcp__economic__economic_book_draft_invoice"));
-  assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
 });
 
 const fakeAgent = () =>
@@ -197,8 +182,15 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("edit", "/w/factory/autonomy.yaml"), "ask");
   assert.equal(verdict("edit", "docs/adoption-guide.md"), "allow");
   assert.equal(verdict("edit", "/w/rules/code.md"), "ask");
+  for (const file of ["skills/verify/SKILL.md", "CLAUDE.md", "wizard/CLAUDE.md", ".claude/settings.json", "src/AGENTS.md"]) assert.equal(verdict("edit", `/w/${file}`), "ask", file);
   assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
+  for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);
+  const vault = mkdtempSync(join(tmpdir(), "vault-"));
+  mkdirSync(join(vault, "factory"));
+  writeFileSync(join(vault, "factory/autonomy.yaml"), "default_level: 2\nzones:\n  - { name: vault, paths: ['**/.env'], level: 0 }\n");
+  const deny = ["Read(**/.env)", "Edit(**/.env)"];
+  assert.deepEqual(sessionMeta(vault), { systemPrompt: { append: UNTRUSTED_RULE }, claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny } } } } });
   assert.equal(verdict("edit", "/etc/passwd"), "ask");
   assert.equal(verdict("edit"), "ask");
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
@@ -216,6 +208,10 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(pickOption(options, "allow"), "a");
   assert.equal(pickOption(options, "deny"), "r");
   assert.equal(pickOption(options.slice(1), "allow"), undefined);
+  const always = [{ optionId: "aa", name: "Always allow", kind: "allow_always" as const }, ...options];
+  assert.deepEqual(forPeople(always).map((o) => o.optionId), ["a", "r"]);
+  assert.deepEqual(once(always, { outcome: "selected", optionId: "aa" }), { outcome: "selected", optionId: "a" });
+  assert.deepEqual(once(always, { outcome: "selected", optionId: "r" }), { outcome: "selected", optionId: "r" });
 });
 
 test("wizard serves only files inside the built UI folder, each with a strict CSP", async () => {
@@ -230,9 +226,9 @@ test("wizard serves only files inside the built UI folder, each with a strict CS
   assert.doesNotMatch(CSP, /script-src[^;]*unsafe/);
 });
 
-test("desk UI state folds events into a session transcript", () => {
+test("Wizard UI state folds a thread's events into its transcript, review and checks", () => {
   const events: Action[] = [
-    { type: "session.started", session: "s", data: { branch: "desk/x", prompt: "Fix it" } },
+    { type: "session.started", session: "s", data: { branch: "wizard/x", prompt: "Fix it" } },
     { type: "agent.update", session: "s", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Look" } } },
     { type: "agent.update", session: "s", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ing" } } },
     { type: "agent.update", session: "s", data: { sessionUpdate: "tool_call", toolCallId: "t", title: "npm test", kind: "execute", status: "in_progress" } },
@@ -240,20 +236,19 @@ test("desk UI state folds events into a session transcript", () => {
     { type: "permission.request", session: "s", data: { id: "p", toolCall: { title: "Edit rules/code.md" }, verdict: { reason: "edit needs level 2" }, options: [{ optionId: "ok", name: "Allow", kind: "allow_once" }] } },
   ];
   let state = events.reduce(reduce, initial);
-  const s = state.sessions.s;
-  assert.equal(s.status, "waiting");
+  const s = state.threads.s;
+  assert.equal(s.pending, 1);
   assert.deepEqual(s.items.map((i) => i.kind), ["message", "message", "tool", "permission"]);
   assert.deepEqual(s.items[1], { kind: "message", role: "agent", text: "Looking" });
   assert.deepEqual([s.items[2].kind === "tool" && s.items[2].status, s.items[2].kind === "tool" && s.items[2].output], ["completed", "# pass 1"]);
   state = reduce(state, { type: "permission.answer", session: "s", data: { id: "p", optionId: "ok" } });
-  const answered = state.sessions.s.items[3];
+  const answered = state.threads.s.items[3];
   assert.equal(answered.kind === "permission" && answered.answer, "ok");
-  assert.equal(state.sessions.s.status, "running");
-  assert.equal(reduce(state, { type: "agent.stop", session: "s", data: "end_turn" }).sessions.s.status, "stopped");
+  assert.equal(state.threads.s.pending, 0);
   state = reduce(state, { type: "review", session: "s", data: { files: [{ path: "a.ts", status: "modified", zone: "tooling", level: 2, committed: true }] } });
   state = reduce(state, { type: "checks", session: "s", data: { ok: true, results: [{ name: "commits", ok: true, details: [] }] } });
   state = reduce(state, { type: "pr.opened", session: "s", data: { url: "https://github.com/o/r/pull/1" } });
-  assert.deepEqual([state.sessions.s.files?.[0].zone, state.sessions.s.checks?.ok, state.sessions.s.prUrl], ["tooling", true, "https://github.com/o/r/pull/1"]);
+  assert.deepEqual([state.threads.s.files?.[0].zone, state.threads.s.checks?.ok, state.threads.s.prUrl], ["tooling", true, "https://github.com/o/r/pull/1"]);
 });
 
 test("desk reads factory check output into results", () => {
@@ -267,7 +262,7 @@ test("desk reads factory check output into results", () => {
 test("desk reads the factory and records proposal decisions", () => {
   const factory = readFactory(".");
   assert.ok((factory.autonomy as AutonomyMap).zones.some((z) => z.name === "wizard"));
-  assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false]]);
+  assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false], ["signals", false]]);
 
   const dir = mkdtempSync(join(tmpdir(), "desk-proposal-"));
   mkdirSync(join(dir, "specs/x"), { recursive: true });
@@ -283,11 +278,14 @@ test("desk reads the factory and records proposal decisions", () => {
   assert.match(project.context, /The lead agent coordinates/);
   assert.deepEqual(readProjectChecks(), []);
   const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
-  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope" };
+  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope", connectors: ["sap"] };
   delete two.context;
   delete two.notes;
-  assert.deepEqual(checkProject("other", two, false, schema, "p").map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-context"]);
+  assert.deepEqual(checkProject("other", two, false, schema, "p", ["claude"], ["economic"]).map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-connector", "project-context"]);
   assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
+  const fixed = { ...two, name: "x", repos: [{ github: "a/b" }], connectors: [], model: "qwen3:8b" };
+  assert.deepEqual(checkProject("x", { ...fixed, agent: "codex" }, true, schema, "p", ["claude", "codex", "local"], [], ["local"]).map((v) => v.rule), ["project-model"]);
+  assert.deepEqual(checkProject("x", { ...fixed, agent: "local" }, true, schema, "p", ["claude", "codex", "local"], [], ["local"]), []);
 
   const store = new ProjectStore(join(dir, "settings", "wizard.json"));
   assert.throws(() => store.link("a/b", dir));

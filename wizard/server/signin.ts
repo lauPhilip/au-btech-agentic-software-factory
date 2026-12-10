@@ -1,5 +1,6 @@
 // Agent sign-in for the Wizard: starts each agent profile, asks over ACP how you can sign in and whether you already are, and runs a sign-in.
 // Terminal sign-ins run the agent's own login in a console window you can type in; agent-side sign-ins go through ACP authenticate.
+// Each agent is checked on its own with a time limit, so one slow or stuck agent never blocks the others.
 import { spawn } from "node:child_process";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentProfile, Agents } from "./agents.ts";
@@ -28,10 +29,11 @@ export interface AgentStatus {
 
 type Talk = (context: acp.ClientContext, init: acp.InitializeResponse) => Promise<void>;
 
-async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: Talk): Promise<void> {
+async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: Talk, ms = 0): Promise<void> {
   const { target, stop } = connect(profile, cwd);
+  let timer: NodeJS.Timeout | undefined;
   try {
-    await acp.client({ name: "factory-wizard" }).connectWith(target, async (context) => {
+    const run = acp.client({ name: "factory-wizard" }).connectWith(target, async (context) => {
       const init = await context.request(acp.methods.agent.initialize, {
         protocolVersion: acp.PROTOCOL_VERSION,
         clientCapabilities: { auth: { terminal: true } },
@@ -39,7 +41,13 @@ async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: 
       });
       await work(context, init);
     });
+    run.catch(() => undefined);
+    const late = new Promise<never>((_, fail) => {
+      if (ms) timer = setTimeout(() => fail(new Error(`no answer in ${ms / 1000} seconds. It may still be downloading, so press Check again in a minute`)), ms);
+    });
+    await Promise.race([run, late]);
   } finally {
+    clearTimeout(timer);
     stop?.();
   }
 }
@@ -50,7 +58,7 @@ function methodOf(m: acp.AuthMethod): SignInMethod {
   return { id: m.id, name: m.name, description: m.description ?? "", terminal, args: terminal ? (t.args ?? []) : [], env: terminal ? (t.env ?? {}) : {} };
 }
 
-export async function probe(connect: Connect, name: string, profile: AgentProfile, cwd: string): Promise<AgentStatus> {
+export async function probe(connect: Connect, name: string, profile: AgentProfile, cwd: string, ms = 60_000): Promise<AgentStatus> {
   const status: AgentStatus = { name, local: profile.local, state: "unknown", accounts: [], methods: [], key: !!profile.keyEnv, model: !!profile.modelEnv };
   try {
     await talk(connect, profile, cwd, async (context, init) => {
@@ -59,7 +67,7 @@ export async function probe(connect: Connect, name: string, profile: AgentProfil
       const answer = await context.request(acp.methods.agent.auth.status, {});
       status.state = answer.state;
       status.accounts = (answer.accounts ?? []).map((a) => a.email ?? a.name ?? a.label);
-    });
+    }, ms);
   } catch (err) {
     status.error = (err as Error).message;
   }
@@ -87,15 +95,18 @@ export async function signIn(connect: Connect, profile: AgentProfile, method: Si
   return new Promise((done) => child.on("exit", (code) => done(code === 0)).on("error", () => done(false)));
 }
 
-export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect): void {
-  const all = () => Promise.all(Object.entries(agents.profiles).map(([name, p]) => probe(connect, name, p, cwd)));
-  const send = async (reply: (e: { type: string; data: unknown }) => void) => reply({ type: "agents", data: await all() });
-  hub.on("agents.get", (_e, reply) => void send(reply));
+export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): void {
+  const send = (reply: (e: { type: string; data: unknown }) => void) => {
+    const profiles = Object.entries(agents.profiles);
+    reply({ type: "agents", data: profiles.map(([name, p]): AgentStatus => ({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv })) });
+    for (const [name, p] of profiles) void probe(connect, name, p, cwd, checkSeconds * 1000).then((s) => reply({ type: "agents.one", data: s }));
+  };
+  hub.on("agents.get", (_e, reply) => send(reply));
   hub.on("agents.signin", (e, reply) => {
     const { name, method } = (e.data ?? {}) as { name?: string; method?: string };
     const profile = name ? agents.profiles[name] : undefined;
     if (!profile) return reply({ type: "error", data: `no agent profile "${name}"` });
-    void probe(connect, name!, profile, cwd)
+    void probe(connect, name!, profile, cwd, checkSeconds * 1000)
       .then((s) => s.methods.find((m) => m.id === method) ?? Promise.reject(new Error(`no sign-in method "${method}" for ${name}`)))
       .then((m) => signIn(connect, profile, m, cwd))
       .then(() => send((ev) => hub.broadcast(ev)))

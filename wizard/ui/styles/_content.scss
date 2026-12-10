@@ -1,4 +1,4 @@
-// Factory Wizard content styles: agent transcript, tabs, review, factory documents, diff and terminal panes.
+// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes, the About window and the first-run steps.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -24,14 +24,16 @@ wizard-review, wizard-terminal {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin: map.get($fds-space, 1) map.get($fds-space, 1) 0;
 
   &__tab {
     @include fds-raised;
     border: 0;
-    padding: 6px 16px;
+    padding: 6px 12px;
     color: $fds-accent-ink;
+    white-space: nowrap;
     font: 15px $fds-font-ui;
     cursor: pointer;
 
@@ -132,6 +134,22 @@ wizard-review, wizard-terminal {
   font: 15px $fds-font-ui;
 }
 
+.entry__text, .document {
+  white-space: normal;
+
+  p, ul, ol, blockquote, pre { margin: 0 0 6px; }
+  ul, ol { padding-left: 20px; }
+  blockquote { padding-left: 8px; border-left: 3px solid $fds-surface-shadow; }
+  code { font: 17px $fds-font-mono; }
+
+  pre.code {
+    @include fds-sunken($fds-surface-light);
+    padding: 4px 8px;
+    overflow: auto;
+    white-space: pre;
+  }
+}
+
 .entry {
   padding: 4px 6px;
   white-space: pre-wrap;
@@ -147,12 +165,29 @@ wizard-review, wizard-terminal {
 
   &--tool {
     font: 18px $fds-font-mono;
+    white-space: normal;
+  }
+
+  &--steps {
+    color: $fds-accent-desktop;
+    white-space: normal;
+
+    summary { cursor: pointer; font: 18px $fds-font-mono; }
+    summary:hover { color: $fds-accent-ink; }
+    .steps { margin: 4px 0 0; padding-left: 16px; list-style: none; color: $fds-accent-ink; }
   }
 
   &--permission {
     @include fds-raised($fds-accent-glow);
     margin: 4px 2px;
     padding: 8px;
+    white-space: normal;
+
+    code { font: 17px $fds-font-mono; }
+  }
+
+  &__why {
+    margin: 4px 0;
   }
 
   &--auto {
@@ -194,4 +229,41 @@ wizard-review, wizard-terminal {
   flex-direction: column;
   gap: map.get($fds-space, 1);
   margin: map.get($fds-space, 1) 0;
+}
+
+.about {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba($fds-surface-dark, 0.4);
+  z-index: 10;
+
+  .window {
+    width: min(480px, 90vw);
+  }
+
+  .about__links {
+    padding-left: 1.2em;
+  }
+
+  .about__note {
+    font-size: 0.9em;
+  }
+}
+
+.welcome {
+  @include fds-sunken($fds-surface-light);
+  padding: map.get($fds-space, 2) map.get($fds-space, 3);
+
+  h3 { margin: 0 0 4px; font: 600 16px $fds-font-ui; }
+  p { margin: 6px 0 0; }
+
+  &__steps {
+    margin: 0;
+    padding-left: 0;
+    list-style: none;
+
+    li { padding: 2px 0; }
+  }
 }
