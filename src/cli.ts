@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback. Exits non-zero on failure.
+// | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -10,6 +10,7 @@ import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration, newIntegration } from "./integrations.js";
 import { exportEvents, readLogs } from "./events/export.js";
+import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
@@ -34,6 +35,7 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory metrics [--json]");
+  console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   process.exit(2);
 }
@@ -110,6 +112,15 @@ if (args[0] === "deliver") await delivery(args[1], args.slice(2));
 if (args[0] === "export-events") {
   const count = exportEvents(".", ".factory/export", args.includes("--content"));
   console.log(`✓ ${count} events written to .factory/export/events.csv and events.ocel.json`);
+  process.exit(0);
+}
+if (args[0] === "init") {
+  const result = initFactory(".");
+  if (typeof result === "string") {
+    console.error(`✗ init: ${result}`);
+    process.exit(1);
+  }
+  console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
   process.exit(0);
 }
 if (args[0] === "metrics") {
