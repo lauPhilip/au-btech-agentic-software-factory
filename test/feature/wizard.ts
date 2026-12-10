@@ -1,8 +1,8 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
-// Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -63,8 +63,17 @@ export function makeRepo(options: RepoOptions = {}): string {
   return repo;
 }
 
+async function screen(): Promise<{ display?: string; xvfb?: ChildProcess }> {
+  if (process.platform !== "linux" || process.env.DISPLAY) return {};
+  const display = `:${100 + Math.floor(Math.random() * 800)}`;
+  const xvfb = spawn("Xvfb", [display, "-screen", "0", "1440x900x24", "-nolisten", "tcp"], { stdio: "ignore" });
+  await new Promise((r) => setTimeout(r, 500));
+  return { display, xvfb };
+}
+
 export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   const repo = makeRepo(options);
+  const { display, xvfb } = await screen();
   const home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   const exe = process.env.WIZARD_EXE;
   const sandbox = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
@@ -72,7 +81,7 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     ...(exe ? { executablePath: exe } : {}),
     args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, "--repo", repo],
     cwd: ROOT,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1" },
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ...(display ? { DISPLAY: display } : {}) },
     timeout: 60_000,
   });
   const page = await app.firstWindow();
@@ -81,6 +90,7 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   const close = async () => {
     await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
     if (child.exitCode === null) child.kill();
+    xvfb?.kill();
     for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   };
   return { app, page, repo, close };

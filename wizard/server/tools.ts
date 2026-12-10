@@ -1,5 +1,6 @@
 // Wizard thread tools: what the lead agent can do with threads through the Wizard MCP server. Start a thread for one small task, list and
-// read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting.
+// read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
+// and always ask a person when the lead has read outside text in this turn.
 import type { Project } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
@@ -23,9 +24,12 @@ export const TOOLS: ToolDef[] = [
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
 
-export function threadReport(id: string, state: string, said: string): string {
-  const tail = said.trim().slice(-600);
-  return `Thread ${id} is now ${state}.${tail ? ` Its agent's last words:\n\n${tail}` : ""}`;
+const REPLY = 3000;
+
+export function threadReport(title: string, state: string, reply: string): string {
+  const text = reply.trim();
+  const body = text.length > REPLY ? `${text.slice(0, REPLY)}…` : text;
+  return `Thread "${title}" is now ${state}.${body ? ` Its last message:\n\n${body}` : ""}`;
 }
 
 export type Approve = (title: string, task: string) => Promise<boolean>;
@@ -38,6 +42,7 @@ export class ThreadTools {
     private readonly project: Project,
     private readonly approve: Approve = async () => true,
     private readonly servers: () => McpServer[] = () => [],
+    private readonly outside: () => boolean = () => false,
   ) {}
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -77,7 +82,7 @@ export class ThreadTools {
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
-    if (this.project.threads.approval === "ask" && !(await this.approve(title, task))) return "not started: the user declined this thread";
+    if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const id = await this.sessions.start(`${title}
 
 ${task}`, this.project.agent, this.servers(), this.project.model);

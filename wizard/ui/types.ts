@@ -12,7 +12,7 @@ export type Item =
   | { kind: "approval"; id: string }
   | { kind: "message"; role: "user" | "agent" | "thought"; text: string }
   | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
-  | { kind: "permission"; id: string; title: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
+  | { kind: "permission"; id: string; title: string; ask: string; why: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
 
 export interface FileChange {
   path: string;
@@ -79,14 +79,25 @@ export interface ConversationView {
   agent?: string;
   local?: boolean;
   quiet?: number;
+  usage?: Usage;
+  error?: string;
+}
+
+export interface Usage {
+  seconds: number;
+  tokens: number;
+  turns: number;
+  cost?: { amount: number; currency: string };
 }
 
 export interface ProjectView {
   name: string;
   description: string;
   agent?: string;
+  model?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
+  connectors?: string[];
 }
 
 export interface ApprovalCard {
@@ -106,6 +117,13 @@ export interface AgentStatusView {
   error?: string;
   key?: boolean;
   model?: boolean;
+}
+
+export interface GitHubView {
+  installed: boolean;
+  signedIn: boolean;
+  account?: string;
+  error?: string;
 }
 
 export interface LocalModelsView {
@@ -131,11 +149,19 @@ export interface State {
   approvals: ApprovalCard[];
   selected?: string;
   factory?: FactoryView;
+  metrics?: MetricsView;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   signingIn?: string;
+  github?: GitHubView;
   setup?: SetupItemView[];
 }
 
+
+export interface MetricsView {
+  threads: number;
+  measures: { name: string; value: string; detail: string }[];
+  zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+}

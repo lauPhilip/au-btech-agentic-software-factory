@@ -1,4 +1,4 @@
-// Factory Wizard content styles: agent transcript, tabs, review, factory documents, diff and terminal panes.
+// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -132,6 +132,22 @@ wizard-review, wizard-terminal {
   font: 15px $fds-font-ui;
 }
 
+.entry__text, .document {
+  white-space: normal;
+
+  p, ul, ol, blockquote, pre { margin: 0 0 6px; }
+  ul, ol { padding-left: 20px; }
+  blockquote { padding-left: 8px; border-left: 3px solid $fds-surface-shadow; }
+  code { font: 17px $fds-font-mono; }
+
+  pre.code {
+    @include fds-sunken($fds-surface-light);
+    padding: 4px 8px;
+    overflow: auto;
+    white-space: pre;
+  }
+}
+
 .entry {
   padding: 4px 6px;
   white-space: pre-wrap;
@@ -147,12 +163,29 @@ wizard-review, wizard-terminal {
 
   &--tool {
     font: 18px $fds-font-mono;
+    white-space: normal;
+  }
+
+  &--steps {
+    color: $fds-accent-desktop;
+    white-space: normal;
+
+    summary { cursor: pointer; font: 18px $fds-font-mono; }
+    summary:hover { color: $fds-accent-ink; }
+    .steps { margin: 4px 0 0; padding-left: 16px; list-style: none; color: $fds-accent-ink; }
   }
 
   &--permission {
     @include fds-raised($fds-accent-glow);
     margin: 4px 2px;
     padding: 8px;
+    white-space: normal;
+
+    code { font: 17px $fds-font-mono; }
+  }
+
+  &__why {
+    margin: 4px 0;
   }
 
   &--auto {

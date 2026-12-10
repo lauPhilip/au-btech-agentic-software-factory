@@ -1,10 +1,13 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
+import { registerSignOut } from "./server/signout.ts";
+import { registerGitHub } from "./server/github.ts";
+import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
@@ -12,7 +15,8 @@ import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/se
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
-import { projectServers } from "./server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -75,27 +79,33 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
-  const projects = () => readProjects(repo).map(({ name, description, agent, repos, threads }) => ({ name, description, agent, repos, threads }));
+  const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos, threads, connectors }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
   const servers: Server[] = [];
   const toolsByProject = new Map<string, ThreadTools>();
+  const log = openLog(repo, config.eventLog, config.research);
+  const proxy = startProxy(connectorHosts(repo), log);
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name)));
+    const hosts = await proxy;
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts), () => leads.outside(project.name));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [PATHS.mcp];
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
-    return [wizard, ...projectServers(repo, project)];
+    return [wizard, ...projectServers(repo, project, process.env, hosts)];
   };
-  const leads = new Leads(repo, hub, config, spawnConnect, openLog(repo, config.eventLog, config.research), toolServer);
-  sessions.onState = (id, state, said) => {
+  const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
+  const told = new Map<string, string>();
+  sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
-    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(id, state, said));
+    const fresh = told.get(id) !== reply;
+    told.set(id, reply);
+    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(title, state, fresh ? reply : ""), fresh);
   };
   sessions.register();
   leads.register();
@@ -105,10 +115,24 @@ function start(repo: string): void {
   });
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, spawnConnect);
+  registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
+  registerProjectConnector(hub, repo, log);
   registerModels(hub);
+  registerGitHub(hub);
+  registerNumbers(hub, repo);
   registerSetup(hub, repo);
+  const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
+  const stopAgents = async () => {
+    approvals.declineAll();
+    await Promise.all([sessions.closeAll(), leads.closeAll()]);
+  };
+  const forget = () => {
+    choices.signOut(config.agents);
+    hub.broadcast({ type: "choices", data: choices.summary() });
+  };
+  const busy = () => leads.working() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();

@@ -6,6 +6,7 @@
 | New behaviour has a test that fails without the change | Review, with evidence in the PR |
 | Every feature has unit tests and a feature test | Review, with CI running `npm test` and `npm run test:feature`, and listing source changes with no test change in the PR summary |
 | Tests never call production systems | Connector sandbox credentials only |
+| Tests pass from any folder, also a Wizard worktree with no `node_modules` of its own | The Wizard's check runner, which runs them in the thread's worktree |
 
 ## Extending first
 

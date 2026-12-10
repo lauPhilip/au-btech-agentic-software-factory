@@ -1,9 +1,15 @@
 // Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests click the
-// Store tab, use the shelves and the search, and open a card to see its hosts, the draft warning and what each tool may do.
+// Store tab, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
+// connector to the project with its button, which writes project.yaml and the event log and shows it under Added.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { openWizard, type Wizard } from "./wizard.ts";
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Wizard } from "./cdp.ts";
 
+const fake = resolve("test/feature/fake-agent.mjs");
 const sap = `name: sap
 description: SAP S/4HANA, read only
 owner: "@lauPhilip"
@@ -14,49 +20,88 @@ hosts: [my.s4hana.example.com]
 secrets: []
 tools: { read: [sap_list_orders], write: [], irreversible: [], deny: [] }
 `;
+let repo: string;
+let home: string;
 let wizard: Wizard;
 
-const names = async () => (await wizard.page.locator(".store__name").allTextContents()).map((n) => n.trim()).sort();
-const search = (text: string) => wizard.page.getByRole("searchbox", { name: "Search connectors" }).fill(text);
-const shows = async (expected: string[]) => {
-  for (let i = 0; i < 40 && JSON.stringify(await names()) !== JSON.stringify(expected); i++) await new Promise((r) => setTimeout(r, 100));
-  assert.deepEqual(await names(), expected);
-};
+const names = () => wizard.eval<string[]>(`[...document.querySelectorAll(".store__name")].map((n) => n.textContent.trim()).sort()`);
+const SEARCH = {
+  invoices: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = "invoices"; i.dispatchEvent(new Event("input")); })()`,
+  none: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = "nothing like this"; i.dispatchEvent(new Event("input")); })()`,
+  clear: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = ""; i.dispatchEvent(new Event("input")); })()`,
+} as const;
+const search = (key: keyof typeof SEARCH) => wizard.eval(SEARCH[key]);
+const settle = () => new Promise((r) => setTimeout(r, 300));
 
 before(async () => {
-  wizard = await openWizard({ copy: ["integrations"], files: { "integrations/sap/connector.yaml": sap } });
+  repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
+  home = mkdtempSync(join(tmpdir(), "wizard-home-"));
+  cpSync("factory", join(repo, "factory"), { recursive: true });
+  cpSync("integrations", join(repo, "integrations"), { recursive: true });
+  mkdirSync(join(repo, "integrations/sap"));
+  writeFileSync(join(repo, "integrations/sap/connector.yaml"), sap);
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: local\n`);
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
+  wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
+  await wizard.waitFor(/factory/);
 });
 
-after(async () => {
-  await wizard?.close();
+after(() => {
+  wizard?.close();
+  rmSync(repo, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
 });
 
 test("the Store tab shows every connector as a card with its tool counts", async () => {
-  const { page } = wizard;
-  await page.getByRole("tab", { name: "Store" }).click();
-  await page.getByText("5 read · 6 write · 2 irreversible").waitFor();
-  await shows(["economic", "sap"]);
+  assert.ok(await wizard.click("Store"));
+  await wizard.waitFor(/5 read · 6 write · 2 irreversible/);
+  assert.deepEqual(await names(), ["economic", "sap"]);
 });
 
 test("the shelves and the search narrow the list", async () => {
-  const { page } = wizard;
-  const shelf = (name: string) => page.getByRole("button", { name, exact: true }).or(page.getByRole("tab", { name, exact: true })).first().click();
-  await shelf("Draft");
-  await shows(["economic"]);
-  await shelf("Reviewed");
-  await shows(["sap"]);
-  await shelf("All");
+  assert.ok(await wizard.click("Draft"));
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  assert.ok(await wizard.click("Reviewed"));
+  await settle();
+  assert.deepEqual(await names(), ["sap"]);
+  assert.ok(await wizard.click("All"));
   await search("invoices");
-  await shows(["economic"]);
-  await search("nothing like this");
-  await page.getByText("No connectors match").waitFor();
-  await search("");
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  await search("none");
+  await wizard.waitFor(/No connectors match/);
+  await search("clear");
 });
 
 test("opening a card shows its hosts, the draft warning and what each tool may do", async () => {
-  const { page } = wizard;
-  await page.locator(".store__head", { hasText: "economic" }).click();
-  await page.getByText(/Calls: restapi\.e-conomic\.com/).waitFor();
-  await page.getByText(/Draft: not reviewed yet/).waitFor();
-  await page.getByRole("row", { name: /always asks/ }).filter({ hasText: "economic_book_draft_invoice" }).first().waitFor();
+  await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
+  const text = await wizard.waitFor(/Calls: restapi\.e-conomic\.com/);
+  assert.match(text, /Draft: not reviewed yet/);
+  assert.match(text, /always asks\s+economic_book_draft_invoice/);
+});
+
+test("Add to project writes project.yaml, the tool policy and the event log, and the card shows it as added", async () => {
+  assert.ok(await wizard.click("Add to factory (draft)"));
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("- economic"); i++) await settle();
+  assert.match(readFileSync(file, "utf8"), /^connectors:\n {2}- economic$/m);
+  assert.ok(existsSync(join(repo, "factory/permissions.json")));
+  const logs = join(repo, ".factory/wizard");
+  const lines = readdirSync(logs).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
+  assert.ok(lines.some((l) => /"type":"connector.added".*"actor":"human"|"actor":"human".*"type":"connector.added"/.test(l)));
+});
+
+test("the Added shelf shows the project's connectors, and Remove takes it out again", async () => {
+  assert.ok(await wizard.click("Added"));
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  assert.ok(await wizard.click("All"));
+  await wizard.waitFor(/Remove from factory/);
+  assert.ok(await wizard.click("Remove from factory"));
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  for (let i = 0; i < 40 && readFileSync(file, "utf8").includes("connectors:"); i++) await settle();
+  assert.doesNotMatch(readFileSync(file, "utf8"), /connectors:/);
+  await wizard.waitFor(/Add to factory \(draft\)/);
 });
