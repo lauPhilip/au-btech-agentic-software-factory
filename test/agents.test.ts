@@ -193,6 +193,7 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   off.start();
   assert.equal(done.length, 2);
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
+  assert.equal(readConfig(".").checkSeconds, 60);
 });
 
 test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents", () => {
