@@ -1,4 +1,4 @@
-// Review support for Desk sessions: the worktree's changes against the session's base commit with each file's zone, the factory check CLI run inside the worktree, and opening a draft pull request with the GitHub CLI.
+// Review support for Wizard threads: the worktree's changes against the session's base commit with each file's zone, the factory check CLI run inside the worktree, and opening a draft pull request with the GitHub CLI.
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";

@@ -17,9 +17,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../desk/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
-import { judge, pickOption, type AutonomyMap } from "../desk/server/gate.ts";
-import { parseChecks } from "../desk/server/review.ts";
-import { decideProposal, readFactory, readProposals } from "../desk/server/factory.ts";
+import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
+import { parseChecks } from "../wizard/server/review.ts";
+import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
