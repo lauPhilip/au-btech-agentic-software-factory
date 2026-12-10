@@ -113,12 +113,6 @@
     gap: map.get($fds-space, 2);
     font: 10px $fds-font-wordmark;
   }
-
-  &__status {
-    @include fds-sunken($fds-surface-face);
-    padding: 4px 10px;
-    font: 17px $fds-font-mono;
-  }
 }
 
 .ok { color: $fds-status-ok; }
