@@ -85,6 +85,7 @@ export interface ProjectView {
   name: string;
   description: string;
   agent?: string;
+  model?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];
