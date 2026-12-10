@@ -29,6 +29,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
 | W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | dash |
 | W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | dash |
+| W5 | Waiting for you: count in the header, jump to it, desktop notification | `ui/attention.ts`, `ui/app.ts` | ui.test.ts: the header counts what waits… | approvals.feature (Waiting for you: 1) |
 | P1 | Project list and Project tab: description, repos, thread settings | `ui/projects.ts`, `server/projects.ts` | wizard.test.ts: UI folds projects… | agents.feature (opens it) |
 | P2 | Agent per project, saved in `project.yaml`, and the project's fixed model | `ui/projects.ts`, `server/projects.ts` | agents.test.ts: setting a project's agent… | agents.feature: picking an agent…; project-model.feature |
 | P3 | Collapse the projects column | `ui/projects.ts` | dash | dash |
@@ -47,6 +48,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | L4 | Thread tools for the lead (start, list, read, message, stop, context) | `server/tools.ts`, `server/bridge.ts`, `mcp.ts` | wizard.test.ts: thread tools; MCP server | dash |
 | L5 | "Start a thread?" card when approval is ask | `ui/items.ts`, `server/approvals.ts` | wizard.test.ts: new thread waits for an answer | dash |
 | L6 | Thread reports in the lead chat | `server/lead.ts`, `ui/items.ts` | wizard.test.ts: UI folds… approval cards | dash |
+| L7 | The lead knows if GitHub is signed in, and asks you first | `server/lead.ts`, `server/github.ts` | wizard.test.ts: lead starts with the project context | dash |
 | T1 | Thread list with state, LOCAL and pending badges | `ui/threads.ts`, `server/states.ts` | wizard.test.ts: UI folds… thread states | threads.feature (list line) |
 | T2 | Each thread in its own worktree and branch; only the lead starts threads | `server/sessions.ts` | checks.test.ts: desk sessions run an ACP agent… | approvals.feature: no New thread bar |
 | T3 | Agent tab: plan, transcript, follow up, Stop, Done | `ui/threads.ts`, `ui/items.ts` | checks.test.ts: UI state folds a thread's events | dash |
@@ -62,7 +64,7 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: W1, W3, W4, P3, P6, P7, P9, L3 to L6, T3, T5 to T9. Features with no unit test: W1, P3, T7, T9.
+Features with no feature test: W1, W3, W4, P3, P6, P7, P9, L3 to L7, T3, T5 to T9. Features with no unit test: W1, P3, T7, T9.
 
 Most of these are already tracked under #177:
 
