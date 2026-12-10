@@ -1,5 +1,6 @@
-// Sign-out after idle time: when nobody has used the computer for sign_out_after_minutes, or the screen locks (sign_out_on_lock), the Wizard
-// stops every agent, deletes its own agent logins and forgets typed API keys. It warns two minutes before. 0 minutes turns it off.
+// Sign-out after idle time: when nobody has used the computer and no agent has run for sign_out_after_minutes, or the screen locks while no
+// agent runs (sign_out_on_lock), the Wizard closes its idle agents, deletes its own agent logins and forgets typed API keys. Running work is
+// never interrupted: the clock starts when the last agent stops. It warns two minutes before. 0 minutes turns it off.
 import type { Hub } from "./hub.ts";
 
 export interface Idle {
@@ -18,10 +19,12 @@ export class IdleWatch {
   private warned = false;
   private out = false;
   private timer: NodeJS.Timeout | undefined;
+  private lastBusy = 0;
 
   constructor(
     private readonly settings: SignOutSettings,
     private readonly idle: Idle,
+    private readonly busy: () => boolean,
     private readonly signOut: (reason: "idle" | "lock") => Promise<void>,
     private readonly warn: (seconds: number) => void,
   ) {}
@@ -32,7 +35,7 @@ export class IdleWatch {
       const tick = Math.max(250, Math.min(15_000, (limit * 1000) / 4));
       this.timer = setInterval(() => void this.check(), tick);
     }
-    if (this.settings.onLock) this.idle.onLock(() => void this.fire("lock"));
+    if (this.settings.onLock) this.idle.onLock(() => void (this.busy() || this.fire("lock")));
   }
 
   stop(): void {
@@ -41,7 +44,8 @@ export class IdleWatch {
 
   async check(): Promise<void> {
     const limit = this.settings.minutes * 60;
-    const idle = this.idle.seconds();
+    if (this.busy()) this.lastBusy = Date.now();
+    const idle = Math.min(this.idle.seconds(), (Date.now() - this.lastBusy) / 1000);
     if (idle < Math.min(WARN_SECONDS, limit / 2)) {
       this.warned = false;
       this.out = false;
@@ -61,10 +65,11 @@ export class IdleWatch {
   }
 }
 
-export function registerSignOut(hub: Hub, settings: SignOutSettings, idle: Idle, stopAgents: () => Promise<void>, forget: () => void): IdleWatch {
+export function registerSignOut(hub: Hub, settings: SignOutSettings, idle: Idle, busy: () => boolean, stopAgents: () => Promise<void>, forget: () => void): IdleWatch {
   const watch = new IdleWatch(
     settings,
     idle,
+    busy,
     async (reason) => {
       await stopAgents();
       forget();

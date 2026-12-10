@@ -126,13 +126,14 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
 });
 
-test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back", async () => {
+test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs", async () => {
   let idle = 0;
+  let running = false;
   let lock = () => undefined as void;
   const done: string[] = [];
   const warned: number[] = [];
   const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
-  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, async (reason) => void done.push(reason), (s) => warned.push(s));
+  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s));
   watch.start();
   for (const seconds of [60, 1700, 1750, 1800, 1900]) {
     idle = seconds;
@@ -144,8 +145,18 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   lock();
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(done, ["idle", "lock"]);
+  idle = 5;
+  await watch.check();
+  running = true;
+  idle = 1900;
+  await watch.check();
+  lock();
+  await new Promise((r) => setImmediate(r));
+  running = false;
+  await watch.check();
+  assert.deepEqual([done, warned], [["idle", "lock"], [100]]);
   watch.stop();
-  const off = new IdleWatch({ minutes: 0, onLock: false }, source, async () => void done.push("off"), () => undefined);
+  const off = new IdleWatch({ minutes: 0, onLock: false }, source, () => false, async () => void done.push("off"), () => undefined);
   off.start();
   assert.equal(done.length, 2);
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
