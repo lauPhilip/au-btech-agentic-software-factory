@@ -1,9 +1,9 @@
-// Feature tests for the factory CLI: runs `factory check` and `factory export-events` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events` and `factory follow-up` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,4 +93,16 @@ test("factory integrations new makes a TypeScript connector that passes its own 
   assert.equal(verify.code, 0, verify.err);
   assert.match(verify.out, /✓ contract sap-orders: no violations/);
   assert.match(factory(dir, "integrations", "new", "sap-orders").err, /already exists/);
+});
+
+test("factory follow-up lists reverts with their zone, and the export counts them", () => {
+  const { dir, commit } = repo();
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
+  execFileSync("git", ["-C", dir, "-c", "user.name=Ada", "-c", "user.email=ada@example.org", "revert", "--no-edit", "HEAD"]);
+  const run = factory(dir, "follow-up", "--no-github");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /↩ commit [0-9a-f]{7} reverts [0-9a-f]{7} \(zone tooling, level 2\)/);
+  assert.match(run.out, /✓ 1 revert\(s\); skipped GitHub/);
+  assert.equal(factory(dir, "export-events").code, 0);
+  assert.match(readFileSync(join(dir, ".factory/export/events.csv"), "utf8"), /change\.reverted,human/);
 });
