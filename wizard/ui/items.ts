@@ -1,6 +1,7 @@
-// Transcript items for the lead chat and thread views: messages, permission requests with answer buttons, thread reports, new-thread
+// Transcript items for the lead chat and thread views: messages (agent replies as Markdown), permission requests with answer buttons, thread reports, new-thread
 // approval cards, and the agent's steps folded into one line that opens to show each tool call and thought.
 import { html, nothing, type TemplateResult } from "lit";
+import { markdown } from "./factory.ts";
 import { fold, summary, type Row } from "./steps.ts";
 import type { ApprovalCard, Item } from "./types.ts";
 
@@ -34,9 +35,9 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
         <ul class="steps">${i.steps.map((s) => item(s, answers))}</ul>
       </details></li>`;
     case "message":
-      return html`<li class="entry entry--${i.role}">${i.text}</li>`;
+      return i.role === "agent" ? html`<li class="entry entry--agent">${markdown(i.text, "entry__text")}</li>` : html`<li class="entry entry--${i.role}">${i.text}</li>`;
     case "report":
-      return html`<li class="card card--report">${i.text}</li>`;
+      return html`<li class="card card--report">${markdown(i.text, "entry__text")}</li>`;
     case "approval":
       return approval(answers.cards?.find((c) => c.id === i.id), answers);
     case "tool":
