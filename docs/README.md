@@ -1,0 +1,30 @@
+# Docs
+
+Start with the list for your role. New words are in the [glossary](glossary.md).
+
+## Deciding whether to adopt
+
+- [README](../README.md): what the factory is
+- [Stations](../factory/stations.md): how work moves from idea to merge
+- [Metrics](metrics.md): what to measure before you give agents more room
+
+## Setting up the factory
+
+- [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
+- [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
+- [Connectors](connectors.md): let agents reach your own systems
+
+## Working with agents every day
+
+- [Factory Wizard](wizard.md): the desktop app for running and reviewing agents
+- [AGENTS.md](../AGENTS.md) and [rules/](../rules/): what agents and people must follow
+- [Review rules](../rules/review.md): what to check before you merge
+
+## Knowing a legacy system
+
+- [Legacy rules](../rules/legacy.md): what agents must do before they change legacy code
+- [Connectors](connectors.md): how tools are classified as read, write or irreversible
+
+## Research
+
+- [Research use](research.md): what the factory records for a case study, and how to take part
