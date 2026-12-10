@@ -1,5 +1,5 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
-// sign-out, agent hosts, the thread limit, the check commands and the repair budget. Missing keys fall back to the defaults here.
+// sign-out, agent hosts, the thread limit, the check commands, the repair budget and the verifier's agent. Missing keys fall back to the defaults here.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -22,6 +22,7 @@ export interface DeskConfig {
   maxThreads?: number;
   checks: CheckStep[];
   repairTries?: number;
+  verifyAgent?: string;
 }
 
 export const DEFAULT_CONFIG: DeskConfig = {
@@ -56,5 +57,6 @@ export function readConfig(repo: string): DeskConfig {
     maxThreads: readMax(raw.max_threads),
     checks: readChecks(raw.checks),
     repairTries: readTries(raw.repair_tries),
+    verifyAgent: raw.verify_agent,
   };
 }
