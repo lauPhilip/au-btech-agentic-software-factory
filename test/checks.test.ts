@@ -17,6 +17,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
+import { nextState } from "../wizard/server/states.ts";
 import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
@@ -150,6 +151,7 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
 
   const request = await waitFor("permission.request");
   assert.equal((request?.data as { toolCall: { title: string } }).toolCall.title, "Edit src/a.ts");
+  assert.equal(sessions.list()[0].state, "waiting");
   assert.ok(events.some((e) => e.type === "agent.update"));
   sessions.answer(id, (request?.data as { id: string }).id, "allow");
   assert.equal((await waitFor("agent.stop"))?.data, "end_turn");
@@ -165,9 +167,17 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.equal(sessions.list().length, 0);
   const [logFile] = readdirSync(join(repo, ".factory/wizard"));
   const logged = readText(join(repo, ".factory/wizard", logFile), "utf8").trim().split("\n").map((l) => JSON.parse(l).type);
-  assert.deepEqual(logged.slice(0, 3), ["session.started", "agent.update", "permission.request"]);
+  assert.deepEqual(logged.filter((t) => t !== "thread.state").slice(0, 3), ["session.started", "agent.update", "permission.request"]);
+  assert.ok(logged.includes("thread.state"));
   assert.ok(logged.includes("permission.answer") && logged.includes("agent.stop"));
   assert.equal(branchName("desk/", "  ", "abcdef12"), "desk/session-abcdef");
+  assert.ok(events.some((e) => e.type === "thread.state" && (e.data as { state: string }).state === "working"));
+  assert.equal(nextState("idle", { type: "checks", data: { ok: false } }), "blocked");
+  assert.equal(nextState("blocked", { type: "checks", data: { ok: true } }), "idle");
+  assert.equal(nextState("working", { type: "agent.stop", pending: 1 }), "waiting");
+  assert.equal(nextState("idle", { type: "pr.opened" }), "review");
+  assert.equal(nextState("review", { type: "thread.done" }), "done");
+  assert.equal(nextState("done", { type: "session.prompt" }), "done");
 });
 
 test("desk zone gate allows what the autonomy map allows and asks for the rest", () => {
