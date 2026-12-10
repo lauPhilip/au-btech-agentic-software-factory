@@ -62,7 +62,7 @@ On npm 11 and later, `allowScripts` in `package.json` approves the install scrip
 
 `factory/wizard.yaml` sets:
 
-- the agent command: any [Agent Client Protocol](https://agentclientprotocol.com) agent, pinned to a version
+- the agents you can use, and the default: any [Agent Client Protocol](https://agentclientprotocol.com) agent, pinned to a version. See [Choose an agent](agents.md) for Claude, Codex, Gemini and local models
 - the worktree folder
 - the branch prefix
 - the event log

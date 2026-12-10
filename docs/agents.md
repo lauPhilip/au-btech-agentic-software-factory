@@ -1,0 +1,74 @@
+# Choose an agent
+
+The Wizard runs any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.com) (ACP). `factory/wizard.yaml` lists the agents you can use, and `agent:` there names the default.
+
+| Profile | Agent | Model runs | Sign in with |
+| --- | --- | --- | --- |
+| `claude` (default) | Claude Code | Anthropic's cloud | Claude account or `ANTHROPIC_API_KEY` |
+| `codex` | Codex CLI | OpenAI's cloud | ChatGPT account or `OPENAI_API_KEY` |
+| `gemini` | Gemini CLI | Google's cloud | Google account or `GEMINI_API_KEY` |
+| `local` | Claude Code | your own machine, through Ollama | nothing |
+
+## Pick one per project
+
+A project picks its agent when you create it. Add `agent:` to its `project.yaml`:
+
+```yaml
+name: payroll
+agent: local
+```
+
+The project's lead and all its threads use that agent. Without `agent:`, the project uses the default from `factory/wizard.yaml`. `npm run factory -- check projects` fails if the name is not in `agents`.
+
+## Commercial agents
+
+Sign in once in a terminal. The Wizard then uses that sign-in.
+
+- **Claude:** run `npx @anthropic-ai/claude-code`, then type `/login`.
+- **Codex:** run `npx @openai/codex login`.
+- **Gemini:** run `npx @google/gemini-cli` and sign in with your Google account.
+
+An API key in your environment works for all three and is the safest choice for company use. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
+
+## Local model
+
+Use a local model when code must not leave the machine. It is slower and weaker than the cloud agents, especially on long, multi-step changes in legacy code.
+
+### Hardware
+
+| Machine | What to expect |
+| --- | --- |
+| No graphics card, 16 GB RAM | Only small models such as `qwen3:8b`. A few words per second. Good for trying the setup, not for real work. |
+| Graphics card with 24 GB | `qwen3-coder:30b` or `devstral:24b`. Usable for small, clear tasks. |
+| 32 GB or more, or a shared server | Larger or less compressed models. Closest to cloud quality. |
+
+### Set up Ollama on Windows
+
+1. Install Ollama from [ollama.com](https://ollama.com/download) or with `winget install Ollama.Ollama`. It runs in the background on `http://localhost:11434`.
+2. Download a model: `ollama pull qwen3-coder:30b` (or `ollama pull qwen3:8b` on a laptop).
+3. Give the model room for a whole repo. In Windows settings, add the user environment variable `OLLAMA_CONTEXT_LENGTH` = `65536`, then restart Ollama.
+4. If you picked another model, change `ANTHROPIC_MODEL` under `agents.local.env` in `factory/wizard.yaml`.
+5. Set `agent: local` in the project's `project.yaml`.
+
+The `local` profile runs the same Claude Code agent as `claude`, but sends every request to Ollama. Ollama speaks the same API as Anthropic, so the zone gate, the event log and approvals all work the same. See [Ollama's Claude Code guide](https://docs.ollama.com/integrations/claude-code).
+
+### LM Studio instead of Ollama
+
+Start LM Studio's local server, then change the `local` profile's env to `ANTHROPIC_BASE_URL: http://localhost:1234` and `ANTHROPIC_AUTH_TOKEN: lmstudio`. See [LM Studio's Claude Code guide](https://lmstudio.ai/docs/integrations/claude-code).
+
+## Keep sensitive code on local agents
+
+Mark a zone in `factory/autonomy.yaml` with `local_only: true`:
+
+```yaml
+  - name: payroll
+    paths: ["payroll/**"]
+    level: 2
+    owner: "@payroll-team"
+    local_only: true
+    gates: [ci, human-review]
+```
+
+The gate then refuses any agent that is not local when it tries to touch files in that zone. A shell command that names no file goes to a person. An agent counts as local only if its profile says `local: true` and every `*_BASE_URL` or `*_HOST` in its env points to this machine.
+
+This rule stops normal tool use. It is not a sandbox. If code must never leave the machine, run the whole project on `agent: local`.
