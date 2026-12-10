@@ -12,7 +12,7 @@ import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/se
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
-import { projectServers } from "./server/connectors.ts";
+import { projectServers, registerProjectConnector } from "./server/connectors.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -75,7 +75,7 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
-  const projects = () => readProjects(repo).map(({ name, description, agent, repos, threads }) => ({ name, description, agent, repos, threads }));
+  const projects = () => readProjects(repo).map(({ name, description, agent, repos, threads, connectors }) => ({ name, description, agent, repos, threads, connectors }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
   const approvals = new Approvals(hub);
@@ -92,7 +92,8 @@ function start(repo: string): void {
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
     return [wizard, ...projectServers(repo, project)];
   };
-  const leads = new Leads(repo, hub, config, spawnConnect, openLog(repo, config.eventLog, config.research), toolServer);
+  const log = openLog(repo, config.eventLog, config.research);
+  const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
   sessions.onState = (id, state, said) => {
     if (!REPORTED.includes(state)) return;
     for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(id, state, said));
@@ -107,6 +108,7 @@ function start(repo: string): void {
   registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, spawnConnect);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
+  registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerSetup(hub, repo);
   openWindow(hub);
