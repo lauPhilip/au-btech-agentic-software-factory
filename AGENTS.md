@@ -30,7 +30,7 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 
 ## Commands
 
-- `npm test`: unit tests for the checks and Factory Desk
+- `npm test`: unit tests for the checks and Factory Wizard
 - `npm run lint` and `npm run typecheck`
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
-- `npm run desk -- --repo <path>`: Factory Desk, the local app people use to run and review agents (see `docs/desk.md`)
+- `npm run wizard -- --repo <path>`: Factory Wizard, the desktop app people use to run and review agents (see `docs/wizard.md`)

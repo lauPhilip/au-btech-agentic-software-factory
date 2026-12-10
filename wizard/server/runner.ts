@@ -39,7 +39,7 @@ export class AgentRunner {
 
   async start(target: Target): Promise<string> {
     const app = acp
-      .client({ name: "factory-desk" })
+      .client({ name: "factory-wizard" })
       .onNotification(acp.methods.client.session.update, ({ params }) => this.emit("agent.update", params.update))
       .onRequest(acp.methods.client.session.requestPermission, async ({ params }) => ({ outcome: await this.decide(params) }));
     await new Promise<void>((ready, fail) => {
@@ -48,7 +48,7 @@ export class AgentRunner {
           await context.request(acp.methods.agent.initialize, {
             protocolVersion: acp.PROTOCOL_VERSION,
             clientCapabilities: {},
-            clientInfo: { name: "factory-desk", version: "0.1.0" },
+            clientInfo: { name: "factory-wizard", version: "0.1.0" },
           });
           const session = await context.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers: [] });
           this.context = context;
