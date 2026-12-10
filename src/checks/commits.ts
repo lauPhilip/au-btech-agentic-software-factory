@@ -1,4 +1,4 @@
-// Commit check from rules/commits.md: 2 to 3 files per commit, a tag prefix, and a Co-authored-by trailer. Trusted bots are exempt from the first and last.
+// Commit check from rules/commits.md: 2 to 3 files per commit, a tag prefix, and a Co-authored-by trailer. Trusted bots are exempt from the first and last, but only on a pull request the same bot opened.
 import { execFileSync } from "node:child_process";
 
 export interface Commit {
@@ -6,6 +6,7 @@ export interface Commit {
   message: string;
   files: string[];
   author?: string;
+  opener?: string;
 }
 
 export interface Violation {
@@ -26,7 +27,7 @@ export function checkCommit(commit: Commit): Violation[] {
   const violations: Violation[] = [];
   const subject = commit.message.split("\n")[0] ?? "";
   const count = commit.files.length;
-  const exempt = EXEMPT_BOTS.includes(commit.author ?? "");
+  const exempt = EXEMPT_BOTS.includes(commit.author ?? "") && commit.opener === commit.author;
 
   if (!exempt && (count < MIN_FILES || count > MAX_FILES)) {
     violations.push({
@@ -60,12 +61,13 @@ function git(args: string[]): string {
   return execFileSync("git", args, { encoding: "utf8" });
 }
 
-export function readCommits(range: string): Commit[] {
+export function readCommits(range: string, opener = process.env.PR_OPENER || undefined): Commit[] {
   const shas = git(["rev-list", "--no-merges", "--reverse", range]).split("\n").filter(Boolean);
   return shas.map((sha) => ({
     sha,
     message: git(["log", "-1", "--format=%B", sha]).trim(),
     author: git(["log", "-1", "--format=%an", sha]).trim(),
+    opener,
     files: git(["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean),
   }));
 }

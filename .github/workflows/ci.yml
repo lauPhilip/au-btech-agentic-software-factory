@@ -37,6 +37,7 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
+          PR_OPENER: ${{ github.event.pull_request.user.login }}
         run: npx tsx src/cli.ts check all "origin/${BASE_REF}..HEAD"
 
       - name: Autonomy map
