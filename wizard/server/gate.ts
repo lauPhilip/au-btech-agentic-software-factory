@@ -1,5 +1,6 @@
 // Zone gate for the Wizard: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
+// The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
 import { parse } from "yaml";
@@ -62,6 +63,18 @@ export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpda
   const { zone, level } = zones.reduce((a, b) => (b.level < a.level ? b : a));
   if (level >= needed) return { verdict: "allow", reason: `${call.kind} allowed at level ${level}`, zone, level };
   return { verdict: "ask", reason: `${call.kind} needs level ${needed}, zone is at ${level}`, zone, level };
+}
+
+export const WIZARD_TOOLS = "mcp__wizard__";
+
+export function judgeLead(call: acp.ToolCallUpdate): Verdict {
+  const label = `${call.name ?? ""} ${call.title ?? ""}`;
+  if (label.includes(WIZARD_TOOLS)) return { verdict: "allow", reason: "Wizard thread tool" };
+  if (call.kind === "read" || call.kind === "search" || call.kind === "think") return { verdict: "allow", reason: `${call.kind} allowed for the lead` };
+  if (call.kind && ["edit", "delete", "move", "execute"].includes(call.kind)) {
+    return { verdict: "deny", reason: "the lead coordinates and does not change code; start a thread for it" };
+  }
+  return { verdict: "ask", reason: `tool kind ${call.kind ?? "unknown"} asks for the lead` };
 }
 
 export function readGate(repo: string): { map: AutonomyMap; tools: ToolLists } {
