@@ -204,6 +204,10 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("execute", undefined, "mcp__economic__economic_book_draft_invoice"), "ask");
   assert.equal(verdict("read", undefined, "mcp__economic__economic_delete"), "deny");
+  const secret = { ...map, zones: [...map.zones, { name: "payroll", paths: ["payroll/**"], level: 3, local_only: true }] };
+  const onSecret = (kind: acp.ToolKind, path?: string, local = false) => judge(secret, tools, call(kind, path), "/w", local);
+  assert.deepEqual([onSecret("read", "/w/payroll/a.cbl").verdict, onSecret("read", "/w/payroll/a.cbl").rule], ["deny", "local-only"]);
+  assert.deepEqual([onSecret("read", "/w/payroll/a.cbl", true).verdict, onSecret("execute").verdict, onSecret("read", "/w/src/cli.ts").verdict], ["allow", "ask", "allow"]);
 
   const options = [
     { optionId: "a", name: "Allow", kind: "allow_once" as const },
