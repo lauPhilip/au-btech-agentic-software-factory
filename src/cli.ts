@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory follow-up | factory deliver <env> [sha] | factory deliver <env> --rollback. Exits non-zero on failure.
+// | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -9,8 +9,9 @@ import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration, newIntegration } from "./integrations.js";
-import { exportEvents } from "./events/export.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
+import { exportEvents, readLogs } from "./events/export.js";
+import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { createInterface } from "node:readline/promises";
@@ -34,6 +35,7 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
+  console.error("       factory metrics [--json]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   process.exit(2);
 }
@@ -137,6 +139,11 @@ if (args[0] === "deliver") await delivery(args[1], args.slice(2));
 if (args[0] === "export-events") {
   const count = exportEvents(".", ".factory/export", args.includes("--content"));
   console.log(`✓ ${count} events written to .factory/export/events.csv and events.ocel.json`);
+  process.exit(0);
+}
+if (args[0] === "metrics") {
+  const metrics = computeMetrics(readLogs("."), ".");
+  console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);
 }
 if (args[0] === "integrations") {
