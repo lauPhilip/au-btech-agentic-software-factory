@@ -26,13 +26,18 @@ export async function listTools(connector: Connector, cwd = ".", timeoutMs = 60_
     args: connector.run.args,
     cwd,
     env: { ...getDefaultEnvironment(), ...pick(NETWORK), ...pick(connector.secrets) },
-    stderr: "ignore",
+    stderr: "pipe",
   });
+  let said = "";
+  transport.stderr?.on("data", (chunk: Buffer) => (said = (said + chunk.toString()).slice(-500)));
   const client = new Client({ name: "factory-contract-check", version: "0.1.0" });
   try {
     await client.connect(transport, { timeout: timeoutMs });
     const { tools } = await client.listTools(undefined, { timeout: timeoutMs });
     return tools.map((t) => t.name);
+  } catch (err) {
+    const last = said.trim().split("\n").pop();
+    throw new Error(last ? `${(err as Error).message} (it said: ${last})` : (err as Error).message);
   } finally {
     await client.close();
   }
