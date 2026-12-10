@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
+import { DEFAULT_AGENTS, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { judge, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
@@ -15,7 +16,7 @@ import { fileLog, noLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 
 export interface DeskConfig {
-  agent: AgentCommand;
+  agents: Agents;
   worktrees: string;
   branchPrefix: string;
   eventLog: boolean;
@@ -37,7 +38,7 @@ interface Session {
 }
 
 export const DEFAULT_CONFIG: DeskConfig = {
-  agent: { command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"] },
+  agents: DEFAULT_AGENTS,
   worktrees: ".factory/worktrees",
   branchPrefix: "wizard/",
   eventLog: true,
@@ -48,7 +49,7 @@ export function readConfig(repo: string): DeskConfig {
   if (!existsSync(path)) return DEFAULT_CONFIG;
   const raw = parse(readFileSync(path, "utf8")) ?? {};
   return {
-    agent: { ...DEFAULT_CONFIG.agent, ...raw.agent },
+    agents: readAgents(raw.agent, raw.agents),
     worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
     eventLog: raw.event_log ?? DEFAULT_CONFIG.eventLog,
@@ -152,10 +153,11 @@ export class Sessions {
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
-    const { target, stop } = this.connect(this.config.agent, worktree);
+    const agent = pickAgent(this.config.agents);
+    const { target, stop } = this.connect(agent.profile, worktree);
     this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
     await runner.start(target);
-    emit("session.started", { branch, worktree, prompt });
+    emit("session.started", { branch, worktree, prompt, agent: agent.name, local: agent.profile.local });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
     return id;
   }
