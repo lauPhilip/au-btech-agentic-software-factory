@@ -14,6 +14,7 @@ In practice:
 - Workflow tokens are read-only by default. Write access is granted per job, as narrowly as possible.
 - Agents open draft pull requests only and never merge.
 - Third-party actions are pinned to a full commit SHA.
+- CodeQL scans every pull request, and OpenSSF Scorecard checks the repository weekly. Both report to code scanning alerts.
 - Branch rulesets block direct pushes to `main`.
 - Secret scanning and push protection are enabled.
 - Connectors to external systems use sandbox credentials only. Production credentials never enter the factory.
