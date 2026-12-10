@@ -16,7 +16,7 @@ The rules live in `rules/`. Read the file that matches your task before you star
 
 - `rules/commits.md`: commit and pull request size, message tags, co-author trailers
 - `rules/code.md`: comments and file size
-- `rules/tests.md`: how to add tests
+- `rules/tests.md`: every feature needs unit tests and a feature test; extend existing tests first
 - `rules/review.md`: what a reviewer checks, and what you must provide
 - `rules/legacy.md`: extra rules for legacy code zones
 
@@ -31,6 +31,7 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 ## Commands
 
 - `npm test`: unit tests for the checks and Factory Wizard
+- `npm run test:feature`: feature tests that open Factory Wizard with a fake agent
 - `npm run lint` and `npm run typecheck`
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
 - `npm run wizard -- --repo <path>`: Factory Wizard, the desktop app people use to run and review agents (see `docs/wizard.md`)

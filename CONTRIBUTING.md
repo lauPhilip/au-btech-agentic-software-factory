@@ -30,6 +30,7 @@ A maintainer approves the proposal before work starts.
 
 - Extend an existing test where possible before writing a new one.
 - New behaviour needs a test that fails without the change.
+- Every feature needs unit tests and a feature test that uses it the way a person does: run the `factory` CLI on a temp repo (`test/cli.test.ts`) or open Factory Wizard with the fake agent (`test/feature/`). See `rules/tests.md`. CI warns, but does not fail, when a pull request changes code and no test.
 
 ## Agents
 

@@ -1,5 +1,7 @@
 // Adds a connector module to the agent configuration: its MCP server goes in .mcp.json, its tool policy in factory/permissions.json.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Also makes a new connector folder from a language template in integrations/_templates/.
+import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { loadConnector, readConnectors, type Connector } from "./checks/connectors.js";
 
 export interface McpConfig {
@@ -19,9 +21,9 @@ const qualify = (server: string, tools: string[]) => tools.map((t) => `mcp__${se
 
 export function serverEntry(c: Connector): McpConfig["mcpServers"][string] {
   return {
-    command: "npx",
-    args: ["-y", `${c.server.package}@${c.server.version}`],
-    env: Object.fromEntries(c.server.secrets.map((s) => [s, `\${${s}}`])),
+    command: c.run.command,
+    args: c.run.args,
+    env: Object.fromEntries(c.secrets.map((s) => [s, `\${${s}}`])),
   };
 }
 
@@ -50,5 +52,19 @@ export function addIntegration(name: string, mcpPath = ".mcp.json", permissionsP
   const permissions = readJson<Permissions>(permissionsPath, {});
   permissions[connector.name] = { owner: connector.owner, ...toolPolicy(connector) };
   writeFileSync(permissionsPath, `${JSON.stringify(permissions, null, 2)}\n`);
+  return [];
+}
+
+export function newIntegration(name: string, template = "typescript", root = "integrations"): string[] {
+  if (!/^[a-z0-9-]+$/.test(name)) return [`name "${name}" may only use a-z, 0-9 and -`];
+  const from = join(root, "_templates", template);
+  const to = join(root, name);
+  if (!existsSync(from)) return [`no template "${template}" in ${root}/_templates/`];
+  if (existsSync(to)) return [`${to} already exists`];
+  cpSync(from, to, { recursive: true });
+  const fill = (text: string) =>
+    text.replaceAll("__TOOL__", name.replaceAll("-", "_")).replaceAll("__SECRET__", `${name.replaceAll("-", "_").toUpperCase()}_TOKEN`).replaceAll("__NAME__", name);
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
+  for (const file of walk(to)) writeFileSync(file, fill(readFileSync(file, "utf8")));
   return [];
 }

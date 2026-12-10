@@ -20,15 +20,35 @@ agent: local
 
 The project's lead and all its threads use that agent. Without `agent:`, the project uses the default from `factory/wizard.yaml`. `npm run factory -- check projects` fails if the name is not in `agents`.
 
+A project can also fix the model, so everyone on it uses the same one. This is optional. Without it, each person picks a model on their own machine in the Wizard's Agents tab.
+
+```yaml
+agent: local
+model: qwen3:8b
+```
+
+`model:` only works with an agent that takes a model (`model_env` in `factory/wizard.yaml`), and the check fails otherwise.
+
 ## Commercial agents
 
-Sign in once in a terminal. The Wizard then uses that sign-in.
+Sign in from the Wizard's Agents tab: press **Sign in** on the agent's row and finish in the window that opens. The Wizard keeps these logins in its own folder (`agent-homes/` in its app data, set by `home_env` in `factory/wizard.yaml`), apart from the CLIs you may also use in a terminal. So a login in a terminal does not sign in the Wizard, and signing out of the Wizard does not sign out your terminal.
 
-- **Claude:** run `npx @anthropic-ai/claude-code`, then type `/login`.
-- **Codex:** run `npx @openai/codex login`.
-- **Gemini:** run `npx @google/gemini-cli` and sign in with your Google account.
+The Agents tab checks each agent on its own. An agent that does not answer within 60 seconds shows an error on its own row; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
 
-An API key in your environment works for all three and is the safest choice for company use. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
+An API key works for all three and is the safest choice for company use. Type it in the Agents tab or set it in your environment. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
+
+The GitHub row at the top of the Agents tab shows whether `gh` is signed in. Press **Sign in** there to run `gh auth login`. The Wizard does not sign GitHub out on its own.
+
+## Sign out after idle time
+
+The Wizard signs you out of its agents when the computer has been idle and no agent has run for 30 minutes, or when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working; the idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
+
+```yaml
+sign_out_after_minutes: 30   # 0 turns off the idle sign-out
+sign_out_on_lock: true
+```
+
+Keys set in your environment and local models are not touched, since the Wizard did not store them.
 
 ## Local model
 
@@ -55,6 +75,12 @@ The `local` profile runs the same Claude Code agent as `claude`, but sends every
 ### LM Studio instead of Ollama
 
 Start LM Studio's local server, then change the `local` profile's env to `ANTHROPIC_BASE_URL: http://localhost:1234` and `ANTHROPIC_AUTH_TOKEN: lmstudio`. See [LM Studio's Claude Code guide](https://lmstudio.ai/docs/integrations/claude-code).
+
+## Keep secrets away from agents
+
+A zone at level 0 is closed to agents. The gate refuses any tool call that names a file there, without asking. The template ships a `secrets` zone for `.env` files, keys and certificates, and any `secrets/` folder. Add your own paths to it.
+
+A shell command that names no file still goes to a person, so check commands like `cat .env` before you allow them.
 
 ## Keep sensitive code on local agents
 

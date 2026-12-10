@@ -23,6 +23,14 @@ body {
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100%;
+  &:has(> .setup) { grid-template-rows: auto auto 1fr; }
+}
+
+.setup {
+  @include fds-sunken($fds-accent-glow);
+  margin: map.get($fds-space, 4) map.get($fds-space, 4) 0;
+  padding: map.get($fds-space, 3) map.get($fds-space, 4);
+  ul { margin: map.get($fds-space, 2) 0; padding-left: map.get($fds-space, 6); }
 }
 
 .desktop {
@@ -51,12 +59,17 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   min-height: 0;
 
   &__title { margin: 0; font: 600 15px $fds-font-ui; }
+  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
 
 wizard-projects, wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
 
 wizard-projects .document { flex: 1; overflow: auto; }
+
+.list.projects__list { flex: none; max-height: 18vh; }
+
+wizard-projects > .window > .window__body > .tabs ~ * { flex: 1; min-height: 0; overflow: auto; }
 
 wizard-projects .tabs { flex-wrap: wrap; }
 
@@ -125,4 +138,10 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 
   .field { flex: 1; }
   .button { width: auto; }
+}
+
+.thread-why {
+  display: block;
+  color: $fds-status-error;
+  font: 14px $fds-font-ui;
 }

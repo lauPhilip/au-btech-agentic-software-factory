@@ -1,11 +1,12 @@
 // Agent profiles for the Wizard: named ACP agents from factory/wizard.yaml. A commercial profile uses your own sign-in (Claude, ChatGPT, Google),
-// a local profile points an agent at a model server on this machine through env. model_env and key_env name the env vars for a chosen model and an API key, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
+// a local profile points an agent at a model server on this machine through env. model_env, key_env and home_env name the env vars for a chosen model, an API key and the folder where the agent keeps its login, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. A project's fixed model wins over the one picked on this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
 import type { AgentCommand } from "./runner.ts";
 
 export interface AgentProfile extends AgentCommand {
   local: boolean;
   modelEnv?: string;
   keyEnv?: string;
+  homeEnv?: string;
 }
 
 export interface Agents {
@@ -22,10 +23,11 @@ function profile(name: string, raw: unknown): AgentProfile {
   const p = (raw ?? {}) as Partial<AgentProfile>;
   if (typeof p.command !== "string" || !p.command) throw new Error(`agent profile "${name}" needs a command`);
   const env = Object.fromEntries(Object.entries(p.env ?? {}).map(([k, v]) => [k, String(v)]));
-  const r = raw as { model_env?: string; key_env?: string };
+  const r = raw as { model_env?: string; key_env?: string; home_env?: string };
   const profile: AgentProfile = { command: p.command, args: (p.args ?? []).map(String), env, local: p.local === true };
   if (r.model_env) profile.modelEnv = r.model_env;
   if (r.key_env) profile.keyEnv = r.key_env;
+  if (r.home_env) profile.homeEnv = r.home_env;
   return profile;
 }
 
@@ -38,11 +40,12 @@ export function readAgents(agent: unknown, agents: unknown): Agents {
   return { default: name, profiles };
 }
 
-export function pickAgent(agents: Agents, name?: string): { name: string; profile: AgentProfile } {
+export function pickAgent(agents: Agents, name?: string, model?: string): { name: string; profile: AgentProfile } {
   const chosen = name || agents.default;
   const profile = agents.profiles[chosen];
   if (!profile) throw new Error(`no agent profile "${chosen}"; add it under agents in factory/wizard.yaml`);
-  return { name: chosen, profile };
+  if (!model || !profile.modelEnv) return { name: chosen, profile };
+  return { name: chosen, profile: { ...profile, env: { ...profile.env, [profile.modelEnv]: model } } };
 }
 
 const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];

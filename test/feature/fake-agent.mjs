@@ -1,0 +1,73 @@
+// Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
+// FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
+// every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
+// for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
+// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
+// With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". It never calls a model.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { Readable, Writable } from "node:stream";
+import * as acp from "@agentclientprotocol/sdk";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+const home = process.env.FAKE_HOME;
+let sources = "all";
+let servers = [];
+const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
+const app = acp
+  .agent({ name: "fake-agent" })
+  .onRequest(acp.methods.agent.initialize, () => (process.env.FAKE_HANG === "yes" ? new Promise(() => undefined) : {
+    protocolVersion: acp.PROTOCOL_VERSION,
+    agentCapabilities: { auth: { status: {} } },
+    authMethods: [{ id: "fake-login", name: "Log in with Fake", type: "terminal", args: ["--login"] }],
+  }))
+  .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
+  .onRequest(acp.methods.agent.session.new, ({ params }) => {
+    sources = params._meta?.claudeCode?.options?.settingSources?.join(",") ?? "all";
+    servers = params.mcpServers;
+    return { sessionId: `fake-${Date.now()}` };
+  })
+  .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
+    const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
+    const last = text.trim().split("\n").at(-1);
+    if (process.env.FAKE_ASK === "yes") {
+      const answer = await client.request(acp.methods.client.session.requestPermission, {
+        sessionId: params.sessionId,
+        toolCall: last.includes("secret")
+          ? { toolCallId: "env", title: "Read .env", kind: "read", status: "pending", locations: [{ path: ".env" }] }
+          : { toolCallId: "run", title: "Run npm test", kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
+        options: [{ optionId: "always", name: "Always allow", kind: "allow_always" }, { optionId: "once", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }],
+      });
+      await client.notify(acp.methods.client.session.update, {
+        sessionId: params.sessionId,
+        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Got: ${answer.outcome.optionId ?? answer.outcome.outcome}. ` } },
+      });
+    }
+    const update = (u) => client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: u });
+    if (last.includes("steps")) {
+      await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Look at the readme first." } });
+      for (const [id, title] of [["r1", "Read README.md"], ["r2", "List files"]]) {
+        await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
+      }
+    }
+    if (last.startsWith("start thread: ")) {
+      const task = last.slice("start thread: ".length);
+      const wizard = servers.find((s) => s.name === "wizard");
+      const env = { ...process.env, ...Object.fromEntries(wizard.env.map((e) => [e.name, e.value])) };
+      const tools = new Client({ name: "fake-agent", version: "1.0.0" });
+      await tools.connect(new StdioClientTransport({ command: wizard.command, args: wizard.args, env }));
+      const result = await tools.callTool({ name: "start_thread", arguments: { title: task, task } }, undefined, { timeout: 120_000 });
+      await tools.close();
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.content[0].text.startsWith("not") ? "not started" : "started"}. ` } });
+    }
+    const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
+    const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
+    await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
+    if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
+    await update({ sessionUpdate: "usage_update", used: 1500, size: 200000, cost: { amount: 0.25, currency: "USD" } });
+    return { stopReason: "end_turn", usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 } };
+  });
+
+app.connect(acp.ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)));

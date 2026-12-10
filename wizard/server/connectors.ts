@@ -1,0 +1,70 @@
+// Connectors per project for the Wizard: turns the connectors a project lists in project.yaml into MCP servers for its lead and threads,
+// and adds or removes a connector, which also writes its tool policy to factory/permissions.json so the gate knows each tool's class.
+// Adding or removing one from the Store is a person's action and goes in the event log. With a host proxy, each connector gets proxy
+// settings so it can only reach its own hosts.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseDocument } from "yaml";
+import { loadConnector } from "../../src/checks/connectors.ts";
+import { toolPolicy, type Permissions } from "../../src/integrations.ts";
+import type { Project } from "./projects.ts";
+import type { Hub } from "./hub.ts";
+import type { Log } from "./log.ts";
+import type { HostProxy } from "./proxy.ts";
+
+export interface StdioServer {
+  name: string;
+  command: string;
+  args: string[];
+  env: { name: string; value: string }[];
+}
+
+export function projectServers(repo: string, project: Pick<Project, "connectors">, env: NodeJS.ProcessEnv = process.env, proxy?: Pick<HostProxy, "env">): StdioServer[] {
+  const root = join(repo, "integrations");
+  return (project.connectors ?? [])
+    .filter((name) => existsSync(join(root, name, "connector.yaml")))
+    .map((name) => {
+      const c = loadConnector(name, root);
+      const secrets = c.secrets.filter((s) => env[s]).map((s) => ({ name: s, value: env[s] as string }));
+      return { name: c.name, command: c.run.command, args: c.run.args, env: [...secrets, ...(proxy?.env(c.name) ?? [])] };
+    });
+}
+
+export function connectorHosts(repo: string): (name: string) => string[] {
+  const root = join(repo, "integrations");
+  return (name) => (/^[a-z0-9-]+$/.test(name) && existsSync(join(root, name, "connector.yaml")) ? loadConnector(name, root).hosts : []);
+}
+
+export function setConnector(repo: string, projectName: string, connector: string, on: boolean): string[] {
+  const file = join(repo, "factory/projects", projectName, "project.yaml");
+  if (on && !existsSync(join(repo, "integrations", connector, "connector.yaml"))) throw new Error(`no connector module "${connector}"`);
+  const doc = parseDocument(readFileSync(file, "utf8"));
+  const list = ((doc.get("connectors") as { toJSON(): string[] } | undefined)?.toJSON() ?? []).filter((c) => c !== connector);
+  const next = on ? [...list, connector].sort() : list;
+  if (next.length > 0) doc.set("connectors", next);
+  else doc.delete("connectors");
+  writeFileSync(file, doc.toString());
+  if (on) writePolicy(repo, connector);
+  return next;
+}
+
+function writePolicy(repo: string, name: string): void {
+  const path = join(repo, "factory/permissions.json");
+  const permissions: Permissions = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  const c = loadConnector(name, join(repo, "integrations"));
+  permissions[name] = { owner: c.owner, ...toolPolicy(c) };
+  writeFileSync(path, `${JSON.stringify(permissions, null, 2)}\n`);
+}
+
+export function registerProjectConnector(hub: Hub, repo: string, log: Log): void {
+  hub.on("project.connector", (e, reply) => {
+    const { name, connector, on } = (e.data ?? {}) as { name?: string; connector?: string; on?: boolean };
+    try {
+      const connectors = setConnector(repo, String(name), String(connector), on === true);
+      log(`project-${name}`, on ? "connector.added" : "connector.removed", { project: name, connector }, { actor: "human", source: "store" });
+      reply({ type: "project.connector", data: { name, connectors } });
+    } catch (err) {
+      reply({ type: "error", data: (err as Error).message });
+    }
+  });
+}

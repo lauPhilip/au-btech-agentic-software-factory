@@ -1,0 +1,128 @@
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics` and `factory deliver` as a command in a temp git repo, the way CI and people
+// use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const CLI = join(ROOT, "src/cli.ts");
+const TSX = import.meta.resolve("tsx");
+const MODULES = fileURLToPath(new URL("../..", TSX));
+const TRAILER = "\n\nCo-authored-by: Ada <ada@example.org>";
+
+function repo(): { dir: string; commit: (message: string, files: Record<string, string>) => void } {
+  const dir = mkdtempSync(join(tmpdir(), "factory-cli-"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const write = (files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+  };
+  const commit = (message: string, files: Record<string, string>) => {
+    write(files);
+    git("add", ".");
+    git("-c", "user.name=Ada", "-c", "user.email=ada@example.org", "commit", "-qm", message);
+  };
+  git("init", "-q", "-b", "main");
+  git("config", "core.autocrlf", "false");
+  for (const file of ["factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md", "factory/delivery.yaml", "factory/delivery.schema.json"]) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    copyFileSync(join(ROOT, file), join(dir, file));
+  }
+  commit("start", { ".gitignore": ".factory/\n" });
+  return { dir, commit };
+}
+
+function factory(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  return { code: run.status, out: run.stdout, err: run.stderr };
+}
+
+test("factory check all passes a commit that follows every rule", () => {
+  const { dir, commit } = repo();
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
+  const run = factory(dir, "check", "all", "HEAD~1..HEAD");
+  assert.equal(run.code, 0, run.err);
+  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+});
+
+test("factory check fails with the broken rules and their commit", () => {
+  const { dir, commit } = repo();
+  commit("one file, no tag", { "src/a.ts": "export const a = 1;\n" });
+  const run = factory(dir, "check", "commits", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /✗ commits: 3 violation\(s\)/);
+  for (const rule of ["files-per-commit", "tag-prefix", "co-author"]) assert.match(run.err, new RegExp(`\\[${rule}\\]`));
+
+  commit(`(fix): break the map${TRAILER}`, { "factory/autonomy.yaml": "version: 1\nzones: nope\n", "README.md": "# x\n" });
+  const map = factory(dir, "check", "autonomy");
+  assert.equal(map.code, 1);
+  assert.match(map.err, /\[autonomy-schema\]/);
+});
+
+test("factory shows usage and exits 2 for an unknown command", () => {
+  const { dir } = repo();
+  const run = factory(dir, "check", "nope");
+  assert.equal(run.code, 2);
+  assert.match(run.err, /Usage: factory check </);
+});
+
+test("factory export-events writes the CSV and OCEL files", () => {
+  const { dir } = repo();
+  const run = factory(dir, "export-events");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /✓ \d+ events written/);
+  assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
+  assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});
+
+test("factory metrics reads the Wizard log and git, as text or JSON", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
+  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  const run = factory(dir, "metrics");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /Factory metrics from 1 Wizard threads/);
+  assert.match(run.out, /Check failure rate\s+100%/);
+  assert.match(run.out, /Tokens per thread\s+4000/);
+  const json = JSON.parse(factory(dir, "metrics", "--json").out);
+  assert.equal(json.threads, 1);
+});
+
+test("factory integrations new makes a TypeScript connector that passes its own contract check", () => {
+  const { dir } = repo();
+  cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
+  symlinkSync(MODULES, join(dir, "node_modules"), "junction");
+  const made = factory(dir, "integrations", "new", "sap-orders");
+  assert.equal(made.code, 0, made.err);
+  assert.match(made.out, /✓ sap-orders: made integrations\/sap-orders\//);
+  assert.equal(factory(dir, "check", "connectors").code, 0);
+  const verify = factory(dir, "integrations", "verify", "sap-orders");
+  assert.equal(verify.code, 0, verify.err);
+  assert.match(verify.out, /✓ contract sap-orders: no violations/);
+  assert.match(factory(dir, "integrations", "new", "sap-orders").err, /already exists/);
+});
+
+test("factory deliver runs the example commands, records the commit, and refuses work that is not merged", () => {
+  const { dir, commit } = repo();
+  const run = factory(dir, "deliver", "staging");
+  assert.equal(run.code, 0, run.err);
+  for (const step of ["before: echo build", "deploy: echo deploy", "smoke: echo smoke check staging"]) assert.match(run.out, new RegExp(`✓ ${step}`));
+  assert.match(run.out, /✓ deliver staging at [0-9a-f]{7}/);
+  const log = readFileSync(join(dir, ".factory/wizard/deliver-staging.jsonl"), "utf8");
+  assert.match(log, /"type":"deploy.started".*\n.*"type":"deploy.finished".*"ok":true/);
+  assert.match(factory(dir, "deliver", "staging", "--rollback").err, /nothing to roll back to/);
+  execFileSync("git", ["-C", dir, "checkout", "-q", "-b", "side"]);
+  commit(`(add): side work${TRAILER}`, { "docs/a.md": "a\n", "docs/b.md": "b\n" });
+  const side = factory(dir, "deliver", "staging", "HEAD");
+  assert.equal(side.code, 1);
+  assert.match(side.err, /not on main; only merged work is deployed/);
+  writeFileSync(join(dir, "factory/delivery.yaml"), "version: 1\nenvironments: []\n");
+  assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
+});

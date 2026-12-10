@@ -1,4 +1,5 @@
-# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the tests on Windows.
+# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
+# (real app under Xvfb with a fake agent) and the tests on Windows.
 name: CI
 
 on:
@@ -55,6 +56,38 @@ jobs:
               echo "$added" | sed 's/^/- /'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Warn about code changes with no test change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          code=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- src/ wizard/ integrations/ ':!*.md' ':!*.scss')
+          tests=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- test/ 'integrations/*/test/')
+          if [ -n "$code" ] && [ -z "$tests" ]; then
+            echo "::warning::This PR changes code but no test. rules/tests.md: every feature needs unit tests and a feature test."
+            {
+              echo "### Code changed, no test changed"
+              echo "rules/tests.md asks for unit tests and a feature test. Reviewer: check the PR says why none was needed."
+              echo "$code" | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  features:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - run: npm ci
+      - run: npm run test:feature
 
   windows:
     runs-on: windows-latest

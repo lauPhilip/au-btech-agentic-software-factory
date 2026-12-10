@@ -1,41 +1,41 @@
-// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building), the autonomy map, and the
-// connectors with what each tool may do. Markdown is shown as plain blocks, lists and tables, never as HTML.
-import { html, nothing, type TemplateResult } from "lit";
+// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building), and the autonomy map.
+// Markdown (agent messages and proposals) is rendered from markdown.ts as code blocks, lists, tables and text, never as HTML.
+import { html, type TemplateResult } from "lit";
 import { store } from "./app.ts";
+import { inline, parse, type Block } from "./markdown.ts";
 import type { ConversationView, FactoryView } from "./types.ts";
 
-export function markdown(text: string): TemplateResult {
-  const blocks: TemplateResult[] = [];
-  let list: string[] = [];
-  let table: string[][] = [];
-  const flush = () => {
-    if (list.length) blocks.push(html`<ul>${list.map((l) => html`<li>${l}</li>`)}</ul>`);
-    if (table.length) {
-      const [head, ...rows] = table;
-      blocks.push(html`<table class="grid"><thead><tr>${head.map((c) => html`<th>${c}</th>`)}</tr></thead>
-        <tbody>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${c}</td>`)}</tr>`)}</tbody></table>`);
+function spans(text: string): TemplateResult[] {
+  return inline(text).map((s) =>
+    s.kind === "code" ? html`<code>${s.text}</code>`
+    : s.kind === "strong" ? html`<strong>${s.text}</strong>`
+    : s.kind === "em" ? html`<em>${s.text}</em>`
+    : s.kind === "link" ? html`<a href=${s.href} target="_blank" rel="noreferrer">${s.text}</a>`
+    : html`${s.text}`);
+}
+
+function block(b: Block): TemplateResult {
+  switch (b.kind) {
+    case "code":
+      return html`<pre class="code"><code>${b.text}</code></pre>`;
+    case "heading":
+      return b.level === 1 ? html`<h3>${spans(b.text)}</h3>` : html`<h4>${spans(b.text)}</h4>`;
+    case "list":
+      return b.ordered ? html`<ol>${b.items.map((i) => html`<li>${spans(i)}</li>`)}</ol>` : html`<ul>${b.items.map((i) => html`<li>${spans(i)}</li>`)}</ul>`;
+    case "table": {
+      const [head, ...rows] = b.rows;
+      return html`<table class="grid"><thead><tr>${head.map((c) => html`<th>${spans(c)}</th>`)}</tr></thead>
+        <tbody>${rows.map((r) => html`<tr>${r.map((c) => html`<td>${spans(c)}</td>`)}</tr>`)}</tbody></table>`;
     }
-    list = [];
-    table = [];
-  };
-  for (const line of text.split("\n")) {
-    const heading = /^(#{1,3}) (.*)$/.exec(line);
-    const item = /^\s*(?:[-*]|\d+\.) (.*)$/.exec(line);
-    if (/^\|[\s-|]+\|$/.test(line)) continue;
-    if (line.startsWith("|")) {
-      if (list.length) flush();
-      table.push(line.split("|").slice(1, -1).map((c) => c.trim()));
-    } else if (item) {
-      if (table.length) flush();
-      list.push(item[1].replace(/\*\*/g, ""));
-    } else {
-      flush();
-      if (heading) blocks.push(heading[1].length === 1 ? html`<h3>${heading[2]}</h3>` : html`<h4>${heading[2]}</h4>`);
-      else if (line.trim()) blocks.push(html`<p>${line}</p>`);
-    }
+    case "quote":
+      return html`<blockquote>${spans(b.text)}</blockquote>`;
+    case "para":
+      return html`<p>${spans(b.text)}</p>`;
   }
-  flush();
-  return html`<div class="document">${blocks}</div>`;
+}
+
+export function markdown(text: string, cls = "document"): TemplateResult {
+  return html`<div class=${cls}>${parse(text).map(block)}</div>`;
 }
 
 export function proposal(t: ConversationView, note: { value: string }): TemplateResult {
@@ -61,18 +61,4 @@ export function autonomy(factory?: FactoryView): TemplateResult {
       <tbody>${map.zones.map((z) => html`<tr><td>${z.name}${z.legacy ? " (legacy)" : ""}</td><td>${z.paths.join(", ")}</td>
         <td><span class="meter" aria-label="level ${z.level} of 5">${"■".repeat(z.level)}${"□".repeat(5 - z.level)}</span></td></tr>`)}</tbody>
     </table></div>`;
-}
-
-const CLASS = { read: "allowed", write: "asks", irreversible: "always asks", deny: "denied" } as const;
-
-export function connectors(factory?: FactoryView): TemplateResult {
-  const list = factory?.connectors ?? [];
-  return html`<div class="document">
-    ${list.length === 0 ? html`<p>No connectors in integrations/.</p>` : nothing}
-    ${list.map((c) => html`<section class="connector">
-      <h3>${c.name} <span class="badge">${c.environment}</span> ${c.added ? html`<span class="ok">added</span>` : html`<span class="warn">not added</span>`}</h3>
-      <p class="label">${c.description}</p>
-      <table class="grid"><tbody>${(Object.keys(CLASS) as (keyof typeof CLASS)[]).map((k) => html`<tr><th>${CLASS[k]}</th><td>${c.tools[k]?.join(", ") || "none"}</td></tr>`)}</tbody></table>
-    </section>`)}
-  </div>`;
 }
