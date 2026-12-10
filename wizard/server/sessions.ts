@@ -12,7 +12,7 @@ import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
-import { addVerifyWorktree, parseVerdict, verifyPrompt } from "./verify.ts";
+import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -38,6 +38,7 @@ interface Session {
   checks?: CheckRun;
   tries: number;
   verifies?: string;
+  verdict?: VerdictRecord;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -197,6 +198,7 @@ export class Sessions {
     const s = this.get(session);
     const proposal = decideProposal(s.worktree, path, status);
     this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
+    this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
     this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
     const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
     await s.runner.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
@@ -222,6 +224,7 @@ export class Sessions {
     const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
     this.log(s.id, "pr.opened", { url });
+    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
     this.track(s, "pr.opened");
     return url;
@@ -281,6 +284,8 @@ export class Sessions {
     const verdict = parseVerdict(verifier.reply);
     if (!verdict || !verifier.verifies) return;
     const data = { commit: verifier.base, verdict, verifier: verifier.id };
+    const author = this.sessions.get(verifier.verifies);
+    if (author) author.verdict = data;
     this.log(verifier.verifies, "verify.verdict", data);
     this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
   }

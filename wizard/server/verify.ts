@@ -1,8 +1,10 @@
 // Verify station inside the Wizard: a verifier thread checks a commit in its own detached worktree, with a fresh agent session that never sees
 // the author's transcript. Its prompt comes from skills/verify/SKILL.md in the main checkout, and its answer ends with a verdict line.
+// When a person accepts a proposal or a change, the acceptance record names the commit and the checks and verdict it was based on.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { headOf, isCurrent, type CheckRun } from "./checks.ts";
 
 export const VERDICTS = ["verified", "not verified", "not verifiable"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -15,6 +17,26 @@ export interface VerifyTask {
 }
 
 const LINE = /^\W*verdict\W*\s*(not verifiable|not verified|verified)\b/i;
+
+export interface VerdictRecord {
+  commit: string;
+  verdict: Verdict;
+  verifier: string;
+}
+
+export function acceptance(what: "proposal" | "change", worktree: string, decision: string, checks?: CheckRun, verdict?: VerdictRecord, extra: object = {}) {
+  const head = headOf(worktree);
+  return {
+    what,
+    decision,
+    by: "human",
+    commit: head.commit,
+    clean: head.clean,
+    checks: checks ? { commit: checks.commit, ok: checks.ok, scope: checks.scope, current: isCurrent(checks, worktree) } : null,
+    verdict: verdict ? { ...verdict, current: head.clean && verdict.commit === head.commit } : null,
+    ...extra,
+  };
+}
 
 export function parseVerdict(reply: string): Verdict | undefined {
   const lines = reply.split("\n").map((l) => l.trim()).filter(Boolean).reverse();
