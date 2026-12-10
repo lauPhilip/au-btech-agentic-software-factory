@@ -53,7 +53,7 @@ Open a thread to see these tabs:
 
 `factory/wizard.yaml` sets:
 
-- the agent command: any [Agent Client Protocol](https://agentclientprotocol.com) agent, pinned to a version
+- the agents you can use, and the default: any [Agent Client Protocol](https://agentclientprotocol.com) agent, pinned to a version. See [Choose an agent](agents.md) for Claude, Codex, Gemini and local models
 - the worktree folder
 - the branch prefix
 - the event log
