@@ -181,7 +181,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
     assert.ok(tools.owns(id) && !tools.owns("other"));
-    assert.match(used[0], /^@zed-industries\/codex-acp@/);
+    assert.match(used[0], /^@agentclientprotocol\/codex-acp@/);
     assert.deepEqual(mcp, [{ name: "economic", command: "npx", args: ["-y", "@available-dev/e-conomic-mcp@0.3.0"], env: [] }]);
     assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
     assert.deepEqual(asked, ["Nope", "Add installer"]);

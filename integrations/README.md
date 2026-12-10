@@ -42,6 +42,21 @@ Every tool the server offers goes in exactly one class:
 | `irreversible` | Cannot be undone, such as booking an invoice | Only with the connector owner's approval |
 | `deny` | Never available to agents, such as raw API passthrough | No |
 
+## Making a new connector
+
+```bash
+npm run factory -- integrations new <name>
+```
+
+This copies `_templates/typescript/` to `integrations/<name>/` and fills in the name, a tool prefix and a secret name. You get a small MCP server built on the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) with one read tool. Then:
+
+1. Fill in `connector.yaml`: description, owner, hosts and secrets.
+2. Write the tools in `src/`, and list every one under `read`, `write`, `irreversible` or `deny`.
+3. Write `feature-map.md` with the people who know the system.
+4. Run `npm run factory -- integrations verify <name>` until it passes.
+
+A connector can be in any language. Only TypeScript has a template so far. For another language, copy the folder by hand and change `run`.
+
 ## Adding a module
 
 ```bash

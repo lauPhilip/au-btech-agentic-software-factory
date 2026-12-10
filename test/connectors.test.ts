@@ -1,9 +1,10 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
-// the host proxy, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard project, and the store's search and shelves.
+// the host proxy, new connectors from a template, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard
+// project, and the store's search and shelves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
-import { serverEntry, toolPolicy } from "../src/integrations.ts";
+import { newIntegration, serverEntry, toolPolicy } from "../src/integrations.ts";
 import { checkContract, compareTools } from "../src/checks/contract.ts";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -177,4 +178,17 @@ test("feature: a connector started with the proxy settings cannot reach a host i
   } finally {
     proxy.close();
   }
+});
+
+test("a new connector is copied from a template with its name, tool prefix and secret filled in", () => {
+  const root = mkdtempSync(join(tmpdir(), "templates-"));
+  cpSync("integrations", root, { recursive: true });
+  assert.deepEqual(newIntegration("sap-orders", "typescript", root), []);
+  const made = loadConnector("sap-orders", root);
+  assert.deepEqual([made.name, made.status, made.secrets, made.tools.read], ["sap-orders", "draft", ["SAP_ORDERS_TOKEN"], ["sap_orders_list_items"]]);
+  assert.deepEqual(checkConnector(made, schema, "sap-orders"), []);
+  assert.match(readFileSync(join(root, "sap-orders/src/server.mts"), "utf8"), /registerTool\("sap_orders_list_items"/);
+  assert.match(newIntegration("sap-orders", "typescript", root)[0], /already exists/);
+  assert.match(newIntegration("SAP", "typescript", root)[0], /may only use/);
+  assert.match(newIntegration("x", "cobol", root)[0], /no template "cobol"/);
 });
