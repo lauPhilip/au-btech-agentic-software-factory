@@ -1,9 +1,4 @@
-// Event hub for the Wizard: any number of attached UI clients (an Electron window over IPC, or a browser tab over a WebSocket),
-// JSON events out to every client, and named handlers for messages coming back from a client.
-import { WebSocketServer, type WebSocket } from "ws";
-import type { IncomingMessage } from "node:http";
-import type { Duplex } from "node:stream";
-
+// Event hub for the Wizard: any number of attached UI clients (each Electron window over IPC), JSON events out to every client, and named handlers for messages coming back from a client.
 export interface DeskEvent {
   type: string;
   session?: string;
@@ -19,7 +14,6 @@ export interface Client {
 }
 
 export class Hub {
-  private readonly wss = new WebSocketServer({ noServer: true });
   private readonly handlers = new Map<string, Handler>();
   private readonly clients = new Set<Send>();
   private readonly greeting: () => DeskEvent;
@@ -51,21 +45,10 @@ export class Hub {
     };
   }
 
-  upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
-    this.wss.handleUpgrade(req, socket, head, (ws) => this.attachSocket(ws));
-  }
-
   close(): void {
-    for (const client of this.wss.clients) client.terminate();
-    this.wss.close();
     this.clients.clear();
   }
 
-  private attachSocket(ws: WebSocket): void {
-    const client = this.attach((e) => ws.send(JSON.stringify(e)));
-    ws.on("message", (raw) => client.receive(raw.toString()));
-    ws.on("close", () => client.detach());
-  }
 }
 
 function parse(raw: unknown): DeskEvent | undefined {
