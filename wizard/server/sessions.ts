@@ -121,7 +121,6 @@ export class Sessions {
         .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
     const handle = (type: string, work: (e: DeskEvent) => unknown) =>
       this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
-    handle("session.start", (e) => this.start(text(e, "prompt")));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));

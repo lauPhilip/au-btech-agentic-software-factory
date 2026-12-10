@@ -94,7 +94,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts), () => leads.outside(project.name));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };

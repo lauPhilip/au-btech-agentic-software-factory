@@ -2,6 +2,7 @@
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
 // Each verdict names the rule that made it: permissions.json, the autonomy map, the lead rule or local-only. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
 // People never get "Always allow": the agent would stop asking and later calls would skip the gate, so an always-answer goes to the agent as a one-time answer.
+// A zone at level 0 is closed to agents: any call that names a file there is refused, so secrets stay out of every prompt.
 // Zones marked local_only refuse any agent that is not on a local model; calls that name no file then ask a person.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
@@ -61,10 +62,16 @@ export function localOnly(map: AutonomyMap, call: acp.ToolCallUpdate, root: stri
   return undefined;
 }
 
+export function closed(map: AutonomyMap, call: acp.ToolCallUpdate, root: string): Verdict | undefined {
+  const paths = (call.locations ?? []).map((l) => (isAbsolute(l.path) ? relative(root, l.path) : l.path));
+  const zone = map.zones.find((z) => z.level === 0 && paths.some((p) => z.paths.some((g) => matchesGlob(p, g))));
+  return zone && { verdict: "deny", rule: "autonomy", reason: `zone ${zone.name} is closed to agents`, zone: zone.name, level: 0 };
+}
+
 export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpdate, worktree: string, local = false): Verdict {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   if (tools.deny.some((t) => label.includes(t))) return { verdict: "deny", rule: "permissions", reason: "tool is on a connector deny list" };
-  const guard = localOnly(map, call, worktree, local);
+  const guard = closed(map, call, worktree) ?? localOnly(map, call, worktree, local);
   if (guard) return guard;
   if (tools.approval.some((t) => label.includes(t))) return { verdict: "ask", rule: "permissions", reason: "irreversible connector tool" };
 
