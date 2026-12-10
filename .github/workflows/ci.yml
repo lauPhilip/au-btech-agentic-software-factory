@@ -1,5 +1,5 @@
 # CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
-# (real app under Xvfb with a fake agent) and the tests on Windows.
+# (real app driven by Playwright with a fake agent) on Linux and Windows.
 name: CI
 
 on:
@@ -87,7 +87,7 @@ jobs:
 
       - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
       - run: npm ci
-      - run: npm run test:feature
+      - run: xvfb-run -a npm run test:feature
 
   windows:
     runs-on: windows-latest
@@ -104,3 +104,4 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run test:feature
