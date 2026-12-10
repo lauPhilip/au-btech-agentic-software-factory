@@ -1,12 +1,14 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
 // above three columns (projects, lead chat, threads).
-// A setup bar under the header lists tools missing on this computer.
+// A setup bar under the header lists tools missing on this computer. The header also says when approvals wait for you.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { Store, type Bridge } from "./state.ts";
+import { waiting, watch } from "./attention.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
+watch(() => store.state, (listener) => store.subscribe(listener));
 
 type Body = TemplateResult | TemplateResult[] | typeof nothing;
 
@@ -60,12 +62,15 @@ export class WizardApp extends Light {
   render(): TemplateResult {
     const state = store.state;
     const mac = navigator.userAgent.includes("Mac");
+    const need = waiting(state);
     const projects = () => (document.querySelector("wizard-projects") as { toggle?: () => void } | null)?.toggle?.();
     return html`<div class="wizard">
       <header class="appbar ${mac ? "appbar--mac" : ""}">
         <span class="appbar__brand"><img src=${logo} width="36" height="36" alt="Factory Wizard" />FACTORY WIZARD</span>
         <span class="label">${state.project ? `${state.project} · ` : ""}${state.repo}</span>
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
+        ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
+          @click=${() => need.thread && store.send({ type: "select", session: need.thread })}>Waiting for you: ${need.count}</button>` : nothing}
         <nav class="appbar__menu" aria-label="Menu">
           <button type="button" class="appbar__item" @click=${projects}>Projects</button>
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
