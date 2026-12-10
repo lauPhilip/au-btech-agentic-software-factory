@@ -1,5 +1,5 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
-// the UI (keeping the file's comments), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// the UI (keeping the file's comments), creates a new project from the UI, and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse, parseDocument } from "yaml";
@@ -59,6 +59,46 @@ export function registerProjectAgent(hub: Hub, repo: string, agents: () => strin
     try {
       setProjectAgent(repo, String(name), String(agent ?? ""), agents());
       reply({ type: "project.agent", data: { name, agent: agent || undefined } });
+    } catch (err) {
+      reply({ type: "error", data: (err as Error).message });
+    }
+  });
+}
+
+export function createProject(repo: string, name: string, description: string, github: string): Project {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error("a project name uses small letters, digits and dashes only");
+  if (!description.trim()) throw new Error("say in one line what the project is for");
+  if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(github)) throw new Error("the repo is owner/name, as on GitHub");
+  const dir = join(repo, DIR, name);
+  if (existsSync(dir)) throw new Error(`project "${name}" already exists`);
+  mkdirSync(dir, { recursive: true });
+  const yaml = [
+    "# Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.",
+    "# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.",
+    "",
+    "version: 1",
+    `name: ${name}`,
+    `description: ${JSON.stringify(description.trim())}`,
+    "repos:",
+    `  - github: ${github}`,
+    "    main: true",
+    "threads:",
+    "  approval: ask",
+    "  workspace: local",
+    "  max_parallel: 3",
+    "",
+  ].join("\n");
+  writeFileSync(join(dir, "project.yaml"), yaml);
+  writeFileSync(join(dir, "context.md"), `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`);
+  return readProject(repo, name);
+}
+
+export function registerProjectCreate(hub: Hub, repo: string): void {
+  hub.on("project.create", (e, reply) => {
+    const { name, description, github } = (e.data ?? {}) as { name?: string; description?: string; github?: string };
+    try {
+      const p = createProject(repo, String(name ?? ""), String(description ?? ""), String(github ?? ""));
+      hub.broadcast({ type: "project.created", data: { name: p.name, description: p.description, repos: p.repos, threads: p.threads } });
     } catch (err) {
       reply({ type: "error", data: (err as Error).message });
     }

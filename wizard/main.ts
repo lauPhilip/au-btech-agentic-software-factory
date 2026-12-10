@@ -14,7 +14,7 @@ import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
-import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
+import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
 import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
 import { startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
@@ -117,6 +117,7 @@ function start(repo: string): void {
   registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
+  registerProjectCreate(hub, repo);
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);
