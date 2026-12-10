@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
-// and one view per thread (state, transcript, plan, review), plus a small store that the Lit components subscribe to.
+// and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { ConversationView, DeskEvent, FactoryView, FileChange, Item, Checks, Proposal, ProjectView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, State, ThreadState } from "./types.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -78,6 +78,14 @@ export function agentLabel(c: { agent?: string; local?: boolean }): string {
   return c.agent ? `${c.agent}${c.local ? " (local model)" : ""}` : "";
 }
 
+export function signInText(a: AgentStatusView, models?: LocalModelsView): string {
+  if (a.error) return `Could not start: ${a.error}`;
+  if (a.local) return models?.ollama || models?.lmstudio ? "Model server is running." : "No model server found. Install Ollama from ollama.com.";
+  if (a.state === "authenticated") return a.accounts.length > 0 ? `Signed in as ${a.accounts.join(", ")}.` : "Signed in.";
+  if (a.state === "not_required") return "Ready, no sign-in needed.";
+  return a.state === "unauthenticated" ? "Not signed in." : "Sign-in status unknown.";
+}
+
 export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
   const quiet = c.quiet && c.state === "working" ? `, no reply for ${Math.round(c.quiet / 60)} min` : "";
   return `${LABELS[c.state]}${quiet}`;
@@ -136,6 +144,14 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, connected: event.data === true };
     case "error":
       return { ...state, error: String(event.data) };
+    case "agents":
+      return { ...state, agents: event.data as AgentStatusView[], signingIn: undefined };
+    case "agents.signin":
+      return { ...state, signingIn: String(data.name) };
+    case "models":
+      return { ...state, models: event.data as LocalModelsView };
+    case "choices":
+      return { ...state, choices: event.data as State["choices"] };
     case "factory":
       return { ...state, factory: event.data as FactoryView };
     case "select":
@@ -175,7 +191,7 @@ export const LABELS: Record<ThreadState, string> = {
   stopped: "stopped",
 };
 
-const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select"];
+const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin"];
 
 export interface Bridge {
   send(event: DeskEvent): void;

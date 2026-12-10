@@ -229,7 +229,7 @@ test("a new thread waits for the user's answer on an approval card", async () =>
 });
 
 test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
-  const { agentLabel, reduce, initial, stateLabel, Store } = await import("../wizard/ui/state.ts");
+  const { agentLabel, reduce, initial, signInText, stateLabel, Store } = await import("../wizard/ui/state.ts");
   const events: DeskEvent[] = [
     { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] } },
     { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
@@ -254,6 +254,11 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
   const quiet = [{ type: "agent.waiting", session: "t1", data: { seconds: 180 } }, { type: "agent.timeout", session: "t1", data: { minutes: 10 } }];
   assert.equal(stateLabel(reduce(state, quiet[0]).threads.t1), "working, no reply for 3 min");
+  const claude = { name: "claude", local: false, state: "authenticated", accounts: ["a@b.dk"], methods: [] };
+  const agents = [{ type: "agents.signin", data: { name: "claude" } }, { type: "agents", data: [claude] }, { type: "models", data: { ollama: false, lmstudio: false, models: [] } }].reduce(reduce, state);
+  assert.deepEqual([reduce(state, { type: "agents.signin", data: { name: "claude" } }).signingIn, agents.signingIn], ["claude", undefined]);
+  assert.equal(signInText(claude), "Signed in as a@b.dk.");
+  assert.deepEqual([signInText({ ...claude, state: "unauthenticated" }), signInText({ ...claude, local: true }, agents.models)], ["Not signed in.", "No model server found. Install Ollama from ollama.com."]);
   const stopped = quiet.reduce(reduce, state).threads.t1;
   assert.deepEqual([stopped.quiet, stopped.items.at(-1)?.kind], [undefined, "report"]);
 
