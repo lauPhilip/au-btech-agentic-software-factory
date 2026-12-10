@@ -6,10 +6,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLI = join(ROOT, "src/cli.ts");
 const TSX = import.meta.resolve("tsx");
+const MODULES = fileURLToPath(new URL("../..", TSX));
 const TRAILER = "\n\nCo-authored-by: Ada <ada@example.org>";
 
 function repo(): { dir: string; commit: (message: string, files: Record<string, string>) => void } {
@@ -82,7 +84,7 @@ test("factory export-events writes the CSV and OCEL files", () => {
 test("factory integrations new makes a TypeScript connector that passes its own contract check", () => {
   const { dir } = repo();
   cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
-  symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"), "junction");
+  symlinkSync(MODULES, join(dir, "node_modules"), "junction");
   const made = factory(dir, "integrations", "new", "sap-orders");
   assert.equal(made.code, 0, made.err);
   assert.match(made.out, /✓ sap-orders: made integrations\/sap-orders\//);
