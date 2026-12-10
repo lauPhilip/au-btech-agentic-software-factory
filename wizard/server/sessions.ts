@@ -30,6 +30,7 @@ interface Session {
   base: string;
   prompt: string;
   state: ThreadState;
+  transcript: string;
   runner: AgentRunner;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
@@ -52,6 +53,14 @@ export function readConfig(repo: string): DeskConfig {
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
     eventLog: raw.event_log ?? DEFAULT_CONFIG.eventLog,
   };
+}
+
+const TRANSCRIPT = 4000;
+
+function said(type: string, data: unknown): string {
+  const update = data as { sessionUpdate?: string; content?: { type?: string; text?: string } } | undefined;
+  if (type === "agent.update" && update?.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") return update.content.text ?? "";
+  return type === "agent.stop" ? "\n\n" : "";
 }
 
 export function branchName(prefix: string, prompt: string, id: string): string {
@@ -106,6 +115,10 @@ export class Sessions {
     handle("pr.open", (e) => this.openPr(e.session));
   }
 
+  transcript(session: string | undefined): string {
+    return this.get(session).transcript;
+  }
+
   list(): { id: string; branch: string; worktree: string; state: ThreadState }[] {
     return [...this.sessions.values()].map(({ id, branch, worktree, state }) => ({ id, branch, worktree, state }));
   }
@@ -133,12 +146,13 @@ export class Sessions {
       this.hub.broadcast({ type, session: id, data });
       const s = this.sessions.get(id);
       if (s) this.track(s, type, data);
+      if (s) s.transcript = (s.transcript + said(type, data)).slice(-TRANSCRIPT);
       if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
     const { target, stop } = this.connect(this.config.agent, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", runner, stop, pending });
+    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
     await runner.start(target);
     emit("session.started", { branch, worktree, prompt });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));

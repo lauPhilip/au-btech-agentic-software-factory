@@ -1,0 +1,70 @@
+// Wizard thread tools: what the lead agent can do with threads through the Wizard MCP server. Start a thread for one small task, list and
+// read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting.
+import type { Project } from "./projects.ts";
+import type { Sessions } from "./sessions.ts";
+
+export interface ToolDef {
+  name: string;
+  description: string;
+  inputSchema: { type: "object"; properties: Record<string, { type: string; description: string }>; required: string[] };
+}
+
+const str = (description: string) => ({ type: "string", description });
+
+export const TOOLS: ToolDef[] = [
+  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent") }, required: ["title", "task"] } },
+  { name: "list_threads", description: "List the project's threads with their branch and state.", inputSchema: { type: "object", properties: {}, required: [] } },
+  { name: "read_thread", description: "Read a thread's state and the latest things its agent said.", inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] } },
+  { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
+  { name: "stop_thread", description: "Stop a thread. With done true it is marked done and closed to keep its context small.", inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] } },
+  { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
+];
+
+export type Approve = (title: string, task: string) => Promise<boolean>;
+
+export class ThreadTools {
+  constructor(
+    private readonly sessions: Sessions,
+    private readonly project: Project,
+    private readonly approve: Approve = async () => true,
+  ) {}
+
+  async call(name: string, args: Record<string, unknown>): Promise<string> {
+    const text = (key: string) => {
+      const value = args[key];
+      if (typeof value !== "string" || !value.trim()) throw new Error(`${name} needs ${key}`);
+      return value;
+    };
+    switch (name) {
+      case "start_thread":
+        return this.start(text("title"), text("task"));
+      case "list_threads":
+        return JSON.stringify(this.sessions.list().map(({ id, branch, state }) => ({ id, branch, state })));
+      case "read_thread": {
+        const thread = this.sessions.list().find((t) => t.id === text("id"));
+        if (!thread) throw new Error(`no thread ${args.id}`);
+        return JSON.stringify({ ...thread, said: this.sessions.transcript(thread.id) });
+      }
+      case "message_thread":
+        void this.sessions.prompt(text("id"), text("text")).catch(() => undefined);
+        return "sent";
+      case "stop_thread":
+        await (args.done === true ? this.sessions.done(text("id")) : this.sessions.close(text("id")));
+        return args.done === true ? "done and closed" : "stopped";
+      case "read_context":
+        return [this.project.context, ...this.project.notes.map((n) => `## ${n.path}\n\n${n.text}`)].join("\n\n");
+      default:
+        throw new Error(`unknown tool ${name}`);
+    }
+  }
+
+  private async start(title: string, task: string): Promise<string> {
+    const max = this.project.threads.max_parallel ?? Infinity;
+    const open = this.sessions.list().length;
+    if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
+    if (this.project.threads.approval === "ask" && !(await this.approve(title, task))) return "not started: the user declined this thread";
+    const id = await this.sessions.start(`${title}\n\n${task}`);
+    const thread = this.sessions.list().find((t) => t.id === id);
+    return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });
+  }
+}
