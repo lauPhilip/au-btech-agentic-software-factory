@@ -10,6 +10,8 @@ uvx copier copy gh:lauPhilip/au-btech-agentic-software-factory path/to/your-repo
 
 Run it from a folder you can write to; the target path is relative to where you are. This runs Copier through [uv](https://docs.astral.sh/uv/) without installing it. Copier asks for your organisation, the accountable owner and a starting autonomy level, then copies the factory files into your repository. Later, `uvx copier update` pulls new template versions and shows you the differences.
 
+Then run `npm install` and `npm run factory -- init`. It puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets `default_level` to your starting level.
+
 ## 2. Map your zones
 
 Edit `factory/autonomy.yaml`. For each part of the codebase, set paths, an owner, a level and its gates. Mark legacy zones with `legacy: true`. A typical start:
@@ -21,7 +23,7 @@ Edit `factory/autonomy.yaml`. For each part of the codebase, set paths, an owner
 | Legacy systems | 1 | Knowledge sits with domain experts |
 | Governance and connectors | 1 | Changes here widen what agents can do |
 
-Set `CODEOWNERS` so each zone's owner approves its changes.
+`factory init` gave every zone and `CODEOWNERS` line the same owner. Split them up so each zone's owner approves its changes.
 
 ## 3. Write your rules
 

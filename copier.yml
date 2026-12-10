@@ -28,8 +28,8 @@ _skip_if_exists:
 
 _message_after_copy: |
   The factory is in place. Next:
-    1. Replace @lauPhilip in .github/CODEOWNERS and factory/autonomy.yaml with your owners.
-    2. Map your code zones in factory/autonomy.yaml, starting at level {{ starting_level }}.
+    1. Run `npm install`, then `npm run factory -- init` to put {{ owner }} in .github/CODEOWNERS and factory/autonomy.yaml.
+    2. Map your code zones in factory/autonomy.yaml. Zones you leave out get level {{ starting_level }}.
     3. Read docs/adoption-guide.md.
 
 organisation:

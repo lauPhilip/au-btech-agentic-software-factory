@@ -1,0 +1,65 @@
+// `factory init`: fills in the Copier answers after an adopter copies the template. Sets the owner in .github/CODEOWNERS and on every zone in
+// factory/autonomy.yaml, and default_level to the starting level. Copier can't template these two files, because this repo runs on them as they are.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
+
+export interface Answers {
+  owner: string;
+  level: number;
+}
+
+export function readAnswers(dir: string): Answers | string {
+  const path = join(dir, ".copier-answers.yml");
+  if (!existsSync(path)) return "no .copier-answers.yml here; copy the template with Copier first";
+  const answers = parse(readFileSync(path, "utf8")) ?? {};
+  if (typeof answers.owner !== "string" || !answers.owner.startsWith("@")) return "owner in .copier-answers.yml must start with @";
+  const level = Number(answers.starting_level ?? 1);
+  if (!Number.isInteger(level) || level < 0 || level > 5) return "starting_level in .copier-answers.yml must be 0 to 5";
+  return { owner: answers.owner, level };
+}
+
+function keepEol(text: string, change: (lf: string) => string): string {
+  const out = change(text.replace(/\r\n/g, "\n"));
+  return text.includes("\r\n") ? out.replace(/\n/g, "\r\n") : out;
+}
+
+export function setCodeowners(text: string, owner: string): string {
+  return keepEol(text, (lf) => lf
+    .split("\n")
+    .map((line) => (line.trim() === "" || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0].padEnd(20)} ${owner}`))
+    .join("\n"));
+}
+
+export function setAutonomy(text: string, answers: Answers): string {
+  return keepEol(text, (lf) => setAutonomyLf(lf, answers));
+}
+
+function setAutonomyLf(text: string, answers: Answers): string {
+  const doc = parseDocument(text);
+  doc.set("default_level", answers.level);
+  const zones = doc.get("zones");
+  if (zones instanceof YAMLSeq) {
+    for (const zone of zones.items) if (zone instanceof YAMLMap) zone.set("owner", answers.owner);
+  }
+  return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
+}
+
+export function initFactory(dir: string): string[] | string {
+  const answers = readAnswers(dir);
+  if (typeof answers === "string") return answers;
+  const changed: string[] = [];
+  const update = (file: string, change: (text: string) => string) => {
+    const path = join(dir, file);
+    if (!existsSync(path)) return;
+    const before = readFileSync(path, "utf8");
+    const after = change(before);
+    if (after !== before) {
+      writeFileSync(path, after);
+      changed.push(file);
+    }
+  };
+  update(".github/CODEOWNERS", (text) => setCodeowners(text, answers.owner));
+  update("factory/autonomy.yaml", (text) => setAutonomy(text, answers));
+  return changed;
+}

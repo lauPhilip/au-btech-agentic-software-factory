@@ -1,4 +1,4 @@
-// Property-based tests (fast-check) for the rule checks in src/checks/ (including the comment styles per language), the pseudonymised event export, and the Wizard's folded steps and Markdown reader; kept apart from checks.test.ts to stay under the 300-line limit.
+// Property-based tests (fast-check) for the rule checks in src/checks/ (including the comment styles per language), the pseudonymised event export, `factory init`, and the Wizard's folded steps and Markdown reader; kept apart from checks.test.ts to stay under the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
@@ -6,6 +6,9 @@ import { checkCommit, MAX_FILES, MIN_FILES, TAGS } from "../src/checks/commits.t
 import { checkPrSize, MAX_PR_FILES } from "../src/checks/pr-size.ts";
 import { checkFile, isCodeFile, readLanguages } from "../src/checks/files.ts";
 import { pseudonymise } from "../src/events/export.ts";
+import { setAutonomy, setCodeowners } from "../src/init.ts";
+import { readFileSync } from "node:fs";
+import { parse as parseYaml } from "yaml";
 import { fold, summary } from "../wizard/ui/steps.ts";
 import { inline, parse } from "../wizard/ui/markdown.ts";
 
@@ -101,6 +104,28 @@ test("Markdown: any text inside a fence stays one code block, a longer outer fen
   assert.equal((parse(pr)[1] as { text: string }).text, "Closes #1\n\n```bash\nnpm test\n```");
   assert.deepEqual(inline("run `npm test` in **repo** [PR](https://x/1)").map((s) => s.kind), ["text", "code", "text", "strong", "text", "link"]);
   assert.deepEqual(parse("| A | B |\n|---|---|\n| 1 | 2 |"), [{ kind: "table", rows: [["A", "B"], ["1", "2"]] }]);
+});
+
+const owner = fc.stringMatching(/^@[a-z0-9-]+(\/[a-z0-9-]+)?$/);
+const autonomy = readFileSync(new URL("../factory/autonomy.yaml", import.meta.url), "utf8");
+const codeowners = readFileSync(new URL("../.github/CODEOWNERS", import.meta.url), "utf8");
+
+test("factory init gives every CODEOWNERS rule and every zone the new owner, and keeps comments and paths", () => {
+  fc.assert(
+    fc.property(owner, fc.integer({ min: 0, max: 5 }), (who, level) => {
+      const map = parseYaml(setAutonomy(autonomy, { owner: who, level }));
+      assert.equal(map.default_level, level);
+      assert.deepEqual(map.zones.map((z: { owner: string }) => z.owner), map.zones.map(() => who));
+      assert.deepEqual(map.zones.map((z: { paths: string[] }) => z.paths), parseYaml(autonomy).zones.map((z: { paths: string[] }) => z.paths));
+      const rules = setCodeowners(codeowners, who).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
+      assert.ok(rules.length > 0 && rules.every((l) => l.endsWith(` ${who}`)));
+    }),
+  );
+  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", level: 1 }), autonomy);
+  assert.equal(setCodeowners(codeowners, "@lauPhilip"), codeowners);
+  const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
+  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", level: 1 }), crlf(autonomy));
+  assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
 });
 
 const styles = {
