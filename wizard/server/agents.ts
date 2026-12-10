@@ -1,5 +1,5 @@
 // Agent profiles for the Wizard: named ACP agents from factory/wizard.yaml. A commercial profile uses your own sign-in (Claude, ChatGPT, Google),
-// a local profile points an agent at a model server on this machine through env. `agent` names the default profile; the old `agent: {command, args}` form still works.
+// a local profile points an agent at a model server on this machine through env, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
 import type { AgentCommand } from "./runner.ts";
 
 export interface AgentProfile extends AgentCommand {
@@ -37,4 +37,19 @@ export function pickAgent(agents: Agents, name?: string): { name: string; profil
   const profile = agents.profiles[chosen];
   if (!profile) throw new Error(`no agent profile "${chosen}"; add it under agents in factory/wizard.yaml`);
   return { name: chosen, profile };
+}
+
+const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"];
+
+function onThisMachine(value: string): boolean {
+  try {
+    return LOOPBACK.includes(new URL(value.includes("://") ? value : `http://${value}`).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isLocal(profile: AgentProfile): boolean {
+  const servers = Object.entries(profile.env ?? {}).filter(([key]) => /_(BASE_URL|HOST)$/.test(key));
+  return profile.local && servers.every(([, value]) => onThisMachine(value));
 }
