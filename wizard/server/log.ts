@@ -1,4 +1,4 @@
-// Event log for the Desk: one JSON line per prompt, update, permission decision, stop and check result, in .factory/desk/<session>.jsonl. It never leaves the machine.
+// Event log for the Wizard: one JSON line per prompt, update, permission decision, stop and check result, in .factory/desk/<session>.jsonl. It never leaves the machine.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
