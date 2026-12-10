@@ -149,6 +149,7 @@ export interface State {
   approvals: ApprovalCard[];
   selected?: string;
   factory?: FactoryView;
+  metrics?: MetricsView;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -158,7 +159,6 @@ export interface State {
   setup?: SetupItemView[];
   deliver?: DeliverState;
 }
-
 
 export interface EnvironmentView {
   name: string;
@@ -175,4 +175,10 @@ export interface DeliverState {
   running?: string;
   ask?: { env: string; question: string };
   result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
+
+export interface MetricsView {
+  threads: number;
+  measures: { name: string; value: string; detail: string }[];
+  zones: { zone: string; threads: number; tokens: number; minutes: number }[];
 }

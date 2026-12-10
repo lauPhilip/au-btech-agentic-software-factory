@@ -36,3 +36,9 @@ zones:
     owner: "@lauPhilip"
     legacy: false
     gates: [ci, human-review, connector-owner]
+
+  - name: secrets
+    paths: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/*.pfx", "**/*.p12", "**/id_rsa*", "**/id_ed25519*", "**/secrets/**"]
+    level: 0
+    owner: "@lauPhilip"
+    gates: [human-review]

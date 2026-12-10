@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -92,4 +92,15 @@ test("the setup bar says the repo needs npm ci, and Check again clears it once i
   assert.ok(await wizard.click("Check again"));
   for (let i = 0; i < 40 && /Repo packages/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
   assert.doesNotMatch(await wizard.text(), /Repo packages/);
+});
+
+test("basic accessibility: main heading, keyboard-reachable transcript, readable inactive titles, plain font", async () => {
+  assert.equal(await wizard.eval<string>(`document.querySelector("h1")?.textContent.trim()`), "FACTORY WIZARD");
+  assert.equal(await wizard.eval<string | null>(`document.querySelector(".transcript")?.getAttribute("tabindex")`), "0");
+  const inactive = await wizard.eval<string | null>(`(() => { const h = document.querySelector(".window--inactive h2"); return h ? getComputedStyle(h).color : null; })()`);
+  if (inactive) assert.equal(inactive, "rgb(27, 42, 30)");
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });

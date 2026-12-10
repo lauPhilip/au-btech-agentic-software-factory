@@ -1,5 +1,6 @@
 // Tests for src/metrics/compute.ts: measures from Wizard events (proposal approvals, failed checks, time per state, tokens and time per
-// thread and per zone) and from git (reverts, rules with a check). A new file because test/checks.test.ts is near the 300-line limit.
+// thread and per zone) and from git (reverts, rules with a check), and the Wizard's Numbers tab that shows them. A new file because
+// test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -8,6 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { computeMetrics, formatMetrics, revertRate, rulesWithChecks, timeInStates, zoneCosts } from "../src/metrics/compute.ts";
+import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { registerNumbers } from "../wizard/server/numbers.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 const at = (minute: number) => new Date(Date.UTC(2030, 0, 1, 0, minute)).toISOString();
 const ev = (session: string, minute: number, type: string, data: unknown = {}, zone?: string): FactoryEvent =>
@@ -75,4 +79,20 @@ test("reverts and rules with checks come from the repo", () => {
   assert.match(text, /^Factory metrics from 2 Wizard threads/);
   assert.match(text, /docs\s+2\s+threads\s+3000 tokens\s+6 min/);
   assert.equal(computeMetrics([], repo).measures[0].value, "no data");
+});
+
+test("the Wizard answers metrics.get with the numbers, and the UI keeps them", () => {
+  const repo = mkdtempSync(join(tmpdir(), "numbers-"));
+  execFileSync("git", ["-C", repo, "init", "-q"]);
+  execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"]);
+  mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
+  writeFileSync(join(repo, ".factory/wizard/a.jsonl"), EVENTS.filter((e) => e.session === "a").map((e) => JSON.stringify(e)).join("\n"));
+  const hub = new Hub(() => ({ type: "hello" }));
+  registerNumbers(hub, repo);
+  const got: DeskEvent[] = [];
+  hub.attach((e) => void got.push(e)).receive({ type: "metrics.get" });
+  const answer = got.find((e) => e.type === "metrics");
+  assert.equal((answer?.data as { threads: number }).threads, 1);
+  const state = reduce(initial, answer as DeskEvent);
+  assert.equal(state.metrics?.measures.find((x) => x.name === "Check failure rate")?.value, "100%");
 });
