@@ -2,6 +2,7 @@
 # Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
 # agent names the default profile in agents. Commercial profiles use your own sign-in; local profiles point an agent at a model server on this machine.
 # model_env and key_env name where the Wizard puts the model and API key you pick in its Agents view; those choices stay on your machine.
+# home_env names the folder setting where the agent keeps its login. The Wizard points it at its own folder, so its sign-ins are apart from the CLI.
 # event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
 # off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.
 # agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
@@ -13,14 +14,17 @@ agents:
     args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
     model_env: ANTHROPIC_MODEL
     key_env: ANTHROPIC_API_KEY
+    home_env: CLAUDE_CONFIG_DIR
   codex:
     command: npx
     args: ["-y", "@agentclientprotocol/codex-acp@2.13.0"]
     key_env: OPENAI_API_KEY
+    home_env: CODEX_HOME
   gemini:
     command: npx
     args: ["-y", "@google/gemini-cli@0.73.0", "--acp"]
     key_env: GEMINI_API_KEY
+    home_env: GEMINI_CLI_HOME
   local:
     command: npx
     args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]

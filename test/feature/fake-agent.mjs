@@ -1,9 +1,12 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
-// FAKE_SIGNED_IN=no), and answers every prompt with "Done: <first line of the prompt>". It never calls a model.
+// FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists), and answers every prompt with "Done: <first line of the prompt>". It never calls a model.
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 
-const signedIn = process.env.FAKE_SIGNED_IN !== "no";
+const home = process.env.FAKE_HOME;
+const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
 const app = acp
   .agent({ name: "fake-agent" })
   .onRequest(acp.methods.agent.initialize, () => ({
