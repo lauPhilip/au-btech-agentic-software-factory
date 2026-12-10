@@ -61,6 +61,12 @@ test("Dependabot is exempt from file count and co-author on its own PRs, but not
   assert.deepEqual(checkCommit({ ...bump, opener: undefined }).map((v) => v.rule), both);
 });
 
+test("a Copier setup commit may touch any number of files, but still needs a tag and co-author", () => {
+  const setup = { ...ok, files: [".copier-answers.yml", ...Array.from({ length: 150 }, (_, i) => `f${i}`)] };
+  assert.deepEqual(checkCommit(setup), []);
+  assert.deepEqual(checkCommit({ ...setup, message: "setup" }).map((v) => v.rule), ["tag-prefix", "co-author"]);
+});
+
 test("violations from several commits are collected", () => {
   const bad = { sha: "b".repeat(40), message: "oops", files: ["a"] };
   assert.equal(checkCommits([ok, bad, ok]).length, 3);
@@ -70,6 +76,7 @@ test("a pull request with more than 8 files is flagged", () => {
   const files = (n: number) => Array.from({ length: n }, (_, i) => `f${i}.ts`);
   assert.deepEqual(checkPrSize(files(8), "main..HEAD"), []);
   assert.deepEqual(checkPrSize(files(9), "main..HEAD").map((v) => v.rule), ["pr-size"]);
+  assert.deepEqual(checkPrSize([...files(150), ".copier-answers.yml"], "main..HEAD"), []);
 });
 
 test("comments are allowed only in the file header", () => {
