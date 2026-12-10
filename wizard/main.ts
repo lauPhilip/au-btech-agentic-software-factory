@@ -109,7 +109,7 @@ function start(repo: string): void {
   });
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, spawnConnect);
+  registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectConnector(hub, repo, log);
   registerModels(hub);

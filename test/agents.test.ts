@@ -1,9 +1,9 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
-import { probe, signIn, terminalCommand } from "../wizard/server/signin.ts";
+import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
@@ -47,6 +47,32 @@ test("the Wizard reads an agent's sign-in methods and status, and signs in throu
 
   const broken = await probe(() => { throw new Error("npx not found"); }, "codex", PROFILE, ".");
   assert.deepEqual([broken.state, broken.error], ["unknown", "npx not found"]);
+});
+
+test("each agent is checked on its own, and one that never answers shows an error on its own row", async () => {
+  const silent = () => acp.agent({ name: "silent" }).onRequest(acp.methods.agent.initialize, () => new Promise<never>(() => undefined));
+  const stuck = await probe(() => ({ target: silent() }), "codex", PROFILE, ".", 100);
+  assert.match(stuck.error ?? "", /no answer in 0.1 seconds/);
+
+  const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const hub = { on: (type: string, fn: (typeof handlers)[string]) => (handlers[type] = fn), broadcast: () => undefined };
+  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] } };
+  const connect = (p: { args: string[] }) => ({ target: p.args[0] === "stuck" ? silent() : signInAgent({ authenticated: [], terminal: [] }) });
+  registerAgents(hub as never, { default: "claude", profiles }, ".", connect as never, 0.2);
+  const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
+  handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
+  assert.deepEqual(sent[0].type, "agents");
+  assert.deepEqual((sent[0].data as unknown as { state: string }[]).map((a) => a.state), ["checking", "checking"]);
+  for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [["agents.one", "claude", "authenticated", false], ["agents.one", "codex", "unknown", true]]);
+
+  const { reduce, initial, signInText, agentReady } = await import("../wizard/ui/state.ts");
+  const checking = reduce(initial, sent[0] as never);
+  assert.equal(signInText(checking.agents![1]), "Checking…");
+  assert.equal(agentReady(checking.agents![0]), false);
+  const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
+  assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
+  assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
 });
 
 test("terminal sign-in runs the agent's login in its own console window", () => {
