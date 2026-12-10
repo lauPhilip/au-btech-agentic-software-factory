@@ -8,6 +8,7 @@
 # agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
+# classify: the Classify station. The lead may add only these labels, plus one verdict label: ready, needs-info or out-of-scope.
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
 
 agent: claude
@@ -50,3 +51,6 @@ event_log: local
 research:
   participant: ""
   study: ""
+classify:
+  labels: [bug, feature, docs, chore, "size:small", "size:medium", "size:large"]
+  verdicts: { ready: factory, needs-info: needs-info, out-of-scope: out-of-scope }
