@@ -22,6 +22,8 @@ export interface AgentStatus {
   accounts: string[];
   methods: SignInMethod[];
   error?: string;
+  key: boolean;
+  model: boolean;
 }
 
 type Talk = (context: acp.ClientContext, init: acp.InitializeResponse) => Promise<void>;
@@ -49,7 +51,7 @@ function methodOf(m: acp.AuthMethod): SignInMethod {
 }
 
 export async function probe(connect: Connect, name: string, profile: AgentProfile, cwd: string): Promise<AgentStatus> {
-  const status: AgentStatus = { name, local: profile.local, state: "unknown", accounts: [], methods: [] };
+  const status: AgentStatus = { name, local: profile.local, state: "unknown", accounts: [], methods: [], key: !!profile.keyEnv, model: !!profile.modelEnv };
   try {
     await talk(connect, profile, cwd, async (context, init) => {
       status.methods = (init.authMethods ?? []).map(methodOf);
