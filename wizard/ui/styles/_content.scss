@@ -177,6 +177,13 @@ wizard-review, wizard-terminal {
     @include fds-raised($fds-accent-glow);
     margin: 4px 2px;
     padding: 8px;
+    white-space: normal;
+
+    code { font: 17px $fds-font-mono; }
+  }
+
+  &__why {
+    margin: 4px 0;
   }
 
   &--auto {

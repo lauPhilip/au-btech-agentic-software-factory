@@ -1,5 +1,6 @@
 // Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
+// The card says in plain words what the agent wants to do and why it needs a person.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -37,6 +38,8 @@ test("an approval card never offers Always allow, and the agent gets a one-time 
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
   const card = await wizard.waitFor(/Run npm test[\s\S]*Allow/);
   assert.doesNotMatch(card, /Always allow/);
+  assert.match(card, /The agent wants to run a command/);
+  assert.match(card, /The tooling zone is at level 2 \(junior\)\. Agents there may not run a command on their own\./);
   assert.ok(await wizard.click("Allow"));
   await wizard.waitFor(/Got: once\./);
 });
