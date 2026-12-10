@@ -80,6 +80,7 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
+  verdict?: { commit: string; verdict?: string; verifier: string };
   agent?: string;
   local?: boolean;
   quiet?: number;

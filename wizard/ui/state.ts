@@ -165,6 +165,9 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ proposals: c.proposals?.map((p) => (p.path === data.path ? { ...p, status: String(data.status) } : p)) }));
     case "checks":
       return update(state, pool, id, () => ({ checks: data as unknown as Checks }));
+    case "verify.started":
+    case "verify.verdict":
+      return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict) } }));
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":

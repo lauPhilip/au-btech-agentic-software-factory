@@ -36,6 +36,8 @@ export function verifyPrompt(repo: string, task: VerifyTask): string {
   const steps = existsSync(skill) ? readFileSync(skill, "utf8").replace(/^---[\s\S]*?---\s*/, "") : "Run the checks, try the change the way a user would, and compare it with the proposal.";
   const proposals = task.proposals.length > 0 ? task.proposals.map((p) => `- ${p}`).join("\n") : "- none found in this change";
   return [
+    `Verify ${task.commit.slice(0, 7)}: ${task.task.split("\n")[0]}`,
+    "",
     "You are the Verify station of this software factory. You did not write this change and you have not seen the reasoning of the agent that did.",
     `Check commit ${task.commit} against ${task.base}. This folder is a fresh worktree at that commit. Do not change code, push, approve or merge.`,
     "",

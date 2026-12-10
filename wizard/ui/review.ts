@@ -54,6 +54,8 @@ export class Review extends Light {
     const pass = c?.ok === true && current && c.scope !== "related";
     const committed = files.length > 0 && files.every((f) => f.committed);
     const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : c?.ok && c.scope === "related" ? "Related tests pass. Run all checks before a PR" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const v = t?.verdict;
+    const verdict = !v ? nothing : html`<li class=${v.verdict === "verified" && v.commit === c?.commit && current ? "ok" : "warn"}>${!v.verdict ? "Verifying" : `Verdict: ${v.verdict}`} at ${v.commit.slice(0, 7)}${v.verdict && (v.commit !== c?.commit || !current) ? ", out of date" : ""}</li>`;
     const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}${c.scope === "related" ? ", related tests only" : ""}</li>` : nothing;
     return html`<div class="review__top">
         <ul class="list review__files" aria-label="Changed files">
@@ -63,6 +65,7 @@ export class Review extends Light {
         </ul>
         <ul class="list review__checks" aria-label="Checks">
           ${at}
+          ${verdict}
           ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
@@ -71,6 +74,7 @@ export class Review extends Light {
       <div class="composer">
         <button class="button" type="button" @click=${() => this.ask("review.get")}>Refresh</button>
         <button class="button" type="button" @click=${() => this.ask("checks.run")}>Run all checks</button>
+        <button class="button" type="button" ?disabled=${!pass || (v !== undefined && !v.verdict && v.commit === c?.commit)} @click=${() => this.ask("verify.start")}>Verify</button>
         <span class="label">${t?.prUrl ? html`<a href=${t.prUrl} target="_blank" rel="noreferrer">${hint}</a>` : hint}</span>
         <button class="button" type="button" ?disabled=${!pass || !committed || Boolean(t?.prUrl)} @click=${() => this.ask("pr.open")}>Open draft PR</button>
       </div>`;

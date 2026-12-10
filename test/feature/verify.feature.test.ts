@@ -1,0 +1,47 @@
+// Feature test for the Verify station in the Wizard: after all checks pass at the latest commit, the person presses Verify, a verifier thread
+// starts on its own worktree, and its verdict shows in Diff and checks with the commit. An edit after that makes the verdict out of date.
+// A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
+
+const CHECKS = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`;
+let wizard: Wizard;
+
+before(async () => {
+  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS } });
+  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+});
+
+after(async () => {
+  await wizard?.close();
+});
+
+const pane = () => wizard.page.getByRole("region", { name: "Thread" });
+const checks = () => pane().getByRole("list", { name: "Checks" });
+const author = () => readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => !d.startsWith("verify-"))!;
+
+test("Verify starts a verifier thread and shows its verdict with the commit", async () => {
+  const { page } = wizard;
+  await page.getByRole("button", { name: "Start lead for demo" }).click();
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: verify my work");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByText("Thread: started.").waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^verify my work/ }).click();
+  await pane().getByText("Done: verify my work", { exact: true }).waitFor();
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
+  await pane().getByRole("button", { name: "Verify", exact: true }).click();
+  await checks().getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify my work/ }).waitFor();
+  assert.equal(readdirSync(join(wizard.repo, ".factory/worktrees")).filter((d) => d.startsWith("verify-")).length, 1);
+});
+
+test("an edit after the verdict makes it out of date", async () => {
+  writeFileSync(join(wizard.repo, ".factory/worktrees", author(), "README.md"), "# Changed\n");
+  await pane().getByRole("button", { name: "Refresh", exact: true }).click();
+  await checks().getByText(/^Verdict: verified at [0-9a-f]{7}, out of date$/).waitFor();
+});
