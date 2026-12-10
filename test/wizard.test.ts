@@ -129,9 +129,10 @@ test("the lead's thread tools start, read, message and close threads over the lo
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = () => undefined;
-  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, eventLog: false }, () => ({ target: threadAgent() }));
+  const used: string[] = [];
+  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: false }, (agent) => (used.push(agent.args[1]), { target: threadAgent() }));
   const asked: string[] = [];
-  const project = { ...readProject(".", "factory"), threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
+  const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
   const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"));
   const path = socketPath();
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
@@ -142,6 +143,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
     assert.ok(tools.owns(id) && !tools.owns("other"));
+    assert.match(used[0], /^@zed-industries\/codex-acp@/);
     assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
     assert.deepEqual(asked, ["Nope", "Add installer"]);
     for (let i = 0; i < 100 && !JSON.parse(await call("read_thread", { id })).said; i++) await new Promise((r) => setTimeout(r, 10));

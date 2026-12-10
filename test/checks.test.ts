@@ -279,10 +279,10 @@ test("desk reads the factory and records proposal decisions", () => {
   assert.match(project.context, /The lead agent coordinates/);
   assert.deepEqual(readProjectChecks(), []);
   const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
-  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }] };
+  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope" };
   delete two.context;
   delete two.notes;
-  assert.deepEqual(checkProject("other", two, false, schema, "p").map((v) => v.rule), ["project-name", "project-main-repo", "project-context"]);
+  assert.deepEqual(checkProject("other", two, false, schema, "p").map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-context"]);
   assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
 
   const store = new ProjectStore(join(dir, "settings", "wizard.json"));
