@@ -223,6 +223,11 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, project: String(data.name) };
     case "project.created":
       return { ...state, projects: [...state.projects.filter((p) => p.name !== data.name), event.data as ProjectView], project: String(data.name) };
+    case "note.added": {
+      const noted = { ...state, notes: (state.notes ?? 0) + 1 };
+      if (!event.session || !state.threads[event.session]) return noted;
+      return update(noted, "threads", event.session, (c) => ({ items: [...c.items, { kind: "report", text: `Your note: ${String(data.text)}` }] }));
+    }
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
     case "project.connector":
@@ -231,7 +236,8 @@ export function reduce(state: State, event: DeskEvent): State {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
       const setup = (data.setup as SetupItemView[] | undefined) ?? state.setup;
-      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, error: undefined };
+      const log = (data.log as State["log"] | undefined) ?? state.log;
+      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, log, error: undefined };
       return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
     }
     case "thread.approval": {

@@ -116,6 +116,14 @@
     cursor: pointer;
   }
 
+  &__note {
+    display: flex;
+    gap: map.get($fds-space, 1);
+    -webkit-app-region: no-drag;
+
+    .field { width: 220px; }
+  }
+
   &__brand {
     margin: 0;
     display: flex;
