@@ -1,0 +1,71 @@
+# Lead chat
+
+The middle column: talk to the project's lead agent. The lead plans the work and runs threads for it. It never edits code itself. Back to the [feature map](feature-map.md).
+
+![The lead chat with an opened step group and a Markdown answer](img/lead-chat.png)
+
+## Start the lead (L1)
+
+Code: `wizard/ui/lead.ts`, `wizard/server/lead.ts`
+
+Before it starts, the column says what the lead does and shows **Start lead for &lt;project&gt;**. The button needs a picked project.
+
+The lead runs in the project's main repo, on the project's agent and model, with the project's connectors. Its first message carries the project context from `factory/projects/<name>/`. The title bar then shows the project, the agent and the lead's state (working or idle).
+
+## Chat (L2)
+
+Code: `wizard/ui/lead.ts`, `wizard/ui/items.ts`, `wizard/ui/steps.ts`, `wizard/ui/markdown.ts`
+
+| Part | What it does |
+| --- | --- |
+| Your message | Shown as you wrote it. |
+| Step group | The agent's tool calls and thoughts in a row fold into one line: ▶ with what it does now, ✓ with the number of steps and the last one, or ✗ with how many failed. Click to see each step. |
+| Agent reply | Rendered as Markdown: headings, lists, tables, quotes, links and code blocks. Never as raw HTML. |
+| Permission card | When the lead asks to use a tool the rules do not answer. See below. |
+| Message box and Send | Enter sends, Shift+Enter adds a line. Send is off while the lead works. |
+
+The chat scrolls to the newest item.
+
+## What the lead may do (L3)
+
+Code: `judgeLead` in `wizard/server/gate.ts`
+
+| Tool | Answer |
+| --- | --- |
+| Wizard thread tools | Allowed |
+| read, search, think | Allowed |
+| edit, delete, move, execute | Refused: "start a thread for it" |
+| Anything else | Asks you on a card in the chat |
+
+## Thread tools (L4)
+
+Code: `wizard/server/tools.ts`, `wizard/server/bridge.ts`, `wizard/mcp.ts`
+
+The lead gets these tools through a small MCP server that the Wizard starts for it. Calls travel over a local socket with a per-run token, never a network port.
+
+| Tool | What it does |
+| --- | --- |
+| `start_thread` | Starts a thread for one small task, on the project's agent, model and connectors. Refused when `max_parallel` threads are open. |
+| `list_threads` | Lists threads with branch and state. |
+| `read_thread` | Reads a thread's state and what its agent said last. |
+| `message_thread` | Sends a thread a follow-up. |
+| `stop_thread` | Stops a thread, or marks it done and closes it. |
+| `read_context` | Reads the project context and notes. |
+
+## "Start a thread?" card (L5)
+
+Code: `wizard/ui/items.ts`, `wizard/server/approvals.ts`
+
+When the project says `approval: ask`, each `start_thread` waits for you. The card shows the title and the task, with **Start** and **Decline**. After you answer it says Started or Declined. If you decline, the lead is told so. With `approval: auto` there is no card.
+
+## Thread reports (L6)
+
+Code: `report` in `wizard/server/lead.ts`
+
+When a thread finishes a step, a short report shows in the chat as a card. The lead gets the reports too, batched, as soon as it is not busy, so it can plan the next step.
+
+## Tests
+
+- Unit: `test/wizard.test.ts` (lead starts with the project context; the lead's gate; thread tools; MCP server; approval card; UI folds the lead chat), `test/properties.test.ts` (folding; Markdown)
+- Feature: `test/feature/agents.feature.test.ts` (lead runs on the project's agent; steps fold; Markdown)
+- No feature test yet for the lead gate, thread tools, approval cards or reports (tracked in #182)
