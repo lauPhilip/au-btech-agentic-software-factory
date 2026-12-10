@@ -3,8 +3,9 @@
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources and deny rules the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
 // block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
-// With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". It never calls a model.
-import { existsSync } from "node:fs";
+// With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". "write a proposal" writes one in its
+// folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until the turn is cancelled. It never calls a model.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -14,6 +15,8 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 const home = process.env.FAKE_HOME;
 let sources = "all";
 let servers = [];
+let cwd = ".";
+let cancel = () => undefined;
 const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
 const app = acp
   .agent({ name: "fake-agent" })
@@ -27,8 +30,10 @@ const app = acp
     const options = params._meta?.claudeCode?.options;
     sources = [options?.settingSources?.join(",") ?? "all", ...(options?.settings?.permissions?.deny ?? [])].join(" ");
     servers = params.mcpServers;
+    cwd = params.cwd;
     return { sessionId: `fake-${Date.now()}` };
   })
+  .onNotification(acp.methods.agent.session.cancel, () => cancel())
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
     const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
     const last = text.trim().split("\n").at(-1);
@@ -51,6 +56,15 @@ const app = acp
       for (const [id, title] of [["r1", "Read README.md"], ["r2", "List files"]]) {
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
+    }
+    if (last === "hang") return new Promise((done) => (cancel = () => done({ stopReason: "cancelled" })));
+    if (last === "write a proposal") {
+      mkdirSync(join(cwd, "specs/demo-change"), { recursive: true });
+      writeFileSync(join(cwd, "specs/demo-change/proposal.md"), "# Proposal: Demo change\n\n- **Status:** draft\n\nThe demo needs a change.\n");
+    }
+    if (last === "run tests") {
+      await update({ sessionUpdate: "tool_call", toolCallId: "t1", title: "npm test", kind: "execute", status: "in_progress" });
+      await update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", content: [{ type: "content", content: { type: "text", text: "# pass 3\n# fail 0" } }] });
     }
     if (last.startsWith("start thread: ")) {
       const task = last.slice("start thread: ".length);
