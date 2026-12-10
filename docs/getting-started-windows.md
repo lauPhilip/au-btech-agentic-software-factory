@@ -96,6 +96,18 @@ Open the **Agents** tab. Press **Sign in** next to Claude, or paste an API key. 
 6. In **Diff and checks**, read the change and the check results, then press **Open draft PR**.
 7. Review and merge on GitHub like any other pull request.
 
+## On macOS or Linux
+
+The steps are the same, with these differences:
+
+- **Install:** on macOS, `brew install git node uv gh` and VS Code from its website. On Ubuntu or Debian, `sudo apt install git`, Node 22+ from [nodejs.org](https://nodejs.org/en/download), uv with `curl -LsSf https://astral.sh/uv/install.sh | sh`, and gh from [cli.github.com](https://cli.github.com).
+- **Shell:** use Terminal with bash or zsh. The commands above work as written, but `cd $HOME` is `cd ~`.
+- **Factory Wizard:** needs a desktop session. On a Linux server with no screen, run the checks only.
+- **macOS:** the first start may ask to allow Electron in System Settings, Privacy and Security.
+- **Local models:** install Ollama with `brew install ollama` or the script from [ollama.com](https://ollama.com/download), then follow [Choose an agent](agents.md).
+
+These notes are not yet tested on a clean machine.
+
 ## Next
 
 - [Adoption guide](adoption-guide.md): how to roll out to more teams and widen autonomy
