@@ -61,7 +61,7 @@ export class Wizard {
     const binary = createRequire(import.meta.url)("electron") as unknown as string;
     const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
     const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
-    const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { APPDATA: env.XDG_CONFIG_HOME, LOCALAPPDATA: env.XDG_CONFIG_HOME, USERPROFILE: env.HOME ?? env.XDG_CONFIG_HOME } : {};
+    const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { APPDATA: env.XDG_CONFIG_HOME, LOCALAPPDATA: env.XDG_CONFIG_HOME } : {};
     const child = spawn(command, args, { env: { ...process.env, ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
