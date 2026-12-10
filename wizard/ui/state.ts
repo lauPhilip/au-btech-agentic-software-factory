@@ -1,0 +1,189 @@
+// Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
+// and one view per thread (state, transcript, plan, review), plus a small store that the Lit components subscribe to.
+import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
+import type { ConversationView, DeskEvent, FactoryView, FileChange, Item, Checks, Proposal, ProjectView, State, ThreadState } from "./types.ts";
+
+export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
+
+type Data = Record<string, unknown>;
+type Pool = "leads" | "threads";
+
+function blank(id: string): ConversationView {
+  return { id, title: "", branch: "", prompt: "", state: "queued", pending: 0, items: [], plan: [] };
+}
+
+function update(state: State, pool: Pool, id: string, change: (c: ConversationView) => Partial<ConversationView>): State {
+  const current = state[pool][id] ?? blank(id);
+  return { ...state, [pool]: { ...state[pool], [id]: { ...current, ...change(current) } } };
+}
+
+export function contentText(content: ToolCallContent[] | null | undefined): string {
+  return (content ?? [])
+    .map((c) => (c.type === "content" && c.content.type === "text" ? c.content.text : c.type === "diff" ? `edited ${c.path}` : ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+function say(items: Item[], role: "user" | "agent" | "thought", text: string): Item[] {
+  const last = items.at(-1);
+  if (last?.kind === "message" && last.role === role && role !== "user") return [...items.slice(0, -1), { ...last, text: last.text + text }];
+  return [...items, { kind: "message", role, text }];
+}
+
+export function applyUpdate(c: ConversationView, u: SessionUpdate): Partial<ConversationView> {
+  switch (u.sessionUpdate) {
+    case "agent_message_chunk":
+    case "agent_thought_chunk":
+      if (u.content.type !== "text") return {};
+      return { items: say(c.items, u.sessionUpdate === "agent_message_chunk" ? "agent" : "thought", u.content.text) };
+    case "tool_call": {
+      const paths = (u.locations ?? []).map((l) => l.path);
+      const tool: Item = { kind: "tool", id: u.toolCallId, title: u.title, tool: u.kind ?? undefined, status: u.status ?? "pending", output: contentText(u.content), paths };
+      return { items: [...c.items, tool] };
+    }
+    case "tool_call_update":
+      return {
+        items: c.items.map((i) =>
+          i.kind === "tool" && i.id === u.toolCallId
+            ? { ...i, title: u.title ?? i.title, status: u.status ?? i.status, output: [i.output, contentText(u.content)].filter(Boolean).join("\n"), paths: u.locations ? u.locations.map((l) => l.path) : i.paths }
+            : i,
+        ),
+      };
+    case "plan":
+      return { plan: u.entries };
+    default:
+      return {};
+  }
+}
+
+function permission(data: Data, auto: boolean): Item {
+  const toolCall = (data.toolCall ?? {}) as { title?: string; name?: string };
+  const verdict = (auto ? data : (data.verdict ?? {})) as { reason?: string };
+  return {
+    kind: "permission",
+    id: String(data.id ?? data.optionId ?? Math.random()),
+    title: toolCall.title ?? toolCall.name ?? "tool call",
+    reason: verdict.reason ?? "",
+    options: (data.options as PermissionOption[] | undefined) ?? [],
+    answer: auto ? String(data.optionId) : undefined,
+    auto,
+  };
+}
+
+function conversation(state: State, pool: Pool, id: string, type: string, data: Data): State {
+  switch (type) {
+    case "session.started":
+      return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], items: say(c.items, "user", String(data.prompt)) }));
+    case "session.prompt":
+    case "prompt":
+      return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
+    case "agent.stop":
+      return pool === "leads" ? update(state, pool, id, () => ({ state: "idle" })) : state;
+    case "agent.update":
+      return update(state, pool, id, (c) => applyUpdate(c, data as unknown as SessionUpdate));
+    case "permission.request":
+      return update(state, pool, id, (c) => ({ pending: c.pending + 1, items: [...c.items, permission(data, false)] }));
+    case "permission.auto":
+      return update(state, pool, id, (c) => ({ items: [...c.items, permission(data, true)] }));
+    case "permission.answer":
+      return update(state, pool, id, (c) => ({
+        pending: Math.max(0, c.pending - 1),
+        items: c.items.map((i) => (i.kind === "permission" && i.id === data.id ? { ...i, answer: String(data.optionId ?? "cancelled") } : i)),
+      }));
+    case "thread.state":
+      return update(state, pool, id, () => ({ state: data.state as ThreadState }));
+    case "report":
+      return update(state, pool, id, (c) => ({ items: [...c.items, { kind: "report", text: String(data.text) }] }));
+    case "review":
+      return update(state, pool, id, () => ({ files: (data.files as FileChange[] | undefined) ?? [], proposals: (data.proposals as Proposal[] | undefined) ?? [] }));
+    case "proposal.decided":
+      return update(state, pool, id, (c) => ({ proposals: c.proposals?.map((p) => (p.path === data.path ? { ...p, status: String(data.status) } : p)) }));
+    case "checks":
+      return update(state, pool, id, () => ({ checks: data as unknown as Checks }));
+    case "pr.opened":
+      return update(state, pool, id, () => ({ prUrl: String(data.url) }));
+    case "started":
+      return update(state, pool, id, () => ({ title: String(data.project), state: "idle" }));
+    case "closed":
+    case "session.closed":
+      return update(state, pool, id, (c) => ({ pending: 0, state: c.state === "done" ? "done" : "stopped" }));
+    default:
+      return state;
+  }
+}
+
+export function reduce(state: State, event: DeskEvent): State {
+  const data = (event.data ?? {}) as Data;
+  switch (event.type) {
+    case "socket":
+      return { ...state, connected: event.data === true };
+    case "error":
+      return { ...state, error: String(event.data) };
+    case "factory":
+      return { ...state, factory: event.data as FactoryView };
+    case "select":
+      return { ...state, selected: event.session };
+    case "hello": {
+      const projects = (data.projects as ProjectView[] | undefined) ?? [];
+      const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
+      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, error: undefined };
+      return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
+    }
+    case "thread.approval": {
+      const card = { id: String(data.id), project: event.session ?? "", title: String(data.title), task: String(data.task) };
+      const next = { ...state, approvals: [...state.approvals, card] };
+      return state.lead ? update(next, "leads", state.lead, (c) => ({ items: [...c.items, { kind: "approval", id: card.id }] })) : next;
+    }
+    case "thread.approved":
+      return { ...state, approvals: state.approvals.map((a) => (a.id === data.id ? { ...a, answer: data.ok === true } : a)) };
+  }
+  if (!event.session) return state;
+  if (event.type.startsWith("lead.")) {
+    const next = event.type === "lead.started" ? { ...state, lead: event.session } : state;
+    return conversation(next, "leads", event.session, event.type.slice(5), data);
+  }
+  return conversation(state, "threads", event.session, event.type, data);
+}
+
+export const LABELS: Record<ThreadState, string> = {
+  queued: "queued",
+  working: "working",
+  waiting: "waiting for you",
+  review: "review ready",
+  blocked: "blocked",
+  idle: "idle",
+  done: "done",
+  stopped: "stopped",
+};
+
+const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select"];
+
+export interface Bridge {
+  send(event: DeskEvent): void;
+  onEvent(listener: (event: DeskEvent) => void): void;
+}
+
+export class Store {
+  state: State = initial;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(private readonly bridge?: Bridge) {
+    bridge?.onEvent((e) => this.apply(e));
+    if (bridge) this.apply({ type: "socket", data: true });
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  }
+
+  send(event: DeskEvent): void {
+    if (event.type !== "select") this.bridge?.send(event);
+    if (LOCAL.includes(event.type)) this.apply(event);
+  }
+
+  apply(event: DeskEvent): void {
+    this.state = reduce(this.state, event);
+    for (const listener of this.listeners) listener();
+  }
+}
