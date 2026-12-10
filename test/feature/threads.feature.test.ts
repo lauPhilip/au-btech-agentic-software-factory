@@ -1,5 +1,5 @@
 // Feature test for thread states: the real Wizard runs a thread on a fake agent in a repo without npm ci. The checks cannot run, so the
-// thread is blocked, and the thread list and the thread itself must say why in one plain line, with the raw output behind "Show details".
+// thread is blocked (only the lead starts threads, so the test starts one through the bridge), and the thread list and the thread itself must say why in one plain line, with the raw output behind "Show details".
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -31,8 +31,7 @@ after(() => {
 });
 
 test("a blocked thread says why in the list and at the top of the thread", async () => {
-  await wizard.eval(`(() => { const t = document.querySelector('input[aria-label="New thread"]'); t.value = "Fix the date format"; t.dispatchEvent(new Event("input")); })()`);
-  assert.ok(await wizard.click("Start"));
+  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: "Fix the date format" } })`);
   const list = await wizard.waitFor(/blocked[\s\S]*Checks could not run: the repo needs npm ci once\./);
   assert.match(list, /Fix the date format/);
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
