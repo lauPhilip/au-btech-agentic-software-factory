@@ -1,10 +1,13 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
-// and starts the lead for the selected project. "Classify new issues" asks the lead to run the Classify station with its Wizard tools.
+// and starts the lead for the selected project. Before a lead runs it shows the first-run steps. "Classify new issues" asks the lead
+// to run the Classify station with its Wizard tools.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
 import { agentLabel, stateLabel } from "./state.ts";
+import { loadAgents } from "./agents.ts";
+import { welcome } from "./welcome.ts";
 
 export const CLASSIFY = [
   "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
@@ -25,7 +28,8 @@ export class LeadChat extends Light {
     const lead = id ? leads[id] : undefined;
     if (!lead) {
       const start = () => store.send({ type: "lead.start", data: { project } });
-      return win("Lead", html`<p>Talk to the lead agent. It plans the work and runs threads for it.</p>
+      if (!store.state.agents) loadAgents();
+      return win("Lead", html`${welcome(store.state)}
         <button class="button" type="button" ?disabled=${!connected || !project} @click=${start}>Start lead for ${project ?? "a project"}</button>`, "", false);
     }
     const answers = {

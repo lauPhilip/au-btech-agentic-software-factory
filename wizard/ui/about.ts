@@ -1,0 +1,43 @@
+// About window: the Wizard's version and licence, links to the docs and to report a bug, and a short note on the research event log.
+// Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key.
+import { html, type TemplateResult } from "lit";
+import pkg from "../../package.json" with { type: "json" };
+
+const REPO = "https://github.com/lauPhilip/au-btech-agentic-software-factory";
+
+export interface About {
+  version: string;
+  licence: string;
+  links: { label: string; href: string }[];
+  research: string;
+}
+
+export function about(): About {
+  return {
+    version: pkg.version,
+    licence: pkg.license,
+    links: [
+      { label: "Read the docs", href: `${REPO}/blob/main/docs/wizard.md` },
+      { label: "Report a bug", href: `${REPO}/issues/new` },
+      { label: "What changed", href: `${REPO}/blob/main/CHANGELOG.md` },
+    ],
+    research: "The Wizard keeps a log of what agents and people do, on this computer only. It is shared for research only if you turn on research mode and agree.",
+  };
+}
+
+export function aboutWindow(close: () => unknown): TemplateResult {
+  const info = about();
+  return html`<div class="about" role="dialog" aria-modal="true" aria-label="About Factory Wizard"
+    @keydown=${(event: KeyboardEvent) => event.key === "Escape" && close()}>
+    <section class="window">
+      <header class="window__title"><h2>About Factory Wizard</h2></header>
+      <div class="window__body">
+        <p><strong>Factory Wizard ${info.version}</strong></p>
+        <p>Licence: ${info.licence}. Made at AU BTech Herning, Aarhus University.</p>
+        <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
+        <p class="about__note">${info.research}</p>
+        <button class="button" type="button" @click=${close}>Close</button>
+      </div>
+    </section>
+  </div>`;
+}

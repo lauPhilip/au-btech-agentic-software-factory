@@ -9,7 +9,7 @@ import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
-import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
 import { cpSync, existsSync } from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -194,9 +194,14 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   assert.equal(done.length, 2);
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
   assert.equal(readConfig(".").checkSeconds, 60);
+  assert.equal(readConfig(".").agentHosts?.[0], "api.anthropic.com");
+  const open = mkdtempSync(join(tmpdir(), "agent-hosts-"));
+  mkdirSync(join(open, "factory"));
+  writeFileSync(join(open, "factory/wizard.yaml"), "agent_hosts: any\n");
+  assert.equal(readConfig(open).agentHosts, undefined);
 });
 
-test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents", () => {
+test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents; New project writes a valid project", () => {
   const repo = mkdtempSync(join(tmpdir(), "project-agent-"));
   cpSync("factory/projects/factory", join(repo, "factory/projects/factory"), { recursive: true });
   const file = join(repo, "factory/projects/factory/project.yaml");
@@ -205,6 +210,12 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
   setProjectAgent(repo, "factory", "", ["claude", "codex"]);
   assert.equal(readProject(repo, "factory").agent, undefined);
+  const made = createProject(repo, "invoices", "Invoice app for finance", "acme/invoices");
+  assert.deepEqual([made.name, made.description, made.repos, made.threads.approval], ["invoices", "Invoice app for finance", [{ github: "acme/invoices", main: true }], "ask"]);
+  assert.match(made.context, /## Goal\n\nInvoice app for finance/);
+  assert.throws(() => createProject(repo, "invoices", "again", "acme/invoices"), /already exists/);
+  assert.throws(() => createProject(repo, "Bad Name", "x", "acme/x"), /small letters/);
+  assert.throws(() => createProject(repo, "ok", "x", "not a repo"), /owner\/name/);
   assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
   assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
 });

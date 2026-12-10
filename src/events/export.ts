@@ -19,7 +19,7 @@ export function readLogs(repo = "."): FactoryEvent[] {
 
 export function outcome(e: FactoryEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>;
-  const value = d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
+  const value = d.decision ?? d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
   return typeof value === "object" || value === undefined || value === null ? "" : String(value);
 }
 

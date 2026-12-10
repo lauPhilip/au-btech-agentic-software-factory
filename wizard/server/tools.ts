@@ -1,6 +1,7 @@
 // Wizard thread tools: what the lead agent can do with threads through the Wizard MCP server. Start a thread for one small task, list and
 // read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
-// and always ask a person when the lead has read outside text in this turn.
+// and always ask a person when the lead has read outside text in this turn. A thread on an issue that an open thread or pull request
+// already works on is not started; the answer says which one to continue.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
 import type { Project } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
@@ -92,6 +93,8 @@ export class ThreadTools {
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
+    const dup = await this.sessions.duplicate(`${title}\n\n${task}`);
+    if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const id = await this.sessions.start(`${title}
 

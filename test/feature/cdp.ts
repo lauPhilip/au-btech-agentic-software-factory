@@ -1,7 +1,30 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
-import { spawn, type ChildProcess } from "node:child_process";
+// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
+// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
+
+function running(group: number): boolean {
+  if (process.platform !== "linux") return false;
+  for (const pid of readdirSync("/proc").filter((d) => /^\d+$/.test(d))) {
+    try {
+      const fields = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").pop()!.split(" ");
+      if (Number(fields[2]) === group && fields[0] !== "Z") return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+function waitForExit(group: number): void {
+  const until = Date.now() + 10_000;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  while (running(group) && Date.now() < until) Atomics.wait(pause, 0, 0, 100);
+  if (process.platform !== "linux") Atomics.wait(pause, 0, 0, 1_000);
+}
 
 async function freePort(): Promise<number> {
   return new Promise((done) => {
@@ -35,9 +58,11 @@ export class Wizard {
 
   static async open(repo: string, env: Record<string, string> = {}): Promise<Wizard> {
     const port = await freePort();
-    const electron = ["node_modules/.bin/electron", "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
+    const binary = createRequire(import.meta.url)("electron") as unknown as string;
+    const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
     const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
-    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: true });
+    const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { FACTORY_WIZARD_DATA: `${env.XDG_CONFIG_HOME}\\Factory Wizard` } : {};
+    const child = spawn(command, args, { env: { ...process.env, ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
       const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
@@ -47,7 +72,8 @@ export class Wizard {
       await new Promise((r) => (socket.onopen = r));
       return new Wizard(child, socket);
     }
-    process.kill(-child.pid!);
+    if (process.platform === "win32") child.kill();
+    else process.kill(-child.pid!);
     throw new Error("the Wizard did not open");
   }
 
@@ -90,23 +116,46 @@ export class Wizard {
     return this.eval<boolean>(`(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`);
   }
 
-  async startThread(task: string): Promise<void> {
+  async tellLead(text: string): Promise<void> {
     const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
     if (!(await this.eval<boolean>(ready))) await this.click("Start lead for factory");
     for (let i = 0; i < 80 && !(await this.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(`start thread: ${task}`)}; t.dispatchEvent(new Event("input")); })()`);
+    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(text)}; t.dispatchEvent(new Event("input")); })()`);
     await this.click("Send");
+  }
+
+  async startThread(task: string): Promise<void> {
+    await this.tellLead(`start thread: ${task}`);
     await this.waitFor(new RegExp(`Start a thread\\? ${task}`));
     await this.click("Start");
     await this.waitFor(/Thread: started\./);
   }
 
+  async key(key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
+    for (const type of ["rawKeyDown", "keyUp"]) await this.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
+  }
+
   close(): void {
     this.socket.close();
+    if (process.platform === "win32") {
+      try {
+        execFileSync("taskkill", ["/pid", String(this.child.pid), "/T", "/F"], { stdio: "ignore" });
+      } catch {
+        this.child.kill();
+      }
+      waitForExit(this.child.pid!);
+      return;
+    }
     try {
       process.kill(-this.child.pid!);
     } catch {
       this.child.kill();
+    }
+    waitForExit(this.child.pid!);
+    try {
+      process.kill(-this.child.pid!, "SIGKILL");
+    } catch {
+      return;
     }
   }
 }

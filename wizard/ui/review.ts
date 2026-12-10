@@ -1,24 +1,20 @@
 // Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
 // only when this tab first opens), and the button that opens a draft pull request once every file is committed and every check passes.
-import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { store } from "./app.ts";
+import { html, nothing, type TemplateResult } from "lit";
+import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
 import type { ConversationView, FileChange } from "./types.ts";
 import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
 
-export class Review extends LitElement {
+export class Review extends Light {
   static properties = { thread: { attribute: false } };
   thread?: ConversationView;
   private file = 0;
   private editor?: Diff;
   private loading = false;
   private asked?: string;
-
-  protected createRenderRoot(): HTMLElement {
-    return this;
-  }
 
   private ask(type: string): void {
     if (this.thread) store.send({ type, session: this.thread.id });
@@ -51,11 +47,16 @@ export class Review extends LitElement {
   }
 
   render(): TemplateResult {
-    const t = this.thread;
+    const t = this.thread && (store.state.threads[this.thread.id] ?? this.thread);
     const files = t?.files ?? [];
-    const pass = t?.checks?.ok === true;
+    const c = t?.checks;
+    const current = Boolean(c && c.clean !== false && !c.stale);
+    const pass = c?.ok === true && current && c.scope !== "related";
     const committed = files.length > 0 && files.every((f) => f.committed);
-    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : c?.ok && c.scope === "related" ? "Related tests pass. Run all checks before a PR" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const v = t?.verdict;
+    const verdict = !v ? nothing : html`<li class=${v.verdict === "verified" && v.commit === c?.commit && current ? "ok" : "warn"}>${!v.verdict ? "Verifying" : `Verdict: ${v.verdict}`} at ${v.commit.slice(0, 7)}${v.verdict && (v.commit !== c?.commit || !current) ? ", out of date" : ""}</li>`;
+    const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}${c.scope === "related" ? ", related tests only" : ""}</li>` : nothing;
     return html`<div class="review__top">
         <ul class="list review__files" aria-label="Changed files">
           ${files.length === 0 ? html`<li>No changes yet</li>` : nothing}
@@ -63,14 +64,17 @@ export class Review extends LitElement {
             ${LETTER[f.status]} ${f.path} <span class="badge">${f.zone}:${f.level}</span>${f.committed ? nothing : html`<span class="warn"> uncommitted</span>`}</button></li>`)}
         </ul>
         <ul class="list review__checks" aria-label="Checks">
-          ${t?.checks && t.checks.results.length === 0 ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
+          ${at}
+          ${verdict}
+          ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
       </div>
       <div class="diff"></div>
       <div class="composer">
         <button class="button" type="button" @click=${() => this.ask("review.get")}>Refresh</button>
-        <button class="button" type="button" @click=${() => this.ask("checks.run")}>Run checks</button>
+        <button class="button" type="button" @click=${() => this.ask("checks.run")}>Run all checks</button>
+        <button class="button" type="button" ?disabled=${!pass || (v !== undefined && !v.verdict && v.commit === c?.commit)} @click=${() => this.ask("verify.start")}>Verify</button>
         <span class="label">${t?.prUrl ? html`<a href=${t.prUrl} target="_blank" rel="noreferrer">${hint}</a>` : hint}</span>
         <button class="button" type="button" ?disabled=${!pass || !committed || Boolean(t?.prUrl)} @click=${() => this.ask("pr.open")}>Open draft PR</button>
       </div>`;

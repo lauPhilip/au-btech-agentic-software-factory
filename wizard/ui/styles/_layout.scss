@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
 // thread state badges and the approval and report cards in the lead chat.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -40,9 +40,11 @@ body {
   gap: map.get($fds-space, 4);
   padding: map.get($fds-space, 4);
   min-height: 0;
+
+  &--thread { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.8fr); }
 }
 
-.projects { grid-area: projects; width: 22vw; }
+.projects { grid-area: projects; width: 22vw; min-width: 200px; max-width: 320px; }
 .projects--collapsed { width: auto; }
 .lead { grid-area: lead; }
 .threads { grid-area: threads; }
@@ -136,8 +138,8 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
   display: flex;
   gap: map.get($fds-space, 2);
 
-  .field { flex: 1; }
-  .button { width: auto; }
+  .field { flex: 1; min-width: 120px; }
+  .button { width: auto; flex: none; }
 }
 
 .thread-why {
