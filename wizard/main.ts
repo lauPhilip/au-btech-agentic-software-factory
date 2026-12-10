@@ -10,7 +10,7 @@ import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
-import { readProjects, type Project } from "./server/projects.ts";
+import { readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -103,6 +103,7 @@ function start(repo: string): void {
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, spawnConnect);
+  registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerModels(hub);
   openWindow(hub);
   app.on("window-all-closed", () => {

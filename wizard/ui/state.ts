@@ -86,6 +86,11 @@ export function signInText(a: AgentStatusView, models?: LocalModelsView): string
   return a.state === "unauthenticated" ? "Not signed in." : "Sign-in status unknown.";
 }
 
+export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolean {
+  if (a.error) return false;
+  return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
+}
+
 export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
   const quiet = c.quiet && c.state === "working" ? `, no reply for ${Math.round(c.quiet / 60)} min` : "";
   return `${LABELS[c.state]}${quiet}`;
@@ -158,6 +163,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, selected: event.session };
     case "project":
       return { ...state, project: String(data.name) };
+    case "project.agent":
+      return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
     case "hello": {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
