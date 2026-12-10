@@ -37,7 +37,7 @@ export class AgentRunner {
     private readonly decide: Decide,
   ) {}
 
-  async start(target: Target): Promise<string> {
+  async start(target: Target, mcpServers: acp.McpServer[] = []): Promise<string> {
     const app = acp
       .client({ name: "factory-wizard" })
       .onNotification(acp.methods.client.session.update, ({ params }) => this.emit("agent.update", params.update))
@@ -50,7 +50,7 @@ export class AgentRunner {
             clientCapabilities: {},
             clientInfo: { name: "factory-wizard", version: "0.1.0" },
           });
-          const session = await context.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers: [] });
+          const session = await context.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers });
           this.context = context;
           this.sessionId = session.sessionId;
           ready();

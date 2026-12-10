@@ -1,0 +1,145 @@
+// Lead agent for a Wizard project: one ACP session in the project's main repo that the user chats with. It starts with the project
+// context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
+import { randomUUID } from "node:crypto";
+import type * as acp from "@agentclientprotocol/sdk";
+import { AgentRunner } from "./runner.ts";
+import { judgeLead, pickOption } from "./gate.ts";
+import type { DeskEvent, Hub } from "./hub.ts";
+import type { Log } from "./log.ts";
+import { readProject, type Project } from "./projects.ts";
+import type { Connect, DeskConfig } from "./sessions.ts";
+
+export function primer(project: Project): string {
+  const notes = project.notes.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n");
+  return [
+    `You are the lead agent for the Factory Wizard project "${project.name}": ${project.description}`,
+    "Your role is coordinator. Read anything you need, answer the user, write issues, and start, steer and stop threads with the",
+    "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
+    `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
+    "Keep each thread to one small task, and close threads that are done.",
+    "",
+    "## Project context",
+    "",
+    project.context.trim(),
+    notes ? `\n## Notes\n\n${notes}` : "",
+  ].join("\n");
+}
+
+export class Lead {
+  readonly id = `lead-${randomUUID().slice(0, 8)}`;
+  private runner?: AgentRunner;
+  private stop?: () => void;
+  private primed = false;
+  private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
+
+  constructor(
+    private readonly project: Project,
+    private readonly repo: string,
+    private readonly hub: Hub,
+    private readonly config: DeskConfig,
+    private readonly connect: Connect,
+    private readonly log: Log,
+    private readonly mcpServers: acp.McpServer[] = [],
+  ) {}
+
+  async start(): Promise<void> {
+    const emit = (type: string, data: unknown) => this.emit(type, data);
+    this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request));
+    const { target, stop } = this.connect(this.config.agent, this.repo);
+    this.stop = stop;
+    await this.runner.start(target, this.mcpServers);
+    this.emit("lead.started", { project: this.project.name, repo: this.repo });
+  }
+
+  async prompt(text: string): Promise<acp.StopReason> {
+    if (!this.runner) throw new Error("the lead has not started");
+    this.emit("lead.prompt", { text });
+    const full = this.primed ? text : `${primer(this.project)}\n\n## The user's message\n\n${text}`;
+    this.primed = true;
+    return this.runner.prompt(full);
+  }
+
+  answer(requestId: string, optionId?: string): void {
+    const resolve = this.pending.get(requestId);
+    this.pending.delete(requestId);
+    this.log(this.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    resolve?.(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
+  }
+
+  async close(): Promise<void> {
+    for (const id of [...this.pending.keys()]) this.answer(id);
+    await this.runner?.close();
+    this.stop?.();
+    this.emit("lead.closed", {});
+  }
+
+  private emit(type: string, data: unknown): void {
+    this.log(this.id, type, data);
+    const event: DeskEvent = { type: type.startsWith("lead.") ? type : `lead.${type}`, session: this.id, data };
+    this.hub.broadcast(event);
+  }
+
+  private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
+    const verdict = judgeLead(request.toolCall);
+    const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
+    if (optionId) {
+      this.emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });
+      return Promise.resolve({ outcome: "selected", optionId });
+    }
+    return new Promise((resolve) => {
+      const id = randomUUID();
+      this.pending.set(id, resolve);
+      this.emit("permission.request", { id, verdict, ...request });
+    });
+  }
+}
+
+export class Leads {
+  private readonly leads = new Map<string, Lead>();
+
+  constructor(
+    private readonly repo: string,
+    private readonly hub: Hub,
+    private readonly config: DeskConfig,
+    private readonly connect: Connect,
+    private readonly log: Log,
+    private readonly mcpServers: (project: Project) => acp.McpServer[] = () => [],
+  ) {}
+
+  register(): void {
+    const field = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
+    const on = (type: string, work: (e: DeskEvent) => unknown) =>
+      this.hub.on(type, (e, reply) =>
+        void Promise.resolve()
+          .then(() => work(e))
+          .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message })),
+      );
+    on("lead.start", (e) => this.start(field(e, "project")));
+    on("lead.prompt", (e) => this.get(e.session).prompt(field(e, "text")));
+    on("lead.answer", (e) => this.get(e.session).answer(field(e, "id"), field(e, "optionId") || undefined));
+    on("lead.close", (e) => this.close(e.session));
+  }
+
+  async start(name: string): Promise<string> {
+    const project = readProject(this.repo, name);
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, this.mcpServers(project));
+    this.leads.set(lead.id, lead);
+    await lead.start();
+    return lead.id;
+  }
+
+  get(id: string | undefined): Lead {
+    const lead = this.leads.get(id ?? "");
+    if (!lead) throw new Error(`no lead ${id}`);
+    return lead;
+  }
+
+  async close(id: string | undefined): Promise<void> {
+    await this.get(id).close();
+    this.leads.delete(id ?? "");
+  }
+
+  async closeAll(): Promise<void> {
+    await Promise.all([...this.leads.keys()].map((id) => this.close(id)));
+  }
+}

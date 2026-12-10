@@ -65,7 +65,7 @@ export function addWorktree(repo: string, dir: string, branch: string): string {
   return path;
 }
 
-const spawnConnect: Connect = (agent, cwd) => {
+export const spawnConnect: Connect = (agent, cwd) => {
   const { target, child } = spawnAgent(agent, cwd);
   return { target, stop: () => child.kill() };
 };

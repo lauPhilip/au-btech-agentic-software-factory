@@ -4,7 +4,10 @@ import { app, BrowserWindow, ipcMain, protocol, type IpcMainEvent, type WebConte
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
-import { readConfig, Sessions } from "./server/sessions.ts";
+import { readConfig, Sessions, spawnConnect } from "./server/sessions.ts";
+import { Leads } from "./server/lead.ts";
+import { fileLog, noLog } from "./server/log.ts";
+import { readProjects } from "./server/projects.ts";
 import { SCHEME, uiResponse } from "./protocol.ts";
 
 const UI_DIR = resolve(import.meta.dirname, "../desk-ui");
@@ -54,11 +57,15 @@ function main(): void {
 
 function start(repo: string): void {
   serveUi();
-  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list() } }));
-  const sessions: Sessions = new Sessions(repo, hub, readConfig(repo));
+  const config = readConfig(repo);
+  const projects = () => readProjects(repo).map(({ name, description, repos, threads }) => ({ name, description, repos, threads }));
+  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects() } }));
+  const sessions: Sessions = new Sessions(repo, hub, config);
+  const leads = new Leads(repo, hub, config, spawnConnect, config.eventLog ? fileLog(repo) : noLog);
   sessions.register();
+  leads.register();
   openWindow(hub);
-  app.on("window-all-closed", () => void sessions.closeAll().finally(() => app.quit()));
+  app.on("window-all-closed", () => void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit()));
 }
 
 main();
