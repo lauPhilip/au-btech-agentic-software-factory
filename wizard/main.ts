@@ -3,8 +3,8 @@
 import { app, BrowserWindow, ipcMain, protocol, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { Hub, type Client } from "../desk/server/hub.ts";
-import { readConfig, Sessions } from "../desk/server/sessions.ts";
+import { Hub, type Client } from "./server/hub.ts";
+import { readConfig, Sessions } from "./server/sessions.ts";
 import { SCHEME, uiResponse } from "./protocol.ts";
 
 const UI_DIR = resolve(import.meta.dirname, "../desk-ui");
