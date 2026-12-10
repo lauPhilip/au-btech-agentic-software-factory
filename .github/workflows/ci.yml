@@ -1,5 +1,5 @@
 # CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
-# (real app under Xvfb with a fake agent) and the tests on Windows. The installer job builds the Windows setup .exe, installs it,
+# (real app under Xvfb with a fake agent, and Copier through uv) and the tests on Windows. The installer job builds the Windows setup .exe, installs it,
 # runs a feature test on the installed app, uninstalls it, and keeps the setup file as a CI download for 7 days. Nothing is released.
 name: CI
 
@@ -88,6 +88,7 @@ jobs:
           cache: npm
 
       - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: npm ci
       - run: npm run test:feature
 
@@ -103,6 +104,7 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
