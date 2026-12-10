@@ -1,5 +1,5 @@
 # Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.
-# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.
+# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself, but it still asks once the lead has run a command, fetched a page or used a connector in that turn.
 
 version: 1
 name: factory
