@@ -6,7 +6,7 @@ import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import { githubLine, githubStatus, type GitHubStatus } from "./github.ts";
-import { forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
+import { closed, forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { readProject, type Project } from "./projects.ts";
@@ -120,7 +120,8 @@ export class Lead {
   }
 
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
-    const verdict = localOnly(readGate(this.repo).map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
+    const { map } = readGate(this.repo);
+    const verdict = closed(map, request.toolCall, this.repo) ?? localOnly(map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
     const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
     if (optionId) {
       this.emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });

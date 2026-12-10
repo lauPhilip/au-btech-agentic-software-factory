@@ -62,10 +62,16 @@ export function localOnly(map: AutonomyMap, call: acp.ToolCallUpdate, root: stri
   return undefined;
 }
 
+export function closed(map: AutonomyMap, call: acp.ToolCallUpdate, root: string): Verdict | undefined {
+  const paths = (call.locations ?? []).map((l) => (isAbsolute(l.path) ? relative(root, l.path) : l.path));
+  const zone = map.zones.find((z) => z.level === 0 && paths.some((p) => z.paths.some((g) => matchesGlob(p, g))));
+  return zone && { verdict: "deny", rule: "autonomy", reason: `zone ${zone.name} is closed to agents`, zone: zone.name, level: 0 };
+}
+
 export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpdate, worktree: string, local = false): Verdict {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   if (tools.deny.some((t) => label.includes(t))) return { verdict: "deny", rule: "permissions", reason: "tool is on a connector deny list" };
-  const guard = localOnly(map, call, worktree, local);
+  const guard = closed(map, call, worktree) ?? localOnly(map, call, worktree, local);
   if (guard) return guard;
   if (tools.approval.some((t) => label.includes(t))) return { verdict: "ask", rule: "permissions", reason: "irreversible connector tool" };
 
@@ -78,7 +84,6 @@ export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpda
 
   const zones = paths.length > 0 ? paths.map((p) => zoneFor(map, p)) : [{ zone: "default", level: map.default_level }];
   const { zone, level } = zones.reduce((a, b) => (b.level < a.level ? b : a));
-  if (level === 0) return { verdict: "deny", rule: "autonomy", reason: `zone ${zone} is closed to agents`, zone, level };
   if (level >= needed) return { verdict: "allow", rule: "autonomy", reason: `${call.kind} allowed at level ${level}`, zone, level };
   return { verdict: "ask", rule: "autonomy", reason: `${call.kind} needs level ${needed}, zone is at ${level}`, zone, level };
 }
