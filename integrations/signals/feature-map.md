@@ -19,6 +19,8 @@ Only the fingerprint, alert name, severity, summary (first 300 characters), star
 
 `npm run factory -- signals pull` lists firing alerts and opens one issue per fingerprint, labelled `signal`. It skips a fingerprint that already has an open issue. When the alert's `environment` (or `env`) label names an environment in `factory/delivery.yaml`, the issue says which commit was deployed there last, so the Classify station sees what changed.
 
+Run `npm run factory -- signals pull --dry-run` first to see which issues it would open.
+
 ## Tool classes and why
 
 | Tool | Class | Why |
