@@ -95,7 +95,7 @@ export async function signIn(connect: Connect, profile: AgentProfile, method: Si
   return new Promise((done) => child.on("exit", (code) => done(code === 0)).on("error", () => done(false)));
 }
 
-export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): void {
+export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): () => void {
   const send = (reply: (e: { type: string; data: unknown }) => void) => {
     const profiles = Object.entries(agents.profiles);
     reply({ type: "agents", data: profiles.map(([name, p]): AgentStatus => ({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv })) });
@@ -112,4 +112,5 @@ export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: C
       .then(() => send((ev) => hub.broadcast(ev)))
       .catch((err: Error) => reply({ type: "error", data: err.message }));
   });
+  return () => send((ev) => hub.broadcast(ev));
 }
