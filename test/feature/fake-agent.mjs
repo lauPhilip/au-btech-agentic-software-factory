@@ -1,6 +1,7 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
-// FAKE_SIGNED_IN=no) or never answers at all (FAKE_HANG=yes), and answers every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set). A prompt
-// with "steps" first sends a thought and two tool calls. It never calls a model.
+// FAKE_SIGNED_IN=no) or never answers at all (FAKE_HANG=yes), and answers every prompt with "Done: <last line of the prompt>" (plus the
+// model, when ANTHROPIC_MODEL is set). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code block
+// to the answer. It never calls a model.
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 
@@ -24,10 +25,9 @@ const app = acp
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
     }
-    await client.notify(acp.methods.client.session.update, {
-      sessionId: params.sessionId,
-      update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Done: ${last}${process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : ""}` } },
-    });
+    const done = `Done: ${last}${process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : ""}`;
+    const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
+    await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     return { stopReason: "end_turn" };
   });
 
