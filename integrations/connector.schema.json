@@ -3,24 +3,26 @@
   "$id": "https://github.com/lauPhilip/au-btech-agentic-software-factory/integrations/connector.schema.json",
   "title": "Connector module",
   "type": "object",
-  "required": ["name", "description", "owner", "environment", "server", "tools"],
+  "required": ["name", "description", "owner", "environment", "status", "run", "hosts", "secrets", "tools"],
   "additionalProperties": false,
   "properties": {
     "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
     "description": { "type": "string", "minLength": 1 },
     "owner": { "type": "string", "pattern": "^@" },
     "environment": { "enum": ["sandbox", "test"] },
-    "server": {
+    "status": { "enum": ["draft", "reviewed"] },
+    "run": {
       "type": "object",
-      "required": ["package", "version", "secrets"],
+      "required": ["command", "args"],
       "additionalProperties": false,
       "properties": {
-        "package": { "type": "string", "minLength": 1 },
-        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
-        "source": { "type": "string", "pattern": "^https://" },
-        "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } }
+        "command": { "type": "string", "minLength": 1 },
+        "args": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "source": { "type": "string", "pattern": "^https://" },
+    "hosts": { "type": "array", "items": { "type": "string", "pattern": "^(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$" } },
+    "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
     "tools": {
       "type": "object",
       "required": ["read", "write", "irreversible", "deny"],

@@ -50,7 +50,8 @@ export interface Connector {
   description: string;
   owner: string;
   environment: string;
-  server: { package: string; version: string };
+  status: "draft" | "reviewed";
+  hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
   added: boolean;
 }

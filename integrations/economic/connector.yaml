@@ -1,16 +1,20 @@
-# e-conomic connector: Danish accounting system, reached through a community MCP server. Sandbox agreement only.
+# e-conomic connector: Danish accounting system. Draft example: it still runs a community MCP server on this machine
+# and will be replaced by our own code before it is reviewed. Sandbox agreement only.
 name: economic
 description: e-conomic accounting (customers, invoices, vouchers) through the REST API
 owner: "@lauPhilip"
 environment: sandbox
+status: draft
 
-server:
-  package: "@available-dev/e-conomic-mcp"
-  version: 0.3.0
-  source: https://github.com/available-dev/e-conomic-mcp
-  secrets:
-    - ECONOMIC_APP_SECRET_TOKEN
-    - ECONOMIC_AGREEMENT_GRANT_TOKEN
+run:
+  command: npx
+  args: ["-y", "@available-dev/e-conomic-mcp@0.3.0"]
+source: https://github.com/available-dev/e-conomic-mcp
+hosts:
+  - restapi.e-conomic.com
+secrets:
+  - ECONOMIC_APP_SECRET_TOKEN
+  - ECONOMIC_AGREEMENT_GRANT_TOKEN
 
 tools:
   read:
