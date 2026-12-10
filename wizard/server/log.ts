@@ -16,6 +16,7 @@ const ACTORS: Record<string, Actor> = {
   "permission.answer": "human",
   "note.added": "human",
   "proposal.decision": "human",
+  acceptance: "human",
   "lead.prompt": "human",
   "permission.auto": "gate",
   checks: "gate",

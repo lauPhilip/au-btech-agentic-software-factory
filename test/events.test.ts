@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { autonomyHistory, decisionHistory } from "../src/events/history.ts";
-import { exportEvents } from "../src/events/export.ts";
+import { exportEvents, outcome } from "../src/events/export.ts";
 import { reopenedIssues, revertHistory, strictestZone } from "../src/events/followup.ts";
 import { event, logStatus, saveConsent } from "../wizard/server/log.ts";
 
@@ -114,4 +114,10 @@ test("a note a person adds is a valid human event, and the window knows the log 
   assert.deepEqual([logStatus(repo, "off"), logStatus(repo, "local"), logStatus(repo, "research", study)], [{ mode: "off" }, { mode: "local" }, { mode: "local" }]);
   saveConsent(repo, study);
   assert.deepEqual(logStatus(repo, "research", study), { mode: "research", participant: "p-03" });
+});
+
+test("the export's outcome column shows the decision of an acceptance and the verdict of a verifier", () => {
+  const ev = (type: string, data: unknown) => ({ schema: 1 as const, at: "2026-12-10T10:00:00Z", session: "s", type, actor: "human" as const, data });
+  assert.equal(outcome(ev("acceptance", { what: "change", decision: "draft PR", verdict: { verdict: "verified" } })), "draft PR");
+  assert.equal(outcome(ev("verify.verdict", { commit: "c", verdict: "not verified" })), "not verified");
 });
