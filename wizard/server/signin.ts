@@ -1,0 +1,102 @@
+// Agent sign-in for the Wizard: starts each agent profile, asks over ACP how you can sign in and whether you already are, and runs a sign-in.
+// Terminal sign-ins run the agent's own login in a console window you can type in; agent-side sign-ins go through ACP authenticate.
+import { spawn } from "node:child_process";
+import * as acp from "@agentclientprotocol/sdk";
+import type { AgentProfile, Agents } from "./agents.ts";
+import type { Hub } from "./hub.ts";
+import type { Connect } from "./sessions.ts";
+
+export interface SignInMethod {
+  id: string;
+  name: string;
+  description: string;
+  terminal: boolean;
+  args: string[];
+  env: Record<string, string>;
+}
+
+export interface AgentStatus {
+  name: string;
+  local: boolean;
+  state: string;
+  accounts: string[];
+  methods: SignInMethod[];
+  error?: string;
+}
+
+type Talk = (context: acp.ClientContext, init: acp.InitializeResponse) => Promise<void>;
+
+async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: Talk): Promise<void> {
+  const { target, stop } = connect(profile, cwd);
+  try {
+    await acp.client({ name: "factory-wizard" }).connectWith(target, async (context) => {
+      const init = await context.request(acp.methods.agent.initialize, {
+        protocolVersion: acp.PROTOCOL_VERSION,
+        clientCapabilities: { auth: { terminal: true } },
+        clientInfo: { name: "factory-wizard", version: "0.1.0" },
+      });
+      await work(context, init);
+    });
+  } finally {
+    stop?.();
+  }
+}
+
+function methodOf(m: acp.AuthMethod): SignInMethod {
+  const terminal = "type" in m && m.type === "terminal";
+  const t = m as acp.AuthMethodTerminal;
+  return { id: m.id, name: m.name, description: m.description ?? "", terminal, args: terminal ? (t.args ?? []) : [], env: terminal ? (t.env ?? {}) : {} };
+}
+
+export async function probe(connect: Connect, name: string, profile: AgentProfile, cwd: string): Promise<AgentStatus> {
+  const status: AgentStatus = { name, local: profile.local, state: "unknown", accounts: [], methods: [] };
+  try {
+    await talk(connect, profile, cwd, async (context, init) => {
+      status.methods = (init.authMethods ?? []).map(methodOf);
+      if (!init.agentCapabilities?.auth?.status) return;
+      const answer = await context.request(acp.methods.agent.auth.status, {});
+      status.state = answer.state;
+      status.accounts = (answer.accounts ?? []).map((a) => a.email ?? a.name ?? a.label);
+    });
+  } catch (err) {
+    status.error = (err as Error).message;
+  }
+  return status;
+}
+
+export function terminalCommand(profile: AgentProfile, method: SignInMethod, platform = process.platform): [string, string[]] {
+  const run = [profile.command, ...profile.args, ...method.args];
+  if (platform === "win32") return [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", "start", `"${method.name}"`, "/wait", "cmd", "/c", ...run]];
+  if (platform === "darwin") return ["osascript", ["-e", `tell application "Terminal" to do script "${run.join(" ")}"`]];
+  return ["x-terminal-emulator", ["-e", ...run]];
+}
+
+export async function signIn(connect: Connect, profile: AgentProfile, method: SignInMethod, cwd: string): Promise<boolean> {
+  if (!method.terminal) {
+    let ok = false;
+    await talk(connect, profile, cwd, async (context) => {
+      await context.request(acp.methods.agent.authenticate, { methodId: method.id });
+      ok = true;
+    });
+    return ok;
+  }
+  const [command, args] = terminalCommand(profile, method);
+  const child = spawn(command, args, { cwd, env: { ...process.env, ...profile.env, ...method.env }, stdio: "ignore", windowsVerbatimArguments: true });
+  return new Promise((done) => child.on("exit", (code) => done(code === 0)).on("error", () => done(false)));
+}
+
+export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect): void {
+  const all = () => Promise.all(Object.entries(agents.profiles).map(([name, p]) => probe(connect, name, p, cwd)));
+  const send = async (reply: (e: { type: string; data: unknown }) => void) => reply({ type: "agents", data: await all() });
+  hub.on("agents.get", (_e, reply) => void send(reply));
+  hub.on("agents.signin", (e, reply) => {
+    const { name, method } = (e.data ?? {}) as { name?: string; method?: string };
+    const profile = name ? agents.profiles[name] : undefined;
+    if (!profile) return reply({ type: "error", data: `no agent profile "${name}"` });
+    void probe(connect, name!, profile, cwd)
+      .then((s) => s.methods.find((m) => m.id === method) ?? Promise.reject(new Error(`no sign-in method "${method}" for ${name}`)))
+      .then((m) => signIn(connect, profile, m, cwd))
+      .then(() => send((ev) => hub.broadcast(ev)))
+      .catch((err: Error) => reply({ type: "error", data: err.message }));
+  });
+}
