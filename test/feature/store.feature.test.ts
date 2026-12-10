@@ -1,0 +1,82 @@
+// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests click the
+// Store tab, use the shelves and the search, and open a card to see its hosts, the draft warning and what each tool may do.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Wizard } from "./cdp.ts";
+
+const fake = resolve("test/feature/fake-agent.mjs");
+const sap = `name: sap
+description: SAP S/4HANA, read only
+owner: "@lauPhilip"
+environment: sandbox
+status: reviewed
+run: { command: node, args: [integrations/sap/src/server.js] }
+hosts: [my.s4hana.example.com]
+secrets: []
+tools: { read: [sap_list_orders], write: [], irreversible: [], deny: [] }
+`;
+let repo: string;
+let home: string;
+let wizard: Wizard;
+
+const names = () => wizard.eval<string[]>(`[...document.querySelectorAll(".store__name")].map((n) => n.textContent.trim()).sort()`);
+const SEARCH = {
+  invoices: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = "invoices"; i.dispatchEvent(new Event("input")); })()`,
+  none: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = "nothing like this"; i.dispatchEvent(new Event("input")); })()`,
+  clear: `(() => { const i = document.querySelector('input[aria-label="Search connectors"]'); i.value = ""; i.dispatchEvent(new Event("input")); })()`,
+} as const;
+const search = (key: keyof typeof SEARCH) => wizard.eval(SEARCH[key]);
+const settle = () => new Promise((r) => setTimeout(r, 300));
+
+before(async () => {
+  repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
+  home = mkdtempSync(join(tmpdir(), "wizard-home-"));
+  cpSync("factory", join(repo, "factory"), { recursive: true });
+  cpSync("integrations", join(repo, "integrations"), { recursive: true });
+  mkdirSync(join(repo, "integrations/sap"));
+  writeFileSync(join(repo, "integrations/sap/connector.yaml"), sap);
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\n`);
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
+  wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
+  await wizard.waitFor(/factory/);
+});
+
+after(() => {
+  wizard?.close();
+  rmSync(repo, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
+});
+
+test("the Store tab shows every connector as a card with its tool counts", async () => {
+  assert.ok(await wizard.click("Store"));
+  await wizard.waitFor(/5 read · 6 write · 2 irreversible/);
+  assert.deepEqual(await names(), ["economic", "sap"]);
+});
+
+test("the shelves and the search narrow the list", async () => {
+  assert.ok(await wizard.click("Draft"));
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  assert.ok(await wizard.click("Reviewed"));
+  await settle();
+  assert.deepEqual(await names(), ["sap"]);
+  assert.ok(await wizard.click("All"));
+  await search("invoices");
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  await search("none");
+  await wizard.waitFor(/No connectors match/);
+  await search("clear");
+});
+
+test("opening a card shows its hosts, the draft warning and what each tool may do", async () => {
+  await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
+  const text = await wizard.waitFor(/Calls: restapi\.e-conomic\.com/);
+  assert.match(text, /Draft: not reviewed yet/);
+  assert.match(text, /always asks\s+economic_book_draft_invoice/);
+});
