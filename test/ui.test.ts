@@ -1,7 +1,9 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
+// A blocked thread says why in one line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, why } from "../wizard/ui/approve.ts";
+import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
@@ -25,4 +27,16 @@ test("a permission request becomes a card with the plain ask and the rule detail
   assert.equal(card.ask, "The agent wants to change files");
   assert.match(card.why, /governance zone is at level 1 \(intern\)/);
   assert.equal(card.reason, "edit needs level 2, zone is at 1");
+});
+
+test("a blocked thread says why in one line", () => {
+  const output = "Error: Cannot find module 'tsx'\n  code: 'MODULE_NOT_FOUND'";
+  assert.equal(blockedReason({ state: "idle" }), undefined);
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, output, results: [] } }), "Checks could not run: the repo needs npm ci once.");
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, results: [{ name: "commits", ok: false, details: [] }, { name: "files", ok: true, details: [] }] } }),
+    "Checks fail: commits. See Diff and checks.");
+  assert.equal(blockedReason({ state: "blocked", error: "agent crashed\nstack" }), "agent crashed");
+  const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "error", session: "t", data: "agent crashed" });
+  assert.equal(state.threads.t.error, "agent crashed");
+  assert.equal(state.error, undefined);
 });
