@@ -15,6 +15,7 @@
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "test": "tsx --test test/*.test.ts",
+    "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
     "desk": "npm run wizard --",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p desk/tsconfig.json --noEmit",
