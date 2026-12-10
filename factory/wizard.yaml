@@ -5,7 +5,15 @@
 # home_env names the folder setting where the agent keeps its login. The Wizard points it at its own folder, so its sign-ins are apart from the CLI.
 # event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
 # off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.
+# max_threads: how many threads run at once on this install. More wait as queued and start when one closes. Use 1 for a slow local model.
 # agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
+# agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
+# sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
+# sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
+# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
+# This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
+# checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
 agents:
@@ -38,6 +46,18 @@ agents:
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
 
 agent_timeout_minutes: 10
+agent_check_seconds: 60
+sign_out_after_minutes: 30
+sign_out_on_lock: true
+max_threads: 3
+checks:
+  - name: lint
+    run: npm run lint
+  - name: types
+    run: npm run typecheck
+  - name: tests
+    run: npm test
+  - name: factory
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local

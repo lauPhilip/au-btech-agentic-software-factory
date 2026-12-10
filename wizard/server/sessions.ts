@@ -6,14 +6,20 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
+import { AgentRunner, type Decide } from "./runner.ts";
+import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
 import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
-import { changes, openDraftPr, runChecks } from "./review.ts";
+import { changes, openDraftPr } from "./review.ts";
+import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep } from "./checks.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
+import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
+import { readMax, Slots } from "./capacity.ts";
+
+export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 
 export interface DeskConfig {
   agents: Agents;
@@ -22,10 +28,12 @@ export interface DeskConfig {
   eventLog: LogMode;
   quietMinutes: number;
   checkSeconds?: number;
+  signOut?: { minutes: number; onLock: boolean };
   research: Research;
+  agentHosts?: string[];
+  maxThreads?: number;
+  checks: CheckStep[];
 }
-
-export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
 
 interface Session {
   id: string;
@@ -38,6 +46,7 @@ interface Session {
   turn: string;
   reply: string;
   runner: AgentRunner;
+  checks?: CheckRun;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -50,6 +59,11 @@ export const DEFAULT_CONFIG: DeskConfig = {
   quietMinutes: 10,
   checkSeconds: 60,
   research: { participant: "", study: "" },
+  agentHosts: [
+    "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
+    "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
+  ],
+  checks: DEFAULT_CHECKS,
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -63,37 +77,20 @@ export function readConfig(repo: string): DeskConfig {
     eventLog: logMode(raw.event_log),
     quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
     checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
+    signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
+    agentHosts: raw.agent_hosts === "any" ? undefined : (raw.agent_hosts ?? DEFAULT_CONFIG.agentHosts),
+    maxThreads: readMax(raw.max_threads),
+    checks: readChecks(raw.checks),
   };
 }
 
 const TRANSCRIPT = 4000;
 
-function said(type: string, data: unknown): string {
-  const update = data as { sessionUpdate?: string; content?: { type?: string; text?: string } } | undefined;
-  if (type === "agent.update" && update?.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") return update.content.text ?? "";
-  return type === "agent.stop" ? "\n\n" : "";
-}
-
-export function branchName(prefix: string, prompt: string, id: string): string {
-  const words = prompt.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join("-");
-  return `${prefix}${words || "session"}-${id.slice(0, 6)}`;
-}
-
-export function addWorktree(repo: string, dir: string, branch: string): string {
-  const path = join(repo, dir, branch.replaceAll("/", "-"));
-  execFileSync("git", ["-C", repo, "worktree", "add", "-b", branch, path, "HEAD"], { stdio: "pipe" });
-  return path;
-}
-
-export const spawnConnect: Connect = (agent, cwd) => {
-  const { target, child } = spawnAgent(agent, cwd);
-  return { target, stop: () => child.kill() };
-};
-
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
+  private readonly slots: Slots;
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
@@ -101,8 +98,10 @@ export class Sessions {
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
+    private readonly prs: ListPrs = ghPrs(repo),
   ) {
     this.log = openLog(repo, config.eventLog, config.research);
+    this.slots = new Slots(readMax(config.maxThreads));
   }
 
   register(): void {
@@ -113,7 +112,6 @@ export class Sessions {
         .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
     const handle = (type: string, work: (e: DeskEvent) => unknown) =>
       this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
-    handle("session.start", (e) => this.start(text(e, "prompt")));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
@@ -150,6 +148,7 @@ export class Sessions {
 
   async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
+    await this.unique(prompt, "Not started");
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
     const worktree = addWorktree(this.repo, this.config.worktrees, branch);
@@ -170,12 +169,43 @@ export class Sessions {
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const { target, stop } = this.connect(agent.profile, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, stop, pending });
-    await runner.start(target, mcpServers);
-    emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
-    void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending };
+    this.sessions.set(id, s);
+    const slot = this.slots.take(id);
+    const launch = slot.ready.then(async (waited) => {
+      if (waited < 0) return;
+      if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
+      const { target, stop } = this.connect(agent.profile, worktree);
+      s.stop = stop;
+      await runner.start(target, mcpServers);
+      emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
+      void runner.prompt(prompt + this.hint(prompt)).catch((err: Error) => emit("error", err.message));
+    });
+    if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
+    else {
+      emit("thread.queued", { branch, prompt, ...this.slots.counts, max: this.slots.max });
+      void launch.catch((err: Error) => emit("error", err.message));
+    }
     return id;
+  }
+
+  private hint(prompt: string): string {
+    const issue = issueOf(prompt);
+    const known = issue === undefined ? [] : proposalsFor(this.repo, issue);
+    return known.length > 0 ? `\n\nA proposal for #${issue} is already in ${known.join(", ")}. Build on it; do not write a new one.` : "";
+  }
+
+  async duplicate(text: string, verb = "Not started", self?: Session): Promise<string | undefined> {
+    const dup = await findDuplicate(text, [...this.sessions.values()], this.prs, self);
+    if (!dup) return undefined;
+    this.log(self?.id ?? "wizard", "duplicate.found", dup);
+    this.hub.broadcast({ type: "error", data: `${verb}: ${dup.reason}.` });
+    return dup.reason;
+  }
+
+  private async unique(text: string, verb: string, self?: Session): Promise<void> {
+    const reason = await this.duplicate(text, verb, self);
+    if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
   answer(session: string | undefined, requestId: string, optionId?: string): void {
@@ -191,6 +221,10 @@ export class Sessions {
   review(session: string | undefined) {
     const s = this.get(session);
     const files = changes(s.worktree, s.base, readGate(this.repo).map);
+    if (s.checks && !s.checks.stale && !isCurrent(s.checks, s.worktree)) {
+      s.checks = { ...s.checks, stale: true };
+      this.hub.broadcast({ type: "checks", session: s.id, data: s.checks });
+    }
     return { base: s.base, files, proposals: readProposals(s.worktree, files.map((f) => f.path)) };
   }
 
@@ -206,7 +240,8 @@ export class Sessions {
 
   async check(session: string | undefined) {
     const s = this.get(session);
-    const result = await runChecks(this.repo, s.worktree, s.base);
+    const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks);
+    s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
@@ -215,10 +250,12 @@ export class Sessions {
 
   async openPr(session: string | undefined): Promise<string> {
     const s = this.get(session);
-    const checks = await this.check(session);
-    if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
+    const checks = s.checks?.ok && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
+    if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
+    if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
+    await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
+    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
     this.log(s.id, "pr.opened", { url });
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
@@ -235,6 +272,7 @@ export class Sessions {
   async close(session: string | undefined): Promise<void> {
     const s = this.get(session);
     for (const id of [...s.pending.keys()]) this.answer(session, id);
+    this.slots.release(s.id);
     await s.runner.close();
     s.stop?.();
     this.track(s, "session.closed");

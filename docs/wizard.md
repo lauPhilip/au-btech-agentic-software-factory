@@ -27,11 +27,15 @@ On npm 11 and later, `allowScripts` in `package.json` approves the install scrip
 
 ## How it works
 
+For every feature, how each part of the window works and which tests cover it, see the [feature map](wizard/feature-map.md).
+
 The window has three columns.
 
 1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Store tab lists the connectors, so you can add them to the project. See [Connectors](connectors.md).
 2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report.
-3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. You can also start one by hand. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small.
+3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads, so each one uses the project's agent, connectors and approval setting. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
+
+   **No duplicate work.** When a thread's task names an issue (`#12`), the Wizard first looks for an open thread or open pull request on the same issue. If it finds one, the thread does not start and the message says which one to continue. Open draft PR does the same check. If a proposal for the issue is already in `specs/`, the thread is told to build on it. Open pull requests are read with the GitHub CLI; without it, only threads are checked.
 
 Open a thread to see these tabs:
 
