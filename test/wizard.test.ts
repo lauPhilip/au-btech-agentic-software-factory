@@ -170,3 +170,40 @@ test("a new thread waits for the user's answer on an approval card", async () =>
   approvals.declineAll();
   assert.equal(await declined, false);
 });
+
+test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
+  const { reduce, initial, Store } = await import("../wizard/ui/state.ts");
+  const events: DeskEvent[] = [
+    { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] } },
+    { type: "lead.started", session: "lead-1", data: { project: "factory" } },
+    { type: "lead.prompt", session: "lead-1", data: { text: "Plan the installer" } },
+    { type: "lead.agent.update", session: "lead-1", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "On it" } } },
+    { type: "thread.approval", session: "factory", data: { id: "a1", title: "Add installer", task: "t" } },
+    { type: "thread.approved", data: { id: "a1", ok: true } },
+    { type: "session.started", session: "t1", data: { branch: "wizard/add-installer-1", prompt: "Add installer\n\nt" } },
+    { type: "thread.state", session: "t1", data: { state: "working" } },
+    { type: "lead.report", session: "lead-1", data: { text: "Thread t1 is now review." } },
+    { type: "lead.agent.stop", session: "lead-1", data: "end_turn" },
+  ];
+  const state = events.reduce(reduce, initial);
+  assert.equal(state.project, "factory");
+  assert.equal(state.lead, "lead-1");
+  const lead = state.leads["lead-1"];
+  assert.deepEqual(lead.items.map((i) => i.kind), ["message", "message", "approval", "report"]);
+  assert.equal(lead.state, "idle");
+  assert.deepEqual(state.approvals, [{ id: "a1", project: "factory", title: "Add installer", task: "t", answer: true }]);
+  assert.equal(state.threads.t1.title, "Add installer");
+  assert.equal(state.threads.t1.state, "working");
+
+  const sent: DeskEvent[] = [];
+  let listener: (e: DeskEvent) => void = () => undefined;
+  const store = new Store({ send: (e) => void sent.push(e), onEvent: (l) => (listener = l) });
+  let renders = 0;
+  store.subscribe(() => renders++);
+  listener({ type: "hello", data: { repo: "/r" } });
+  store.send({ type: "select", session: "t1" });
+  store.send({ type: "lead.prompt", session: "lead-1", data: { text: "hi" } });
+  assert.equal(store.state.selected, "t1");
+  assert.deepEqual(sent.map((e) => e.type), ["lead.prompt"]);
+  assert.equal(renders, 2);
+});
