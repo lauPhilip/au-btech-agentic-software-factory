@@ -21,13 +21,14 @@ Shows what is in `project.yaml`:
 - the description
 - the repos, with the main one marked
 - **Agent:** a dropdown with the Wizard default and every agent from `factory/wizard.yaml`. Agents that are not ready are greyed out and say "not ready, see Agents". Your pick is written to `project.yaml`, keeping its comments, so commit it to share it.
+- **Model:** shown only when the project fixes one with `model:`. It wins over the model picked in Agents.
 - **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
 
 ## Collapse (P3)
 
 The « button in the title bar folds the column to a thin strip, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
 
-## Agents tab (P4 to P8)
+## Agents tab (P4 to P8, P12)
 
 Code: `wizard/ui/agents.ts`, `wizard/server/signin.ts`, `wizard/server/github.ts`, `wizard/server/choices.ts`, `wizard/server/models.ts`
 
@@ -44,6 +45,8 @@ One card per agent, with GitHub first:
 | Check again | Asks every agent again. |
 
 Each agent keeps its login in the Wizard's own folder, apart from the CLI and other apps, so a login made elsewhere does not count. See [Choose an agent](../agents.md).
+
+**Sign-out (P12):** when nobody has used the computer for `sign_out_after_minutes` (30 by default), or the screen locks (`sign_out_on_lock`), the Wizard closes idle agents, deletes its own agent logins and forgets typed API keys. It warns two minutes before, in the header. It never signs out while the lead or a thread runs; the clock starts when the last one stops. Code: `wizard/server/signout.ts`.
 
 ## Rules tab (P9)
 
@@ -69,6 +72,6 @@ When a lead or thread runs, each connector reaches the internet only through the
 
 ## Tests
 
-- Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
-- Feature: `test/feature/agents.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
+- Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
+- Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
 - No feature test yet for collapse (P3), API keys (P6), local models (P7) or the Rules tab (P9)
