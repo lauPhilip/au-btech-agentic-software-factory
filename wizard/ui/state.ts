@@ -159,6 +159,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "socket":
       return { ...state, connected: event.data === true };
     case "error":
+      if (event.session && state.threads[event.session]) return update(state, "threads", event.session, () => ({ error: String(event.data) }));
       return { ...state, error: String(event.data) };
     case "agents":
       return { ...state, agents: event.data as AgentStatusView[], signingIn: undefined };

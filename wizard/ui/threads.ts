@@ -8,6 +8,7 @@ import { agentLabel, LABELS, stateLabel } from "./state.ts";
 import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
+import { blockedReason } from "./blocked.ts";
 
 export class ThreadList extends Light {
   render(): TemplateResult {
@@ -20,6 +21,7 @@ export class ThreadList extends Light {
           ${t.title || t.branch || t.id.slice(0, 8)} <span class="state state--${t.state}">${LABELS[t.state]}</span>
           ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
+          ${blockedReason(t) ? html`<span class="thread-why">${blockedReason(t)}</span>` : nothing}
         </button></li>`)}
       </ul>
       <wizard-thread></wizard-thread>`);
@@ -73,6 +75,7 @@ export class ThreadView extends Light {
               </div>`;
     return html`<section class="thread-pane" aria-label="Thread">
       <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t)].filter(Boolean).join(" · ")}</h3>
+      ${blockedReason(t) ? html`<p class="thread-pane__blocked" role="status"><strong>Blocked:</strong> ${blockedReason(t)}</p>` : nothing}
       <div class="tabs" role="tablist">
         ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}
       </div>
