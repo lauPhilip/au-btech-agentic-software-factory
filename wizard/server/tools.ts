@@ -2,17 +2,20 @@
 // read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
 // and always ask a person when the lead has read outside text in this turn. A thread on an issue that an open thread or pull request
 // already works on is not started; the answer says which one to continue.
+// For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
 import type { Project } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
+import type { Classifier } from "./classify.ts";
 
 export interface ToolDef {
   name: string;
   description: string;
-  inputSchema: { type: "object"; properties: Record<string, { type: string; description: string }>; required: string[] };
+  inputSchema: { type: "object"; properties: Record<string, { type: string; description: string; items?: { type: string } }>; required: string[] };
 }
 
 const str = (description: string) => ({ type: "string", description });
+const list = (description: string) => ({ type: "array", description, items: { type: "string" } });
 
 export const TOOLS: ToolDef[] = [
   { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent") }, required: ["title", "task"] } },
@@ -21,6 +24,8 @@ export const TOOLS: ToolDef[] = [
   { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
   { name: "stop_thread", description: "Stop a thread. With done true it is marked done and closed to keep its context small.", inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] } },
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
+  { name: "list_new_issues", description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.", inputSchema: { type: "object", properties: {}, required: [] } },
+  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
 ];
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
@@ -44,6 +49,7 @@ export class ThreadTools {
     private readonly approve: Approve = async () => true,
     private readonly servers: () => McpServer[] = () => [],
     private readonly outside: () => boolean = () => false,
+    private readonly classifier?: Classifier,
   ) {}
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -70,6 +76,10 @@ export class ThreadTools {
         return args.done === true ? "done and closed" : "stopped";
       case "read_context":
         return [this.project.context, ...this.project.notes.map((n) => `## ${n.path}\n\n${n.text}`)].join("\n\n");
+      case "list_new_issues":
+        return this.classifier ? this.classifier.newIssues() : "the Classify station is not set up";
+      case "classify_issue":
+        return this.classifier ? this.classifier.classify(args) : "the Classify station is not set up";
       default:
         throw new Error(`unknown tool ${name}`);
     }
