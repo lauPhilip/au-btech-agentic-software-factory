@@ -15,6 +15,7 @@
         "permission.request", "permission.auto", "permission.answer", "proposal.decision",
         "checks", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
         "issue.classified", "autonomy.changed", "decision.recorded", "connector.added", "connector.removed", "connector.blocked",
+        "change.reverted", "issue.reopened",
         "deploy.started", "deploy.finished", "deploy.rolled_back"
       ]
     },
