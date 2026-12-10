@@ -17,6 +17,17 @@ const app = acp
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
     const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
     const last = text.trim().split("\n").at(-1);
+    if (process.env.FAKE_ASK === "yes") {
+      const answer = await client.request(acp.methods.client.session.requestPermission, {
+        sessionId: params.sessionId,
+        toolCall: { toolCallId: "run", title: "Run npm test", kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
+        options: [{ optionId: "always", name: "Always allow", kind: "allow_always" }, { optionId: "once", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }],
+      });
+      await client.notify(acp.methods.client.session.update, {
+        sessionId: params.sessionId,
+        update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Got: ${answer.outcome.optionId ?? answer.outcome.outcome}. ` } },
+      });
+    }
     const update = (u) => client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: u });
     if (last.includes("steps")) {
       await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Look at the readme first." } });

@@ -1,0 +1,42 @@
+// Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
+// The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { Wizard } from "./cdp.ts";
+
+const fake = resolve("test/feature/fake-agent.mjs");
+let repo: string;
+let home: string;
+let wizard: Wizard;
+
+before(async () => {
+  repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
+  home = mkdtempSync(join(tmpdir(), "wizard-home-"));
+  cpSync("factory", join(repo, "factory"), { recursive: true });
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}], env: { FAKE_ASK: "yes" } }\nevent_log: off\n`);
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
+  wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
+  await wizard.waitFor(/factory/);
+});
+
+after(() => {
+  wizard?.close();
+  rmSync(repo, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true });
+});
+
+test("an approval card never offers Always allow, and the agent gets a one-time answer", async () => {
+  await wizard.eval(`(() => { const t = document.querySelector('input[aria-label="New thread"]'); t.value = "Run the tests"; t.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Start"));
+  await wizard.waitFor(/Run the tests/);
+  await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
+  const card = await wizard.waitFor(/Run npm test[\s\S]*Allow/);
+  assert.doesNotMatch(card, /Always allow/);
+  assert.ok(await wizard.click("Allow"));
+  await wizard.waitFor(/Got: once\./);
+});

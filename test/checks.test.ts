@@ -20,7 +20,7 @@ import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.
 import { nextState } from "../wizard/server/states.ts";
 import { mainRepo, ProjectStore, readProjects } from "../wizard/server/projects.ts";
 import { checkProject, readProjectChecks } from "../src/checks/projects.ts";
-import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
+import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
@@ -197,6 +197,10 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(pickOption(options, "allow"), "a");
   assert.equal(pickOption(options, "deny"), "r");
   assert.equal(pickOption(options.slice(1), "allow"), undefined);
+  const always = [{ optionId: "aa", name: "Always allow", kind: "allow_always" as const }, ...options];
+  assert.deepEqual(forPeople(always).map((o) => o.optionId), ["a", "r"]);
+  assert.deepEqual(once(always, { outcome: "selected", optionId: "aa" }), { outcome: "selected", optionId: "a" });
+  assert.deepEqual(once(always, { outcome: "selected", optionId: "r" }), { outcome: "selected", optionId: "r" });
 });
 
 test("wizard serves only files inside the built UI folder, each with a strict CSP", async () => {
