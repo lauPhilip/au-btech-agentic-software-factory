@@ -1,5 +1,5 @@
 // Feature tests for copier.yml: copies this template with the real Copier into a temp repo that already has its own LICENSE, README and
-// .gitignore, the way an adopter does, and checks what lands. A new file because no existing test runs Copier. Needs uv on the PATH.
+// .gitignore, the way an adopter does, and checks what lands. A new file because no existing test runs Copier. Needs uv on the PATH; CI installs it for the Linux and Windows jobs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
