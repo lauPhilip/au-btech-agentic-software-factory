@@ -1,5 +1,5 @@
 // Feature tests for copier.yml: copies this template with the real Copier into a temp repo that already has its own LICENSE, README and
-// .gitignore, the way an adopter does, and checks what lands. A new file because no existing test runs Copier. Needs uv on the PATH.
+// .gitignore, the way an adopter does, and checks what lands and that `factory init` then fills in the answers. A new file because no existing test runs Copier. Needs uv on the PATH.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,7 @@ import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const COPIER = ["--from", "copier==9.19.1", "copier"];
+const TSX = import.meta.resolve("tsx");
 
 function adopterRepo(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "factory-copier-"));
@@ -41,4 +42,15 @@ test("copier leaves out this project's own licence, community files and specs", 
   }
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
+});
+
+test("factory init puts the Copier owner and starting level in CODEOWNERS and the autonomy map", () => {
+  const dir = adopterRepo({});
+  copy(dir, "starting_level=0");
+  execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "init"], { cwd: dir, stdio: "pipe" });
+  const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
+  const map = readFileSync(join(dir, "factory/autonomy.yaml"), "utf8");
+  assert.ok(!owners.includes("@lauPhilip") && !map.includes("@lauPhilip"));
+  assert.match(owners, /^\*\s+@acme\/platform$/m);
+  assert.match(map, /^default_level: 0$/m);
 });

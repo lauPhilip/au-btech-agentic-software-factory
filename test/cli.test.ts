@@ -65,6 +65,21 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.match(map.err, /\[autonomy-schema\]/);
 });
 
+test("factory init fills in the Copier owner and level, and says when it has no answers", () => {
+  const { dir } = repo();
+  assert.equal(factory(dir, "init").code, 1);
+  mkdirSync(join(dir, ".github"), { recursive: true });
+  copyFileSync(join(ROOT, ".github/CODEOWNERS"), join(dir, ".github/CODEOWNERS"));
+  writeFileSync(join(dir, ".copier-answers.yml"), "owner: '@acme/platform'\nstarting_level: 2\n");
+  const run = factory(dir, "init");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /✓ init: updated .github\/CODEOWNERS and factory\/autonomy.yaml/);
+  assert.match(readFileSync(join(dir, ".github/CODEOWNERS"), "utf8"), /^\*\s+@acme\/platform$/m);
+  assert.match(readFileSync(join(dir, "factory/autonomy.yaml"), "utf8"), /^default_level: 2$/m);
+  assert.equal(factory(dir, "check", "autonomy").code, 0);
+  assert.match(factory(dir, "init").out, /nothing to change/);
+});
+
 test("factory shows usage and exits 2 for an unknown command", () => {
   const { dir } = repo();
   const run = factory(dir, "check", "nope");
