@@ -1,7 +1,8 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
 // close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
 
@@ -57,9 +58,10 @@ export class Wizard {
 
   static async open(repo: string, env: Record<string, string> = {}): Promise<Wizard> {
     const port = await freePort();
-    const electron = ["node_modules/.bin/electron", "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
+    const binary = createRequire(import.meta.url)("electron") as unknown as string;
+    const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
     const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
-    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: true });
+    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
       const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
@@ -69,7 +71,8 @@ export class Wizard {
       await new Promise((r) => (socket.onopen = r));
       return new Wizard(child, socket);
     }
-    process.kill(-child.pid!);
+    if (process.platform === "win32") child.kill();
+    else process.kill(-child.pid!);
     throw new Error("the Wizard did not open");
   }
 
@@ -133,6 +136,15 @@ export class Wizard {
 
   close(): void {
     this.socket.close();
+    if (process.platform === "win32") {
+      try {
+        execFileSync("taskkill", ["/pid", String(this.child.pid), "/T", "/F"], { stdio: "ignore" });
+      } catch {
+        this.child.kill();
+      }
+      waitForExit(this.child.pid!);
+      return;
+    }
     try {
       process.kill(-this.child.pid!);
     } catch {

@@ -1,6 +1,6 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
-// On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -94,4 +94,18 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { app, page, repo, close };
+}
+
+export async function tellLead(page: Page, text: string, project = "demo"): Promise<void> {
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  if (!(await send.isVisible())) await page.getByRole("button", { name: `Start lead for ${project}` }).click();
+  await page.getByRole("textbox", { name: "Message the lead" }).fill(text);
+  await send.click();
+}
+
+export async function startThread(page: Page, task: string, project = "demo"): Promise<void> {
+  await tellLead(page, `start thread: ${task}`, project);
+  const card = page.locator(".card", { hasText: `Start a thread? ${task}` });
+  if (await card.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await card.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByText("Thread: started.").last().waitFor();
 }
