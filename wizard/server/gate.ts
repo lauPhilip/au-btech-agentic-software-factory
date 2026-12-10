@@ -2,6 +2,7 @@
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
 // Each verdict names the rule that made it: permissions.json, the autonomy map, the lead rule or local-only. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
 // People never get "Always allow": the agent would stop asking and later calls would skip the gate, so an always-answer goes to the agent as a one-time answer.
+// A zone at level 0 is closed to agents: any call that names a file there is refused, so secrets stay out of every prompt.
 // Zones marked local_only refuse any agent that is not on a local model; calls that name no file then ask a person.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
@@ -77,6 +78,7 @@ export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpda
 
   const zones = paths.length > 0 ? paths.map((p) => zoneFor(map, p)) : [{ zone: "default", level: map.default_level }];
   const { zone, level } = zones.reduce((a, b) => (b.level < a.level ? b : a));
+  if (level === 0) return { verdict: "deny", rule: "autonomy", reason: `zone ${zone} is closed to agents`, zone, level };
   if (level >= needed) return { verdict: "allow", rule: "autonomy", reason: `${call.kind} allowed at level ${level}`, zone, level };
   return { verdict: "ask", rule: "autonomy", reason: `${call.kind} needs level ${needed}, zone is at ${level}`, zone, level };
 }
