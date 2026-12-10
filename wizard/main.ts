@@ -7,7 +7,13 @@ import { Hub, type Client } from "./server/hub.ts";
 import { readConfig, Sessions, spawnConnect } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { fileLog, noLog } from "./server/log.ts";
-import { readProjects } from "./server/projects.ts";
+import { readProjects, type Project } from "./server/projects.ts";
+import { Approvals } from "./server/approvals.ts";
+import { serveTools, socketPath } from "./server/bridge.ts";
+import { ThreadTools } from "./server/tools.ts";
+import { randomBytes } from "node:crypto";
+import type { Server } from "node:net";
+import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 
 const UI_DIR = resolve(import.meta.dirname, "../desk-ui");
@@ -61,11 +67,26 @@ function start(repo: string): void {
   const projects = () => readProjects(repo).map(({ name, description, repos, threads }) => ({ name, description, repos, threads }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects() } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
-  const leads = new Leads(repo, hub, config, spawnConnect, config.eventLog ? fileLog(repo) : noLog);
+  const approvals = new Approvals(hub);
+  const token = randomBytes(24).toString("hex");
+  const servers: Server[] = [];
+  const toolServer = async (project: Project): Promise<McpServer[]> => {
+    const path = socketPath();
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name));
+    servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
+    const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
+    const args = [join(import.meta.dirname, "mcp.js")];
+    return [{ name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) }];
+  };
+  const leads = new Leads(repo, hub, config, spawnConnect, config.eventLog ? fileLog(repo) : noLog, toolServer);
   sessions.register();
   leads.register();
   openWindow(hub);
-  app.on("window-all-closed", () => void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit()));
+  app.on("window-all-closed", () => {
+    approvals.declineAll();
+    for (const server of servers) server.close();
+    void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit());
+  });
 }
 
 main();

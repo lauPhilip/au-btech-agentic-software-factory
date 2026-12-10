@@ -103,7 +103,7 @@ export class Leads {
     private readonly config: DeskConfig,
     private readonly connect: Connect,
     private readonly log: Log,
-    private readonly mcpServers: (project: Project) => acp.McpServer[] = () => [],
+    private readonly mcpServers: (project: Project) => acp.McpServer[] | Promise<acp.McpServer[]> = () => [],
   ) {}
 
   register(): void {
@@ -122,7 +122,7 @@ export class Leads {
 
   async start(name: string): Promise<string> {
     const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, this.mcpServers(project));
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project));
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;
