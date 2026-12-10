@@ -1,6 +1,6 @@
-// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building), the autonomy map, and the
-// connectors with what each tool may do. Markdown is shown as plain blocks, lists and tables, never as HTML.
-import { html, nothing, type TemplateResult } from "lit";
+// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building), and the autonomy map.
+// Markdown is shown as plain blocks, lists and tables, never as HTML.
+import { html, type TemplateResult } from "lit";
 import { store } from "./app.ts";
 import type { ConversationView, FactoryView } from "./types.ts";
 
@@ -61,18 +61,4 @@ export function autonomy(factory?: FactoryView): TemplateResult {
       <tbody>${map.zones.map((z) => html`<tr><td>${z.name}${z.legacy ? " (legacy)" : ""}</td><td>${z.paths.join(", ")}</td>
         <td><span class="meter" aria-label="level ${z.level} of 5">${"■".repeat(z.level)}${"□".repeat(5 - z.level)}</span></td></tr>`)}</tbody>
     </table></div>`;
-}
-
-const CLASS = { read: "allowed", write: "asks", irreversible: "always asks", deny: "denied" } as const;
-
-export function connectors(factory?: FactoryView): TemplateResult {
-  const list = factory?.connectors ?? [];
-  return html`<div class="document">
-    ${list.length === 0 ? html`<p>No connectors in integrations/.</p>` : nothing}
-    ${list.map((c) => html`<section class="connector">
-      <h3>${c.name} <span class="badge">${c.environment}</span> ${c.added ? html`<span class="ok">added</span>` : html`<span class="warn">not added</span>`}</h3>
-      <p class="label">${c.description}</p>
-      <table class="grid"><tbody>${(Object.keys(CLASS) as (keyof typeof CLASS)[]).map((k) => html`<tr><th>${CLASS[k]}</th><td>${c.tools[k]?.join(", ") || "none"}</td></tr>`)}</tbody></table>
-    </section>`)}
-  </div>`;
 }

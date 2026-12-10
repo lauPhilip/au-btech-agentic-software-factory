@@ -1,5 +1,5 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
-// how a connector becomes an MCP server and a tool policy, and adding connectors to a Wizard project.
+// how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard project, and the store's search and shelves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
 import { projectServers, setConnector } from "../wizard/server/connectors.ts";
+import { counts, filterConnectors } from "../wizard/ui/store.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
 
@@ -91,4 +92,17 @@ test("feature: a project lists its connectors, the project check knows them, and
   assert.throws(check, /\[project-connector\] connector "sap" has no module in integrations\//);
   assert.deepEqual(setConnector(repo, "factory", "sap", false), []);
   assert.doesNotMatch(readFileSync(join(repo, "factory/projects/factory/project.yaml"), "utf8"), /connectors/);
+});
+
+test("the store finds connectors by words and shows drafts or reviewed ones", () => {
+  const economic = { ...loadConnector("economic"), added: false };
+  const sap = { ...economic, name: "sap", description: "SAP S/4HANA, read only", status: "reviewed" as const, hosts: ["my.s4hana.example.com"] };
+  const list = [economic, sap];
+  assert.deepEqual(filterConnectors(list, "", "All").map((c) => c.name), ["economic", "sap"]);
+  assert.deepEqual(filterConnectors(list, "", "Draft").map((c) => c.name), ["economic"]);
+  assert.deepEqual(filterConnectors(list, "", "Reviewed").map((c) => c.name), ["sap"]);
+  assert.deepEqual(filterConnectors(list, "INVOICES accounting", "All").map((c) => c.name), ["economic"]);
+  assert.deepEqual(filterConnectors(list, "s4hana", "All").map((c) => c.name), ["sap"]);
+  assert.deepEqual(filterConnectors(list, "s4hana", "Draft"), []);
+  assert.equal(counts(economic), "5 read · 6 write · 2 irreversible");
 });
