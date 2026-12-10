@@ -1,4 +1,4 @@
-// Desk sessions: reads factory/desk.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
+// Wizard threads: reads factory/wizard.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -6,12 +6,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "../../wizard/server/runner.ts";
+import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
-import { judge, pickOption, readGate } from "../../wizard/server/gate.ts";
-import { changes, openDraftPr, runChecks } from "../../wizard/server/review.ts";
-import { decideProposal, readFactory, readProposals } from "../../wizard/server/factory.ts";
-import { fileLog, noLog, type Log } from "../../wizard/server/log.ts";
+import { judge, pickOption, readGate } from "./gate.ts";
+import { changes, openDraftPr, runChecks } from "./review.ts";
+import { decideProposal, readFactory, readProposals } from "./factory.ts";
+import { fileLog, noLog, type Log } from "./log.ts";
 
 export interface DeskConfig {
   agent: AgentCommand;
@@ -36,12 +36,12 @@ interface Session {
 export const DEFAULT_CONFIG: DeskConfig = {
   agent: { command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"] },
   worktrees: ".factory/worktrees",
-  branchPrefix: "desk/",
+  branchPrefix: "wizard/",
   eventLog: true,
 };
 
 export function readConfig(repo: string): DeskConfig {
-  const path = join(repo, "factory/desk.yaml");
+  const path = join(repo, "factory/wizard.yaml");
   if (!existsSync(path)) return DEFAULT_CONFIG;
   const raw = parse(readFileSync(path, "utf8")) ?? {};
   return {
