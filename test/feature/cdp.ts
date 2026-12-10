@@ -1,0 +1,97 @@
+// Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
+// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first.
+import { spawn, type ChildProcess } from "node:child_process";
+import { createServer } from "node:net";
+
+async function freePort(): Promise<number> {
+  return new Promise((done) => {
+    const server = createServer().listen(0, () => {
+      const { port } = server.address() as { port: number };
+      server.close(() => done(port));
+    });
+  });
+}
+
+const ESCAPED: Record<string, string> = { "<": "\\u003C", ">": "\\u003E", "/": "\\u002F", "\u2028": "\\u2028", "\u2029": "\\u2029" };
+
+function literal(value: string): string {
+  return JSON.stringify(value).replace(/[<>/\u2028\u2029]/g, (c) => ESCAPED[c]);
+}
+
+export class Wizard {
+  private id = 0;
+  private readonly pending = new Map<number, (value: unknown) => void>();
+
+  private constructor(
+    private readonly child: ChildProcess,
+    private readonly socket: WebSocket,
+  ) {
+    socket.onmessage = (m) => {
+      const data = JSON.parse(String(m.data)) as { id?: number; result?: unknown };
+      const done = typeof data.id === "number" ? this.pending.get(data.id) : undefined;
+      if (typeof done === "function") done(data.result);
+    };
+  }
+
+  static async open(repo: string, env: Record<string, string> = {}): Promise<Wizard> {
+    const port = await freePort();
+    const electron = ["node_modules/.bin/electron", "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
+    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
+    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: true });
+    for (let i = 0; i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
+      const page = pages.find((p) => p.type === "page");
+      if (!page) continue;
+      const socket = new WebSocket(page.webSocketDebuggerUrl);
+      await new Promise((r) => (socket.onopen = r));
+      return new Wizard(child, socket);
+    }
+    process.kill(-child.pid!);
+    throw new Error("the Wizard did not open");
+  }
+
+  private call(method: string, params: object = {}): Promise<unknown> {
+    const id = ++this.id;
+    return new Promise((done) => {
+      this.pending.set(id, done);
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async eval<T>(expression: string): Promise<T> {
+    const answer = (await this.call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })) as { result?: { value?: T } };
+    return answer.result?.value as T;
+  }
+
+  text(): Promise<string> {
+    return this.eval<string>("document.body.innerText");
+  }
+
+  async waitFor(pattern: RegExp, ms = 30_000): Promise<string> {
+    const until = Date.now() + ms;
+    for (;;) {
+      const text = await this.text();
+      if (pattern.test(text)) return text;
+      if (Date.now() > until) throw new Error(`timed out waiting for ${pattern}; page says:\n${text.slice(0, 2000)}`);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+
+  click(label: string): Promise<boolean> {
+    return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${literal(label)}); b?.click(); return !!b; })()`);
+  }
+
+  choose(selector: string, value: string): Promise<boolean> {
+    return this.eval<boolean>(`(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`);
+  }
+
+  close(): void {
+    this.socket.close();
+    try {
+      process.kill(-this.child.pid!);
+    } catch {
+      this.child.kill();
+    }
+  }
+}
