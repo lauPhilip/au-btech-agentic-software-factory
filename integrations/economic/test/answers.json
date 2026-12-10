@@ -1,0 +1,33 @@
+{
+  "/self": {
+    "agreementNumber": 1,
+    "company": { "name": "Demo Company", "vatNumber": "12345678" },
+    "userName": "Demo User",
+    "self": "https://restapi.e-conomic.com/self"
+  },
+  "/customers?skippages=0&pagesize=20&filter=name%24like%3Aacme": {
+    "collection": [
+      { "customerNumber": 101, "name": "Acme ApS", "currency": "DKK", "balance": 1250.0, "self": "https://restapi.e-conomic.com/customers/101" }
+    ],
+    "pagination": { "maxPageSizeAllowed": 1000, "skipPages": 0, "pageSize": 20, "results": 1, "resultsWithoutFilter": 42 },
+    "metaData": { "create": { "description": "Create a new customer.", "href": "https://restapi.e-conomic.com/customers", "httpMethod": "post" } },
+    "self": "https://restapi.e-conomic.com/customers?skippages=0&pagesize=20&filter=name$like:acme"
+  },
+  "/customers/101": {
+    "customerNumber": 101,
+    "name": "Acme ApS",
+    "currency": "DKK",
+    "paymentTerms": { "paymentTermsNumber": 1 },
+    "self": "https://restapi.e-conomic.com/customers/101"
+  },
+  "/customers/999": {
+    "status": 404,
+    "body": { "message": "Customer not found.", "errorCode": "E04000", "httpStatusCode": 404 }
+  },
+  "/products/A_6_1": {
+    "productNumber": "A/1",
+    "name": "Consulting hour",
+    "salesPrice": 950.0,
+    "self": "https://restapi.e-conomic.com/products/A_6_1"
+  }
+}
