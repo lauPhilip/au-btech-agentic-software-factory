@@ -64,8 +64,14 @@ Code: `report` in `wizard/server/lead.ts`
 
 When a thread finishes a step, a short report shows in the chat as a card. The lead gets the reports too, batched, as soon as it is not busy, so it can plan the next step.
 
+## GitHub sign-in (L7)
+
+Code: `wizard/server/lead.ts`, `githubLine` in `wizard/server/github.ts`
+
+When GitHub's sign-in state changes, the lead's next message starts with one line about it. If `gh` is missing or not signed in, the lead asks you to click Sign in to GitHub in the Agents tab before it plans issue or pull request work.
+
 ## Tests
 
-- Unit: `test/wizard.test.ts` (lead starts with the project context; the lead's gate; thread tools; MCP server; approval card; UI folds the lead chat), `test/properties.test.ts` (folding; Markdown)
+- Unit: `test/wizard.test.ts` (lead starts with the project context and its GitHub state; the lead's gate; thread tools; MCP server; approval card; UI folds the lead chat), `test/properties.test.ts` (folding; Markdown)
 - Feature: `test/feature/agents.feature.test.ts` (lead runs on the project's agent; steps fold; Markdown)
 - No feature test yet for the lead gate, thread tools, approval cards or reports (tracked in #182)

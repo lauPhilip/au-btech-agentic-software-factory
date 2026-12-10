@@ -10,7 +10,7 @@ From left to right: a thread waiting for you on the Agent tab, a blocked thread,
 
 Code: `wizard/ui/threads.ts`, `wizard/server/states.ts`
 
-Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. A blocked thread also says why in one line (T10). Click a row to open it. Stopped threads are hidden unless open. With no threads, the list says to ask the lead.
+Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. A blocked thread also says why in one line (T10). Click a row to open it, or click **Waiting for you** in the header to open the first thread that needs you. Stopped threads are hidden unless open. With no threads, the list says to ask the lead.
 
 | State | Means |
 | --- | --- |
