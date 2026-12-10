@@ -1,11 +1,14 @@
 // Connectors per project for the Wizard: turns the connectors a project lists in project.yaml into MCP servers for its lead and threads,
 // and adds or removes a connector, which also writes its tool policy to factory/permissions.json so the gate knows each tool's class.
+// Adding or removing one from the Store is a person's action and goes in the event log.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { loadConnector } from "../../src/checks/connectors.ts";
 import { toolPolicy, type Permissions } from "../../src/integrations.ts";
 import type { Project } from "./projects.ts";
+import type { Hub } from "./hub.ts";
+import type { Log } from "./log.ts";
 
 export interface StdioServer {
   name: string;
@@ -44,4 +47,17 @@ function writePolicy(repo: string, name: string): void {
   const c = loadConnector(name, join(repo, "integrations"));
   permissions[name] = { owner: c.owner, ...toolPolicy(c) };
   writeFileSync(path, `${JSON.stringify(permissions, null, 2)}\n`);
+}
+
+export function registerProjectConnector(hub: Hub, repo: string, log: Log): void {
+  hub.on("project.connector", (e, reply) => {
+    const { name, connector, on } = (e.data ?? {}) as { name?: string; connector?: string; on?: boolean };
+    try {
+      const connectors = setConnector(repo, String(name), String(connector), on === true);
+      log(`project-${name}`, on ? "connector.added" : "connector.removed", { project: name, connector }, { actor: "human", source: "store" });
+      reply({ type: "project.connector", data: { name, connectors } });
+    } catch (err) {
+      reply({ type: "error", data: (err as Error).message });
+    }
+  });
 }

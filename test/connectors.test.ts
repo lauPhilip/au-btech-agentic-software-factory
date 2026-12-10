@@ -11,7 +11,10 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
-import { projectServers, setConnector } from "../wizard/server/connectors.ts";
+import { projectServers, registerProjectConnector, setConnector } from "../wizard/server/connectors.ts";
+import type { Handler, Hub } from "../wizard/server/hub.ts";
+import { event } from "../wizard/server/log.ts";
+import { Ajv2020 } from "ajv/dist/2020.js";
 import { counts, filterConnectors } from "../wizard/ui/store.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
@@ -92,6 +95,17 @@ test("feature: a project lists its connectors, the project check knows them, and
   assert.throws(check, /\[project-connector\] connector "sap" has no module in integrations\//);
   assert.deepEqual(setConnector(repo, "factory", "sap", false), []);
   assert.doesNotMatch(readFileSync(join(repo, "factory/projects/factory/project.yaml"), "utf8"), /connectors/);
+
+  const handlers: Record<string, Handler> = {};
+  const logged: object[] = [];
+  registerProjectConnector({ on: (type: string, h: Handler) => (handlers[type] = h) } as unknown as Hub, repo, (s, type, data, who) => logged.push(event(s, type, data, who)));
+  const replies: unknown[] = [];
+  handlers["project.connector"]({ type: "project.connector", data: { name: "factory", connector: "economic", on: true } }, (e) => replies.push(e));
+  handlers["project.connector"]({ type: "project.connector", data: { name: "factory", connector: "sap", on: true } }, (e) => replies.push(e));
+  assert.deepEqual(replies, [{ type: "project.connector", data: { name: "factory", connectors: ["economic"] } }, { type: "error", data: 'no connector module "sap"' }]);
+  const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
+  assert.ok(valid(logged[0]), JSON.stringify(valid.errors));
+  assert.deepEqual([logged.length, (logged[0] as { type: string; actor: string }).type, (logged[0] as { actor: string }).actor], [1, "connector.added", "human"]);
 });
 
 test("the store finds connectors by words and shows drafts or reviewed ones", () => {
