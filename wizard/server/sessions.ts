@@ -143,7 +143,7 @@ export class Sessions {
     await this.close(s.id);
   }
 
-  async start(prompt: string, agentName?: string): Promise<string> {
+  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = []): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
@@ -163,7 +163,7 @@ export class Sessions {
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const { target, stop } = this.connect(agent.profile, worktree);
     this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
-    await runner.start(target);
+    await runner.start(target, mcpServers);
     emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
     return id;
