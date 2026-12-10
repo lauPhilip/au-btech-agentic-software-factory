@@ -1,5 +1,5 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, and the machine-local model and key choices. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, the machine-local model and key choices, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -7,6 +7,8 @@ import { probe, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
+import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { cpSync } from "node:fs";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,4 +89,17 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
+});
+
+test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents", () => {
+  const repo = mkdtempSync(join(tmpdir(), "project-agent-"));
+  cpSync("factory/projects/factory", join(repo, "factory/projects/factory"), { recursive: true });
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  setProjectAgent(repo, "factory", "codex", ["claude", "codex"]);
+  assert.equal(readProject(repo, "factory").agent, "codex");
+  assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
+  setProjectAgent(repo, "factory", "", ["claude", "codex"]);
+  assert.equal(readProject(repo, "factory").agent, undefined);
+  assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
+  assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
 });

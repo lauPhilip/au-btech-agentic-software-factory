@@ -1,10 +1,12 @@
-// Projects column: the projects found in the repo, with their agent, repos and thread settings. Picking one sets the project the lead works on.
+// Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules and connectors. Picking one sets the project the lead works on.
 // The column can be collapsed to a thin strip; the choice is kept in local storage.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy, connectors } from "./factory.ts";
+import { agentsView, loadAgents } from "./agents.ts";
+import { agentReady } from "./state.ts";
 
-const VIEWS = ["Project", "Rules", "Connectors"] as const;
+const VIEWS = ["Project", "Agents", "Rules", "Connectors"] as const;
 const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
@@ -14,6 +16,27 @@ export class ProjectList extends Light {
   toggle(): void {
     this.collapsed = !this.collapsed;
     globalThis.localStorage?.setItem(KEY, this.collapsed ? "1" : "0");
+    this.requestUpdate();
+  }
+
+  agentPicker(name: string, agent?: string): TemplateResult {
+    const { agents, models } = store.state;
+    if (!agents) {
+      loadAgents();
+      return html`<p>${agent ?? "the Wizard default"}. Checking which agents are ready…</p>`;
+    }
+    const pick = (e: Event) => store.send({ type: "project.agent", data: { name, agent: (e.target as HTMLSelectElement).value } });
+    return html`<select class="field" aria-label="Agent for this project" @change=${pick}>
+        <option value="" ?selected=${!agent}>the Wizard default</option>
+        ${agents.map((a) => html`<option value=${a.name} ?selected=${a.name === agent} ?disabled=${!agentReady(a, models) && a.name !== agent}>
+          ${a.name}${agentReady(a, models) ? "" : " (not ready, see Agents)"}</option>`)}
+      </select>
+      <p>Saved in this project's project.yaml. Commit it so others use the same agent.</p>`;
+  }
+
+  show(view: (typeof VIEWS)[number]): void {
+    this.view = view;
+    if (view === "Agents") loadAgents();
     this.requestUpdate();
   }
 
@@ -31,16 +54,16 @@ export class ProjectList extends Light {
         ${projects.map((p) => html`<li><button type="button" aria-current=${p.name === project} @click=${() => pick(p.name)}>${p.name}</button></li>`)}
       </ul>
       <div class="tabs" role="tablist">
-        ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} @click=${() => ((this.view = v), this.requestUpdate())}>${v}</button>`)}
+        ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
-      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Connectors" ? connectors(store.state.factory) : ""}
+      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Connectors" ? connectors(store.state.factory) : this.view === "Agents" ? agentsView(store.state) : ""}
       ${this.view === "Project" && current
         ? html`<div class="document">
             <p>${current.description}</p>
             <h3>Repos</h3>
             <ul>${current.repos.map((r) => html`<li>${r.github}${r.main ? " (main)" : ""}</li>`)}</ul>
             <h3>Agent</h3>
-            <p>${current.agent ?? "the Wizard default"}. Set it with agent: in project.yaml.</p>
+            ${this.agentPicker(current.name, current.agent)}
             <h3>Threads</h3>
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
               Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>

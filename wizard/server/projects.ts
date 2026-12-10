@@ -1,8 +1,9 @@
-// Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, and keeps the
-// machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
+// the UI (keeping the file's comments), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { parse } from "yaml";
+import { parse, parseDocument } from "yaml";
+import type { Hub } from "./hub.ts";
 
 export interface ProjectRepo {
   github: string;
@@ -39,6 +40,28 @@ export function readProject(repo: string, name: string): Project {
     ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort().map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
   return { ...project, context, notes };
+}
+
+export function setProjectAgent(repo: string, name: string, agent: string, agents: string[]): void {
+  if (!/^[a-z0-9-]+$/.test(name)) throw new Error(`bad project name "${name}"`);
+  if (agent && !agents.includes(agent)) throw new Error(`no agent profile "${agent}"`);
+  const file = join(repo, DIR, name, "project.yaml");
+  const doc = parseDocument(readFileSync(file, "utf8"));
+  if (agent) doc.set("agent", agent);
+  else doc.delete("agent");
+  writeFileSync(file, doc.toString());
+}
+
+export function registerProjectAgent(hub: Hub, repo: string, agents: () => string[]): void {
+  hub.on("project.agent", (e, reply) => {
+    const { name, agent } = (e.data ?? {}) as { name?: string; agent?: string };
+    try {
+      setProjectAgent(repo, String(name), String(agent ?? ""), agents());
+      reply({ type: "project.agent", data: { name, agent: agent || undefined } });
+    } catch (err) {
+      reply({ type: "error", data: (err as Error).message });
+    }
+  });
 }
 
 export function mainRepo(project: Project): ProjectRepo {
