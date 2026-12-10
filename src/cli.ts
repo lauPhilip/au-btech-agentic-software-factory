@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory signals pull [--dry-run].
-// Exits non-zero on failure.
+// | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback
+// | factory signals pull [--dry-run]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -10,6 +10,7 @@ import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration, newIntegration } from "./integrations.js";
+import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
@@ -17,7 +18,7 @@ import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signal
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 
 type Check = (range: string) => Violation[];
 
@@ -35,6 +36,7 @@ function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
+  console.error("       factory follow-up [--no-github]");
   console.error("       factory metrics [--json]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
@@ -74,6 +76,29 @@ async function integrations(action: string | undefined, name: string | undefined
   for (const p of problems) console.error(`✗ ${name}: ${p}`);
   if (problems.length > 0) process.exit(1);
   console.log(`✓ ${name}: added to .mcp.json and factory/permissions.json`);
+}
+
+function followUp(github: boolean): void {
+  const reverts = revertHistory(".");
+  for (const e of reverts) {
+    const d = e.data as { original: string; pr?: number };
+    console.log(`↩ ${e.source} reverts ${d.original.slice(0, 7)}${d.pr ? ` from PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+  }
+  if (!github) return void console.log(`✓ ${reverts.length} revert(s); skipped GitHub`);
+  let reopened;
+  try {
+    reopened = reopenedIssues(".", ghApi("."));
+  } catch (err) {
+    console.error(`✗ could not read reopened issues from GitHub: ${(err as Error).message.split("\n")[0]}`);
+    return void (process.exitCode = 1);
+  }
+  for (const e of reopened) {
+    const d = e.data as { issue: number; pr?: number };
+    console.log(`⟲ issue #${d.issue} reopened${d.pr ? `, closed before by PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+  }
+  mkdirSync(".factory/wizard", { recursive: true });
+  writeFileSync(".factory/wizard/follow-up.jsonl", reopened.map((e) => `${JSON.stringify(e)}\n`).join(""));
+  console.log(`✓ ${reverts.length} revert(s) and ${reopened.length} reopened issue(s); export-events includes both`);
 }
 
 async function ask(question: string): Promise<boolean> {
@@ -134,6 +159,10 @@ async function signals(action: string | undefined, dry: boolean): Promise<void> 
 const args = process.argv.slice(2);
 if (args[0] === "signals") {
   await signals(args[1], args.includes("--dry-run"));
+  process.exit(process.exitCode ?? 0);
+}
+if (args[0] === "follow-up") {
+  followUp(!args.includes("--no-github"));
   process.exit(process.exitCode ?? 0);
 }
 if (args[0] === "deliver") await delivery(args[1], args.slice(2));

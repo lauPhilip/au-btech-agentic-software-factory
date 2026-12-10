@@ -8,9 +8,18 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 | First-pass verify rate | PRs verified on the first `/verify` ÷ PRs verified | Quality before human review |
 | Merge approval rate | Agent PRs merged without requested changes ÷ agent PRs merged | Widening a zone's autonomy |
 | Rework | Follow-up commits after the first review, per PR | Hidden review cost |
-| Revert rate | Agent PRs reverted within 30 days ÷ agent PRs merged | Escaped defects |
+| Revert rate | Agent PRs reverted within 30 days ÷ agent PRs merged, per zone | Escaped defects, and whether a zone's level should change |
 | Lead time | Issue labelled `factory` to PR merged | Whether the factory helps |
 | Rules turned into checks | Rules in `rules/` with an automated check ÷ all rules | How much is enforced by structure |
+
+## Follow-up after a merge
+
+Revert rate and reopened issues come from `factory follow-up`. It reads reverts from git (`This reverts commit <sha>`) and finds the original PR and its strictest zone. With the GitHub CLI signed in, it also reads reopened issues and the PR that closed them before. Rollbacks from `factory deliver` are logged as `deploy.rolled_back`. All of these go into `factory export-events`.
+
+```bash
+npm run factory -- follow-up              # reverts and reopened issues
+npm run factory -- follow-up --no-github  # reverts only, offline
+```
 
 ## Research use
 

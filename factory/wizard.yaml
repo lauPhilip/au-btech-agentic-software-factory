@@ -5,6 +5,7 @@
 # home_env names the folder setting where the agent keeps its login. The Wizard points it at its own folder, so its sign-ins are apart from the CLI.
 # event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
 # off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.
+# max_threads: how many threads run at once on this install. More wait as queued and start when one closes. Use 1 for a slow local model.
 # agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
@@ -44,6 +45,7 @@ agent_timeout_minutes: 10
 agent_check_seconds: 60
 sign_out_after_minutes: 30
 sign_out_on_lock: true
+max_threads: 3
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local
