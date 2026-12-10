@@ -1,4 +1,4 @@
-// Factory Wizard content styles: agent transcript (with folded steps), tabs, review, factory documents, diff and terminal panes.
+// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -163,10 +163,12 @@ wizard-review, wizard-terminal {
 
   &--tool {
     font: 18px $fds-font-mono;
+    white-space: normal;
   }
 
   &--steps {
     color: $fds-accent-desktop;
+    white-space: normal;
 
     summary { cursor: pointer; font: 18px $fds-font-mono; }
     summary:hover { color: $fds-accent-ink; }

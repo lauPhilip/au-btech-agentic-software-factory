@@ -70,6 +70,8 @@ test("the agent's steps fold into one line that opens to show each step", async 
   assert.doesNotMatch(folded, /Read README\.md|Look at the readme/);
   await wizard.eval(`[...document.querySelectorAll(".entry--steps summary")].at(-1).click()`);
   await wizard.waitFor(/Look at the readme first\.[\s\S]*Read README\.md[\s\S]*List files/);
+  const heights = await wizard.eval<number[]>(`[...[...document.querySelectorAll(".entry--steps .steps")].at(-1).children].map((li) => li.getBoundingClientRect().height)`);
+  assert.ok(heights.length === 3 && heights.every((h) => h < 40), `each step is one line, got ${heights}`);
 });
 
 test("the agent's Markdown shows as formatted text and code blocks, not raw marks", async () => {
