@@ -1,13 +1,14 @@
 // Tests for the Wizard's verify loop (specs/verify-loop/proposal.md): the check runner ties results to a commit and a clean tree, and a thread
-// shows old results as out of date and refuses a draft PR on uncommitted work. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
+// shows old results as out of date and refuses a draft PR on uncommitted work. In the inner loop only tests that import a changed file run. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as acp from "@agentclientprotocol/sdk";
 import { headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS } from "../wizard/server/checks.ts";
+import { changedFiles, globToRegExp, needsAll, relatedTests } from "../wizard/server/related.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
 
@@ -32,7 +33,8 @@ const quietAgent = () =>
 
 test("checks come from wizard.yaml, and each one needs a name and a command", () => {
   assert.deepEqual(readChecks(undefined), DEFAULT_CHECKS);
-  assert.deepEqual(readChecks([{ name: "lint", run: "npm run lint" }, { name: "factory" }]), [{ name: "lint", run: "npm run lint" }, { name: "factory", run: undefined }]);
+  const [lint, factory] = readChecks([{ name: "lint", run: "npm run lint", related: "x {files}", tests: "t/*.ts" }, { name: "factory" }]);
+  assert.deepEqual([lint.run, lint.related, lint.tests, factory.name, factory.run], ["npm run lint", "x {files}", "t/*.ts", "factory", undefined]);
   assert.throws(() => readChecks([{ run: "x" }]), /needs a name/);
   assert.throws(() => readChecks([{ name: "lint" }]), /needs a run command/);
 });
@@ -88,4 +90,52 @@ test("a thread marks old checks out of date and refuses a draft PR with uncommit
   assert.equal(stale.stale, true);
   await assert.rejects(sessions.openPr(id), /uncommitted changes/);
   await sessions.closeAll();
+});
+
+test("related tests are the ones that import a changed file, directly or through other files", () => {
+  const { dir, git } = tempRepo();
+  const files: Record<string, string> = {
+    "src/a.ts": "export const a = 1;\n",
+    "src/b.ts": 'import { a } from "./a.js";\nexport const b = a;\n',
+    "test/b.test.ts": 'import { b } from "../src/b.ts";\nvoid b;\n',
+    "test/c.test.ts": "export {};\n",
+    "test/feature/d.test.ts": 'import "../../src/a.ts";\n',
+  };
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  git("add", ".");
+  git("commit", "-qm", "files");
+  assert.deepEqual(relatedTests(dir, ["src/a.ts"]), ["test/b.test.ts", "test/feature/d.test.ts"]);
+  assert.deepEqual(relatedTests(dir, ["src/a.ts"], "test/*.test.ts"), ["test/b.test.ts"]);
+  assert.deepEqual(relatedTests(dir, ["test/c.test.ts"], "test/*.test.ts"), ["test/c.test.ts"]);
+  assert.deepEqual(relatedTests(dir, ["README.md"]), []);
+  assert.equal(needsAll(["src/a.ts", "package.json"]), true);
+  assert.equal(needsAll(["src/a.ts", "docs/tsconfig.md"]), false);
+  assert.ok(globToRegExp("**/*.ts").test("x/y/a.ts") && globToRegExp("**/*.ts").test("a.ts"));
+  writeFileSync(join(dir, "src/a.ts"), "export const a = 2;\n");
+  writeFileSync(join(dir, "new.md"), "x\n");
+  assert.deepEqual(changedFiles(dir, "HEAD").sort(), ["new.md", "src/a.ts"]);
+});
+
+test("in the inner loop a check runs only related tests, all of them when config changed, and none when nothing imports the change", async () => {
+  const { dir, git } = tempRepo();
+  mkdirSync(join(dir, "test"));
+  writeFileSync(join(dir, "test/a.test.ts"), 'import "../a.ts";\n');
+  git("add", ".");
+  git("commit", "-qm", "test");
+  const base = headOf(dir).commit;
+  const steps = [{ name: "tests", run: node("console.log('full'); process.exit(1)"), related: `${node("console.log('ran ' + process.argv.slice(1).join(' '))")} {files}`, tests: "test/*.test.ts" }];
+  const none = await runChecks(dir, dir, base, steps, "related");
+  assert.deepEqual([none.scope, none.ok, none.results[0].details], ["related", true, ["no tests import the changed files"]]);
+  writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
+  const some = await runChecks(dir, dir, base, steps, "related");
+  assert.match(some.output, /ran test\/a\.test\.ts/);
+  assert.equal(some.ok, true);
+  writeFileSync(join(dir, "package.json"), "{}\n");
+  const all = await runChecks(dir, dir, base, steps, "related");
+  assert.match(all.output, /full/);
+  assert.equal(all.ok, false);
+  assert.equal((await runChecks(dir, dir, base, steps)).scope, "full");
 });
