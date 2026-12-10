@@ -185,7 +185,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
   const call = toolClient(path, "tok");
   try {
-    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context"]);
+    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context", "list_new_issues", "classify_issue"]);
     assert.match(await call("start_thread", { title: "Nope", task: "x" }), /declined/);
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
