@@ -57,6 +57,10 @@ export class Lead {
     this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local });
   }
 
+  get working(): boolean {
+    return this.busy;
+  }
+
   async prompt(text: string, show = true): Promise<acp.StopReason> {
     if (!this.runner) throw new Error("the lead has not started");
     if (show) this.emit("lead.prompt", { text });
@@ -170,6 +174,10 @@ export class Leads {
   async close(id: string | undefined): Promise<void> {
     await this.get(id).close();
     this.leads.delete(id ?? "");
+  }
+
+  working(): boolean {
+    return [...this.leads.values()].some((lead) => lead.working);
   }
 
   async closeAll(): Promise<void> {
