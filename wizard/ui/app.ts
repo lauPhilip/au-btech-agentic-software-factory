@@ -83,7 +83,7 @@ export class WizardApp extends Light {
         </nav>
       </header>
       ${setupBar(state)}
-      <main class="desktop">
+      <main class="desktop ${state.selected && state.threads[state.selected] ? "desktop--thread" : ""}">
         <wizard-projects class="projects"></wizard-projects>
         <wizard-lead class="lead"></wizard-lead>
         <wizard-threads class="threads"></wizard-threads>

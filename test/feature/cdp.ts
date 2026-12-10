@@ -1,5 +1,5 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
+// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 
@@ -99,6 +99,10 @@ export class Wizard {
     await this.waitFor(new RegExp(`Start a thread\\? ${task}`));
     await this.click("Start");
     await this.waitFor(/Thread: started\./);
+  }
+
+  async key(key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
+    for (const type of ["rawKeyDown", "keyUp"]) await this.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
   }
 
   close(): void {
