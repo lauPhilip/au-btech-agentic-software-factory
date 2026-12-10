@@ -8,7 +8,7 @@ import { parse } from "yaml";
 interface BuilderConfig {
   appId: string;
   productName: string;
-  extraMetadata: { main: string };
+  extraMetadata: { name: string; main: string };
   files: string[];
   win: { target: { target: string }[]; icon: string };
   nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean };
@@ -18,7 +18,7 @@ const config = parse(readFileSync("electron-builder.yml", "utf8")) as BuilderCon
 const scripts = (JSON.parse(readFileSync("package.json", "utf8")) as { scripts: Record<string, string> }).scripts;
 
 test("the installer is a per-user NSIS setup with a Start menu shortcut and no admin prompt", () => {
-  assert.equal(config.productName, "Factory Wizard");
+  assert.deepEqual([config.productName, config.extraMetadata.name], ["Factory Wizard", "factory-wizard"]);
   assert.deepEqual(config.win.target.map((t) => t.target), ["nsis"]);
   assert.deepEqual([config.nsis.perMachine, config.nsis.allowElevation, config.nsis.createStartMenuShortcut], [false, false, true]);
   assert.ok(existsSync(config.win.icon), config.win.icon);

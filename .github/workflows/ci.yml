@@ -127,8 +127,8 @@ jobs:
         run: |
           $setup = Get-ChildItem dist/installer -Filter "Factory-Wizard-Setup-*.exe" | Select-Object -First 1
           Start-Process -Wait -FilePath $setup.FullName -ArgumentList "/S"
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter factory-wizard.exe | Select-Object -First 1
-          if (-not $exe) { throw "factory-wizard.exe is not installed" }
+          $exe = Get-Item "$env:LOCALAPPDATA\Programs\factory-wizard\factory-wizard.exe" -ErrorAction SilentlyContinue
+          if (-not $exe) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1 | Select-Object FullName; throw "factory-wizard.exe is not installed" }
           $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Factory Wizard.lnk"
           if (-not (Test-Path $menu)) { throw "no Start menu shortcut" }
           "WIZARD_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
@@ -140,7 +140,9 @@ jobs:
         shell: pwsh
         run: |
           $dir = Split-Path $env:WIZARD_EXE
-          Start-Process -Wait -FilePath "$dir\Uninstall Factory Wizard.exe" -ArgumentList "/S"
+          $uninstall = Get-ChildItem $dir -Filter "Uninstall*.exe" | Select-Object -First 1
+          if (-not $uninstall) { Get-ChildItem $dir | Select-Object Name; throw "no uninstaller" }
+          Start-Process -Wait -FilePath $uninstall.FullName -ArgumentList "/S"
           Start-Sleep -Seconds 5
           if (Test-Path $env:WIZARD_EXE) { throw "the uninstaller left factory-wizard.exe" }
 
