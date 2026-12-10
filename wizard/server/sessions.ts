@@ -29,6 +29,7 @@ export interface DeskConfig {
   checkSeconds?: number;
   signOut?: { minutes: number; onLock: boolean };
   research: Research;
+  agentHosts?: string[];
   maxThreads?: number;
 }
 
@@ -55,6 +56,10 @@ export const DEFAULT_CONFIG: DeskConfig = {
   quietMinutes: 10,
   checkSeconds: 60,
   research: { participant: "", study: "" },
+  agentHosts: [
+    "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
+    "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
+  ],
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -70,6 +75,7 @@ export function readConfig(repo: string): DeskConfig {
     checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
     signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
+    agentHosts: raw.agent_hosts === "any" ? undefined : (raw.agent_hosts ?? DEFAULT_CONFIG.agentHosts),
     maxThreads: readMax(raw.max_threads),
   };
 }
