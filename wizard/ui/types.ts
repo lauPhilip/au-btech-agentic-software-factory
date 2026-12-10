@@ -141,6 +141,7 @@ export interface State {
   approvals: ApprovalCard[];
   selected?: string;
   factory?: FactoryView;
+  metrics?: MetricsView;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -150,3 +151,9 @@ export interface State {
   setup?: SetupItemView[];
 }
 
+
+export interface MetricsView {
+  threads: number;
+  measures: { name: string; value: string; detail: string }[];
+  zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+}
