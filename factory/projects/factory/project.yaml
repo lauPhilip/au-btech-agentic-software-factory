@@ -1,0 +1,13 @@
+# Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.
+# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.
+
+version: 1
+name: factory
+description: The Agentic Software Factory template itself, built with its own rules.
+repos:
+  - github: lauPhilip/au-btech-agentic-software-factory
+    main: true
+threads:
+  approval: ask
+  workspace: local
+  max_parallel: 3
