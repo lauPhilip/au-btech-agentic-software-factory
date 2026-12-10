@@ -10,6 +10,9 @@ import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
 import { ThreadTools, TOOLS } from "../wizard/server/tools.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
+import { Approvals } from "../wizard/server/approvals.ts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -123,4 +126,41 @@ test("the lead's thread tools start, read, message and close threads over the lo
     await sessions.closeAll();
     server.close();
   }
+});
+
+test("the thread tools MCP server lists the tools and forwards calls over the bridge", async () => {
+  const path = socketPath();
+  const calls: string[] = [];
+  const server = await serveTools(path, "tok", async (name, args) => (calls.push(`${name} ${JSON.stringify(args)}`), "[]"));
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: ["--import", "tsx", "wizard/mcp.ts"],
+    env: { ...(process.env as Record<string, string>), WIZARD_SOCKET: path, WIZARD_TOKEN: "tok" },
+  });
+  const client = new Client({ name: "test", version: "0" });
+  try {
+    await client.connect(transport);
+    assert.deepEqual((await client.listTools()).tools.map((t) => t.name), TOOLS.map((t) => t.name));
+    const result = await client.callTool({ name: "list_threads", arguments: {} });
+    assert.deepEqual(result.content, [{ type: "text", text: "[]" }]);
+    assert.deepEqual(calls, ["list_threads {}"]);
+  } finally {
+    await client.close();
+    server.close();
+  }
+});
+
+test("a new thread waits for the user's answer on an approval card", async () => {
+  const events: DeskEvent[] = [];
+  const hub = new Hub(() => ({ type: "hello" }));
+  hub.broadcast = (e) => void events.push(e);
+  const approvals = new Approvals(hub);
+  const answer = approvals.ask("factory")("Add installer", "Use electron-builder");
+  const card = events.find((e) => e.type === "thread.approval");
+  assert.deepEqual({ ...(card?.data as object), id: undefined }, { id: undefined, title: "Add installer", task: "Use electron-builder" });
+  hub.attach(() => undefined).receive({ type: "thread.approve", data: { id: (card?.data as { id: string }).id, ok: true } });
+  assert.equal(await answer, true);
+  const declined = approvals.ask("factory")("Other", "x");
+  approvals.declineAll();
+  assert.equal(await declined, false);
 });
