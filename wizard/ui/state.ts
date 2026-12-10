@@ -70,10 +70,18 @@ function permission(data: Data, auto: boolean): Item {
   };
 }
 
+function agentOf(data: Data): { agent?: string; local: boolean } {
+  return { agent: data.agent === undefined ? undefined : String(data.agent), local: data.local === true };
+}
+
+export function agentLabel(c: { agent?: string; local?: boolean }): string {
+  return c.agent ? `${c.agent}${c.local ? " (local model)" : ""}` : "";
+}
+
 function conversation(state: State, pool: Pool, id: string, type: string, data: Data): State {
   switch (type) {
     case "session.started":
-      return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], items: say(c.items, "user", String(data.prompt)) }));
+      return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], ...agentOf(data), items: say(c.items, "user", String(data.prompt)) }));
     case "session.prompt":
     case "prompt":
       return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
@@ -103,7 +111,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":
-      return update(state, pool, id, () => ({ title: String(data.project), state: "idle" }));
+      return update(state, pool, id, () => ({ title: String(data.project), state: "idle", ...agentOf(data) }));
     case "closed":
     case "session.closed":
       return update(state, pool, id, (c) => ({ pending: 0, state: c.state === "done" ? "done" : "stopped" }));

@@ -1,10 +1,10 @@
-// Threads column: every thread with its state, and the open thread below with tabs for the agent's transcript, its terminal, and the
-// diff and checks. Threads are started by the lead or by hand.
+// Threads column: every thread with its state and agent (a LOCAL badge for local models), and the open thread below with tabs for the
+// agent's transcript, its terminal, and the diff and checks. Threads are started by the lead or by hand.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { STATUS, transcript } from "./items.ts";
-import { LABELS } from "./state.ts";
+import { agentLabel, LABELS } from "./state.ts";
 import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
@@ -26,6 +26,7 @@ export class ThreadList extends Light {
         ${list.length === 0 ? html`<li>No threads yet. Ask the lead, or start one below.</li>` : nothing}
         ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id })}>
           ${t.title || t.branch || t.id.slice(0, 8)} <span class="state state--${t.state}">${LABELS[t.state]}</span>
+          ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
         </button></li>`)}
       </ul>
@@ -84,7 +85,7 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
               </div>`;
     return html`<section class="window" aria-label="Thread">
-      <header class="window__title"><h2>${t.title || t.branch} · ${LABELS[t.state]}</h2></header>
+      <header class="window__title"><h2>${[t.title || t.branch, agentLabel(t), LABELS[t.state]].filter(Boolean).join(" · ")}</h2></header>
       <div class="tabs" role="tablist">
         ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}
       </div>

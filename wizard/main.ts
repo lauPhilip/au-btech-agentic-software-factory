@@ -64,7 +64,7 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
-  const projects = () => readProjects(repo).map(({ name, description, repos, threads }) => ({ name, description, repos, threads }));
+  const projects = () => readProjects(repo).map(({ name, description, agent, repos, threads }) => ({ name, description, agent, repos, threads }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects() } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
   const approvals = new Approvals(hub);

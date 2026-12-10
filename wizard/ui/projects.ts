@@ -1,4 +1,4 @@
-// Projects column: the projects found in the repo, with their repos and thread settings. Picking one sets the project the lead works on.
+// Projects column: the projects found in the repo, with their agent, repos and thread settings. Picking one sets the project the lead works on.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy, connectors } from "./factory.ts";
@@ -26,6 +26,8 @@ export class ProjectList extends Light {
             <p>${current.description}</p>
             <h3>Repos</h3>
             <ul>${current.repos.map((r) => html`<li>${r.github}${r.main ? " (main)" : ""}</li>`)}</ul>
+            <h3>Agent</h3>
+            <p>${current.agent ?? "the Wizard default"}. Set it with agent: in project.yaml.</p>
             <h3>Threads</h3>
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
               Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>

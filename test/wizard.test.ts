@@ -209,15 +209,15 @@ test("a new thread waits for the user's answer on an approval card", async () =>
 });
 
 test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
-  const { reduce, initial, Store } = await import("../wizard/ui/state.ts");
+  const { agentLabel, reduce, initial, Store } = await import("../wizard/ui/state.ts");
   const events: DeskEvent[] = [
     { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] } },
-    { type: "lead.started", session: "lead-1", data: { project: "factory" } },
+    { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
     { type: "lead.prompt", session: "lead-1", data: { text: "Plan the installer" } },
     { type: "lead.agent.update", session: "lead-1", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "On it" } } },
     { type: "thread.approval", session: "factory", data: { id: "a1", title: "Add installer", task: "t" } },
     { type: "thread.approved", data: { id: "a1", ok: true } },
-    { type: "session.started", session: "t1", data: { branch: "wizard/add-installer-1", prompt: "Add installer\n\nt" } },
+    { type: "session.started", session: "t1", data: { branch: "wizard/add-installer-1", prompt: "Add installer\n\nt", agent: "local", local: true } },
     { type: "thread.state", session: "t1", data: { state: "working" } },
     { type: "lead.report", session: "lead-1", data: { text: "Thread t1 is now review." } },
     { type: "lead.agent.stop", session: "lead-1", data: "end_turn" },
@@ -231,6 +231,7 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   assert.deepEqual(state.approvals, [{ id: "a1", project: "factory", title: "Add installer", task: "t", answer: true }]);
   assert.equal(state.threads.t1.title, "Add installer");
   assert.equal(state.threads.t1.state, "working");
+  assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
 
   const sent: DeskEvent[] = [];
   let listener: (e: DeskEvent) => void = () => undefined;
