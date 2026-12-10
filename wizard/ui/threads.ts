@@ -1,5 +1,5 @@
-// Threads column: every thread with its state and agent (a LOCAL badge for local models), and the open thread below with tabs for the
-// agent's transcript, its terminal, and the diff and checks. Threads are started by the lead or by hand.
+// Threads panel: one window with every thread, its state and agent (a LOCAL badge for local models), and the open thread below
+// with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Threads are started by the lead or by hand.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
@@ -35,7 +35,8 @@ export class ThreadList extends Light {
           @input=${(e: Event) => (this.draft = (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && start()} />
         <button class="button" type="button" ?disabled=${!connected} @click=${start}>Start</button>
-      </div>`);
+      </div>
+      <wizard-thread></wizard-thread>`);
   }
 }
 
@@ -55,7 +56,7 @@ export class ThreadView extends Light {
   render(): TemplateResult {
     const { threads, selected } = store.state;
     const t = selected ? threads[selected] : undefined;
-    if (!t) return win("Thread", html`<p>Pick a thread to see its work. Each thread runs in its own git worktree and branch.</p>`, "", false);
+    if (!t) return html`<p class="thread-pane__empty">Pick a thread to see its work. Each thread runs in its own git worktree and branch.</p>`;
     const open = t.state !== "done" && t.state !== "stopped";
     const busy = t.state === "working" || t.state === "waiting";
     const answers = {
@@ -84,12 +85,12 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${!busy} @click=${() => store.send({ type: "session.cancel", session: t.id })}>Stop</button>
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
               </div>`;
-    return html`<section class="window" aria-label="Thread">
-      <header class="window__title"><h2>${[t.title || t.branch, agentLabel(t), LABELS[t.state]].filter(Boolean).join(" · ")}</h2></header>
+    return html`<section class="thread-pane" aria-label="Thread">
+      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), LABELS[t.state]].filter(Boolean).join(" · ")}</h3>
       <div class="tabs" role="tablist">
         ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}
       </div>
-      <div class="window__body">${body}</div>
+      <div class="thread-pane__body">${body}</div>
     </section>`;
   }
 }
