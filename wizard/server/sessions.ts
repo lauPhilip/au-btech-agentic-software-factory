@@ -11,6 +11,7 @@ import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
+import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -34,6 +35,7 @@ interface Session {
   reply: string;
   runner: AgentRunner;
   checks?: CheckRun;
+  tries: number;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -88,6 +90,7 @@ export class Sessions {
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
     this.track(s, "session.prompt");
+    s.tries = 0;
     await s.runner.prompt(text);
   }
 
@@ -114,13 +117,18 @@ export class Sessions {
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
       }
-      if (type === "agent.stop") void this.check(id, "related").catch((err: Error) => emit("error", err.message));
+      if (type === "agent.stop") {
+        const previous = s?.checks;
+        void this.check(id, "related")
+          .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))
+          .catch((err: Error) => emit("error", err.message));
+      }
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending };
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0 };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -250,6 +258,19 @@ export class Sessions {
         emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
       });
     };
+  }
+
+  private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
+    const s = this.sessions.get(id);
+    if (!s) return;
+    const step = nextStep(run, this.config.checks, s.tries, this.config.repairTries ?? DEFAULT_TRIES, previous);
+    s.tries = step.tries;
+    if (step.kind === "none") return;
+    const type = step.kind === "try" ? "repair.try" : "repair.stop";
+    this.log(id, type, step.data);
+    this.hub.broadcast({ type, session: id, data: step.data });
+    this.track(s, type);
+    if (step.kind === "try") await s.runner.prompt(step.prompt);
   }
 
   private track(s: Session, type: string, data?: unknown): void {
