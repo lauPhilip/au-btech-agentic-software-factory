@@ -107,6 +107,15 @@
     &:hover, &:focus-visible { @include fds-raised; outline: none; }
   }
 
+  &__waiting {
+    @include fds-raised($fds-accent-glow);
+    border: 0;
+    padding: 4px 10px;
+    color: $fds-status-error;
+    font: 600 15px $fds-font-ui;
+    cursor: pointer;
+  }
+
   &__brand {
     display: flex;
     align-items: center;
