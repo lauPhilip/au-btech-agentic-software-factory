@@ -1,4 +1,5 @@
-// Factory Wizard app shell: the header bar above three columns (projects, lead chat, threads).
+// Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
+// above three columns (projects, lead chat, threads).
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -47,11 +48,17 @@ export class WizardApp extends Light {
 
   render(): TemplateResult {
     const state = store.state;
+    const mac = navigator.userAgent.includes("Mac");
+    const projects = () => (document.querySelector("wizard-projects") as { toggle?: () => void } | null)?.toggle?.();
     return html`<div class="wizard">
-      <header class="appbar">
+      <header class="appbar ${mac ? "appbar--mac" : ""}">
         <span class="appbar__brand"><img src=${logo} width="36" height="36" alt="Factory Wizard" />FACTORY WIZARD</span>
         <span class="label">${state.project ? `${state.project} · ` : ""}${state.repo}</span>
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
+        <nav class="appbar__menu" aria-label="Menu">
+          <button type="button" class="appbar__item" @click=${projects}>Projects</button>
+          <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
+        </nav>
         <span class="appbar__status"><span class=${state.connected ? "ok" : "error"}>${state.connected ? "● online" : "● offline"}</span></span>
       </header>
       <main class="desktop">
