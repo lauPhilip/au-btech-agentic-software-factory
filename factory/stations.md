@@ -1,6 +1,6 @@
 # Stations
 
-Work moves through six stations. Agents run four of them; people decide at the other two.
+Work moves through seven stations. Agents run four of them; people decide at the other three.
 
 | # | Station | Who | Output | Gate to the next station |
 | --- | --- | --- | --- | --- |
@@ -10,8 +10,11 @@ Work moves through six stations. Agents run four of them; people decide at the o
 | 4 | Implement | Agent | Commits on a branch | Agent's own checks pass |
 | 5 | Verify | CI and an independent verifier | Check results and evidence on the PR | All gates for the zones pass |
 | 6 | Review and merge | Developer and zone owner | Merged PR | Human approval |
+| 7 | Deliver | A person, with the company's own commands | Deployed commit, smoke check, rollback if needed | A person presses Deploy |
 
 A failed check at station 5 sends the work back to station 4.
+
+Station 7 runs the deploy, smoke and rollback commands in `factory/delivery.yaml`, from the Deliver tab in Factory Wizard or `factory deliver <env>`. Only commits on `main` are deployed. A failed smoke check rolls back without asking only when the environment says `on_smoke_fail: auto` and every zone the change touched is level 3 or higher.
 
 ## Design sources
 

@@ -14,7 +14,7 @@ let home: string;
 let wizard: Wizard;
 
 const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd: repo, encoding: "utf8" }).trim();
-const press = (prefix: string) => wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(${JSON.stringify(prefix)}) && !b.disabled); b?.click(); return !!b; })()`);
+const deploy = () => wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith("Deploy ") && !b.disabled); b?.click(); return !!b; })()`);
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -39,7 +39,7 @@ test("a person deploys from the Deliver tab, and a failed smoke check asks befor
   const first = git("rev-parse", "HEAD");
   assert.ok(await wizard.click("Deliver"));
   await wizard.waitFor(/staging\s+nothing yet\s+[0-9a-f]{7}/);
-  assert.ok(await press("Deploy"));
+  assert.ok(await deploy());
   await wizard.waitFor(new RegExp(`✓ staging at ${first.slice(0, 7)}[\\s\\S]*✓ smoke: echo smoke check staging`));
 
   const path = join(repo, "factory/delivery.yaml");
@@ -47,7 +47,7 @@ test("a person deploys from the Deliver tab, and a failed smoke check asks befor
   git("commit", "-qam", "break smoke");
   assert.ok(await wizard.click("Deliver"));
   await wizard.waitFor(new RegExp(`staging\\s+${first.slice(0, 7)}\\s+${git("rev-parse", "--short=7", "HEAD")}`));
-  assert.ok(await press("Deploy"));
+  assert.ok(await deploy());
   await wizard.waitFor(new RegExp(`Smoke check failed on staging\\. Roll back to ${first.slice(0, 7)}\\?`));
   assert.ok(await wizard.click("Roll back now"));
   const done = await wizard.waitFor(/✗ staging at[\s\S]*rolled back to/);
