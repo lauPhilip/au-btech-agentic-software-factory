@@ -1,6 +1,6 @@
 # Docs
 
-Start with the list for your role. New words are in the [glossary](glossary.md).
+Start with the list for your role. New words are in the [glossary](glossary.md), and common questions in the [FAQ](faq.md).
 
 ## Deciding whether to adopt
 
