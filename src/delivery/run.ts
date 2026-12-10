@@ -1,10 +1,12 @@
 // Delivery runner: deploys one commit to one environment from factory/delivery.yaml. Runs before, deploy and smoke in order, and rolls
 // back to the last good commit when smoke fails, at once if the zones allow it, otherwise only if a person says yes. Plain module with
 // no Electron code, so the Wizard, `factory deliver` and a company's own scheduler share it. Each step goes in the event log.
+// Each command gets only the secrets its environment names, minted fresh for that step when the secret has a mint command.
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fill, loadDelivery, mayRollBack, readState, saveState, type Environment } from "./config.js";
+import { resolveSecrets } from "../credentials.js";
 
 export interface Step {
   name: "before" | "deploy" | "smoke" | "rollback";
@@ -23,7 +25,7 @@ export interface DeliverResult {
   reason?: string;
 }
 
-export type Exec = (command: string, cwd: string, timeoutMs: number) => Promise<{ ok: boolean; output: string }>;
+export type Exec = (command: string, cwd: string, timeoutMs: number, env?: Record<string, string>) => Promise<{ ok: boolean; output: string }>;
 export type Ask = (question: string) => Promise<boolean>;
 export type Log = (type: string, data: unknown, actor: "human" | "gate" | "wizard") => void;
 
@@ -35,13 +37,14 @@ export interface DeliverOptions {
   exec?: Exec;
   ask?: Ask;
   log?: Log;
+  vault?: NodeJS.ProcessEnv;
 }
 
 const KEEP = 20_000;
 
-export const runShell: Exec = (command, cwd, timeoutMs) =>
+export const runShell: Exec = (command, cwd, timeoutMs, env) =>
   new Promise((done) => {
-    const child = spawn(command, { cwd, shell: true, timeout: timeoutMs, windowsHide: true });
+    const child = spawn(command, { cwd, shell: true, timeout: timeoutMs, windowsHide: true, env: { ...process.env, ...env } });
     let output = "";
     const add = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-KEEP));
     child.stdout.on("data", add);
@@ -78,6 +81,10 @@ function resolveCommit(repo: string, branch: string, sha: string | undefined): s
   return full;
 }
 
+function secretsFor(env: Environment, repo: string, vault: NodeJS.ProcessEnv = process.env): () => Record<string, string> {
+  return () => resolveSecrets(env.secrets, env.mint, vault, repo).env;
+}
+
 function findEnv(environments: Environment[], name: string): Environment {
   const env = environments.find((e) => e.name === name);
   if (!env) throw new Error(`no environment "${name}" in factory/delivery.yaml (have: ${environments.map((e) => e.name).join(", ")})`);
@@ -95,9 +102,17 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   const values = { sha, previous, env: env.name };
   const limit = env.timeout_minutes * 60_000;
   const steps: Step[] = [];
+  const secrets = secretsFor(env, repo, o.vault);
   const run = async (name: Step["name"], template: string) => {
     const command = fill(template, values);
-    const step = { name, command, ...(await exec(command, repo, limit)) };
+    let extra: Record<string, string>;
+    try {
+      extra = secrets();
+    } catch (err) {
+      steps.push({ name, command, ok: false, output: (err as Error).message });
+      return false;
+    }
+    const step = { name, command, ...(await exec(command, repo, limit, extra)) };
     steps.push(step);
     return step.ok;
   };
@@ -132,7 +147,7 @@ export async function rollBack(o: Omit<DeliverOptions, "sha" | "ask">): Promise<
   const { current, previous } = readState(repo)[env.name] ?? {};
   if (!current || !previous) throw new Error(`no earlier good deploy of ${env.name} is recorded, so there is nothing to roll back to`);
   const command = fill(env.rollback, { sha: current, previous, env: env.name });
-  const step: Step = { name: "rollback", command, ...(await exec(command, repo, env.timeout_minutes * 60_000)) };
+  const step: Step = { name: "rollback", command, ...(await exec(command, repo, env.timeout_minutes * 60_000, secretsFor(env, repo, o.vault)())) };
   log("deploy.rolled_back", { env: env.name, commit: current, to: previous, ok: step.ok, reason: "a person asked" }, "human");
   if (step.ok) saveState(repo, env.name, previous);
   return { env: env.name, sha: current, previous, ok: step.ok, rolledBack: step.ok, steps: [step], ...(step.ok ? { reason: `rolled back to ${previous.slice(0, 7)}` } : {}) };
