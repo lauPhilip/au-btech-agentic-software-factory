@@ -23,6 +23,14 @@ In `connector.yaml`:
 
 `connector.yaml` must validate against `connector.schema.json`. `factory check connectors` runs in CI.
 
+To check that the code and `connector.yaml` agree, run:
+
+```bash
+npm run factory -- integrations verify <name>
+```
+
+This starts the connector with its `run` command, asks for its tools over MCP, and fails if a tool is missing from `connector.yaml` or listed there but not offered. It only passes on the secrets the connector names.
+
 ## Tool classes
 
 Every tool the server offers goes in exactly one class:

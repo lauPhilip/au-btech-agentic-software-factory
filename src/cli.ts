@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add <name> | factory export-events [--content]. Exits non-zero on failure.
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify <name> | factory export-events [--content]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
 import { readAutonomy } from "./checks/autonomy.js";
-import { readConnectors } from "./checks/connectors.js";
+import { loadConnector, readConnectors } from "./checks/connectors.js";
+import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration } from "./integrations.js";
 import { exportEvents } from "./events/export.js";
@@ -23,7 +24,7 @@ const checks: Record<string, Check> = {
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
-  console.error("       factory integrations add <name>");
+  console.error("       factory integrations add|verify <name>");
   console.error("       factory export-events [--content]");
   process.exit(2);
 }
@@ -40,11 +41,15 @@ function report(name: string, violations: Violation[]): void {
   process.exitCode = 1;
 }
 
-function integrations(action: string | undefined, name: string | undefined): void {
-  if (action !== "add" || !name) usage();
+async function integrations(action: string | undefined, name: string | undefined): Promise<void> {
+  if ((action !== "add" && action !== "verify") || !name) usage();
   if (!existsSync(`integrations/${name}/connector.yaml`)) {
     console.error(`✗ no connector module at integrations/${name}/connector.yaml`);
     process.exit(1);
+  }
+  if (action === "verify") {
+    report(`contract ${name}`, await checkContract(loadConnector(name), `integrations/${name}/connector.yaml`));
+    return;
   }
   const problems = addIntegration(name);
   for (const p of problems) console.error(`✗ ${name}: ${p}`);
@@ -59,8 +64,8 @@ if (args[0] === "export-events") {
   process.exit(0);
 }
 if (args[0] === "integrations") {
-  integrations(args[1], args[2]);
-  process.exit(0);
+  await integrations(args[1], args[2]);
+  process.exit(process.exitCode ?? 0);
 }
 const [command, name, range = "origin/main..HEAD"] = args;
 if (command !== "check" || !name || !(name in checks || name === "all")) usage();

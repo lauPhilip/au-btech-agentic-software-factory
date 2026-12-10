@@ -1,5 +1,6 @@
 // Contract check for a connector: starts it with its run command, asks for its tools over MCP, and compares them with connector.yaml.
-// Works for connectors in any language, because it only speaks MCP. Only the secrets the connector names are passed on.
+// Works for connectors in any language, because it only speaks MCP. Only the secrets the connector names, and the machine's proxy and CA
+// settings, are passed on.
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { TOOL_CLASSES, type Connector } from "./connectors.js";
@@ -15,13 +16,16 @@ export function compareTools(connector: Connector, offered: string[], source: st
   ];
 }
 
+const NETWORK = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE"];
+
+const pick = (names: string[]) => Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n] as string]));
+
 export async function listTools(connector: Connector, cwd = ".", timeoutMs = 60_000): Promise<string[]> {
-  const secrets = Object.fromEntries(connector.secrets.filter((s) => process.env[s]).map((s) => [s, process.env[s] as string]));
   const transport = new StdioClientTransport({
     command: connector.run.command,
     args: connector.run.args,
     cwd,
-    env: { ...getDefaultEnvironment(), ...secrets },
+    env: { ...getDefaultEnvironment(), ...pick(NETWORK), ...pick(connector.secrets) },
     stderr: "ignore",
   });
   const client = new Client({ name: "factory-contract-check", version: "0.1.0" });
