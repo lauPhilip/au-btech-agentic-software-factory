@@ -23,6 +23,12 @@
     "source": { "type": "string", "pattern": "^https://" },
     "hosts": { "type": "array", "items": { "type": "string", "pattern": "^(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$" } },
     "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
+    "mint": {
+      "description": "Per secret, a command that prints a short-lived token: {\"value\": \"...\", \"expires_at\": \"<ISO time>\"} or just the token",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    },
     "tools": {
       "type": "object",
       "required": ["read", "write", "irreversible", "deny"],

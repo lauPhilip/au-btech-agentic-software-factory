@@ -1,9 +1,12 @@
 // Lead agent for a Wizard project: one ACP session in the project's main repo that the user chats with. It starts with the project
 // context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
+// Once a turn has run a command, fetched a page or used a connector, the lead has read outside text, so its next threads need a person's OK.
+// Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
 import { isLocal, pickAgent } from "./agents.ts";
+import { githubLine, githubStatus, type GitHubStatus } from "./github.ts";
 import { forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
@@ -33,7 +36,9 @@ export class Lead {
   private primed = false;
   private local = false;
   private busy = false;
+  private github?: string;
   private readonly reports: string[] = [];
+  private outside = false;
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
 
   constructor(
@@ -44,6 +49,7 @@ export class Lead {
     private readonly connect: Connect,
     private readonly log: Log,
     private readonly mcpServers: acp.McpServer[] = [],
+    private readonly gh: () => Promise<GitHubStatus> = () => githubStatus(),
   ) {}
 
   async start(): Promise<void> {
@@ -64,15 +70,23 @@ export class Lead {
   async prompt(text: string, show = true): Promise<acp.StopReason> {
     if (!this.runner) throw new Error("the lead has not started");
     if (show) this.emit("lead.prompt", { text });
-    const full = this.primed ? text : `${primer(this.project)}\n\n## The user's message\n\n${text}`;
-    this.primed = true;
+    if (show) this.outside = false;
     this.busy = true;
     try {
+      const line = show ? githubLine(await this.gh()) : this.github;
+      const note = line !== this.github ? `${line}\n\n` : "";
+      this.github = line;
+      const full = this.primed ? `${note}${text}` : `${primer(this.project)}\n\n${note}## The user's message\n\n${text}`;
+      this.primed = true;
       return await this.runner.prompt(full);
     } finally {
       this.busy = false;
       this.flush();
     }
+  }
+
+  get readOutside(): boolean {
+    return this.outside;
   }
 
   get projectName(): string {
@@ -107,12 +121,19 @@ export class Lead {
   }
 
   private emit(type: string, data: unknown): void {
+    if (type === "agent.update" && (data as acp.SessionUpdate).sessionUpdate === "tool_call") this.mark(data as acp.ToolCall);
     this.log(this.id, type, data);
     const event: DeskEvent = { type: type.startsWith("lead.") ? type : `lead.${type}`, session: this.id, data };
     this.hub.broadcast(event);
   }
 
+  private mark(call: acp.ToolCallUpdate): void {
+    const name = `${(call._meta?.claudeCode as { toolName?: string } | undefined)?.toolName ?? ""} ${call.title ?? ""}`;
+    if (call.kind === "fetch" || call.kind === "execute" || /mcp__(?!wizard__)/.test(name)) this.outside = true;
+  }
+
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
+    this.mark(request.toolCall);
     const verdict = localOnly(readGate(this.repo).map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
     const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
     if (optionId) {
@@ -137,6 +158,7 @@ export class Leads {
     private readonly connect: Connect,
     private readonly log: Log,
     private readonly mcpServers: (project: Project) => acp.McpServer[] | Promise<acp.McpServer[]> = () => [],
+    private readonly gh?: () => Promise<GitHubStatus>,
   ) {}
 
   register(): void {
@@ -155,7 +177,7 @@ export class Leads {
 
   async start(name: string): Promise<string> {
     const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project));
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh);
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;
@@ -174,6 +196,10 @@ export class Leads {
   async close(id: string | undefined): Promise<void> {
     await this.get(id).close();
     this.leads.delete(id ?? "");
+  }
+
+  outside(project: string): boolean {
+    return [...this.leads.values()].some((lead) => lead.projectName === project && lead.readOutside);
   }
 
   working(): boolean {

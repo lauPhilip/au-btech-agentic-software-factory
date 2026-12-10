@@ -79,7 +79,15 @@ export interface ConversationView {
   agent?: string;
   local?: boolean;
   quiet?: number;
+  usage?: Usage;
   error?: string;
+}
+
+export interface Usage {
+  seconds: number;
+  tokens: number;
+  turns: number;
+  cost?: { amount: number; currency: string };
 }
 
 export interface ProjectView {
