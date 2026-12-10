@@ -49,7 +49,7 @@ export class Lead {
   async start(): Promise<void> {
     const emit = (type: string, data: unknown) => this.emit(type, data);
     this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request), this.config.quietMinutes * 60_000);
-    const agent = pickAgent(this.config.agents, this.project.agent);
+    const agent = pickAgent(this.config.agents, this.project.agent, this.project.model);
     this.local = isLocal(agent.profile);
     const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;

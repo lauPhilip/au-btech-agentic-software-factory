@@ -91,6 +91,9 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   assert.ok(isLocal({ ...local, env: { OLLAMA_HOST: "127.0.0.1:11434" } }));
   assert.ok(!isLocal({ ...local, env: { ANTHROPIC_BASE_URL: "https://ollama.com" } }));
   assert.throws(() => pickAgent(agents, "nope"), /no agent profile "nope"/);
+  assert.equal(pickAgent(agents, "local", "qwen3:8b").profile.env?.ANTHROPIC_MODEL, "qwen3:8b");
+  assert.equal(local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
+  assert.equal(pickAgent(agents, "codex", "gpt-x").profile, agents.profiles.codex);
   assert.deepEqual(readAgents({ command: "my-agent", args: ["acp"] }, undefined).profiles, { claude: { command: "my-agent", args: ["acp"], env: {}, local: false } });
   assert.throws(() => readAgents("codex", {}), /agent "codex" is not in agents/);
   assert.throws(() => readAgents("x", { x: { args: [] } }), /needs a command/);
