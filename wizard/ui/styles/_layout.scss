@@ -79,6 +79,7 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window, wiza
 .state {
   @include fds-sunken($fds-surface-light);
   padding: 0 4px;
+  color: $fds-accent-ink;
   font: 16px $fds-font-mono;
 
   &--working { color: $fds-accent-factory; }

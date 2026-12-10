@@ -71,7 +71,7 @@ export function parseChecks(output: string): CheckResult[] {
 export async function runChecks(repo: string, worktree: string, base: string): Promise<{ ok: boolean; results: CheckResult[]; output: string }> {
   const args = [join(repo, "node_modules/tsx/dist/cli.mjs"), join(repo, "src/cli.ts"), "check", "all", `${base}..HEAD`];
   try {
-    const { stdout, stderr } = await run(process.execPath, args, { cwd: worktree });
+    const { stdout, stderr } = await run(process.execPath, args, { cwd: worktree, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
     const output = stdout + stderr;
     return { ok: true, results: parseChecks(output), output };
   } catch (err) {
