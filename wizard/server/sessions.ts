@@ -143,7 +143,7 @@ export class Sessions {
     await this.close(s.id);
   }
 
-  async start(prompt: string, agentName?: string): Promise<string> {
+  async start(prompt: string, agentName?: string, model?: string): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
@@ -158,7 +158,7 @@ export class Sessions {
       if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
-    const agent = pickAgent(this.config.agents, agentName);
+    const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const { target, stop } = this.connect(agent.profile, worktree);
