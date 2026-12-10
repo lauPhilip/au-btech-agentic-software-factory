@@ -20,6 +20,7 @@ export interface DeskConfig {
   worktrees: string;
   branchPrefix: string;
   eventLog: LogMode;
+  quietMinutes: number;
   research: Research;
 }
 
@@ -43,6 +44,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
   worktrees: ".factory/worktrees",
   branchPrefix: "wizard/",
   eventLog: "local",
+  quietMinutes: 10,
   research: { participant: "", study: "" },
 };
 
@@ -55,6 +57,7 @@ export function readConfig(repo: string): DeskConfig {
     worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
     eventLog: logMode(raw.event_log),
+    quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
   };
 }
@@ -157,7 +160,7 @@ export class Sessions {
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName);
     const local = isLocal(agent.profile);
-    const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local));
+    const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const { target, stop } = this.connect(agent.profile, worktree);
     this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
     await runner.start(target);
