@@ -3,7 +3,7 @@
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources and deny rules the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
 // block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
-// It never calls a model.
+// With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -35,7 +35,9 @@ const app = acp
     if (process.env.FAKE_ASK === "yes") {
       const answer = await client.request(acp.methods.client.session.requestPermission, {
         sessionId: params.sessionId,
-        toolCall: { toolCallId: "run", title: "Run npm test", kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
+        toolCall: last.includes("secret")
+          ? { toolCallId: "env", title: "Read .env", kind: "read", status: "pending", locations: [{ path: ".env" }] }
+          : { toolCallId: "run", title: "Run npm test", kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
         options: [{ optionId: "always", name: "Always allow", kind: "allow_always" }, { optionId: "once", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }],
       });
       await client.notify(acp.methods.client.session.update, {
