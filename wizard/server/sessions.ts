@@ -21,6 +21,7 @@ export interface DeskConfig {
   branchPrefix: string;
   eventLog: LogMode;
   quietMinutes: number;
+  checkSeconds?: number;
   research: Research;
 }
 
@@ -45,6 +46,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
   branchPrefix: "wizard/",
   eventLog: "local",
   quietMinutes: 10,
+  checkSeconds: 60,
   research: { participant: "", study: "" },
 };
 
@@ -58,6 +60,7 @@ export function readConfig(repo: string): DeskConfig {
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
     eventLog: logMode(raw.event_log),
     quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
+    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
   };
 }
