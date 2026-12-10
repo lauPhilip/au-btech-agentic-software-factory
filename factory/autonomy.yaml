@@ -1,5 +1,6 @@
 # Autonomy map: which level agents may work at in each code zone, who owns it, and which gates apply.
 # Levels follow Dan Shapiro's scale: 0 autocomplete, 1 intern, 2 junior, 3 developer, 4 team, 5 dark factory.
+# local_only: true on a zone means only agents on a local model may touch it (see agents in factory/wizard.yaml).
 
 version: 1
 default_level: 1
