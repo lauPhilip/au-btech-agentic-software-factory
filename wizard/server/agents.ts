@@ -1,9 +1,11 @@
 // Agent profiles for the Wizard: named ACP agents from factory/wizard.yaml. A commercial profile uses your own sign-in (Claude, ChatGPT, Google),
-// a local profile points an agent at a model server on this machine through env, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
+// a local profile points an agent at a model server on this machine through env. model_env and key_env name the env vars for a chosen model and an API key, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
 import type { AgentCommand } from "./runner.ts";
 
 export interface AgentProfile extends AgentCommand {
   local: boolean;
+  modelEnv?: string;
+  keyEnv?: string;
 }
 
 export interface Agents {
@@ -20,7 +22,11 @@ function profile(name: string, raw: unknown): AgentProfile {
   const p = (raw ?? {}) as Partial<AgentProfile>;
   if (typeof p.command !== "string" || !p.command) throw new Error(`agent profile "${name}" needs a command`);
   const env = Object.fromEntries(Object.entries(p.env ?? {}).map(([k, v]) => [k, String(v)]));
-  return { command: p.command, args: (p.args ?? []).map(String), env, local: p.local === true };
+  const r = raw as { model_env?: string; key_env?: string };
+  const profile: AgentProfile = { command: p.command, args: (p.args ?? []).map(String), env, local: p.local === true };
+  if (r.model_env) profile.modelEnv = r.model_env;
+  if (r.key_env) profile.keyEnv = r.key_env;
+  return profile;
 }
 
 export function readAgents(agent: unknown, agents: unknown): Agents {
