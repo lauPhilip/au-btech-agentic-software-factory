@@ -51,7 +51,17 @@ Open a thread to see these tabs:
   The strictest zone wins. Paths outside the worktree, edits without a path and irreversible connector tools always ask you. Tools on a deny list are refused.
 - **Proposal:** approve or reject the agent's `specs/<change>/proposal.md`, with an optional note.
 - **Terminal:** the commands the agent ran, read-only.
-- **Diff and checks:** changed files with their zone and level, a side-by-side diff, and `factory check all`, which runs after every agent turn. Open draft PR works once every file is committed and every check passes. Merging stays with people on GitHub.
+- **Diff and checks:** changed files with their zone and level, a side-by-side diff, the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
+
+## Verify loop
+
+Checks, verification and fixes run on your computer, inside the Wizard. GitHub CI stays as a backstop.
+
+1. **Checks after each turn.** The Wizard runs the `checks:` commands from `factory/wizard.yaml` in the thread's worktree, for example lint, types, tests and `factory check all`. A result only counts for the commit it ran on. If the agent or you change a file afterwards, the tab says "Out of date". The commands come from your main checkout, so an agent cannot weaken its own checks.
+2. **Related tests first.** After a turn, a check with a `related:` command runs only the tests that import a changed file. Changes to package or config files run everything. **Run all checks** and **Open draft PR** always run the full suite.
+3. **Repair loop.** When checks fail, the Wizard sends the failing output back to the agent, up to `repair_tries` times (default 3). It stops early and asks a person when a check could not run, when a governance check (autonomy, connectors, projects) or a check with `on_fail: person` fails, or when a fix changed nothing. The thread then says "Needs a person:" and why.
+4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's.
+5. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event: who, what, which commit, and the checks and verdict it was based on.
 
 ## Settings
 
@@ -61,6 +71,7 @@ Open a thread to see these tabs:
 - the worktree folder
 - the branch prefix
 - the event log
+- `checks`, `repair_tries` and `verify_agent` for the [verify loop](#verify-loop)
 
 ## Event log
 
