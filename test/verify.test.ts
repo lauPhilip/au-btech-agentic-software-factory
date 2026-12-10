@@ -219,7 +219,7 @@ test("a verifier thread checks the commit in its own worktree without the author
       .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
         const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
         prompts.push({ cwd, text });
-        const answer = text.startsWith("You are the Verify station") ? "Ran the tests.\nVerdict: not verified" : "my secret reasoning";
+        const answer = text.includes("You are the Verify station") ? "Ran the tests.\nVerdict: not verified" : "my secret reasoning";
         await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: answer } } });
         return { stopReason: "end_turn" as const };
       });
@@ -236,8 +236,8 @@ test("a verifier thread checks the commit in its own worktree without the author
   for (let i = 0; i < 300 && !events.some((e) => e.type === "verify.verdict"); i++) await new Promise((r) => setTimeout(r, 10));
   const verdict = events.find((e) => e.type === "verify.verdict");
   assert.deepEqual([verdict?.session, verdict?.data], [author, { commit: run.commit, verdict: "not verified", verifier }]);
-  const asked = prompts.find((p) => p.text.startsWith("You are the Verify station"))!;
-  assert.match(asked.text, /Check commit [0-9a-f]{40}[\s\S]*The task was: Change the greeting[\s\S]*Verdict: verified, Verdict: not verified/);
+  const asked = prompts.find((p) => p.text.includes("You are the Verify station"))!;
+  assert.match(asked.text, /^Verify [0-9a-f]{7}: Change the greeting\n[\s\S]*Check commit [0-9a-f]{40}[\s\S]*The task was: Change the greeting[\s\S]*Verdict: verified, Verdict: not verified/);
   assert.doesNotMatch(asked.text, /secret reasoning/);
   const tree = sessions.list().find((s) => s.id === verifier)!.worktree;
   assert.equal(asked.cwd, tree);
