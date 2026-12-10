@@ -11,6 +11,7 @@ import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps } from "../wizard/ui/welcome.ts";
+import { nextTab } from "../wizard/ui/tabs.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -96,4 +97,9 @@ test("the first-run steps tick from the app's own state", () => {
     project: "invoices",
   };
   assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+});
+
+test("arrow keys, Home and End move along a tab row and wrap around", () => {
+  assert.deepEqual([nextTab(0, 4, "ArrowRight"), nextTab(3, 4, "ArrowRight"), nextTab(0, 4, "ArrowLeft"), nextTab(2, 4, "Home"), nextTab(1, 4, "End")], [1, 0, 3, 0, 3]);
+  assert.equal(nextTab(1, 4, "a"), undefined);
 });
