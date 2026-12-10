@@ -4,7 +4,7 @@ import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
-import { agentLabel, LABELS } from "./state.ts";
+import { agentLabel, stateLabel } from "./state.ts";
 
 export class LeadChat extends Light {
   private draft = "";
@@ -36,7 +36,7 @@ export class LeadChat extends Light {
       this.draft = "";
       this.requestUpdate();
     };
-    return win(`Lead · ${lead.title} · ${[agentLabel(lead), LABELS[lead.state]].filter(Boolean).join(" · ")}`, html`
+    return win(`Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`, html`
       ${transcript(lead.items, answers)}
       <div class="composer">
         <textarea class="field" rows="2" aria-label="Message the lead" .value=${live(this.draft)}
