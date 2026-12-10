@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { judgeLead } from "../wizard/server/gate.ts";
-import { event } from "../wizard/server/log.ts";
+import { event, logMode, openLog, saveConsent } from "../wizard/server/log.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
@@ -95,7 +95,7 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
 });
 
-test("the lead's gate allows reads and thread tools, refuses code changes and asks for the rest", () => {
+test("the lead's gate allows reads and thread tools, refuses code changes and asks; the log records who decided", () => {
   const call = (kind: acp.ToolKind, title = "tool") => ({ toolCallId: "c", kind, title });
   assert.equal(judgeLead(call("search")).verdict, "allow");
   assert.equal(judgeLead(call("other", "mcp__wizard__list_threads")).verdict, "allow");
@@ -105,6 +105,14 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.deepEqual([event("s", "permission.auto", judgeLead(call("execute"))).actor, event("s", "permission.auto", { rule: "permissions", reason: "deny list" }).actor], ["gate", "config"]);
   const asked = event("s", "permission.request", { id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "r", zone: "governance", level: 1 } });
   assert.deepEqual([asked.actor, asked.source, asked.zone, asked.level], ["gate", "autonomy: r", "governance", 1]);
+  assert.deepEqual([true, false, "off", "research", "nonsense"].map(logMode), ["local", "off", "off", "research", "local"]);
+  const dir = mkdtempSync(join(tmpdir(), "log-"));
+  const study = { participant: "p-03", study: "https://example.org/study" };
+  openLog(dir, "research", study)("s", "checks", {});
+  saveConsent(dir, study);
+  openLog(dir, "research", study)("s", "checks", {});
+  const lines = readFileSync(join(dir, ".factory/wizard/s.jsonl"), "utf8").trim().split("\n");
+  assert.deepEqual(lines.map((l) => JSON.parse(l).on_behalf_of), [undefined, "p-03"]);
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
 });
 
@@ -130,7 +138,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = () => undefined;
   const used: string[] = [];
-  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: false }, (agent) => (used.push(agent.args[1]), { target: threadAgent() }));
+  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: "off" }, (agent) => (used.push(agent.args[1]), { target: threadAgent() }));
   const asked: string[] = [];
   const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
   const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"));

@@ -13,7 +13,8 @@
       "enum": [
         "session.started", "thread.state", "agent.update", "agent.stop", "error",
         "permission.request", "permission.auto", "permission.answer", "proposal.decision",
-        "checks", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed"
+        "checks", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
+        "autonomy.changed", "decision.recorded"
       ]
     },
     "actor": { "enum": ["human", "agent", "gate", "config", "wizard"] },
