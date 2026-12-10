@@ -1,4 +1,5 @@
 // ACP agent runner for the Wizard: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
+// While a turn runs it reports how long the agent has been quiet each minute, and cancels the turn with a clear message when it stays quiet too long.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -31,17 +32,20 @@ export class AgentRunner {
   private sessionId = "";
   private release?: () => void;
   private done?: Promise<void>;
+  private heard = 0;
 
   constructor(
     private readonly cwd: string,
     private readonly emit: Emit,
     private readonly decide: Decide,
+    private readonly quietLimit = 10 * 60_000,
+    private readonly tick = 60_000,
   ) {}
 
   async start(target: Target, mcpServers: acp.McpServer[] = []): Promise<string> {
     const app = acp
       .client({ name: "factory-wizard" })
-      .onNotification(acp.methods.client.session.update, ({ params }) => this.emit("agent.update", params.update))
+      .onNotification(acp.methods.client.session.update, ({ params }) => ((this.heard = Date.now()), this.emit("agent.update", params.update)))
       .onRequest(acp.methods.client.session.requestPermission, async ({ params }) => ({ outcome: await this.decide(params) }));
     await new Promise<void>((ready, fail) => {
       this.done = app
@@ -63,10 +67,11 @@ export class AgentRunner {
   }
 
   async prompt(text: string): Promise<acp.StopReason> {
-    const response = await this.connected().request(acp.methods.agent.session.prompt, {
-      sessionId: this.sessionId,
-      prompt: [{ type: "text", text }],
-    });
+    this.heard = Date.now();
+    const watch = setInterval(() => this.check(watch), this.tick);
+    const response = await this.connected()
+      .request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [{ type: "text", text }] })
+      .finally(() => clearInterval(watch));
     this.emit("agent.stop", response.stopReason);
     return response.stopReason;
   }
@@ -78,6 +83,19 @@ export class AgentRunner {
   async close(): Promise<void> {
     this.release?.();
     await this.done;
+  }
+
+  private check(watch: ReturnType<typeof setInterval>): void {
+    const quiet = Date.now() - this.heard;
+    if (quiet < this.quietLimit) {
+      if (quiet >= this.tick) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
+      return;
+    }
+    clearInterval(watch);
+    const minutes = Math.round(this.quietLimit / 60_000);
+    this.emit("agent.timeout", { minutes });
+    this.emit("error", `No answer from the agent in ${minutes} minutes, so the Wizard stopped this turn. A local model may be too slow on this machine.`);
+    void this.cancel().catch(() => undefined);
   }
 
   private connected(): acp.ClientContext {
