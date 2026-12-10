@@ -63,7 +63,9 @@ const app = acp
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
     const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
-    return { stopReason: "end_turn" };
+    if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
+    await update({ sessionUpdate: "usage_update", used: 1500, size: 200000, cost: { amount: 0.25, currency: "USD" } });
+    return { stopReason: "end_turn", usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 } };
   });
 
 app.connect(acp.ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)));

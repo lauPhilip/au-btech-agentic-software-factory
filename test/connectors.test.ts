@@ -36,6 +36,11 @@ test("connector modules are validated and each tool sits in one class", () => {
   assert.equal(economic.status, "draft");
   assert.deepEqual(checkConnector({ ...economic, hosts: ["https://example.com"] }, schema, "economic").map((v) => v.rule), ["connector-schema"]);
   assert.deepEqual(checkConnector({ ...economic, hosts: ["*.example.com"] }, schema, "economic"), []);
+  const reviewed = { ...economic, status: "reviewed" };
+  assert.deepEqual(checkConnector(reviewed, schema, "economic").map((v) => v.rule), ["connector-long-lived-secret", "connector-long-lived-secret"]);
+  const mint = Object.fromEntries(economic.secrets.map((n) => [n, `./mint ${n}`]));
+  assert.deepEqual(checkConnector({ ...reviewed, mint }, schema, "economic"), []);
+  assert.deepEqual(checkConnector({ ...economic, mint: { OTHER_TOKEN: "./mint" } }, schema, "economic").map((v) => v.rule), ["connector-mint"]);
 });
 
 test("a connector becomes a pinned MCP server and a tool policy", () => {

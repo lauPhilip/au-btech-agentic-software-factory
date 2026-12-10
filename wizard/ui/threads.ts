@@ -4,7 +4,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { STATUS, transcript } from "./items.ts";
-import { agentLabel, LABELS, stateLabel } from "./state.ts";
+import { agentLabel, LABELS, stateLabel, usageLabel } from "./state.ts";
 import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
@@ -74,7 +74,7 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
               </div>`;
     return html`<section class="thread-pane" aria-label="Thread">
-      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t)].filter(Boolean).join(" · ")}</h3>
+      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t), usageLabel(t.usage)].filter(Boolean).join(" · ")}</h3>
       ${blockedReason(t) ? html`<p class="thread-pane__blocked" role="status"><strong>Blocked:</strong> ${blockedReason(t)}</p>` : nothing}
       <div class="tabs" role="tablist">
         ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}

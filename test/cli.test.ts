@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -81,6 +81,20 @@ test("factory export-events writes the CSV and OCEL files", () => {
   assert.match(run.out, /✓ \d+ events written/);
   assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
   assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});
+
+test("factory metrics reads the Wizard log and git, as text or JSON", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
+  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  const run = factory(dir, "metrics");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /Factory metrics from 1 Wizard threads/);
+  assert.match(run.out, /Check failure rate\s+100%/);
+  assert.match(run.out, /Tokens per thread\s+4000/);
+  const json = JSON.parse(factory(dir, "metrics", "--json").out);
+  assert.equal(json.threads, 1);
 });
 
 test("factory integrations new makes a TypeScript connector that passes its own contract check", () => {
