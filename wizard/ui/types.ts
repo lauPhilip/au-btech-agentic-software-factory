@@ -109,6 +109,13 @@ export interface AgentStatusView {
   model?: boolean;
 }
 
+export interface GitHubView {
+  installed: boolean;
+  signedIn: boolean;
+  account?: string;
+  error?: string;
+}
+
 export interface LocalModelsView {
   ollama: boolean;
   lmstudio: boolean;
@@ -137,6 +144,7 @@ export interface State {
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   signingIn?: string;
+  github?: GitHubView;
   setup?: SetupItemView[];
 }
 

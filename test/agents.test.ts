@@ -1,9 +1,10 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, GitHub CLI sign-in, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
+import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
@@ -74,6 +75,38 @@ test("each agent is checked on its own, and one that never answers shows an erro
   const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
   assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
   assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
+});
+
+test("the Agents view shows whether the GitHub CLI is installed and signed in, and signs in through gh in a console", async () => {
+  const answers: Record<string, { code: number | "missing"; out: string }> = {
+    missing: { code: "missing", out: "" },
+    out: { code: 1, out: "You are not logged into any GitHub hosts. To log in, run: gh auth login" },
+    bad: { code: 1, out: "github.com\n  X Failed to log in to github.com using token (GH_TOKEN)\n  - The token in GH_TOKEN is invalid." },
+    in: { code: 0, out: "github.com\n  ✓ Logged in to github.com account lauPhilip (keyring)" },
+  };
+  const status = (k: string) => githubStatus(async () => answers[k]);
+  assert.deepEqual(await status("missing"), { installed: false, signedIn: false });
+  assert.deepEqual(await status("out"), { installed: true, signedIn: false });
+  assert.deepEqual(await status("bad"), { installed: true, signedIn: false, error: "Failed to log in to github.com using token (GH_TOKEN)" });
+  assert.deepEqual(await status("in"), { installed: true, signedIn: true, account: "lauPhilip" });
+
+  const handlers: Record<string, (e: unknown, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const sent: { type: string; data: unknown }[] = [];
+  let key = "out";
+  const opened: string[][] = [];
+  const hub = { on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn), broadcast: (e: { type: string; data: unknown }) => sent.push(e) };
+  registerGitHub(hub as never, async () => answers[key], async (command, args) => void (opened.push([command, ...args]), (key = "in")));
+  handlers["github.signin"]({}, () => undefined);
+  for (let i = 0; i < 50 && sent.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(opened[0].join(" ").includes(LOGIN.join(" ")));
+  assert.deepEqual(sent[0], { type: "github", data: { installed: true, signedIn: true, account: "lauPhilip" } });
+
+  const { reduce, initial, githubText } = await import("../wizard/ui/state.ts");
+  const waiting = reduce(initial, { type: "github.signin" });
+  assert.equal(waiting.signingIn, "github");
+  const back = reduce(waiting, sent[0] as never);
+  assert.deepEqual([back.signingIn, githubText(back.github)], [undefined, "Signed in as lauPhilip."]);
+  assert.match(githubText({ installed: false, signedIn: false }), /cli\.github\.com/);
 });
 
 test("terminal sign-in runs the agent's login in its own console window", () => {

@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -87,6 +87,13 @@ export function signInText(a: AgentStatusView, models?: LocalModelsView): string
   return a.state === "unauthenticated" ? "Not signed in." : "Sign-in status unknown.";
 }
 
+export function githubText(g?: GitHubView): string {
+  if (!g) return "Checking…";
+  if (!g.installed) return "GitHub CLI not found. Install it from cli.github.com, then press Check again.";
+  if (g.signedIn) return `Signed in as ${g.account ?? "your GitHub account"}.`;
+  return `Not signed in${g.error ? ` (${g.error})` : ""}. The lead and threads need this to open issues and pull requests.`;
+}
+
 export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolean {
   if (a.error || a.state === "checking") return false;
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
@@ -160,6 +167,10 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
     case "signout.done":
       return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Agents tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
+    case "github":
+      return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
+    case "github.signin":
+      return { ...state, signingIn: "github" };
     case "agents.signin":
       return { ...state, signingIn: String(data.name) };
     case "models":
@@ -212,7 +223,7 @@ export const LABELS: Record<ThreadState, string> = {
   stopped: "stopped",
 };
 
-const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin"];
+const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
 
 export interface Bridge {
   send(event: DeskEvent): void;

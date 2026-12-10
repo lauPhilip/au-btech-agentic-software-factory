@@ -1,6 +1,7 @@
-// Transcript items for the lead chat and thread views: messages, tool calls, permission requests with answer buttons, thread reports
-// and new-thread approval cards.
+// Transcript items for the lead chat and thread views: messages, permission requests with answer buttons, thread reports, new-thread
+// approval cards, and the agent's steps folded into one line that opens to show each tool call and thought.
 import { html, nothing, type TemplateResult } from "lit";
+import { fold, summary, type Row } from "./steps.ts";
 import type { ApprovalCard, Item } from "./types.ts";
 
 export const STATUS: Record<string, string> = { pending: "…", in_progress: "▶", completed: "✓", failed: "✗" };
@@ -25,8 +26,13 @@ function approval(card: ApprovalCard | undefined, answers: Answers): TemplateRes
   </li>`;
 }
 
-export function item(i: Item, answers: Answers): TemplateResult | typeof nothing {
+export function item(i: Row, answers: Answers): TemplateResult | typeof nothing {
   switch (i.kind) {
+    case "steps":
+      return html`<li class="entry entry--steps"><details>
+        <summary>${summary(i.steps)}</summary>
+        <ul class="steps">${i.steps.map((s) => item(s, answers))}</ul>
+      </details></li>`;
     case "message":
       return html`<li class="entry entry--${i.role}">${i.text}</li>`;
     case "report":
@@ -53,5 +59,5 @@ export function item(i: Item, answers: Answers): TemplateResult | typeof nothing
 }
 
 export function transcript(items: Item[], answers: Answers): TemplateResult {
-  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite">${items.map((i) => item(i, answers))}</ul>`;
+  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite">${fold(items).map((r) => item(r, answers))}</ul>`;
 }

@@ -66,6 +66,10 @@ wizard-projects, wizard-lead, wizard-threads, wizard-thread { display: flex; min
 
 wizard-projects .document { flex: 1; overflow: auto; }
 
+.list.projects__list { flex: none; max-height: 18vh; }
+
+wizard-projects > .window > .window__body > .tabs ~ * { flex: 1; min-height: 0; overflow: auto; }
+
 wizard-projects .tabs { flex-wrap: wrap; }
 
 wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { flex: 1; }
