@@ -1,5 +1,5 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
-// how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard project, and the store's search and shelves.
+// the host proxy, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard project, and the store's search and shelves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
@@ -11,11 +11,15 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
-import { projectServers, registerProjectConnector, setConnector } from "../wizard/server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, setConnector } from "../wizard/server/connectors.ts";
 import type { Handler, Hub } from "../wizard/server/hub.ts";
 import { event } from "../wizard/server/log.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { counts, filterConnectors } from "../wizard/ui/store.ts";
+import { allowed, startProxy } from "../wizard/server/proxy.ts";
+import { request } from "node:http";
+import { createServer as tcpServer } from "node:net";
+import { spawn } from "node:child_process";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
@@ -124,4 +128,53 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
   const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
   const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
   assert.deepEqual(state.projects[0].connectors, ["economic"]);
+});
+
+const connectorHostsFor = connectorHosts(".");
+
+const tunnel = (port: number, target: string, auth?: string) =>
+  new Promise<number>((done) => {
+    const headers = auth ? { "proxy-authorization": `Basic ${Buffer.from(auth).toString("base64")}` } : undefined;
+    request({ host: "127.0.0.1", port, method: "CONNECT", path: target, headers })
+      .on("connect", (res, socket) => (socket.destroy(), done(res.statusCode ?? 0)))
+      .end();
+  });
+
+test("the host proxy only opens tunnels to a connector's own hosts and logs what it refuses", async () => {
+  assert.ok(allowed("api.sap.example.com", ["*.example.com"]) && allowed("restapi.e-conomic.com", ["restapi.e-conomic.com"]));
+  assert.ok(!allowed("evil.com", ["*.example.com"]) && !allowed("example.com.evil.com", ["example.com"]));
+  const echo = tcpServer((s) => s.pipe(s)).listen(0, "127.0.0.1");
+  await new Promise((r) => echo.once("listening", r));
+  const target = `127.0.0.1:${(echo.address() as { port: number }).port}`;
+  const logged: { type: string; data: unknown }[] = [];
+  const proxy = await startProxy((name) => (name === "fake" ? ["127.0.0.1"] : []), (_s, type, data) => logged.push({ type, data }));
+  const login = (name: string) => `${name}:${new URL(proxy.env(name)[0].value).password}`;
+  try {
+    assert.equal(await tunnel(proxy.port, target, login("fake")), 200);
+    assert.equal(await tunnel(proxy.port, "example.com:443", login("fake")), 403);
+    assert.equal(await tunnel(proxy.port, target, "fake:wrong"), 407);
+    assert.equal(await tunnel(proxy.port, target), 407);
+    assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "fake", host: "example.com" } }]);
+  } finally {
+    proxy.close();
+    echo.close();
+  }
+});
+
+test("feature: a connector started with the proxy settings cannot reach a host it does not list", async () => {
+  const logged: unknown[] = [];
+  const proxy = await startProxy(connectorHostsFor, (_s, type, data) => logged.push({ type, data }));
+  try {
+    const [server] = projectServers(".", { connectors: ["economic"] }, {}, proxy);
+    const env = Object.fromEntries([...server.env.map((e) => [e.name, e.value]), ["PATH", process.env.PATH ?? ""]]);
+    const script = "fetch('https://not-listed.example.com/').then(() => console.log('reached'), () => console.log('refused'))";
+    const child = spawn(process.execPath, ["-e", script], { env });
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    await new Promise((r) => child.on("exit", r));
+    assert.equal(out.trim(), "refused");
+    assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "economic", host: "not-listed.example.com" } }]);
+  } finally {
+    proxy.close();
+  }
 });
