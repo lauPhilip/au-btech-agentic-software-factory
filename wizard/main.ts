@@ -1,5 +1,6 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
+// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -14,7 +15,8 @@ import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/se
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
-import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
+import { takeSecrets } from "../src/credentials.ts";
 import { startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
@@ -78,6 +80,7 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
+  const vault = takeSecrets(secretNames(repo));
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos, threads, connectors }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
@@ -90,13 +93,13 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts), () => leads.outside(project.name));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [PATHS.mcp];
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
-    return [wizard, ...projectServers(repo, project, process.env, hosts)];
+    return [wizard, ...projectServers(repo, project, vault, hosts)];
   };
   const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
   const told = new Map<string, string>();
