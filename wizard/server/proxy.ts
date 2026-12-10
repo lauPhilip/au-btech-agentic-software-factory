@@ -1,10 +1,13 @@
 // Host proxy for connectors: a local HTTPS proxy that each connector reaches through HTTPS_PROXY, with its name and a token as the proxy
 // login. It only opens tunnels to the hosts the connector lists in connector.yaml (a leading "*." matches any subdomain), refuses
-// everything else, and logs each refusal. Plain HTTP is refused: connectors talk HTTPS only.
+// everything else, and logs each refusal. Plain HTTP is refused: connectors talk HTTPS only. Agents go through the same proxy as
+// "wizard-agent" with the hosts in agent_hosts, and may still reach this machine directly, for local models.
 import { createServer, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import { randomBytes } from "node:crypto";
 import type { Log } from "./log.ts";
+
+export const AGENT = "wizard-agent";
 
 export interface HostProxy {
   port: number;
@@ -31,7 +34,8 @@ export function startProxy(hostsOf: (connector: string) => string[], log: Log): 
     const [host, port] = (req.url ?? "").split(":");
     if (!name) return void client.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
     if (!allowed(host, hostsOf(name))) {
-      log(`connector-${name}`, "connector.blocked", { connector: name, host }, { actor: "wizard", source: "host proxy" });
+      if (name === AGENT) log(AGENT, "agent.blocked", { host }, { actor: "wizard", source: "host proxy" });
+      else log(`connector-${name}`, "connector.blocked", { connector: name, host }, { actor: "wizard", source: "host proxy" });
       return void client.end("HTTP/1.1 403 Forbidden\r\n\r\n");
     }
     const upstream = connect(Number(port) || 443, host, () => {
@@ -46,7 +50,8 @@ export function startProxy(hostsOf: (connector: string) => string[], log: Log): 
       const { port } = server.address() as { port: number };
       const env = (connector: string) => {
         const url = `http://${connector}:${token}@127.0.0.1:${port}`;
-        const vars = { HTTPS_PROXY: url, https_proxy: url, HTTP_PROXY: url, http_proxy: url, NO_PROXY: "", no_proxy: "", NODE_USE_ENV_PROXY: "1" };
+        const local = connector === AGENT ? "localhost,127.0.0.1,::1" : "";
+        const vars = { HTTPS_PROXY: url, https_proxy: url, HTTP_PROXY: url, http_proxy: url, NO_PROXY: local, no_proxy: local, NODE_USE_ENV_PROXY: "1" };
         return Object.entries(vars).map(([name, value]) => ({ name, value }));
       };
       done({ port, env, close: () => server.close() });

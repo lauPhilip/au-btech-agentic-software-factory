@@ -10,12 +10,12 @@ import { registerGitHub } from "./server/github.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
-import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
+import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
 import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
-import { startProxy } from "./server/proxy.ts";
+import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -78,15 +78,19 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
+  const log = openLog(repo, config.eventLog, config.research);
+  const hostsOf = connectorHosts(repo);
+  const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
+  let agentEnv: Record<string, string> = {};
+  if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
+  const connect: Connect = (agent, cwd) => spawnConnect({ ...agent, env: { ...agent.env, ...agentEnv } }, cwd);
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos, threads, connectors }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
-  const sessions: Sessions = new Sessions(repo, hub, config);
+  const sessions: Sessions = new Sessions(repo, hub, config, connect);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
   const servers: Server[] = [];
   const toolsByProject = new Map<string, ThreadTools>();
-  const log = openLog(repo, config.eventLog, config.research);
-  const proxy = startProxy(connectorHosts(repo), log);
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
@@ -98,7 +102,7 @@ function start(repo: string): void {
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
     return [wizard, ...projectServers(repo, project, process.env, hosts)];
   };
-  const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
+  const leads = new Leads(repo, hub, config, connect, log, toolServer);
   const told = new Map<string, string>();
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
@@ -114,7 +118,7 @@ function start(repo: string): void {
   });
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
+  registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
