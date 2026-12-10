@@ -90,6 +90,17 @@ export class Wizard {
     return this.eval<boolean>(`(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`);
   }
 
+  async startThread(task: string): Promise<void> {
+    const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
+    if (!(await this.eval<boolean>(ready))) await this.click("Start lead for factory");
+    for (let i = 0; i < 80 && !(await this.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
+    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(`start thread: ${task}`)}; t.dispatchEvent(new Event("input")); })()`);
+    await this.click("Send");
+    await this.waitFor(new RegExp(`Start a thread\\? ${task}`));
+    await this.click("Start");
+    await this.waitFor(/Thread: started\./);
+  }
+
   close(): void {
     this.socket.close();
     try {
