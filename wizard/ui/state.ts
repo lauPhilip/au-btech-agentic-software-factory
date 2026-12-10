@@ -111,6 +111,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
   switch (type) {
     case "session.started":
       return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], ...agentOf(data), items: say(c.items, "user", String(data.prompt)) }));
+    case "thread.queued":
+      return update(state, pool, id, () => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], state: "queued" }));
     case "session.prompt":
     case "prompt":
       return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
