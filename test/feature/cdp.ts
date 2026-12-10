@@ -1,6 +1,6 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
-// close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
+// On Windows the test's XDG_CONFIG_HOME also becomes APPDATA, so the app's data stays in the test's home. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync } from "node:fs";
@@ -61,7 +61,8 @@ export class Wizard {
     const binary = createRequire(import.meta.url)("electron") as unknown as string;
     const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
     const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
-    const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
+    const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { APPDATA: env.XDG_CONFIG_HOME, LOCALAPPDATA: env.XDG_CONFIG_HOME, USERPROFILE: env.HOME ?? env.XDG_CONFIG_HOME } : {};
+    const child = spawn(command, args, { env: { ...process.env, ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
       const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
