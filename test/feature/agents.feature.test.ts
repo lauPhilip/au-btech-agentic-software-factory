@@ -56,9 +56,9 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings?"; t.dispatchEvent(new Event("input")); })()`);
+  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings and proxy?"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello, which settings\? \(settings user rule .*Read\(vault\) Edit\(vault\)\)/);
+  await wizard.waitFor(/Done: say hello, which settings and proxy\? \(settings user rule .*Read\(vault\) Edit\(vault\)\) \(proxy on\)/);
 });
 
 test("the agent's steps fold into one line that opens to show each step", async () => {

@@ -4,7 +4,7 @@
 // the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
 // the Wizard MCP server, as a lead would. With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
-// It never calls a model.
+// A prompt with "proxy" says whether the agent runs behind the Wizard's host proxy. It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -65,7 +65,8 @@ const app = acp
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.content[0].text.startsWith("not") ? "not started" : "started"}. ` } });
     }
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
-    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
+    const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}`;
     const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
