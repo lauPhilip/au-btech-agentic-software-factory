@@ -1,5 +1,6 @@
 // GitHub sign-in for the Wizard: the lead and threads open issues and pull requests with the GitHub CLI, so the Agents view shows whether
 // `gh` is installed and signed in, and "Sign in to GitHub" runs `gh auth login --web` in a console window you can type in.
+// The lead gets the same state as one line, so it asks the user to sign in before it plans issue or pull request work.
 import { execFile, spawn } from "node:child_process";
 import type { Hub } from "./hub.ts";
 import { terminalCommand } from "./signin.ts";
@@ -37,6 +38,12 @@ export async function githubStatus(run: Run = runGh): Promise<GitHubStatus> {
   if (code === 0) return { installed: true, signedIn: true, ...(account ? { account } : {}) };
   const problem = out.split("\n").map((l) => l.trim()).find((l) => /invalid|expired|failed/i.test(l));
   return { installed: true, signedIn: false, ...(problem ? { error: problem.replace(/^[X✗-]\s*/, "") } : {}) };
+}
+
+export function githubLine(status: GitHubStatus): string {
+  if (status.signedIn) return `GitHub: signed in${status.account ? ` as ${status.account}` : ""}. You and threads can open issues and pull requests.`;
+  const ask = "Before you plan issue or pull request work, ask the user to click Sign in to GitHub in the Agents view.";
+  return status.installed ? `GitHub: not signed in. ${ask}` : `GitHub: the GitHub CLI (gh) is not installed. ${ask}`;
 }
 
 export function registerGitHub(hub: Hub, run: Run = runGh, open: Open = openConsole): void {
