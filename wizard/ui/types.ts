@@ -26,6 +26,7 @@ export interface FileChange {
 
 export interface Checks {
   ok: boolean;
+  output?: string;
   results: { name: string; ok: boolean; details: string[] }[];
 }
 
