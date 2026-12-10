@@ -12,6 +12,7 @@ import { judge, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { fileLog, noLog, type Log } from "./log.ts";
+import { nextState, type ThreadState } from "./states.ts";
 
 export interface DeskConfig {
   agent: AgentCommand;
@@ -28,6 +29,7 @@ interface Session {
   worktree: string;
   base: string;
   prompt: string;
+  state: ThreadState;
   runner: AgentRunner;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
@@ -90,7 +92,8 @@ export class Sessions {
     const handle = (type: string, work: (e: DeskEvent) => unknown) =>
       this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
     handle("session.start", (e) => this.start(text(e, "prompt")));
-    handle("session.prompt", (e) => this.get(e.session).runner.prompt(text(e, "prompt")));
+    handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
+    handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
     handle("session.close", (e) => this.close(e.session));
     handle("permission.answer", (e) => this.answer(e.session, text(e, "id"), text(e, "optionId") || undefined));
@@ -103,8 +106,20 @@ export class Sessions {
     handle("pr.open", (e) => this.openPr(e.session));
   }
 
-  list(): { id: string; branch: string; worktree: string }[] {
-    return [...this.sessions.values()].map(({ id, branch, worktree }) => ({ id, branch, worktree }));
+  list(): { id: string; branch: string; worktree: string; state: ThreadState }[] {
+    return [...this.sessions.values()].map(({ id, branch, worktree, state }) => ({ id, branch, worktree, state }));
+  }
+
+  async prompt(session: string | undefined, text: string): Promise<void> {
+    const s = this.get(session);
+    this.track(s, "session.prompt");
+    await s.runner.prompt(text);
+  }
+
+  async done(session: string | undefined): Promise<void> {
+    const s = this.get(session);
+    this.track(s, "thread.done");
+    await this.close(s.id);
   }
 
   async start(prompt: string): Promise<string> {
@@ -116,12 +131,14 @@ export class Sessions {
     const emit = (type: string, data: unknown) => {
       this.log(id, type, data);
       this.hub.broadcast({ type, session: id, data });
+      const s = this.sessions.get(id);
+      if (s) this.track(s, type, data);
       if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit));
     const { target, stop } = this.connect(this.config.agent, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, runner, stop, pending });
+    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", runner, stop, pending });
     await runner.start(target);
     emit("session.started", { branch, worktree, prompt });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
@@ -134,6 +151,7 @@ export class Sessions {
     s.pending.delete(requestId);
     if (!resolve) return;
     this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    this.track(s, "permission.answer");
     resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   }
 
@@ -158,6 +176,7 @@ export class Sessions {
     const result = await runChecks(this.repo, s.worktree, s.base);
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
+    this.track(s, "checks", result);
     return result;
   }
 
@@ -166,10 +185,11 @@ export class Sessions {
     const checks = await this.check(session);
     if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
     const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Desk as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
+    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
     this.log(s.id, "pr.opened", { url });
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
+    this.track(s, "pr.opened");
     return url;
   }
 
@@ -184,6 +204,7 @@ export class Sessions {
     for (const id of [...s.pending.keys()]) this.answer(session, id);
     await s.runner.close();
     s.stop?.();
+    this.track(s, "session.closed");
     this.sessions.delete(s.id);
     this.hub.broadcast({ type: "session.closed", session: s.id });
   }
@@ -207,6 +228,14 @@ export class Sessions {
         emit("permission.request", { id, verdict, ...request });
       });
     };
+  }
+
+  private track(s: Session, type: string, data?: unknown): void {
+    const state = nextState(s.state, { type, data, pending: s.pending.size });
+    if (state === s.state) return;
+    s.state = state;
+    this.log(s.id, "thread.state", { state });
+    this.hub.broadcast({ type: "thread.state", session: s.id, data: { state } });
   }
 
   private get(session: string | undefined): Session {
