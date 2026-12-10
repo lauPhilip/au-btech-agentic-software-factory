@@ -156,6 +156,10 @@ export function reduce(state: State, event: DeskEvent): State {
       const one = event.data as AgentStatusView;
       return { ...state, agents: state.agents?.map((a) => (a.name === one.name ? one : a)), signingIn: state.signingIn === one.name ? undefined : state.signingIn };
     }
+    case "signout.warning":
+      return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
+    case "signout.done":
+      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Agents tab.` };
     case "agents.signin":
       return { ...state, signingIn: String(data.name) };
     case "models":
