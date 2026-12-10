@@ -1,6 +1,7 @@
 // Connectors per project for the Wizard: turns the connectors a project lists in project.yaml into MCP servers for its lead and threads,
 // and adds or removes a connector, which also writes its tool policy to factory/permissions.json so the gate knows each tool's class.
-// Adding or removing one from the Store is a person's action and goes in the event log.
+// Adding or removing one from the Store is a person's action and goes in the event log. With a host proxy, each connector gets proxy
+// settings so it can only reach its own hosts.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
@@ -9,6 +10,7 @@ import { toolPolicy, type Permissions } from "../../src/integrations.ts";
 import type { Project } from "./projects.ts";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
+import type { HostProxy } from "./proxy.ts";
 
 export interface StdioServer {
   name: string;
@@ -17,15 +19,20 @@ export interface StdioServer {
   env: { name: string; value: string }[];
 }
 
-export function projectServers(repo: string, project: Pick<Project, "connectors">, env: NodeJS.ProcessEnv = process.env): StdioServer[] {
+export function projectServers(repo: string, project: Pick<Project, "connectors">, env: NodeJS.ProcessEnv = process.env, proxy?: Pick<HostProxy, "env">): StdioServer[] {
   const root = join(repo, "integrations");
   return (project.connectors ?? [])
     .filter((name) => existsSync(join(root, name, "connector.yaml")))
     .map((name) => {
       const c = loadConnector(name, root);
       const secrets = c.secrets.filter((s) => env[s]).map((s) => ({ name: s, value: env[s] as string }));
-      return { name: c.name, command: c.run.command, args: c.run.args, env: secrets };
+      return { name: c.name, command: c.run.command, args: c.run.args, env: [...secrets, ...(proxy?.env(c.name) ?? [])] };
     });
+}
+
+export function connectorHosts(repo: string): (name: string) => string[] {
+  const root = join(repo, "integrations");
+  return (name) => (/^[a-z0-9-]+$/.test(name) && existsSync(join(root, name, "connector.yaml")) ? loadConnector(name, root).hosts : []);
 }
 
 export function setConnector(repo: string, projectName: string, connector: string, on: boolean): string[] {
