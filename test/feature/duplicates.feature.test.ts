@@ -1,6 +1,6 @@
 // Feature test for duplicate work: the real Wizard runs with a fake `gh` first on PATH that lists one open pull request for issue #12.
 // Starting a thread on #12 is refused with a line that names that pull request; a thread on another issue starts and is refused a second
-// time. Only the lead starts threads, so the test starts them through the bridge. Linux and macOS only (sh script).
+// time. Only the lead starts threads, so the test asks the fake lead to start them. Linux and macOS only (sh script).
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -12,10 +12,6 @@ const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
 let home: string;
 let wizard: Wizard;
-
-const start = async (prompt: string) => {
-  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: ${JSON.stringify(prompt)} } })`);
-};
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -40,10 +36,10 @@ after(() => {
 });
 
 test("a thread on an issue with an open pull request or thread is refused and says which", { skip: process.platform === "win32" }, async () => {
-  await start("Fix the date format, closes #12");
+  await wizard.tellLead("start thread: Fix the date format, closes #12");
   await wizard.waitFor(/Not started: pull request #40 already works on #12 \(https:\/\/github\.com\/o\/r\/pull\/40\); continue on its branch fix-dates instead\./);
-  await start("Add a currency field, closes #13");
-  await wizard.waitFor(/Add a currency field, closes #13/);
-  await start("Currency field again #13");
+  await wizard.waitFor(/Thread: not started\./);
+  await wizard.startThread("Add a currency field, closes #13");
+  await wizard.tellLead("start thread: Currency field again #13");
   await wizard.waitFor(/Not started: thread "Add a currency field, closes #13" already works on #13/);
 });
