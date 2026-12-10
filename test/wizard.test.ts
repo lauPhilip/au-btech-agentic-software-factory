@@ -1,4 +1,4 @@
-// Tests for the Factory Wizard lead agent: it starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
+// Tests for the Factory Wizard lead agent and its thread tools: the lead starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
 // and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,13 @@ import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { judgeLead } from "../wizard/server/gate.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
-import { DEFAULT_CONFIG } from "../wizard/server/sessions.ts";
+import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
+import { ThreadTools, TOOLS } from "../wizard/server/tools.ts";
+import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const OPTIONS = [
   { optionId: "yes", name: "Allow", kind: "allow_once" as const },
@@ -68,4 +74,53 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.equal(judgeLead(call("move")).verdict, "deny");
   assert.equal(judgeLead(call("fetch")).verdict, "ask");
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
+});
+
+const threadAgent = () =>
+  acp
+    .agent({ name: "fake-thread" })
+    .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "t" }))
+    .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
+      const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("").split("\n")[0];
+      const update = { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `did ${text}` } } as const;
+      await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update });
+      return { stopReason: "end_turn" as const };
+    });
+
+test("the lead's thread tools start, read, message and close threads over the local tool bridge", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "wizard-"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+  git("init", "-q");
+  writeFileSync(join(repo, "a.ts"), "export {};\n");
+  git("add", ".");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+  const hub = new Hub(() => ({ type: "hello" }));
+  hub.broadcast = () => undefined;
+  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, eventLog: false }, () => ({ target: threadAgent() }));
+  const asked: string[] = [];
+  const project = { ...readProject(".", "factory"), threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
+  const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"));
+  const path = socketPath();
+  const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
+  const call = toolClient(path, "tok");
+  try {
+    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context"]);
+    assert.match(await call("start_thread", { title: "Nope", task: "x" }), /declined/);
+    const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
+    assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
+    assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
+    assert.deepEqual(asked, ["Nope", "Add installer"]);
+    for (let i = 0; i < 100 && !JSON.parse(await call("read_thread", { id })).said; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.match(JSON.parse(await call("read_thread", { id })).said, /did Add installer/);
+    assert.equal(await call("message_thread", { id, text: "Also sign it" }), "sent");
+    assert.match(await call("read_context", {}), /The lead agent coordinates/);
+    await assert.rejects(call("start_thread", { title: "" }), /needs title/);
+    await assert.rejects(toolClient(path, "wrong")("list_threads", {}), /bad token/);
+    assert.equal(await call("stop_thread", { id, done: true }), "done and closed");
+    assert.equal(await call("list_threads", {}), "[]");
+  } finally {
+    await sessions.closeAll();
+    server.close();
+  }
 });
