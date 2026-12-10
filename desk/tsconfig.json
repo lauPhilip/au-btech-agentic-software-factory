@@ -18,6 +18,7 @@
   "include": [
     "server",
     "ui",
-    "vite.config.ts"
+    "vite.config.ts",
+    "../wizard"
   ]
 }
