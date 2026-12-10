@@ -77,8 +77,10 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   });
   const page = await app.firstWindow();
   await page.waitForSelector("wizard-app");
+  const child = app.process();
   const close = async () => {
-    await app.close();
+    await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
+    if (child.exitCode === null) child.kill();
     for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   };
   return { app, page, repo, close };
