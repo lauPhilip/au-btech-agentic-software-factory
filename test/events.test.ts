@@ -1,5 +1,5 @@
 // Tests for the event history and export in src/events/: autonomy changes, decision records and reverts read from git, reopened issues, checked against factory/events.schema.json,
-// and the CSV and OCEL 2.0 files the export writes. A new file because test/checks.test.ts is near the 300-line limit.
+// the CSV and OCEL 2.0 files the export writes, and notes people add to the log. A new file because test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -10,6 +10,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { autonomyHistory, decisionHistory } from "../src/events/history.ts";
 import { exportEvents } from "../src/events/export.ts";
 import { reopenedIssues, revertHistory, strictestZone } from "../src/events/followup.ts";
+import { event, logStatus, saveConsent } from "../wizard/server/log.ts";
 
 test("autonomy changes and decision records come from git and export as CSV and OCEL", () => {
   const repo = mkdtempSync(join(tmpdir(), "events-"));
@@ -101,4 +102,16 @@ test("a reopened issue links to the PR whose merge closed it, and pull requests 
   assert.deepEqual(calls, ["issues/events?per_page=100", "issues/3/events?per_page=100"]);
   assert.deepEqual([e.type, e.on_behalf_of, e.zone, e.level], ["issue.reopened", "lau", "tooling", 2]);
   assert.deepEqual(e.data, { issue: 3, pr: 7, closed_by: merge });
+});
+
+test("a note a person adds is a valid human event, and the window knows the log mode", () => {
+  const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
+  const note = event("t1", "note.added", { text: "we argued about this approval" });
+  assert.equal(note.actor, "human");
+  assert.ok(valid(note), JSON.stringify(valid.errors));
+  const repo = mkdtempSync(join(tmpdir(), "log-status-"));
+  const study = { participant: "p-03", study: "https://example.org" };
+  assert.deepEqual([logStatus(repo, "off"), logStatus(repo, "local"), logStatus(repo, "research", study)], [{ mode: "off" }, { mode: "local" }, { mode: "local" }]);
+  saveConsent(repo, study);
+  assert.deepEqual(logStatus(repo, "research", study), { mode: "research", participant: "p-03" });
 });
