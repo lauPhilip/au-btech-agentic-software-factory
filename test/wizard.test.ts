@@ -106,17 +106,19 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
 });
 
-test("a quiet agent gets waiting notes, then a timeout that cancels its turn with a clear message", async () => {
+test("a quiet agent gets waiting notes, then a timeout that cancels its turn with a clear message; the session loads no repo settings", async () => {
+  let meta: unknown;
   let stop: (reason: "cancelled") => void = () => undefined;
   const quiet = acp
     .agent({ name: "quiet" })
     .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
-    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "q" }))
+    .onRequest(acp.methods.agent.session.new, ({ params }) => ((meta = params._meta), { sessionId: "q" }))
     .onRequest(acp.methods.agent.session.prompt, () => new Promise<{ stopReason: "cancelled" }>((done) => (stop = (stopReason) => done({ stopReason }))))
     .onNotification(acp.methods.agent.session.cancel, () => stop("cancelled"));
   const seen: [string, unknown][] = [];
   const runner = new AgentRunner(".", (type, data) => void seen.push([type, data]), async () => ({ outcome: "cancelled" }), 60, 20);
   await runner.start(quiet);
+  assert.deepEqual(meta, { claudeCode: { options: { settingSources: ["user"] } } });
   assert.equal(await runner.prompt("hi"), "cancelled");
   const types = seen.map(([t]) => t);
   assert.ok(types.includes("agent.waiting"));
