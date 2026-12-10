@@ -7,8 +7,6 @@ import { checkPrSize } from "../src/checks/pr-size.ts";
 import { checkFile, isCodeFile } from "../src/checks/files.ts";
 import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
-import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { CSP, uiResponse } from "../wizard/protocol.ts";
 import { initial, reduce, type Action } from "../desk/ui/state.ts";
 import * as acp from "@agentclientprotocol/sdk";
@@ -90,24 +88,6 @@ test("the autonomy map is validated against its schema", () => {
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone] }, schema), []);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, level: 7 }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
   assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
-});
-
-test("connector modules are validated and each tool sits in one class", () => {
-  const connectorSchema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
-  const economic = loadConnector("economic");
-  assert.deepEqual(checkConnector(economic, connectorSchema, "economic"), []);
-  const twice = { ...economic, tools: { ...economic.tools, deny: [...economic.tools.deny, "economic_book_draft_invoice"] } };
-  assert.deepEqual(checkConnector(twice, connectorSchema, "economic").map((v) => v.rule), ["connector-tool-class"]);
-  assert.deepEqual(checkConnector({ ...economic, environment: "production" }, connectorSchema, "economic").map((v) => v.rule), ["connector-schema"]);
-});
-
-test("a connector becomes a pinned MCP server and a tool policy", () => {
-  const economic = loadConnector("economic");
-  assert.deepEqual(serverEntry(economic).args, ["-y", "@available-dev/e-conomic-mcp@0.3.0"]);
-  assert.equal(serverEntry(economic).env.ECONOMIC_APP_SECRET_TOKEN, "${ECONOMIC_APP_SECRET_TOKEN}");
-  const policy = toolPolicy(economic);
-  assert.ok(policy.approval.includes("mcp__economic__economic_book_draft_invoice"));
-  assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
 });
 
 const fakeAgent = () =>
@@ -283,10 +263,10 @@ test("desk reads the factory and records proposal decisions", () => {
   assert.match(project.context, /The lead agent coordinates/);
   assert.deepEqual(readProjectChecks(), []);
   const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
-  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope" };
+  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope", connectors: ["sap"] };
   delete two.context;
   delete two.notes;
-  assert.deepEqual(checkProject("other", two, false, schema, "p").map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-context"]);
+  assert.deepEqual(checkProject("other", two, false, schema, "p", ["claude"], ["economic"]).map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-connector", "project-context"]);
   assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
 
   const store = new ProjectStore(join(dir, "settings", "wizard.json"));

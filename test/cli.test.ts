@@ -1,0 +1,80 @@
+// Feature tests for the factory CLI: runs `factory check` and `factory export-events` as a command in a temp git repo, the way CI and people
+// use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const CLI = join(ROOT, "src/cli.ts");
+const TSX = import.meta.resolve("tsx");
+const TRAILER = "\n\nCo-authored-by: Ada <ada@example.org>";
+
+function repo(): { dir: string; commit: (message: string, files: Record<string, string>) => void } {
+  const dir = mkdtempSync(join(tmpdir(), "factory-cli-"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const write = (files: Record<string, string>) => {
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    }
+  };
+  const commit = (message: string, files: Record<string, string>) => {
+    write(files);
+    git("add", ".");
+    git("-c", "user.name=Ada", "-c", "user.email=ada@example.org", "commit", "-qm", message);
+  };
+  git("init", "-q");
+  git("config", "core.autocrlf", "false");
+  for (const file of ["factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md"]) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    copyFileSync(join(ROOT, file), join(dir, file));
+  }
+  commit("start", {});
+  return { dir, commit };
+}
+
+function factory(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  return { code: run.status, out: run.stdout, err: run.stderr };
+}
+
+test("factory check all passes a commit that follows every rule", () => {
+  const { dir, commit } = repo();
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
+  const run = factory(dir, "check", "all", "HEAD~1..HEAD");
+  assert.equal(run.code, 0, run.err);
+  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+});
+
+test("factory check fails with the broken rules and their commit", () => {
+  const { dir, commit } = repo();
+  commit("one file, no tag", { "src/a.ts": "export const a = 1;\n" });
+  const run = factory(dir, "check", "commits", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /✗ commits: 3 violation\(s\)/);
+  for (const rule of ["files-per-commit", "tag-prefix", "co-author"]) assert.match(run.err, new RegExp(`\\[${rule}\\]`));
+
+  commit(`(fix): break the map${TRAILER}`, { "factory/autonomy.yaml": "version: 1\nzones: nope\n", "README.md": "# x\n" });
+  const map = factory(dir, "check", "autonomy");
+  assert.equal(map.code, 1);
+  assert.match(map.err, /\[autonomy-schema\]/);
+});
+
+test("factory shows usage and exits 2 for an unknown command", () => {
+  const { dir } = repo();
+  const run = factory(dir, "check", "nope");
+  assert.equal(run.code, 2);
+  assert.match(run.err, /Usage: factory check </);
+});
+
+test("factory export-events writes the CSV and OCEL files", () => {
+  const { dir } = repo();
+  const run = factory(dir, "export-events");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /✓ \d+ events written/);
+  assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
+  assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});

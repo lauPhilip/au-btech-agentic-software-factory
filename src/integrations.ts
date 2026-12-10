@@ -19,9 +19,9 @@ const qualify = (server: string, tools: string[]) => tools.map((t) => `mcp__${se
 
 export function serverEntry(c: Connector): McpConfig["mcpServers"][string] {
   return {
-    command: "npx",
-    args: ["-y", `${c.server.package}@${c.server.version}`],
-    env: Object.fromEntries(c.server.secrets.map((s) => [s, `\${${s}}`])),
+    command: c.run.command,
+    args: c.run.args,
+    env: Object.fromEntries(c.secrets.map((s) => [s, `\${${s}}`])),
   };
 }
 
