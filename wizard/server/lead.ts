@@ -30,6 +30,8 @@ export class Lead {
   private runner?: AgentRunner;
   private stop?: () => void;
   private primed = false;
+  private busy = false;
+  private readonly reports: string[] = [];
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
 
   constructor(
@@ -56,7 +58,29 @@ export class Lead {
     this.emit("lead.prompt", { text });
     const full = this.primed ? text : `${primer(this.project)}\n\n## The user's message\n\n${text}`;
     this.primed = true;
-    return this.runner.prompt(full);
+    this.busy = true;
+    try {
+      return await this.runner.prompt(full);
+    } finally {
+      this.busy = false;
+      this.flush();
+    }
+  }
+
+  get projectName(): string {
+    return this.project.name;
+  }
+
+  report(text: string): void {
+    this.reports.push(text);
+    this.emit("lead.report", { text });
+    this.flush();
+  }
+
+  private flush(): void {
+    if (this.busy || !this.primed || this.reports.length === 0) return;
+    const text = `Thread reports from the Wizard:\n\n${this.reports.splice(0).join("\n\n")}`;
+    void this.prompt(text).catch((err: Error) => this.emit("error", err.message));
   }
 
   answer(requestId: string, optionId?: string): void {
@@ -126,6 +150,10 @@ export class Leads {
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;
+  }
+
+  report(project: string, text: string): void {
+    for (const lead of this.leads.values()) if (lead.projectName === project) lead.report(text);
   }
 
   get(id: string | undefined): Lead {
