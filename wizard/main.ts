@@ -8,6 +8,7 @@ import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
 import { Classifier, ghIn, loadClassify } from "./server/classify.ts";
+import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
@@ -121,6 +122,7 @@ function start(repo: string): void {
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);
+  registerNumbers(hub, repo);
   registerSetup(hub, repo);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {

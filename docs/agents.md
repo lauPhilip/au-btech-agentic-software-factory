@@ -76,6 +76,12 @@ The `local` profile runs the same Claude Code agent as `claude`, but sends every
 
 Start LM Studio's local server, then change the `local` profile's env to `ANTHROPIC_BASE_URL: http://localhost:1234` and `ANTHROPIC_AUTH_TOKEN: lmstudio`. See [LM Studio's Claude Code guide](https://lmstudio.ai/docs/integrations/claude-code).
 
+## Keep secrets away from agents
+
+A zone at level 0 is closed to agents. The gate refuses any tool call that names a file there, without asking. The template ships a `secrets` zone for `.env` files, keys and certificates, and any `secrets/` folder. Add your own paths to it.
+
+A shell command that names no file still goes to a person, so check commands like `cat .env` before you allow them.
+
 ## Keep sensitive code on local agents
 
 Mark a zone in `factory/autonomy.yaml` with `local_only: true`:
