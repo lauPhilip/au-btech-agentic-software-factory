@@ -1,5 +1,5 @@
 // Feature test for the Deliver tab: the real Wizard runs on a repo with the template's factory/delivery.yaml, whose commands only echo.
-// A person deploys main; then a smoke check that fails brings up a card, and "Roll back now" puts back the last good commit.
+// A person presses Deploy on main; then a smoke check that fails brings up a card, and "Roll back now" puts back the last good commit.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
