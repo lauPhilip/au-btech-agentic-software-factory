@@ -162,6 +162,8 @@ export interface State {
   github?: GitHubView;
   setup?: SetupItemView[];
   deliver?: DeliverState;
+  log?: { mode: "off" | "local" | "research"; participant?: string };
+  notes?: number;
 }
 
 export interface EnvironmentView {
