@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
+import { registerGitHub } from "./server/github.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
@@ -116,6 +117,7 @@ function start(repo: string): void {
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
+  registerGitHub(hub);
   registerSetup(hub, repo);
   openWindow(hub);
   app.on("window-all-closed", () => {
