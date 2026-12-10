@@ -1,5 +1,5 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, the machine-local model and key choices, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -8,8 +8,9 @@ import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { checkSetup, onPath } from "../wizard/server/setup.ts";
 import { cpSync } from "node:fs";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -102,4 +103,17 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.equal(readProject(repo, "factory").agent, undefined);
   assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
   assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
+});
+
+test("the setup check finds tools on PATH, with Windows extensions, and the repo's packages", () => {
+  const bin = mkdtempSync(join(tmpdir(), "bin-"));
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  writeFileSync(join(bin, "git"), "");
+  writeFileSync(join(bin, "npx.cmd"), "");
+  assert.deepEqual([onPath("git", { PATH: bin }, "linux"), onPath("gh", { PATH: bin }, "linux")], [true, false]);
+  assert.deepEqual([onPath("npx", { Path: bin, PATHEXT: ".EXE;.CMD" }, "win32"), onPath("npx", { PATH: bin }, "linux")], [true, false]);
+  const missing = (env: NodeJS.ProcessEnv) => checkSetup(repo, env, "linux").filter((i) => !i.ok).map((i) => i.name);
+  assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
+  mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
+  assert.deepEqual(missing({}), ["Node", "npx", "git", "GitHub CLI"]);
 });
