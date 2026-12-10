@@ -44,7 +44,7 @@ You need Node 22+ and git.
 
 To copy the template into a new repository, use [uv](https://docs.astral.sh/uv/): `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory`. To run the tests and checks: `npm test` and `npm run factory -- check all main..HEAD`.
 
-See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, and [docs/wizard.md](docs/wizard.md) for Factory Wizard, the desktop app for running agents under the factory's rules.
+See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, [docs/wizard.md](docs/wizard.md) for Factory Wizard, the desktop app for running agents under the factory's rules, and [docs/install.md](docs/install.md) to install it on Windows.
 
 ## Contributing
 
