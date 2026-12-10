@@ -116,3 +116,10 @@ test("the header says which event log mode is on, and a saved note shows on its 
   assert.equal(state.notes, 1);
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
 });
+
+test("a thread shows that verifying started, then the verdict with its commit", () => {
+  let state = reduce(initial, { type: "verify.started", session: "s", data: { commit: "abc1234def", verifier: "v" } });
+  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined });
+  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified" } });
+  assert.equal(state.threads.s.verdict?.verdict, "not verified");
+});
