@@ -3,6 +3,7 @@
 # agent names the default profile in agents. Commercial profiles use your own sign-in; local profiles point an agent at a model server on this machine.
 # event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
 # off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.
+# agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
 
 agent: claude
 agents:
@@ -26,6 +27,7 @@ agents:
       ANTHROPIC_MODEL: qwen3-coder:30b
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
 
+agent_timeout_minutes: 10
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local
