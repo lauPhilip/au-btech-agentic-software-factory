@@ -1,4 +1,5 @@
 # Copier configuration: lets companies copy this template into their repository and later pull new versions with `copier update`.
+# It never copies this project's own licence, community files or specs, and keeps the adopter's README, .gitignore and dependabot.yml.
 _min_copier_version: "9.0.0"
 
 _exclude:
@@ -8,8 +9,21 @@ _exclude:
   - dist
   - brand/README.md
   - CITATION.cff
-  - "specs/20*"
+  - LICENSE
+  - CODE_OF_CONDUCT.md
+  - CONTRIBUTING.md
+  - GOVERNANCE.md
+  - SECURITY.md
+  - "specs/**"
+  - "!specs/README.md"
+  - "!specs/templates"
+  - "!specs/templates/**"
   - "factory/decisions/0*"
+
+_skip_if_exists:
+  - README.md
+  - .gitignore
+  - .github/dependabot.yml
 
 _message_after_copy: |
   The factory is in place. Next:
