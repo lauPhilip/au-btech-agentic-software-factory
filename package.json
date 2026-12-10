@@ -21,7 +21,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p desk/tsconfig.json --noEmit",
     "desk:build": "vite build --config desk/vite.config.ts",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
-    "wizard:build": "vite build --config wizard/vite.config.ts && esbuild wizard/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/main.js && esbuild wizard/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/wizard/preload.cjs && esbuild wizard/mcp.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/mcp.js"
+    "wizard:build": "vite build --config wizard/vite.config.ts && esbuild wizard/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/main.js && esbuild wizard/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/wizard/preload.cjs && esbuild wizard/mcp.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/mcp.js",
+    "wizard:dist": "npm run wizard:build && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^42.11.18",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.0.0",
     "fast-check": "^4.11.0",

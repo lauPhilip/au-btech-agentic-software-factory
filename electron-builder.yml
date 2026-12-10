@@ -1,0 +1,32 @@
+# Factory Wizard installer: electron-builder makes a per-user Windows setup .exe (NSIS) from the built Wizard in dist/.
+# No admin prompt, Start menu and desktop shortcuts, unsigned until a release (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
+appId: io.github.lauphilip.factory-wizard
+productName: Factory Wizard
+copyright: Apache-2.0
+directories:
+  output: dist/installer
+  buildResources: brand/logo
+extraMetadata:
+  main: dist/wizard/main.js
+files:
+  - dist/wizard/**
+  - dist/wizard-ui/**
+  - package.json
+  - "!node_modules/{monaco-editor,react,react-dom,lit,@lit,@xterm,@fontsource}/**"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: brand/logo/twin-stacks-256.png
+  executableName: factory-wizard
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Factory Wizard
+  artifactName: Factory-Wizard-Setup-${version}.${ext}
+linux:
+  target: dir
+  executableName: factory-wizard

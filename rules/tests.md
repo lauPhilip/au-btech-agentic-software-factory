@@ -4,16 +4,23 @@
 | --- | --- |
 | Extend an existing test before writing a new one | Review, with CI listing every new test file in the PR summary |
 | New behaviour has a test that fails without the change | Review, with evidence in the PR |
-| Every feature has unit tests and a feature test | Review, with CI running `npm run test:feature` |
+| Every feature has unit tests and a feature test | Review, with CI running `npm test` and `npm run test:feature`, and listing source changes with no test change in the PR summary |
 | Tests never call production systems | Connector sandbox credentials only |
 
 ## Extending first
 
 Before adding a test file, search for the test that already covers the module or behaviour, and add cases there. Write a new test file only when no existing test fits, and say why in the pull request.
 
-## Feature tests
+## Unit and feature tests
 
-A feature test runs the real flow end to end, the way a person uses it. For Factory Wizard features, the tests in `test/feature/` start the built app on a fresh test repo, click through it over the Chrome DevTools Protocol (`test/feature/cdp.ts`), and check what the UI shows and what lands on disk. They use a fake ACP agent (`test/feature/fake-agent.mjs`), so they need no account and never call a model. Run them with `npm run test:feature`. On Linux without a display they run under `xvfb-run`.
+Every feature needs both. A change to a feature updates both, or says in the pull request why one is not needed.
+
+- **Unit tests** cover its logic, in `test/*.test.ts`. Run them with `npm test`.
+- **A feature test** uses it the way a person does, and checks what the screen shows and what lands on disk.
+  - Factory Wizard: `test/feature/*.test.ts` open the built app on a temp repo with Playwright (`test/feature/wizard.ts`) and click through it. Run them with `npm run test:feature`, under `xvfb-run -a` on Linux without a display.
+  - The `factory` CLI: `test/cli.test.ts` runs it as a command on a temp repo.
+
+Feature tests use the fake ACP agent in `test/feature/fake-agent.mjs`, never a real model or account.
 
 ## Evidence
 

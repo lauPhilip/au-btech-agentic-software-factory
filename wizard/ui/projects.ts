@@ -1,17 +1,20 @@
-// Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules and connectors. Picking one sets the project the lead works on.
+// Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules and the
+// connector store. Picking one sets the project the lead works on.
 // The column can be collapsed to a thin strip; the choice is kept in local storage.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
-import { autonomy, connectors } from "./factory.ts";
+import { autonomy } from "./factory.ts";
 import { agentsView, loadAgents } from "./agents.ts";
 import { agentReady } from "./state.ts";
+import { storeView, type StoreState } from "./store.ts";
 
-const VIEWS = ["Project", "Agents", "Rules", "Connectors"] as const;
+const VIEWS = ["Project", "Agents", "Rules", "Store"] as const;
 const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
   private view: (typeof VIEWS)[number] = "Project";
   private collapsed = globalThis.localStorage?.getItem(KEY) === "1";
+  private shop: StoreState = { query: "", shelf: "All" };
 
   toggle(): void {
     this.collapsed = !this.collapsed;
@@ -56,7 +59,8 @@ export class ProjectList extends Light {
       <div class="tabs" role="tablist">
         ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
-      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Connectors" ? connectors(store.state.factory) : this.view === "Agents" ? agentsView(store.state) : ""}
+      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Agents" ? agentsView(store.state) : ""}
+      ${this.view === "Store" ? storeView(store.state.factory, this.shop, (next) => ((this.shop = next), this.requestUpdate())) : ""}
       ${this.view === "Project" && current
         ? html`<div class="document">
             <p>${current.description}</p>
