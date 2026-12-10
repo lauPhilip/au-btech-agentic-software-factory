@@ -178,6 +178,7 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("edit", "/w/factory/autonomy.yaml"), "ask");
   assert.equal(verdict("edit", "docs/adoption-guide.md"), "allow");
   assert.equal(verdict("edit", "/w/rules/code.md"), "ask");
+  for (const file of ["skills/verify/SKILL.md", "CLAUDE.md", "wizard/CLAUDE.md", ".claude/settings.json", "src/AGENTS.md"]) assert.equal(verdict("edit", `/w/${file}`), "ask", file);
   assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
   for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);

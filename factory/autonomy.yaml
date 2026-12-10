@@ -25,7 +25,7 @@ zones:
     gates: [ci, human-review]
 
   - name: governance
-    paths: ["AGENTS.md", "rules/**", "factory/**", ".github/**"]
+    paths: ["AGENTS.md", "**/AGENTS.md", "CLAUDE.md", "**/CLAUDE.md", "rules/**", "skills/**", ".claude/**", "factory/**", ".github/**"]
     level: 1
     owner: "@lauPhilip"
     gates: [ci, human-review, decision-record]
