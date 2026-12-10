@@ -15,9 +15,9 @@ let home: string;
 let wizard: Wizard;
 
 const ISSUES = [{ number: 7, title: "Export breaks on Safari", body: "Steps: ...", labels: [] }, { number: 8, title: "Old", body: "", labels: [{ name: "factory" }] }];
-const LIST = "call tool: list_new_issues {}";
-const NEEDS_INFO = 'call tool: classify_issue {"issue":7,"verdict":"needs-info","labels":["bug"],"zones":["wizard"],"reason":"Which Safari version?"}';
-const UNKNOWN = 'call tool: classify_issue {"issue":7,"verdict":"ready","labels":["urgent"],"reason":"x"}';
+const LIST = `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = 'call tool: list_new_issues {}'; t.dispatchEvent(new Event("input")); })()`;
+const NEEDS_INFO = `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = 'call tool: classify_issue {"issue":7,"verdict":"needs-info","labels":["bug"],"zones":["wizard"],"reason":"Which Safari version?"}'; t.dispatchEvent(new Event("input")); })()`;
+const UNKNOWN = `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = 'call tool: classify_issue {"issue":7,"verdict":"ready","labels":["urgent"],"reason":"x"}'; t.dispatchEvent(new Event("input")); })()`;
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -49,9 +49,9 @@ async function untilReady(): Promise<void> {
   for (let i = 0; i < 120 && !(await wizard.eval<boolean>(READY)); i++) await new Promise((r) => setTimeout(r, 250));
 }
 
-async function tell(text: string): Promise<void> {
+async function tell(typeIt: string): Promise<void> {
   await untilReady();
-  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${JSON.stringify(text)}; t.dispatchEvent(new Event("input")); })()`);
+  await wizard.eval(typeIt);
   assert.ok(await wizard.click("Send"));
 }
 
