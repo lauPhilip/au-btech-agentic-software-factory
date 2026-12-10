@@ -2,14 +2,18 @@
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
-// block to the answer. With FAKE_MCP_OUT set it writes the MCP servers a session gets to that file. It never calls a model.
-import { existsSync, writeFileSync } from "node:fs";
+// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would,
+// and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says "Tool: <result>". It never calls a model.
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const home = process.env.FAKE_HOME;
 let sources = "all";
+let servers = [];
 const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
 const app = acp
   .agent({ name: "fake-agent" })
@@ -21,7 +25,7 @@ const app = acp
   .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
   .onRequest(acp.methods.agent.session.new, ({ params }) => {
     sources = params._meta?.claudeCode?.options?.settingSources?.join(",") ?? "all";
-    if (process.env.FAKE_MCP_OUT) writeFileSync(process.env.FAKE_MCP_OUT, JSON.stringify(params.mcpServers));
+    servers = params.mcpServers;
     return { sessionId: `fake-${Date.now()}` };
   })
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
@@ -45,11 +49,31 @@ const app = acp
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
     }
+    const callWizard = async (name, args) => {
+      const wizard = servers.find((s) => s.name === "wizard");
+      const env = { ...process.env, ...Object.fromEntries(wizard.env.map((e) => [e.name, e.value])) };
+      const tools = new Client({ name: "fake-agent", version: "1.0.0" });
+      await tools.connect(new StdioClientTransport({ command: wizard.command, args: wizard.args, env }));
+      try {
+        return (await tools.callTool({ name, arguments: args }, undefined, { timeout: 120_000 })).content[0].text;
+      } finally {
+        await tools.close();
+      }
+    };
+    if (last.startsWith("start thread: ")) {
+      const task = last.slice("start thread: ".length);
+      const result = await callWizard("start_thread", { title: task, task });
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}. ` } });
+    }
+    const call = /^call tool: (\S+) (.*)$/.exec(last);
+    if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
     const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
-    return { stopReason: "end_turn" };
+    if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
+    await update({ sessionUpdate: "usage_update", used: 1500, size: 200000, cost: { amount: 0.25, currency: "USD" } });
+    return { stopReason: "end_turn", usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 } };
   });
 
 app.connect(acp.ndJsonStream(Writable.toWeb(process.stdout), Readable.toWeb(process.stdin)));

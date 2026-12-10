@@ -2,7 +2,7 @@
 
 A connector lets agents reach one of your systems, such as an accounting system or SAP. You build each connector yourself, as code in this repo, so your data goes straight from your machine to your system and never through a vendor.
 
-Each connector is a small [MCP](https://modelcontextprotocol.io) server. Claude Code, Copilot, Codex and Factory Wizard can all use it. You can write it in any language.
+Each connector is a small [MCP](https://modelcontextprotocol.io) server. For SharePoint, Power BI and Power Platform, see [Connect Microsoft tools](connect-microsoft.md). Claude Code, Copilot, Codex and Factory Wizard can all use it. You can write it in any language.
 
 ## What a connector looks like
 

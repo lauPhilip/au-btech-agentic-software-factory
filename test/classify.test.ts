@@ -34,7 +34,7 @@ test("new issues have no verdict label, and a verdict adds allowed labels, comme
   const calls: string[][] = [];
   const logged: [string, string, unknown, unknown][] = [];
   const classifier = new Classifier(fakeGh(calls), DEFAULT_CLASSIFY, (s, t, d, w) => void logged.push([s, t, d, w]));
-  const tools = new ThreadTools({} as Sessions, readProject(".", "factory"), async () => true, () => [], classifier);
+  const tools = new ThreadTools({} as Sessions, readProject(".", "factory"), async () => true, () => [], () => false, classifier);
   const listed = JSON.parse(await tools.call("list_new_issues", {}));
   assert.deepEqual(listed.issues.map((i: { number: number }) => i.number), [1, 3]);
   assert.equal(listed.issues[0].body.length, 2001);
