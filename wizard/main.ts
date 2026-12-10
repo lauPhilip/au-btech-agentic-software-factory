@@ -126,7 +126,7 @@ function start(repo: string): void {
   registerGitHub(hub);
   registerNumbers(hub, repo);
   registerSetup(hub, repo);
-  registerDeliver(hub, repo);
+  registerDeliver(hub, repo, undefined, vault);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();

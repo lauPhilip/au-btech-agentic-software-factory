@@ -47,7 +47,7 @@ export function deliverView(repo: string): DeliverView {
   }
 }
 
-export function registerDeliver(hub: Hub, repo: string, exec?: Exec): void {
+export function registerDeliver(hub: Hub, repo: string, exec?: Exec, vault: NodeJS.ProcessEnv = process.env): void {
   const asks = new Map<string, (yes: boolean) => void>();
   const running = new Set<string>();
   const person = git(repo, ["config", "user.name"]) || "wizard user";
@@ -68,14 +68,14 @@ export function registerDeliver(hub: Hub, repo: string, exec?: Exec): void {
     if (running.has(env)) return;
     running.add(env);
     hub.broadcast({ type: "deliver.running", data: { env } });
-    finish(env, deliver({ repo, env, by: person, ask: ask(env), ...(exec ? { exec } : {}) }));
+    finish(env, deliver({ repo, env, by: person, ask: ask(env), vault, ...(exec ? { exec } : {}) }));
   });
   hub.on("deliver.rollback", (e) => {
     const env = String((e.data as { env?: string } | undefined)?.env ?? "");
     if (running.has(env)) return;
     running.add(env);
     hub.broadcast({ type: "deliver.running", data: { env } });
-    finish(env, rollBack({ repo, env, by: person, ...(exec ? { exec } : {}) }));
+    finish(env, rollBack({ repo, env, by: person, vault, ...(exec ? { exec } : {}) }));
   });
   hub.on("deliver.answer", (e) => {
     const { env, yes } = (e.data ?? {}) as { env?: string; yes?: boolean };
