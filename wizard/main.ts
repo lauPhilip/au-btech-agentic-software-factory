@@ -12,7 +12,8 @@ import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/se
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
-import { projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -82,17 +83,19 @@ function start(repo: string): void {
   const token = randomBytes(24).toString("hex");
   const servers: Server[] = [];
   const toolsByProject = new Map<string, ThreadTools>();
+  const log = openLog(repo, config.eventLog, config.research);
+  const proxy = startProxy(connectorHosts(repo), log);
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name)));
+    const hosts = await proxy;
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [PATHS.mcp];
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
-    return [wizard, ...projectServers(repo, project)];
+    return [wizard, ...projectServers(repo, project, process.env, hosts)];
   };
-  const log = openLog(repo, config.eventLog, config.research);
   const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
   sessions.onState = (id, state, said) => {
     if (!REPORTED.includes(state)) return;
@@ -106,7 +109,7 @@ function start(repo: string): void {
   });
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, spawnConnect);
+  registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
