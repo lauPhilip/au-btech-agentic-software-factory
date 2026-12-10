@@ -27,6 +27,8 @@ On npm 11 and later, `allowScripts` in `package.json` approves the install scrip
 
 ## How it works
 
+For every feature, how each part of the window works and which tests cover it, see the [feature map](wizard/feature-map.md).
+
 The window has three columns.
 
 1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Store tab lists the connectors, so you can add them to the project. See [Connectors](connectors.md).

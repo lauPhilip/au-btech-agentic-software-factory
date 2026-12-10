@@ -1,6 +1,7 @@
 // ACP agent runner for the Wizard: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
 // The Claude agent may load only the user's own settings: allow rules in a repo's .claude folder would approve tools behind the zone gate.
 // While a turn runs it reports how long the agent has been quiet each minute, and cancels the turn with a clear message when it stays quiet too long.
+// After each turn it reports agent.usage: run time, and tokens when the agent sends them (ACP's prompt usage), so a company sees what agent work costs.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -29,6 +30,16 @@ export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stre
 }
 
 export const SESSION_META = { claudeCode: { options: { settingSources: ["user"] } } };
+
+type Tokens = { inputTokens?: number; outputTokens?: number; cachedReadTokens?: number | null; totalTokens?: number };
+
+export function turnUsage(ms: number, usage?: Tokens | null): { seconds: number; tokens?: { input: number; output: number; cached: number; total: number } } {
+  const seconds = Math.round(ms / 100) / 10;
+  if (!usage) return { seconds };
+  const input = usage.inputTokens ?? 0;
+  const output = usage.outputTokens ?? 0;
+  return { seconds, tokens: { input, output, cached: usage.cachedReadTokens ?? 0, total: usage.totalTokens ?? input + output } };
+}
 
 export class AgentRunner {
   private context?: acp.ClientContext;
@@ -70,11 +81,12 @@ export class AgentRunner {
   }
 
   async prompt(text: string): Promise<acp.StopReason> {
-    this.heard = Date.now();
+    const started = (this.heard = Date.now());
     const watch = setInterval(() => this.check(watch), this.tick);
     const response = await this.connected()
       .request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [{ type: "text", text }] })
       .finally(() => clearInterval(watch));
+    this.emit("agent.usage", turnUsage(Date.now() - started, (response as { usage?: Tokens | null }).usage));
     this.emit("agent.stop", response.stopReason);
     return response.stopReason;
   }
