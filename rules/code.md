@@ -2,10 +2,14 @@
 
 | Rule | Enforced by |
 | --- | --- |
-| Comments only at the top of a file, describing what the file is for | `factory check comments` in CI |
-| No comments on functions, classes or individual lines | `factory check comments` in CI |
-| At most 300 lines of code per file | ESLint `max-lines` for TypeScript, `factory check file-size` for other files |
+| Comments only at the top of a file, describing what the file is for | `factory check files` in CI |
+| No comments on functions, classes or individual lines | `factory check files` in CI |
+| At most 300 lines of code per file | `factory check files` in CI, and ESLint `max-lines` for TypeScript |
 | Tooling is TypeScript, styles are SCSS using `brand/tokens/` | Review |
+
+## Which files count as code
+
+`factory/files.yaml` lists the extensions per comment style: `c` (`//` and `/* */`: TypeScript, JavaScript, CSS, C#, Java, Kotlin, Go), `python` (`#` and `"""` docstrings) and `hash` (`#` only). Add your languages there. Files with other extensions are not checked.
 
 ## When a file grows past 300 lines
 
