@@ -12,7 +12,7 @@ Code: `wizard/ui/app.ts`
 | --- | --- |
 | Logo and FACTORY WIZARD | The brand. The bar is also the window's title bar, so you drag the window by it. On Windows and Linux the window buttons sit on the right; on a Mac the bar leaves room for the traffic lights. |
 | Project and repo | The project you picked, then the repo folder the Wizard opened with `--repo`. |
-| Error text | The last error from the app, in red. If it mentions sign-in, it adds how to sign in. |
+| Error text | The last error or notice from the app, in red. If it mentions sign-in, it adds how to sign in. Sign-out warnings show here too. |
 | Projects | Hides or shows the projects column, the same as « in that column. |
 | Reload | Reloads the window. Agents and threads keep running in the main process. |
 
