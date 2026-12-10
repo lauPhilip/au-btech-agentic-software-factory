@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
+import { AgentRunner, type Decide } from "./runner.ts";
+import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
 import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
@@ -14,6 +15,9 @@ import { changes, openDraftPr, runChecks } from "./review.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
+import { readMax, Slots } from "./capacity.ts";
+
+export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 
 export interface DeskConfig {
   agents: Agents;
@@ -23,9 +27,8 @@ export interface DeskConfig {
   quietMinutes: number;
   checkSeconds?: number;
   research: Research;
+  maxThreads?: number;
 }
-
-export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
 
 interface Session {
   id: string;
@@ -64,36 +67,16 @@ export function readConfig(repo: string): DeskConfig {
     quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
     checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
+    maxThreads: readMax(raw.max_threads),
   };
 }
 
 const TRANSCRIPT = 4000;
 
-function said(type: string, data: unknown): string {
-  const update = data as { sessionUpdate?: string; content?: { type?: string; text?: string } } | undefined;
-  if (type === "agent.update" && update?.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") return update.content.text ?? "";
-  return type === "agent.stop" ? "\n\n" : "";
-}
-
-export function branchName(prefix: string, prompt: string, id: string): string {
-  const words = prompt.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join("-");
-  return `${prefix}${words || "session"}-${id.slice(0, 6)}`;
-}
-
-export function addWorktree(repo: string, dir: string, branch: string): string {
-  const path = join(repo, dir, branch.replaceAll("/", "-"));
-  execFileSync("git", ["-C", repo, "worktree", "add", "-b", branch, path, "HEAD"], { stdio: "pipe" });
-  return path;
-}
-
-export const spawnConnect: Connect = (agent, cwd) => {
-  const { target, child } = spawnAgent(agent, cwd);
-  return { target, stop: () => child.kill() };
-};
-
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
+  private readonly slots: Slots;
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
@@ -103,6 +86,7 @@ export class Sessions {
     private readonly connect: Connect = spawnConnect,
   ) {
     this.log = openLog(repo, config.eventLog, config.research);
+    this.slots = new Slots(readMax(config.maxThreads));
   }
 
   register(): void {
@@ -170,11 +154,23 @@ export class Sessions {
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const { target, stop } = this.connect(agent.profile, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, stop, pending });
-    await runner.start(target, mcpServers);
-    emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
-    void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending };
+    this.sessions.set(id, s);
+    const slot = this.slots.take(id);
+    const launch = slot.ready.then(async (waited) => {
+      if (waited < 0) return;
+      if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
+      const { target, stop } = this.connect(agent.profile, worktree);
+      s.stop = stop;
+      await runner.start(target, mcpServers);
+      emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
+      void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
+    });
+    if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
+    else {
+      emit("thread.queued", { branch, prompt, ...this.slots.counts, max: this.slots.max });
+      void launch.catch((err: Error) => emit("error", err.message));
+    }
     return id;
   }
 
@@ -235,6 +231,7 @@ export class Sessions {
   async close(session: string | undefined): Promise<void> {
     const s = this.get(session);
     for (const id of [...s.pending.keys()]) this.answer(session, id);
+    this.slots.release(s.id);
     await s.runner.close();
     s.stop?.();
     this.track(s, "session.closed");
