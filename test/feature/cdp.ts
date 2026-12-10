@@ -1,7 +1,29 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
+// close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
 import { spawn, type ChildProcess } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
+
+function running(group: number): boolean {
+  if (process.platform !== "linux") return false;
+  for (const pid of readdirSync("/proc").filter((d) => /^\d+$/.test(d))) {
+    try {
+      const fields = readFileSync(`/proc/${pid}/stat`, "utf8").split(") ").pop()!.split(" ");
+      if (Number(fields[2]) === group && fields[0] !== "Z") return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
+
+function waitForExit(group: number): void {
+  const until = Date.now() + 10_000;
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  while (running(group) && Date.now() < until) Atomics.wait(pause, 0, 0, 100);
+  if (process.platform !== "linux") Atomics.wait(pause, 0, 0, 1_000);
+}
 
 async function freePort(): Promise<number> {
   return new Promise((done) => {
@@ -115,6 +137,12 @@ export class Wizard {
       process.kill(-this.child.pid!);
     } catch {
       this.child.kill();
+    }
+    waitForExit(this.child.pid!);
+    try {
+      process.kill(-this.child.pid!, "SIGKILL");
+    } catch {
+      return;
     }
   }
 }

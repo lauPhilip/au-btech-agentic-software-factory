@@ -1,12 +1,13 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
+import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
@@ -26,6 +27,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { zoomStep } from "./zoom.ts";
+import { external } from "./links.ts";
 
 const PATHS = appPaths(import.meta.dirname);
 
@@ -58,7 +60,10 @@ function openWindow(hub: Hub): void {
   };
   ipcMain.on("wizard:ready", ready);
   ipcMain.on("wizard:send", receive);
-  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.setWindowOpenHandler(({ url }) => {
+    if (external(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
   contents.on("before-input-event", (event, input) => {
     const step = zoomStep(input);
     if (step === undefined) return;
@@ -136,6 +141,7 @@ function start(repo: string): void {
   registerGitHub(hub);
   registerNumbers(hub, repo);
   registerSetup(hub, repo);
+  registerDeliver(hub, repo);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();

@@ -26,6 +26,9 @@ export interface FileChange {
 
 export interface Checks {
   ok: boolean;
+  commit?: string;
+  clean?: boolean;
+  stale?: boolean;
   output?: string;
   results: { name: string; ok: boolean; details: string[] }[];
 }
@@ -157,8 +160,25 @@ export interface State {
   signingIn?: string;
   github?: GitHubView;
   setup?: SetupItemView[];
+  deliver?: DeliverState;
 }
 
+export interface EnvironmentView {
+  name: string;
+  current?: string;
+  previous?: string;
+  at?: string;
+  waiting?: string;
+  auto: boolean;
+}
+
+export interface DeliverState {
+  environments: EnvironmentView[];
+  error?: string;
+  running?: string;
+  ask?: { env: string; question: string };
+  result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
 
 export interface MetricsView {
   threads: number;
