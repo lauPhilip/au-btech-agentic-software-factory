@@ -2,7 +2,7 @@
 // Also: blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps and the About window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, why } from "../wizard/ui/approve.ts";
+import { action, allowed, why } from "../wizard/ui/approve.ts";
 import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -102,4 +102,8 @@ test("the first-run steps tick from the app's own state", () => {
 test("arrow keys, Home and End move along a tab row and wrap around", () => {
   assert.deepEqual([nextTab(0, 4, "ArrowRight"), nextTab(3, 4, "ArrowRight"), nextTab(0, 4, "ArrowLeft"), nextTab(2, 4, "Home"), nextTab(1, 4, "End")], [1, 0, 3, 0, 3]);
   assert.equal(nextTab(1, 4, "a"), undefined);
+});
+
+test("the Rules tab says what agents may do at each level", () => {
+  assert.deepEqual([allowed(0), allowed(1), allowed(2), allowed(3), allowed(5)], ["nothing on their own", "read", "read, edit", "read, edit, run commands", "read, edit, run commands"]);
 });
