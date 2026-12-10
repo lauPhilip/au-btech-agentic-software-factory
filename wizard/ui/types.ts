@@ -75,11 +75,14 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
+  agent?: string;
+  local?: boolean;
 }
 
 export interface ProjectView {
   name: string;
   description: string;
+  agent?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
 }
