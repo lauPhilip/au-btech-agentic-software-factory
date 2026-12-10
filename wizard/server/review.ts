@@ -1,9 +1,12 @@
-// Review support for Wizard threads: the worktree's changes against the session's base commit with each file's zone, the factory check CLI run inside the worktree, and opening a draft pull request with the GitHub CLI.
+// Review support for Wizard threads: the worktree's changes against the session's base commit with each file's zone, and opening a draft pull request with the GitHub CLI.
+// The checks themselves run in checks.ts.
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { zoneFor, type AutonomyMap } from "./gate.ts";
+
+export { parseChecks, type CheckResult } from "./checks.ts";
 
 const run = promisify(execFile);
 const MAX_BYTES = 200_000;
@@ -16,12 +19,6 @@ export interface FileChange {
   committed: boolean;
   oldText: string;
   newText: string;
-}
-
-export interface CheckResult {
-  name: string;
-  ok: boolean;
-  details: string[];
 }
 
 function git(cwd: string, args: string[]): string {
@@ -56,29 +53,6 @@ export function changes(worktree: string, base: string, map: AutonomyMap): FileC
       newText: status === "deleted" ? "" : readText(join(worktree, path)),
     };
   });
-}
-
-export function parseChecks(output: string): CheckResult[] {
-  const results: CheckResult[] = [];
-  for (const line of output.split("\n")) {
-    const head = /^([✓✗]) ([\w-]+):/.exec(line);
-    if (head) results.push({ name: head[2], ok: head[1] === "✓", details: [] });
-    else if (line.trim() && results.length > 0) results.at(-1)!.details.push(line.trim());
-  }
-  return results;
-}
-
-export async function runChecks(repo: string, worktree: string, base: string): Promise<{ ok: boolean; results: CheckResult[]; output: string }> {
-  const args = [join(repo, "node_modules/tsx/dist/cli.mjs"), join(repo, "src/cli.ts"), "check", "all", `${base}..HEAD`];
-  try {
-    const { stdout, stderr } = await run(process.execPath, args, { cwd: worktree, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } });
-    const output = stdout + stderr;
-    return { ok: true, results: parseChecks(output), output };
-  } catch (err) {
-    const { stdout = "", stderr = "" } = err as { stdout?: string; stderr?: string };
-    const output = stdout + stderr;
-    return { ok: false, results: parseChecks(output), output };
-  }
 }
 
 export async function openDraftPr(worktree: string, branch: string, title: string, body: string): Promise<string> {
