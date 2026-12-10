@@ -1,5 +1,5 @@
-// Desk UI state: folds the server's events into one view per session (status, transcript of messages, tool calls, plans and permission requests), plus the hook that feeds it from the Wizard window bridge or, in a browser, a WebSocket.
-import { useEffect, useReducer, useRef } from "react";
+// Desk UI state: folds the server's events into one view per session (status, transcript of messages, tool calls, plans and permission requests), plus the hook that feeds it from the Factory Wizard window bridge.
+import { useEffect, useReducer } from "react";
 import type { PermissionOption, PlanEntry, SessionUpdate, ToolCallContent, ToolKind } from "@agentclientprotocol/sdk";
 
 export interface DeskEvent {
@@ -233,34 +233,13 @@ const bridge = (globalThis as { wizard?: Bridge }).wizard;
 
 export function useDesk(): [State, (e: DeskEvent) => void] {
   const [state, dispatch] = useReducer(reduce, initial);
-  const socket = useRef<WebSocket | null>(null);
   useEffect(() => {
-    if (bridge) {
-      bridge.onEvent(dispatch);
-      dispatch({ type: "socket", data: true });
-      return;
-    }
-    let retry: ReturnType<typeof setTimeout>;
-    const open = () => {
-      const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-      socket.current = ws;
-      ws.onopen = () => dispatch({ type: "socket", data: true });
-      ws.onmessage = (m) => dispatch(JSON.parse(m.data) as DeskEvent);
-      ws.onclose = () => {
-        dispatch({ type: "socket", data: false });
-        retry = setTimeout(open, 2000);
-      };
-    };
-    open();
-    return () => {
-      clearTimeout(retry);
-      if (socket.current) socket.current.onclose = null;
-      socket.current?.close();
-    };
+    if (!bridge) return;
+    bridge.onEvent(dispatch);
+    dispatch({ type: "socket", data: true });
   }, []);
   const send = (e: DeskEvent) => {
-    if (bridge) bridge.send(e);
-    else socket.current?.send(JSON.stringify(e));
+    bridge?.send(e);
     if (LOCAL.includes(e.type)) dispatch(e);
   };
   return [state, send];

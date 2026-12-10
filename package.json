@@ -16,7 +16,7 @@
     "lint": "eslint .",
     "test": "tsx --test test/*.test.ts",
     "factory": "tsx src/cli.ts",
-    "desk": "npm run desk:build && tsx desk/server/main.ts",
+    "desk": "npm run wizard --",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p desk/tsconfig.json --noEmit",
     "desk:build": "vite build --config desk/vite.config.ts",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
