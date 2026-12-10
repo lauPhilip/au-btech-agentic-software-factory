@@ -135,7 +135,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, () => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], state: "queued" }));
     case "session.prompt":
     case "prompt":
-      return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
+      return update(state, pool, id, (c) => ({ gap: undefined, state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
     case "agent.stop":
       return update(state, pool, id, (c) => ({ quiet: undefined, state: pool === "leads" ? "idle" : c.state }));
     case "agent.update":
@@ -165,6 +165,10 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ proposals: c.proposals?.map((p) => (p.path === data.path ? { ...p, status: String(data.status) } : p)) }));
     case "checks":
       return update(state, pool, id, () => ({ checks: data as unknown as Checks }));
+    case "repair.try":
+      return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Checks failed (${(data.failed as string[]).join(", ")}). The Wizard sent them back to the agent, try ${String(data.try)} of ${String(data.of)}.` }] }));
+    case "repair.stop":
+      return update(state, pool, id, (c) => ({ gap: String(data.gap), items: [...c.items, { kind: "report", text: `The Wizard stopped the repair loop: ${String(data.gap)}` }] }));
     case "verify.started":
     case "verify.verdict":
       return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict) } }));
