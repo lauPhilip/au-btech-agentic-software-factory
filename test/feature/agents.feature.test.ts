@@ -1,5 +1,5 @@
-// Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
+// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,8 +18,9 @@ before(async () => {
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
   appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], level: 0, owner: "@x", gates: [] }\n`);
-  const agent = (signedIn: string) => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}" } }`;
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\nevent_log: off\n`);
+  const agent = (signedIn: string, extra = "") => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
+  const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`).replace("{ command", "{ local: true, command");
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\n  local: ${local}\nevent_log: off\n`);
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -42,13 +43,15 @@ test("the Agents tab shows who is signed in and offers the agent's sign-in", asy
   assert.ok(await wizard.click("Agents"));
   const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
   assert.match(text, /Log in with Fake/);
+  const badges = await wizard.eval<string[]>(`[...document.querySelectorAll("h3")].filter((h) => h.querySelector(".badge")).map((h) => h.textContent.trim())`);
+  assert.deepEqual(badges.map((b) => b.replace(/\s+/g, " ")), ["local LOCAL"]);
 });
 
-test("picking an agent in the Project tab writes it to project.yaml, and only ready agents can be picked", async () => {
+test("picking an agent in the Project tab writes it to project.yaml, and only ready agents can be picked (a local one needs a model server)", async () => {
   assert.ok(await wizard.click("Project"));
   await wizard.waitFor(/Agent for this project|not ready, see Agents/);
   const disabled = await wizard.eval<string[]>(`[...document.querySelectorAll('select[aria-label="Agent for this project"] option:disabled')].map((o) => o.value)`);
-  assert.deepEqual(disabled, ["beta"]);
+  assert.deepEqual(disabled, ["beta", "local"]);
   assert.ok(await wizard.choose('select[aria-label="Agent for this project"]', "claude"));
   const file = join(repo, "factory/projects/factory/project.yaml");
   for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("agent: claude"); i++) await new Promise((r) => setTimeout(r, 250));
