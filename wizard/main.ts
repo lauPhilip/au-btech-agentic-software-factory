@@ -1,23 +1,27 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
+// FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
-import { join } from "node:path";
+// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
+import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
-import { hasConsent, openLog, saveConsent } from "./server/log.ts";
+import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
 import { addRecent, isFactoryRepo, startRepo } from "./server/repos.ts";
-import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
+import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
@@ -28,6 +32,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { zoomStep } from "./zoom.ts";
+import { external } from "./links.ts";
 
 const PATHS = appPaths(import.meta.dirname);
 
@@ -60,7 +65,10 @@ function openWindow(hub: Hub): void {
   };
   ipcMain.on("wizard:ready", ready);
   ipcMain.on("wizard:send", receive);
-  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.setWindowOpenHandler(({ url }) => {
+    if (external(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
   contents.on("before-input-event", (event, input) => {
     const step = zoomStep(input);
     if (step === undefined) return;
@@ -83,6 +91,7 @@ function main(): void {
   const flag = typeof values.repo === "string" ? values.repo : undefined;
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
+  if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   void app.whenReady().then(() => {
     const repo = pickRepo(flag);
@@ -107,6 +116,7 @@ function pickRepo(flag: string | undefined): string | undefined {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
+  const vault = takeSecrets(secretNames(repo));
   const log = openLog(repo, config.eventLog, config.research);
   const hostsOf = connectorHosts(repo);
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
@@ -114,7 +124,8 @@ function start(repo: string): void {
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
   const connect: Connect = (agent, cwd) => spawnConnect({ ...agent, env: { ...agent.env, ...agentEnv } }, cwd);
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos, threads, connectors }));
-  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
+  const status = logStatus(repo, config.eventLog, config.research);
+  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo), log: status } }));
   const sessions: Sessions = new Sessions(repo, hub, config, connect);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
@@ -123,13 +134,13 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts), () => leads.outside(project.name));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [PATHS.mcp];
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
-    return [wizard, ...projectServers(repo, project, process.env, hosts)];
+    return [wizard, ...projectServers(repo, project, vault, hosts)];
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer);
   const told = new Map<string, string>();
@@ -155,6 +166,8 @@ function start(repo: string): void {
   registerGitHub(hub);
   registerNumbers(hub, repo);
   registerSetup(hub, repo);
+  registerDeliver(hub, repo, undefined, vault);
+  registerNotes(hub, log);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();

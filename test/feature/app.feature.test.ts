@@ -1,5 +1,5 @@
 // Feature tests for opening Factory Wizard: the window shows the repo's projects, picking one shows its settings, and the lead
-// starts on the project's agent and answers in the chat. Without --repo it opens the last repo used. Runs the real app with the fake agent; see test/feature/wizard.ts.
+// starts on the project's agent and answers in the chat. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, type Wizard } from "./wizard.ts";
@@ -37,6 +37,16 @@ test("the lead starts on the fake agent and answers a message", async () => {
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Done: hello there").waitFor();
   await page.getByText(/Lead · .*claude/).waitFor();
+});
+
+test("About shows the version and links, and Escape closes it", async () => {
+  const { page } = wizard;
+  await page.getByRole("button", { name: "About", exact: true }).click();
+  const box = page.getByRole("dialog", { name: "About Factory Wizard" });
+  await box.getByText(/Factory Wizard \d+\.\d+\.\d+/).waitFor();
+  await box.getByRole("link", { name: "Report a bug" }).waitFor();
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
 });
 
 test("without --repo, from a folder that is not a factory repo, the window opens the last repo used", async () => {

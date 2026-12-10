@@ -1,0 +1,121 @@
+// Check runner for Wizard threads: runs the named check commands from factory/wizard.yaml in a worktree and ties the result to the commit it ran on.
+// A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
+// In the inner loop a check with a `related` command runs only the tests that import a changed file (see related.ts); the full suite runs before a PR.
+// The built-in check "factory" runs the repo's own `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
+import { execFileSync, spawn } from "node:child_process";
+import { join } from "node:path";
+import { changedFiles, needsAll, relatedTests } from "./related.ts";
+
+export interface CheckStep {
+  name: string;
+  run?: string;
+  related?: string;
+  tests?: string;
+  on_fail?: "retry" | "person";
+}
+
+export type Scope = "full" | "related";
+
+export interface CheckResult {
+  name: string;
+  ok: boolean;
+  details: string[];
+}
+
+export interface CheckRun {
+  commit: string;
+  clean: boolean;
+  ok: boolean;
+  scope: Scope;
+  results: CheckResult[];
+  output: string;
+  stale?: boolean;
+}
+
+export const DEFAULT_CHECKS: CheckStep[] = [{ name: "factory" }];
+const TAIL = 8;
+const KEEP = 20_000;
+
+export function readChecks(raw: unknown): CheckStep[] {
+  if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_CHECKS;
+  return raw.map((c: Partial<CheckStep>, i) => {
+    if (typeof c?.name !== "string" || !c.name) throw new Error(`checks[${i}] in factory/wizard.yaml needs a name`);
+    if (c.name !== "factory" && typeof c.run !== "string") throw new Error(`check "${c.name}" in factory/wizard.yaml needs a run command`);
+    if (c.on_fail !== undefined && c.on_fail !== "retry" && c.on_fail !== "person") throw new Error(`check "${c.name}" in factory/wizard.yaml: on_fail is retry or person`);
+    return { name: c.name, run: c.run, related: c.related, tests: c.tests, on_fail: c.on_fail };
+  });
+}
+
+export function parseChecks(output: string): CheckResult[] {
+  const results: CheckResult[] = [];
+  for (const line of output.split("\n")) {
+    const head = /^([✓✗]) ([\w-]+):/.exec(line);
+    if (head) results.push({ name: head[2], ok: head[1] === "✓", details: [] });
+    else if (line.trim() && results.length > 0) results.at(-1)!.details.push(line.trim());
+  }
+  return results;
+}
+
+export function headOf(worktree: string): { commit: string; clean: boolean } {
+  const git = (...args: string[]) => execFileSync("git", ["-C", worktree, ...args], { encoding: "utf8" }).trim();
+  return { commit: git("rev-parse", "HEAD"), clean: git("status", "--porcelain") === "" };
+}
+
+export function isCurrent(run: CheckRun | undefined, worktree: string): boolean {
+  if (!run) return false;
+  const now = headOf(worktree);
+  return run.clean && now.clean && run.commit === now.commit;
+}
+
+function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
+  return new Promise((done) => {
+    let output = "";
+    const child = spawn(command, { cwd, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    const keep = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-KEEP));
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    child.on("error", (err) => done({ ok: false, output: `${output}${err.message}\n` }));
+    child.on("close", (code) => done({ ok: code === 0, output }));
+  });
+}
+
+function factoryCommand(repo: string, base: string): string {
+  const quote = (s: string) => JSON.stringify(s);
+  return [process.execPath, join(repo, "node_modules/tsx/dist/cli.mjs"), join(repo, "src/cli.ts"), "check", "all", `${base}..HEAD`].map(quote).join(" ");
+}
+
+function tail(output: string): string[] {
+  return output.trim().split("\n").filter(Boolean).slice(-TAIL);
+}
+
+function pickCommand(step: CheckStep, worktree: string, base: string, scope: Scope): string | undefined {
+  if (scope === "full" || !step.related) return step.run!.replaceAll("{base}", base);
+  const changed = changedFiles(worktree, base);
+  if (needsAll(changed)) return step.run!.replaceAll("{base}", base);
+  const tests = relatedTests(worktree, changed, step.tests);
+  return tests.length === 0 ? undefined : step.related.replaceAll("{base}", base).replaceAll("{files}", tests.map((t) => JSON.stringify(t)).join(" "));
+}
+
+export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full"): Promise<CheckRun> {
+  const before = headOf(worktree);
+  const results: CheckResult[] = [];
+  let output = "";
+  let ok = true;
+  for (const step of steps) {
+    const builtIn = step.name === "factory" && !step.run;
+    const command = builtIn ? factoryCommand(repo, base) : pickCommand(step, worktree, base, scope);
+    if (command === undefined) {
+      results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
+      continue;
+    }
+    const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
+    output += `$ ${step.name}\n${ran.output}\n`;
+    const parsed = builtIn ? parseChecks(ran.output) : [];
+    ok &&= ran.ok;
+    if (parsed.length > 0 && ran.ok === parsed.every((r) => r.ok)) results.push(...parsed);
+    else if (!builtIn || ran.ok) results.push({ name: step.name, ok: ran.ok, details: ran.ok ? [] : tail(ran.output) });
+  }
+  const after = headOf(worktree);
+  const clean = before.clean && after.clean && before.commit === after.commit;
+  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP) };
+}

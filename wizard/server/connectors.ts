@@ -1,11 +1,13 @@
 // Connectors per project for the Wizard: turns the connectors a project lists in project.yaml into MCP servers for its lead and threads,
 // and adds or removes a connector, which also writes its tool policy to factory/permissions.json so the gate knows each tool's class.
 // Adding or removing one from the Store is a person's action and goes in the event log. With a host proxy, each connector gets proxy
-// settings so it can only reach its own hosts.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// settings so it can only reach its own hosts. Secrets come from the Wizard's vault, or are minted fresh when connector.yaml names a mint
+// command; secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment agents inherit.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
-import { loadConnector } from "../../src/checks/connectors.ts";
+import { parse, parseDocument } from "yaml";
+import { loadConnector, type Connector } from "../../src/checks/connectors.ts";
+import { resolveSecrets } from "../../src/credentials.ts";
 import { toolPolicy, type Permissions } from "../../src/integrations.ts";
 import type { Project } from "./projects.ts";
 import type { Hub } from "./hub.ts";
@@ -25,9 +27,26 @@ export function projectServers(repo: string, project: Pick<Project, "connectors"
     .filter((name) => existsSync(join(root, name, "connector.yaml")))
     .map((name) => {
       const c = loadConnector(name, root);
-      const secrets = c.secrets.filter((s) => env[s]).map((s) => ({ name: s, value: env[s] as string }));
+      const secrets = Object.entries(mintedOrEmpty(c, env, repo)).map(([n, value]) => ({ name: n, value }));
       return { name: c.name, command: c.run.command, args: c.run.args, env: [...secrets, ...(proxy?.env(c.name) ?? [])] };
     });
+}
+
+function mintedOrEmpty(c: Connector, vault: NodeJS.ProcessEnv, repo: string): Record<string, string> {
+  try {
+    return resolveSecrets(c.secrets, c.mint, vault, repo).env;
+  } catch (err) {
+    console.error(`connector ${c.name}: ${(err as Error).message}`);
+    return {};
+  }
+}
+
+export function secretNames(repo: string): string[] {
+  const root = join(repo, "integrations");
+  const connectors = existsSync(root) ? readdirSync(root).filter((n) => existsSync(join(root, n, "connector.yaml"))).flatMap((n) => loadConnector(n, root).secrets ?? []) : [];
+  const delivery = join(repo, "factory/delivery.yaml");
+  const envs = existsSync(delivery) ? ((parse(readFileSync(delivery, "utf8")) as { environments?: { secrets?: string[] }[] })?.environments ?? []) : [];
+  return [...new Set([...connectors, ...envs.flatMap((e) => e.secrets ?? [])])];
 }
 
 export function connectorHosts(repo: string): (name: string) => string[] {

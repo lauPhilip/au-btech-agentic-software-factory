@@ -38,6 +38,10 @@ export function nextState(state: ThreadState, event: StateEvent): ThreadState {
     case "checks":
       if ((event.data as { ok?: boolean } | undefined)?.ok === false) return "blocked";
       return state === "blocked" ? "idle" : state;
+    case "repair.try":
+      return "working";
+    case "repair.stop":
+      return "blocked";
     case "pr.opened":
       return "review";
     case "error":

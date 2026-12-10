@@ -24,7 +24,7 @@ import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
-import { sessionMeta } from "../wizard/server/runner.ts";
+import { sessionMeta, UNTRUSTED_RULE } from "../wizard/server/runner.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -52,11 +52,14 @@ test("a missing co-author trailer is flagged", () => {
   assert.deepEqual(checkCommit({ ...ok, message: "(fix): bug" }).map((v) => v.rule), ["co-author"]);
 });
 
-test("Dependabot is exempt from file count and co-author, but not from the tag", () => {
-  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]" };
+test("Dependabot is exempt from file count and co-author on its own PRs, but not from the tag", () => {
+  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]", opener: "dependabot[bot]" };
+  const both = ["files-per-commit", "co-author"];
   assert.deepEqual(checkCommit(bump), []);
   assert.deepEqual(checkCommit({ ...bump, message: "Bump x" }).map((v) => v.rule), ["tag-prefix"]);
-  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]" }).map((v) => v.rule), ["files-per-commit", "co-author"]);
+  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]", opener: "someone[bot]" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: "lauPhilip" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: undefined }).map((v) => v.rule), both);
 });
 
 test("violations from several commits are collected", () => {
@@ -186,7 +189,8 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   const vault = mkdtempSync(join(tmpdir(), "vault-"));
   mkdirSync(join(vault, "factory"));
   writeFileSync(join(vault, "factory/autonomy.yaml"), "default_level: 2\nzones:\n  - { name: vault, paths: ['**/.env'], level: 0 }\n");
-  assert.deepEqual(sessionMeta(vault), { claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny: ["Read(**/.env)", "Edit(**/.env)"] } } } } });
+  const deny = ["Read(**/.env)", "Edit(**/.env)"];
+  assert.deepEqual(sessionMeta(vault), { systemPrompt: { append: UNTRUSTED_RULE }, claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny } } } } });
   assert.equal(verdict("edit", "/etc/passwd"), "ask");
   assert.equal(verdict("edit"), "ask");
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
