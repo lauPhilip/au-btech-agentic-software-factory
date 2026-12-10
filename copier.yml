@@ -6,7 +6,7 @@ _exclude:
   - .git
   - node_modules
   - dist
-  - brand
+  - brand/README.md
   - CITATION.cff
   - "specs/20*"
   - "factory/decisions/0*"

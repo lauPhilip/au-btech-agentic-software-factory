@@ -1,0 +1,77 @@
+# Projects column
+
+The left column: pick a project and set up everything around it. Back to the [feature map](feature-map.md).
+
+![The Project, Agents, Rules and Store tabs](img/projects-tabs.png)
+
+From left to right: Project, Agents, Rules and Store.
+
+## Project list (P1)
+
+Code: `wizard/ui/projects.ts`, `wizard/server/projects.ts`
+
+Every folder in `factory/projects/` with a `project.yaml` is one project. Click one to make it the project the lead works on. With no projects, the list says to add one in `factory/projects/`.
+
+Below the list are four tabs.
+
+## Project tab (P1, P2)
+
+Shows what is in `project.yaml`:
+
+- the description
+- the repos, with the main one marked
+- **Agent:** a dropdown with the Wizard default and every agent from `factory/wizard.yaml`. Agents that are not ready are greyed out and say "not ready, see Agents". Your pick is written to `project.yaml`, keeping its comments, so commit it to share it.
+- **Model:** shown only when the project fixes one with `model:`. It wins over the model picked in Agents.
+- **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
+
+## Collapse (P3)
+
+The « button in the title bar folds the column to a thin strip, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
+
+## Agents tab (P4 to P8, P12)
+
+Code: `wizard/ui/agents.ts`, `wizard/server/signin.ts`, `wizard/server/github.ts`, `wizard/server/choices.ts`, `wizard/server/models.ts`
+
+One card per agent, with GitHub first:
+
+| Part | What it does |
+| --- | --- |
+| GitHub card | Says whether `gh` is installed and signed in. Sign in to GitHub runs `gh auth login --web` in a console window. The lead and threads need it to open issues and pull requests. |
+| Agent card | Says whether the agent is signed in and as whom. Each agent is checked on its own with a time limit, so a stuck agent shows its own error and never blocks the others. |
+| Sign in buttons | One per sign-in method the agent offers over ACP. A terminal sign-in opens a console window; you finish there. |
+| API key | For agents that take a key. The key is encrypted with the OS secure store and saved on this machine only, never in the repo. |
+| Model | For local agents: the models found in Ollama or LM Studio, with their size. Models too big for the free memory are greyed out. |
+| LOCAL badge | The agent runs on a model on this machine. |
+| Check again | Asks every agent again. |
+
+Each agent keeps its login in the Wizard's own folder, apart from the CLI and other apps, so a login made elsewhere does not count. See [Choose an agent](../agents.md).
+
+**Sign-out (P12):** when nobody has used the computer for `sign_out_after_minutes` (30 by default), or the screen locks (`sign_out_on_lock`), the Wizard closes idle agents, deletes its own agent logins and forgets typed API keys. It warns two minutes before, in the header. It never signs out while the lead or a thread runs; the clock starts when the last one stops. Code: `wizard/server/signout.ts`.
+
+## Rules tab (P9)
+
+Code: `wizard/ui/factory.ts`, `wizard/server/factory.ts`
+
+The autonomy map from `factory/autonomy.yaml`: the default level, then each zone with its paths and its level from 0 to 5 as a bar. Legacy zones are marked. It is read-only; change the file in a pull request.
+
+## Store tab (P10, P11)
+
+Code: `wizard/ui/store.ts`, `wizard/server/connectors.ts`, `wizard/server/proxy.ts`
+
+Every connector module in `integrations/` as a card:
+
+| Part | What it does |
+| --- | --- |
+| Search | Matches words in the name, description, owner and hosts. |
+| All, Draft, Reviewed, Added | Narrow the list. Added shows the connectors in the current project. |
+| Card | Name, a draft or reviewed badge, an added badge, the description and how many tools are read, write and irreversible. |
+| Open card | Owner, the system it runs against, the hosts it calls, a warning for drafts, and which tools are allowed, ask, always ask or are denied. |
+| Add to / Remove from | Writes the connector to `project.yaml` and its tool policy to `factory/permissions.json`, and logs it. |
+
+When a lead or thread runs, each connector reaches the internet only through the Wizard's host proxy, which opens tunnels to the hosts in its `connector.yaml` and nothing else. See [Connectors](../connectors.md).
+
+## Tests
+
+- Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
+- Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
+- No feature test yet for collapse (P3), API keys (P6), local models (P7) or the Rules tab (P9)
