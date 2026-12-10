@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
@@ -102,6 +102,25 @@ export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolea
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
 }
 
+export function addTurn(usage: Usage | undefined, data: Data): Usage {
+  const tokens = (data.tokens as { total?: number } | undefined)?.total ?? 0;
+  const before = usage ?? { seconds: 0, tokens: 0, turns: 0 };
+  return { ...before, seconds: before.seconds + Number(data.seconds ?? 0), tokens: before.tokens + tokens, turns: before.turns + 1 };
+}
+
+function costOf(c: ConversationView, data: Data): Partial<ConversationView> {
+  const cost = data.sessionUpdate === "usage_update" ? (data.cost as Usage["cost"] | null | undefined) : undefined;
+  return cost ? { usage: { ...(c.usage ?? { seconds: 0, tokens: 0, turns: 0 }), cost: { amount: cost.amount, currency: cost.currency } } } : {};
+}
+
+export function usageLabel(u: Usage | undefined): string {
+  if (!u || u.turns === 0) return "";
+  const tokens = u.tokens >= 1000 ? `${Math.round(u.tokens / 1000)}k tokens` : u.tokens > 0 ? `${u.tokens} tokens` : "";
+  const time = u.seconds >= 60 ? `${Math.round(u.seconds / 60)} min` : `${Math.round(u.seconds)} s`;
+  const money = u.cost ? `${u.cost.amount.toFixed(2)} ${u.cost.currency}` : "";
+  return [tokens, time, money].filter(Boolean).join(", ");
+}
+
 export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
   const quiet = c.quiet && c.state === "working" ? `, no reply for ${Math.round(c.quiet / 60)} min` : "";
   return `${LABELS[c.state]}${quiet}`;
@@ -119,7 +138,9 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "agent.stop":
       return update(state, pool, id, (c) => ({ quiet: undefined, state: pool === "leads" ? "idle" : c.state }));
     case "agent.update":
-      return update(state, pool, id, (c) => ({ ...applyUpdate(c, data as unknown as SessionUpdate), quiet: undefined }));
+      return update(state, pool, id, (c) => ({ ...applyUpdate(c, data as unknown as SessionUpdate), ...costOf(c, data), quiet: undefined }));
+    case "agent.usage":
+      return update(state, pool, id, (c) => ({ usage: addTurn(c.usage, data) }));
     case "agent.waiting":
       return update(state, pool, id, () => ({ quiet: Number(data.seconds) }));
     case "agent.timeout":

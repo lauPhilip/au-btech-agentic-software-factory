@@ -30,20 +30,19 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const startThread = (prompt: string) => wizard.eval(`wizard.send({ type: "session.start", data: { prompt: ${JSON.stringify(prompt)} } })`);
-
-const pick = (title: string) => wizard.eval(`[...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes(${JSON.stringify(title)}))?.click() === undefined`);
+const PICK_FIRST = `[...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes("First task"))?.click()`;
+const PICK_SECOND = `[...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes("Second task"))?.click()`;
 
 test("a thread past max_threads waits as queued and starts when the open thread is done", async () => {
-  await startThread("First task");
+  await wizard.startThread("First task");
   await wizard.waitFor(/First task\s+(working|idle|blocked)/);
-  await pick("First task");
+  await wizard.eval(PICK_FIRST);
   await wizard.waitFor(/Done: First task/);
-  await startThread("Second task");
+  await wizard.startThread("Second task");
   await wizard.waitFor(/Second task\s+queued/);
   assert.ok(await wizard.click("Done"));
   await wizard.waitFor(/Second task\s+(working|idle|blocked)/);
-  await pick("Second task");
+  await wizard.eval(PICK_SECOND);
   await wizard.waitFor(/Done: Second task/);
   const lines = readdirSync(join(repo, ".factory/wizard"))
     .filter((f) => f.endsWith(".jsonl"))
