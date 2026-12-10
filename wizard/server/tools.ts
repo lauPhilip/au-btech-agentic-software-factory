@@ -78,7 +78,9 @@ export class ThreadTools {
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
     if (this.project.threads.approval === "ask" && !(await this.approve(title, task))) return "not started: the user declined this thread";
-    const id = await this.sessions.start(`${title}\n\n${task}`, this.project.agent, this.servers());
+    const id = await this.sessions.start(`${title}
+
+${task}`, this.project.agent, this.servers(), this.project.model);
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });
