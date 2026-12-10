@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the three-column desktop (projects, lead chat, threads) above the start bar, the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads), the bevelled window frame,
 // thread state badges and the approval and report cards in the lead chat.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -21,13 +21,13 @@ body {
 
 .wizard {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto 1fr;
   height: 100%;
 }
 
 .desktop {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) minmax(0, 1.5fr);
+  grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1.5fr);
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "projects lead threads"
@@ -37,7 +37,8 @@ body {
   min-height: 0;
 }
 
-.projects { grid-area: projects; }
+.projects { grid-area: projects; width: 22vw; }
+.projects--collapsed { width: auto; }
 .lead { grid-area: lead; }
 .threads { grid-area: threads; max-height: 32vh; }
 .thread { grid-area: thread; }
@@ -67,9 +68,13 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window, wiza
     padding: 0 map.get($fds-space, 1) 0 6px;
 
     h2 { flex: 1; margin: 0; font: inherit; }
+    .button { width: auto; min-height: 0; padding: 0 6px; }
   }
 
   &--inactive &__title { @include fds-titlebar(false); }
+
+  &--strip &__title { flex-direction: column; height: auto; padding: 6px 0; }
+  &--strip h2 { writing-mode: vertical-rl; }
 
   &__body {
     display: flex;

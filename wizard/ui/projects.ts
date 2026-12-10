@@ -1,14 +1,27 @@
 // Projects column: the projects found in the repo, with their agent, repos and thread settings. Picking one sets the project the lead works on.
+// The column can be collapsed to a thin strip; the choice is kept in local storage.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy, connectors } from "./factory.ts";
 
 const VIEWS = ["Project", "Rules", "Connectors"] as const;
+const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
   private view: (typeof VIEWS)[number] = "Project";
+  private collapsed = globalThis.localStorage?.getItem(KEY) === "1";
+
+  private toggle(): void {
+    this.collapsed = !this.collapsed;
+    globalThis.localStorage?.setItem(KEY, this.collapsed ? "1" : "0");
+    this.requestUpdate();
+  }
 
   render(): TemplateResult {
+    this.classList.toggle("projects--collapsed", this.collapsed);
+    const label = this.collapsed ? "Show projects" : "Hide projects";
+    const tools = html`<button type="button" class="button" title=${label} aria-label=${label} aria-expanded=${!this.collapsed} @click=${() => this.toggle()}>${this.collapsed ? "»" : "«"}</button>`;
+    if (this.collapsed) return win("Projects", [], "window--strip", true, tools);
     const { projects, project } = store.state;
     const current = projects.find((p) => p.name === project);
     const pick = (name: string) => store.apply({ type: "project", data: { name } });
@@ -32,7 +45,7 @@ export class ProjectList extends Light {
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
               Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>
           </div>`
-        : ""}`);
+        : ""}`, "", true, tools);
   }
 }
 

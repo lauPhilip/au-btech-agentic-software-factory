@@ -17,6 +17,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 
 const UI_DIR = resolve(import.meta.dirname, "../wizard-ui");
+const ICON = resolve(import.meta.dirname, "../../brand/logo/twin-stacks-256.png");
 
 function serveUi(): void {
   protocol.handle(SCHEME, (request) => uiResponse(UI_DIR, request.url));
@@ -27,6 +28,7 @@ function openWindow(hub: Hub): void {
     width: 1440,
     height: 900,
     title: "Factory Wizard",
+    icon: ICON,
     backgroundColor: "#3a6b4c",
     webPreferences: { preload: join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
@@ -58,6 +60,7 @@ function main(): void {
   const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string", default: "." } }, strict: false });
   const repo = resolve(String(values.repo));
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+  app.setAppUserModelId("Factory Wizard");
   void app.whenReady().then(() => start(repo));
 }
 
