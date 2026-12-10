@@ -82,6 +82,7 @@ export const spawnConnect: Connect = (agent, cwd) => {
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
+  onState?: (id: string, state: ThreadState, said: string) => void;
 
   constructor(
     private readonly repo: string,
@@ -250,6 +251,7 @@ export class Sessions {
     s.state = state;
     this.log(s.id, "thread.state", { state });
     this.hub.broadcast({ type: "thread.state", session: s.id, data: { state } });
+    this.onState?.(s.id, state, s.transcript);
   }
 
   private get(session: string | undefined): Session {

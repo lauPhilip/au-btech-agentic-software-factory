@@ -10,7 +10,7 @@ import { fileLog, noLog } from "./server/log.ts";
 import { readProjects, type Project } from "./server/projects.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
-import { ThreadTools } from "./server/tools.ts";
+import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:net";
 import type { McpServer } from "@agentclientprotocol/sdk";
@@ -70,15 +70,21 @@ function start(repo: string): void {
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
   const servers: Server[] = [];
+  const toolsByProject = new Map<string, ThreadTools>();
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const tools = new ThreadTools(sessions, project, approvals.ask(project.name));
+    toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [join(import.meta.dirname, "mcp.js")];
     return [{ name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) }];
   };
   const leads = new Leads(repo, hub, config, spawnConnect, config.eventLog ? fileLog(repo) : noLog, toolServer);
+  sessions.onState = (id, state, said) => {
+    if (!REPORTED.includes(state)) return;
+    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(id, state, said));
+  };
   sessions.register();
   leads.register();
   openWindow(hub);

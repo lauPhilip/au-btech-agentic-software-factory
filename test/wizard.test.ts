@@ -1,5 +1,5 @@
 // Tests for the Factory Wizard lead agent and its thread tools: the lead starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
-// and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
+// gets thread reports after its turn, and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -8,7 +8,7 @@ import { judgeLead } from "../wizard/server/gate.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
-import { ThreadTools, TOOLS } from "../wizard/server/tools.ts";
+import { threadReport, ThreadTools, TOOLS } from "../wizard/server/tools.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
 import { Approvals } from "../wizard/server/approvals.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -65,6 +65,11 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.deepEqual(seen.answers.slice(0, 3), ["no", "yes", "yes"]);
   assert.ok(events.every((e) => e.type.startsWith("lead.") && e.session === id));
   assert.ok(events.some((e) => e.type === "lead.permission.auto"));
+  leads.report("factory", threadReport("t1", "review", "Opened the draft PR"));
+  for (let i = 0; i < 100 && seen.prompts.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.match(seen.prompts[2], /^Thread reports from the Wizard:\n\nThread t1 is now review\. Its agent's last words:\n\nOpened the draft PR$/);
+  leads.report("other", "ignored");
+  assert.equal(seen.prompts.length, 3);
   await leads.closeAll();
   assert.throws(() => leads.get(id));
 });
@@ -112,6 +117,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
     assert.match(await call("start_thread", { title: "Nope", task: "x" }), /declined/);
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
+    assert.ok(tools.owns(id) && !tools.owns("other"));
     assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
     assert.deepEqual(asked, ["Nope", "Add installer"]);
     for (let i = 0; i < 100 && !JSON.parse(await call("read_thread", { id })).said; i++) await new Promise((r) => setTimeout(r, 10));

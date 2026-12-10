@@ -20,9 +20,18 @@ export const TOOLS: ToolDef[] = [
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
 ];
 
+export const REPORTED = ["idle", "blocked", "review", "done"];
+
+export function threadReport(id: string, state: string, said: string): string {
+  const tail = said.trim().slice(-600);
+  return `Thread ${id} is now ${state}.${tail ? ` Its agent's last words:\n\n${tail}` : ""}`;
+}
+
 export type Approve = (title: string, task: string) => Promise<boolean>;
 
 export class ThreadTools {
+  private readonly started = new Set<string>();
+
   constructor(
     private readonly sessions: Sessions,
     private readonly project: Project,
@@ -58,12 +67,17 @@ export class ThreadTools {
     }
   }
 
+  owns(id: string): boolean {
+    return this.started.has(id);
+  }
+
   private async start(title: string, task: string): Promise<string> {
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
     if (this.project.threads.approval === "ask" && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const id = await this.sessions.start(`${title}\n\n${task}`);
+    this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });
   }
