@@ -1,6 +1,7 @@
 // Tests for the Wizard's verify loop (specs/verify-loop/proposal.md): the check runner ties results to a commit and a clean tree, and a thread
 // shows old results as out of date and refuses a draft PR on uncommitted work. In the inner loop only tests that import a changed file run,
-// failed checks go back to the agent within a retry budget, and a verifier thread checks the commit on its own. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
+// failed checks go back to the agent within a retry budget, a verifier thread checks the commit on its own,
+// and accepting a proposal or a change records the commit, checks and verdict it was based on. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -243,9 +244,18 @@ test("a verifier thread checks the commit in its own worktree without the author
   assert.equal(asked.cwd, tree);
   assert.equal(headOf(tree).commit, run.commit);
   assert.equal(execFileSync("git", ["-C", tree, "branch", "--show-current"], { encoding: "utf8" }).trim(), "");
+  const authorTree = sessions.list().find((s) => s.id === author)!.worktree;
+  mkdirSync(join(authorTree, "specs/greet"), { recursive: true });
+  writeFileSync(join(authorTree, "specs/greet/proposal.md"), "# Proposal: greet\n\n- **Status:** draft\n");
+  await sessions.decide(author, "specs/greet/proposal.md", "approved", "fine");
   await sessions.closeAll();
   const logs = readdirSync(join(dir, ".factory/wizard")).flatMap((f) => readFileSync(join(dir, ".factory/wizard", f), "utf8").trim().split("\n").map((l) => JSON.parse(l)));
   const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
   assert.ok(logs.every((l) => valid(l)), JSON.stringify(valid.errors));
   assert.deepEqual(logs.filter((l) => l.type.startsWith("verify.")).map((l) => [l.type, l.session]), [["verify.started", author], ["verify.verdict", author]]);
+  const accepted = logs.find((l) => l.type === "acceptance");
+  assert.equal(accepted.actor, "human");
+  assert.deepEqual([accepted.data.what, accepted.data.decision, accepted.data.path, accepted.data.commit, accepted.data.clean], ["proposal", "approved", "specs/greet/proposal.md", run.commit, false]);
+  assert.deepEqual(accepted.data.checks, { commit: run.commit, ok: true, scope: "full", current: false });
+  assert.deepEqual(accepted.data.verdict, { commit: run.commit, verdict: "not verified", verifier, current: false });
 });
