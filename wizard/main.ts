@@ -1,6 +1,7 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
+// Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
@@ -19,6 +20,7 @@ import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } fro
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
+import { addRecent, isFactoryRepo, startRepo } from "./server/repos.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
@@ -86,13 +88,30 @@ function openWindow(hub: Hub): void {
 }
 
 function main(): void {
-  const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string", default: "." } }, strict: false });
-  const repo = resolve(String(values.repo));
+  const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" } }, strict: false });
+  const flag = typeof values.repo === "string" ? values.repo : undefined;
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
-  void app.whenReady().then(() => start(repo));
+  void app.whenReady().then(() => {
+    const repo = pickRepo(flag);
+    if (repo) start(repo);
+    else app.quit();
+  });
+}
+
+function pickRepo(flag: string | undefined): string | undefined {
+  const file = join(app.getPath("userData"), "repos.json");
+  let repo = startRepo(flag, process.cwd(), app.isPackaged, file);
+  while (!repo) {
+    const picked = dialog.showOpenDialogSync({ title: "Open your factory repo", properties: ["openDirectory"] })?.[0];
+    if (!picked) return undefined;
+    if (isFactoryRepo(picked)) repo = picked;
+    else dialog.showMessageBoxSync({ type: "warning", title: "Not a factory repo", message: "This folder has no factory/ folder. Pick the root of a repo made from the template." });
+  }
+  addRecent(file, repo);
+  return repo;
 }
 
 function start(repo: string): void {

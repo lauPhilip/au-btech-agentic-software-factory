@@ -20,7 +20,7 @@ In `connector.yaml`:
 - `secrets`: names of environment variables it needs. Never the values.
 - `mint`: per secret, a command that prints a short-lived token. Needed for every secret once `status` is `reviewed`. See [Short-lived tokens](../docs/deliver.md#short-lived-tokens).
 
-`economic/` is a draft example. It still runs a community server and will be rebuilt as our own code. `signals/` is our own read-only connector for Prometheus Alertmanager; `factory signals pull` turns its alerts into issues.
+`economic/` is the worked example: our own read-only server in TypeScript, still a draft until a person reviews it. `signals/` is our own read-only connector for Prometheus Alertmanager; `factory signals pull` turns its alerts into issues.
 
 `connector.yaml` must validate against `connector.schema.json`. `factory check connectors` runs in CI.
 

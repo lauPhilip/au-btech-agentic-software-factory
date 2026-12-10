@@ -32,7 +32,7 @@ const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema
 test("connector modules are validated and each tool sits in one class", () => {
   const economic = loadConnector("economic");
   assert.deepEqual(checkConnector(economic, schema, "economic"), []);
-  const twice = { ...economic, tools: { ...economic.tools, deny: [...economic.tools.deny, "economic_book_draft_invoice"] } };
+  const twice = { ...economic, tools: { ...economic.tools, deny: ["economic_list_customers"] } };
   assert.deepEqual(checkConnector(twice, schema, "economic").map((v) => v.rule), ["connector-tool-class"]);
   assert.deepEqual(checkConnector({ ...economic, environment: "production" }, schema, "economic").map((v) => v.rule), ["connector-schema"]);
   assert.equal(economic.status, "draft");
@@ -47,9 +47,10 @@ test("connector modules are validated and each tool sits in one class", () => {
 
 test("a connector becomes a pinned MCP server and a tool policy", () => {
   const economic = loadConnector("economic");
-  assert.deepEqual(serverEntry(economic).args, ["-y", "@available-dev/e-conomic-mcp@0.3.0"]);
+  assert.deepEqual(serverEntry(economic).args, ["tsx", "integrations/economic/src/server.mts"]);
   assert.equal(serverEntry(economic).env.ECONOMIC_APP_SECRET_TOKEN, "${ECONOMIC_APP_SECRET_TOKEN}");
-  const policy = toolPolicy(economic);
+  assert.ok(toolPolicy(economic).allow.includes("mcp__economic__economic_list_customers"));
+  const policy = toolPolicy({ ...economic, tools: { ...economic.tools, irreversible: ["economic_book_draft_invoice"], deny: ["economic_request"] } });
   assert.ok(policy.approval.includes("mcp__economic__economic_book_draft_invoice"));
   assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
 });
@@ -74,7 +75,7 @@ test("the contract check compares the tools a connector offers with connector.ya
   assert.match(quits[0].detail, /it said: no token/);
 });
 
-test("feature: factory integrations verify passes for a matching connector and fails on drift", () => {
+test("feature: factory integrations verify passes for e-conomic and a matching connector, and fails on drift", () => {
   const repo = mkdtempSync(join(tmpdir(), "verify-"));
   mkdirSync(join(repo, "integrations/fake"), { recursive: true });
   cpSync("integrations/connector.schema.json", join(repo, "integrations/connector.schema.json"));
@@ -87,6 +88,8 @@ test("feature: factory integrations verify passes for a matching connector and f
   assert.match(verify(), /✓ contract fake: no violations/);
   write([]);
   assert.throws(verify, /tool "fake_create" is offered but not in connector.yaml/);
+  const real = execFileSync(process.execPath, ["--import", tsx, resolve("src/cli.ts"), "integrations", "verify", "economic"], { encoding: "utf8", stdio: "pipe" });
+  assert.match(real, /✓ contract economic: no violations/);
 });
 
 test("feature: a project lists its connectors, the project check knows them, and each becomes an MCP server", () => {
@@ -101,7 +104,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   assert.match(yaml, /^# Factory Wizard project/);
   assert.match(yaml, /connectors:\n {2}- economic/);
   const policy = JSON.parse(readFileSync(join(repo, "factory/permissions.json"), "utf8"));
-  assert.deepEqual(policy.economic.deny, ["mcp__economic__economic_request"]);
+  assert.deepEqual([policy.economic.allow.length, policy.economic.deny], [15, []]);
   const [server] = projectServers(repo, { connectors: ["economic", "gone"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo" });
   assert.deepEqual([server.name, server.env], ["economic", [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }]]);
   const yamlPath = join(repo, "integrations/economic/connector.yaml");
@@ -139,7 +142,7 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
   assert.deepEqual(filterConnectors(list, "INVOICES accounting", "All").map((c) => c.name), ["economic"]);
   assert.deepEqual(filterConnectors(list, "s4hana", "All").map((c) => c.name), ["sap"]);
   assert.deepEqual(filterConnectors(list, "s4hana", "Draft"), []);
-  assert.equal(counts(economic), "5 read · 6 write · 2 irreversible");
+  assert.equal(counts(economic), "15 read · 0 write · 0 irreversible");
   assert.deepEqual(filterConnectors(list, "", "Added", ["sap"]).map((c) => c.name), ["sap"]);
   const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
   const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
