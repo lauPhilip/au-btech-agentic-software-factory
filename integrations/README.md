@@ -1,14 +1,25 @@
 # Integrations
 
-Each folder here is a connector module: one brownfield system the factory can reach, built on an existing [MCP](https://modelcontextprotocol.io) server. MCP servers work with Claude Code, Copilot, Codex and other agents, so a module is written once.
+Each folder here is a connector module: one brownfield system the factory can reach. We build connectors ourselves, as small [MCP](https://modelcontextprotocol.io) servers that run on your own machine, so data goes straight to your system and never through a vendor. A connector can be in any language. MCP works with Claude Code, Copilot, Codex and other agents, so a module is written once.
 
 ## A module
 
 ```text
 integrations/<name>/
-├── connector.yaml   # server package and pinned version, owner, secrets, tool classes
-└── feature-map.md   # how the system behaves, written with its domain experts
+├── connector.yaml   # how to run it, owner, status, hosts, secrets, tool classes
+├── feature-map.md   # how the system behaves, written with its domain experts
+├── src/             # the code, any language
+└── test/            # tests with recorded answers, no live calls
 ```
+
+In `connector.yaml`:
+
+- `run`: the command and arguments that start the connector, from the repo root.
+- `status`: `draft` while it is being built, `reviewed` once a person has checked the code and tool classes.
+- `hosts`: the only hosts the connector may call, such as `restapi.e-conomic.com`.
+- `secrets`: names of environment variables it needs. Never the values.
+
+`economic/` is a draft example. It still runs a community server and will be rebuilt as our own code.
 
 `connector.yaml` must validate against `connector.schema.json`. `factory check connectors` runs in CI.
 
@@ -34,5 +45,5 @@ This validates the module, adds its server to `.mcp.json`, and writes the tool p
 ## Rules
 
 - Production credentials never enter the factory. `environment` is `sandbox` or `test`.
-- Pin the server version, and review the server's code before raising it.
+- Pin every package version in `run`, and review the code before raising it.
 - Widening a tool's class needs a decision record in `factory/decisions/` and the owner's approval.
