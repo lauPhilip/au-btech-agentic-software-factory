@@ -32,6 +32,12 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
+test("the lead column shows the first-run steps, ticked from what is already done", async () => {
+  await wizard.waitFor(/Get started/);
+  const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
+  assert.deepEqual(ticks, ["", "ok", "ok", ""]);
+});
+
 test("the Agents tab shows who is signed in and offers the agent's sign-in", async () => {
   assert.ok(await wizard.click("Agents"));
   const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
