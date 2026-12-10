@@ -60,13 +60,17 @@ Open a thread to see these tabs:
 
 ## Event log
 
-With `event_log: true`, the Wizard writes each of these to `.factory/wizard/<session>.jsonl`:
+`event_log` in `factory/wizard.yaml` has three modes:
 
-- every prompt and tool call
-- every permission and proposal decision
-- every stop and check result
+| Mode | What it does |
+| --- | --- |
+| `off` | Writes nothing |
+| `local` (default) | Writes every event to `.factory/wizard/<session>.jsonl` for your own review |
+| `research` | Same, plus your participant code, after you say yes on first start |
 
-The folder is git-ignored and nothing is sent anywhere. For a study, these logs show how decisions were split between people, agents and the zone gate. Ask participants before you collect them.
+Each line follows `factory/events.schema.json`. It says what happened and who decided: `human`, `agent`, `gate` (the autonomy map), `config` (`factory/permissions.json`) or `wizard`. Gate decisions also carry the rule, zone and level.
+
+The folder is git-ignored and nothing is sent anywhere. To take part in a study, see [Research use](research.md).
 
 ## Not yet
 

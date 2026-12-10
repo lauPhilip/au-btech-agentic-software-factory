@@ -11,14 +11,15 @@ import type { DeskEvent, Hub } from "./hub.ts";
 import { judge, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { fileLog, noLog, type Log } from "./log.ts";
+import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 
 export interface DeskConfig {
   agent: AgentCommand;
   worktrees: string;
   branchPrefix: string;
-  eventLog: boolean;
+  eventLog: LogMode;
+  research: Research;
 }
 
 export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
@@ -40,7 +41,8 @@ export const DEFAULT_CONFIG: DeskConfig = {
   agent: { command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"] },
   worktrees: ".factory/worktrees",
   branchPrefix: "wizard/",
-  eventLog: true,
+  eventLog: "local",
+  research: { participant: "", study: "" },
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -51,7 +53,8 @@ export function readConfig(repo: string): DeskConfig {
     agent: { ...DEFAULT_CONFIG.agent, ...raw.agent },
     worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
-    eventLog: raw.event_log ?? DEFAULT_CONFIG.eventLog,
+    eventLog: logMode(raw.event_log),
+    research: { ...DEFAULT_CONFIG.research, ...raw.research },
   };
 }
 
@@ -90,7 +93,7 @@ export class Sessions {
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
   ) {
-    this.log = config.eventLog ? fileLog(repo) : noLog;
+    this.log = openLog(repo, config.eventLog, config.research);
   }
 
   register(): void {

@@ -1,6 +1,7 @@
 # Factory Wizard settings: which ACP agent the Wizard starts for each thread, where thread worktrees and branches go, and whether it keeps a local event log.
 # Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
-# event_log writes every prompt, tool call, permission decision and stop to .factory/wizard/<session>.jsonl (git-ignored, local only).
+# event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
+# off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.
 
 agent:
   command: npx
@@ -8,4 +9,7 @@ agent:
 
 worktrees: .factory/worktrees
 branch_prefix: wizard/
-event_log: true
+event_log: local
+research:
+  participant: ""
+  study: ""

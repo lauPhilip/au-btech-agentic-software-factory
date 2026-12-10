@@ -16,4 +16,4 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 
 These metrics describe how an organisation senses, seizes and reconfigures around agents. Adopters who take part in research share them only with consent, aggregated and anonymised, under the study's data management plan. The factory never sends metrics anywhere by itself.
 
-What the factory records for a case study, and how to export it, is in [the research instrumentation proposal](../specs/instrumentation/proposal.md).
+What the factory records for a case study, and how to export it, is in [Research use](research.md).
