@@ -33,7 +33,7 @@ For each system agents need to reach, add a module in `integrations/` with sandb
 
 ## 5. Turn on the stations
 
-Compile the workflows with `gh aw compile`, add your engine's API key as a secret, and label a first issue `factory`. Review the proposal it opens.
+The compiled workflows (`.github/workflows/factory-*.lock.yml`) ship with the template. Add `ANTHROPIC_API_KEY` as a repository secret and label a first issue `factory`. If you change a station's `.md`, install the [gh-aw extension](https://github.github.com/gh-aw/) and run `gh aw compile` again. Review the proposal it opens.
 
 ## 6. Measure and widen
 
