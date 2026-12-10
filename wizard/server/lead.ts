@@ -1,10 +1,10 @@
 // Lead agent for a Wizard project: one ACP session in the project's main repo that the user chats with. It starts with the project
 // context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
-// Once a turn has run a command, fetched a page or used a connector, the lead has read outside text, so its next threads need a person's OK.
+// Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner } from "./runner.ts";
+import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import { githubLine, githubStatus, type GitHubStatus } from "./github.ts";
 import { closed, forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
@@ -21,6 +21,7 @@ export function primer(project: Project): string {
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
+    UNTRUSTED_RULE,
     "",
     "## Project context",
     "",
@@ -129,7 +130,7 @@ export class Lead {
 
   private mark(call: acp.ToolCallUpdate): void {
     const name = `${(call._meta?.claudeCode as { toolName?: string } | undefined)?.toolName ?? ""} ${call.title ?? ""}`;
-    if (call.kind === "fetch" || call.kind === "execute" || /mcp__(?!wizard__)/.test(name)) this.outside = true;
+    if (call.kind === "fetch" || call.kind === "execute" || /mcp__(?!wizard__)|mcp__wizard__list_new_issues/.test(name)) this.outside = true;
   }
 
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {

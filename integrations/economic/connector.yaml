@@ -1,39 +1,38 @@
-# e-conomic connector: Danish accounting system. Draft example: it still runs a community MCP server on this machine
-# and will be replaced by our own code before it is reviewed. registry.npmjs.org is listed only because npx downloads that server.
-# Sandbox agreement only.
+# e-conomic connector: Danish accounting system. Our own MCP server in src/, built from the TypeScript template.
+# Read tools only for now; write and irreversible tools come later, each classified in feature-map.md before it is built.
+# Sandbox or demo agreement only.
 name: economic
-description: e-conomic accounting (customers, invoices, vouchers) through the REST API
+description: e-conomic accounting (customers, products, invoices, accounts), read only, through the REST API
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
 
 run:
   command: npx
-  args: ["-y", "@available-dev/e-conomic-mcp@0.3.0"]
-source: https://github.com/available-dev/e-conomic-mcp
+  args: ["tsx", "integrations/economic/src/server.mts"]
 hosts:
   - restapi.e-conomic.com
-  - registry.npmjs.org
 secrets:
   - ECONOMIC_APP_SECRET_TOKEN
   - ECONOMIC_AGREEMENT_GRANT_TOKEN
 
 tools:
   read:
-    - economic_list_resources
-    - economic_describe_endpoint
-    - economic_get_collection
-    - economic_get_voucher_attachment
-    - economic_list_profiles
-  write:
-    - economic_use_profile
-    - economic_create_customer
-    - economic_update_customer
-    - economic_create_draft_invoice
-    - economic_upload_file
-    - economic_upload_voucher_attachment
-  irreversible:
-    - economic_book_draft_invoice
-    - economic_delete_voucher_attachment
-  deny:
-    - economic_request
+    - economic_get_agreement
+    - economic_list_customers
+    - economic_get_customer
+    - economic_list_products
+    - economic_get_product
+    - economic_list_draft_invoices
+    - economic_get_draft_invoice
+    - economic_list_booked_invoices
+    - economic_get_booked_invoice
+    - economic_list_accounts
+    - economic_list_journals
+    - economic_list_suppliers
+    - economic_list_vat_accounts
+    - economic_list_payment_terms
+    - economic_list_accounting_years
+  write: []
+  irreversible: []
+  deny: []

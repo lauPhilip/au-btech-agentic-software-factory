@@ -18,8 +18,9 @@ In `connector.yaml`:
 - `status`: `draft` while it is being built, `reviewed` once a person has checked the code and tool classes.
 - `hosts`: the only hosts the connector may call, such as `restapi.e-conomic.com`. `*.example.com` matches any subdomain. Factory Wizard starts each connector behind a local proxy (`HTTPS_PROXY`) that refuses every other host and logs it as `connector.blocked`. Connectors talk HTTPS only.
 - `secrets`: names of environment variables it needs. Never the values.
+- `mint`: per secret, a command that prints a short-lived token. Needed for every secret once `status` is `reviewed`. See [Short-lived tokens](../docs/deliver.md#short-lived-tokens).
 
-`economic/` is a draft example. It still runs a community server and will be rebuilt as our own code.
+`economic/` is the worked example: our own read-only server in TypeScript, still a draft until a person reviews it. `signals/` is our own read-only connector for Prometheus Alertmanager; `factory signals pull` turns its alerts into issues.
 
 `connector.yaml` must validate against `connector.schema.json`. `factory check connectors` runs in CI.
 

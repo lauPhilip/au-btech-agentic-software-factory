@@ -1,9 +1,10 @@
-// Property-based tests (fast-check) for the rule checks in src/checks/, the pseudonymised event export, `factory init`, and the Wizard's folded steps and Markdown reader; kept apart from checks.test.ts to stay under the 300-line limit.
+// Property-based tests (fast-check) for the rule checks in src/checks/ (including the comment styles per language), the pseudonymised event export, `factory init`, and the Wizard's folded steps and Markdown reader; kept apart from checks.test.ts to stay under the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { checkCommit, MAX_FILES, MIN_FILES, TAGS } from "../src/checks/commits.ts";
 import { checkPrSize, MAX_PR_FILES } from "../src/checks/pr-size.ts";
+import { checkFile, isCodeFile, readLanguages } from "../src/checks/files.ts";
 import { pseudonymise } from "../src/events/export.ts";
 import { setAutonomy, setCodeowners } from "../src/init.ts";
 import { readFileSync } from "node:fs";
@@ -125,4 +126,26 @@ test("factory init gives every CODEOWNERS rule and every zone the new owner, and
   const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
   assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", level: 1 }), crlf(autonomy));
   assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
+});
+
+const styles = {
+  "a.cs": { header: "/// <summary>Shop orders.</summary>", later: "// later" },
+  "A.java": { header: "/*\n * Orders.\n */", later: "/* later */" },
+  "a.py": { header: '"""Orders.\n\nMore."""\n# header', later: '    """Docstring on a function."""' },
+  "a.sh": { header: "#!/bin/sh\n# Build.", later: "# later" },
+};
+
+test("each language's header comment passes and a later comment is flagged", () => {
+  const languages = { c: [".cs", ".java"], python: [".py"], hash: [".sh"] };
+  fc.assert(
+    fc.property(fc.constantFrom(...Object.keys(styles)), fc.integer({ min: 1, max: 20 }), (file, n) => {
+      const { header, later } = styles[file as keyof typeof styles];
+      const style = file.endsWith(".py") ? "python" : file.endsWith(".sh") ? "hash" : "c";
+      const code = "x = 1\n".repeat(n);
+      assert.ok(isCodeFile(file, languages));
+      assert.deepEqual(checkFile(file, `${header}\n\n${code}`, style), []);
+      assert.deepEqual(checkFile(file, `${header}\n${code}${later}\n${code}`, style).map((v) => v.rule), ["comment-placement"]);
+    }),
+  );
+  assert.deepEqual(readLanguages("factory/files.yaml"), { c: [".ts", ".tsx", ".js", ".mjs", ".cjs", ".scss", ".css", ".cs", ".java", ".kt", ".go"], python: [".py"] });
 });

@@ -1,0 +1,7 @@
+# Which files `factory check files` treats as code, grouped by how the language writes comments (rules/code.md).
+# c: // and /* */ (TypeScript, JavaScript, CSS, C#, Java, Kotlin, Go). hash: # only (shell, Ruby, YAML-like). python: # and """ docstrings.
+# Add your own extensions to the matching group. Files with other extensions are not checked.
+
+languages:
+  c: [".ts", ".tsx", ".js", ".mjs", ".cjs", ".scss", ".css", ".cs", ".java", ".kt", ".go"]
+  python: [".py"]

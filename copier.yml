@@ -19,6 +19,7 @@ _exclude:
   - "!specs/templates"
   - "!specs/templates/**"
   - "factory/decisions/0*"
+  - "factory/projects/factory"
 
 _skip_if_exists:
   - README.md

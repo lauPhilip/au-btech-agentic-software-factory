@@ -49,20 +49,20 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
 test("the Store tab shows every connector as a card with its tool counts", async () => {
   assert.ok(await wizard.click("Store"));
-  await wizard.waitFor(/5 read · 6 write · 2 irreversible/);
-  assert.deepEqual(await names(), ["economic", "sap"]);
+  await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
+  assert.deepEqual(await names(), ["economic", "sap", "signals"]);
 });
 
 test("the shelves and the search narrow the list", async () => {
   assert.ok(await wizard.click("Draft"));
   await settle();
-  assert.deepEqual(await names(), ["economic"]);
+  assert.deepEqual(await names(), ["economic", "signals"]);
   assert.ok(await wizard.click("Reviewed"));
   await settle();
   assert.deepEqual(await names(), ["sap"]);
@@ -79,7 +79,7 @@ test("opening a card shows its hosts, the draft warning and what each tool may d
   await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
   const text = await wizard.waitFor(/Calls: restapi\.e-conomic\.com/);
   assert.match(text, /Draft: not reviewed yet/);
-  assert.match(text, /always asks\s+economic_book_draft_invoice/);
+  assert.match(text, /allowed\s+economic_get_agreement/);
 });
 
 test("Add to project writes project.yaml, the tool policy and the event log, and the card shows it as added", async () => {

@@ -1,5 +1,5 @@
-// Unit tests for the delivery runner in src/delivery/: config checks, commands filled in, deploy then smoke, and when a failed smoke check
-// rolls back on its own, asks a person, or leaves things alone. Commands run through a fake exec, so nothing is deployed.
+// Unit tests for the delivery runner in src/delivery/ and the Wizard's Deliver tab: config checks, commands filled in, deploy then smoke,
+// and when a failed smoke check rolls back on its own, asks a person, or leaves things alone. Commands run through a fake exec, so nothing is deployed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -9,6 +9,8 @@ import { dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
 import { checkDelivery, fill, lowestLevel, readState } from "../src/delivery/config.ts";
 import { deliver, rollBack, type Exec } from "../src/delivery/run.ts";
+import { deliverView } from "../wizard/server/deliver.ts";
+import { reduceDeliver } from "../wizard/ui/deliver.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, "factory/delivery.schema.json"), "utf8"));
@@ -139,4 +141,26 @@ test("a manual rollback goes to the commit before the current one and needs one 
   assert.equal(r.ok, true);
   assert.deepEqual(ran, [`echo roll back staging to ${first}`]);
   assert.equal(readState(dir).staging.current, first);
+});
+
+test("the Wizard's Deliver view shows the running commit, the one waiting, and says when there is no config", async () => {
+  const { dir, first, commit } = repo("auto");
+  assert.deepEqual(deliverView(dir).environments, [{ name: "staging", waiting: first, auto: true }]);
+  await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake().exec, log: quiet });
+  const second = commit({ "docs/c.md": "c\n" });
+  const [env] = deliverView(dir).environments;
+  assert.deepEqual([env.current, env.waiting], [first, second]);
+  assert.match(deliverView(mkdtempSync(join(tmpdir(), "empty-"))).error ?? "", /No factory\/delivery\.yaml yet/);
+});
+
+test("the Deliver tab state follows running, the rollback question and the result", () => {
+  let s = reduceDeliver(undefined, { type: "deliver", data: { environments: [{ name: "staging", auto: false }] } });
+  s = reduceDeliver(s, { type: "deliver.running", data: { env: "staging" } });
+  assert.equal(s.running, "staging");
+  s = reduceDeliver(s, { type: "deliver.ask", data: { env: "staging", question: "Roll back?" } });
+  assert.deepEqual(s.ask, { env: "staging", question: "Roll back?" });
+  s = reduceDeliver(s, { type: "deliver.answer", data: { env: "staging", yes: true } });
+  assert.equal(s.ask, undefined);
+  s = reduceDeliver(s, { type: "deliver.result", data: { env: "staging", ok: true, steps: [] } });
+  assert.deepEqual([s.running, s.result?.ok, s.environments.length], [undefined, true, 1]);
 });

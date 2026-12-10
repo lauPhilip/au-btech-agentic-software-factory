@@ -12,4 +12,4 @@ Adopters add their own skills here. A skill is one folder with a `SKILL.md` that
 
 ## Agent workflows
 
-The Propose and Verify stations run as [GitHub Agentic Workflows](https://github.github.com/gh-aw/) in `.github/workflows/factory-*.md`. They only run after compiling with `gh aw compile` and adding the engine's API key as a repository secret.
+The Propose and Verify stations run as [GitHub Agentic Workflows](https://github.github.com/gh-aw/) in `.github/workflows/factory-*.md`. Each `.md` is compiled into the `.lock.yml` next to it, which is what GitHub runs. The lock files are committed, built with gh-aw v1.4.8 (`gh aw compile --action-mode action --action-tag <gh-aw-actions sha for v1.4.8>`). After you edit a `.md`, recompile and commit both files. The stations need the `ANTHROPIC_API_KEY` repository secret before they can run.

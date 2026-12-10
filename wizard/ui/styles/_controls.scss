@@ -116,6 +116,14 @@
     cursor: pointer;
   }
 
+  &__note {
+    display: flex;
+    gap: map.get($fds-space, 1);
+    -webkit-app-region: no-drag;
+
+    .field { width: 220px; }
+  }
+
   &__brand {
     margin: 0;
     display: flex;
@@ -130,3 +138,11 @@
 .warn { color: $fds-status-warn; }
 
 .error { color: $fds-status-error; }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($fds-space, 2);
+
+  &__row { display: flex; flex-direction: column; gap: 2px; }
+}

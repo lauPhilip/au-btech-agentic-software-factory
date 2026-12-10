@@ -1,5 +1,5 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, GitHub CLI sign-in, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, GitHub CLI sign-in, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, the recent repos list and which repo the Wizard opens, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -9,10 +9,11 @@ import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
-import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
 import { cpSync, existsSync } from "node:fs";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { addRecent, isFactoryRepo, MAX_RECENT, readRecent, startRepo } from "../wizard/server/repos.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -194,9 +195,14 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   assert.equal(done.length, 2);
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
   assert.equal(readConfig(".").checkSeconds, 60);
+  assert.equal(readConfig(".").agentHosts?.[0], "api.anthropic.com");
+  const open = mkdtempSync(join(tmpdir(), "agent-hosts-"));
+  mkdirSync(join(open, "factory"));
+  writeFileSync(join(open, "factory/wizard.yaml"), "agent_hosts: any\n");
+  assert.equal(readConfig(open).agentHosts, undefined);
 });
 
-test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents", () => {
+test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents; New project writes a valid project", () => {
   const repo = mkdtempSync(join(tmpdir(), "project-agent-"));
   cpSync("factory/projects/factory", join(repo, "factory/projects/factory"), { recursive: true });
   const file = join(repo, "factory/projects/factory/project.yaml");
@@ -205,6 +211,12 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
   setProjectAgent(repo, "factory", "", ["claude", "codex"]);
   assert.equal(readProject(repo, "factory").agent, undefined);
+  const made = createProject(repo, "invoices", "Invoice app for finance", "acme/invoices");
+  assert.deepEqual([made.name, made.description, made.repos, made.threads.approval], ["invoices", "Invoice app for finance", [{ github: "acme/invoices", main: true }], "ask"]);
+  assert.match(made.context, /## Goal\n\nInvoice app for finance/);
+  assert.throws(() => createProject(repo, "invoices", "again", "acme/invoices"), /already exists/);
+  assert.throws(() => createProject(repo, "Bad Name", "x", "acme/x"), /small letters/);
+  assert.throws(() => createProject(repo, "ok", "x", "not a repo"), /owner\/name/);
   assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
   assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
 });
@@ -220,4 +232,27 @@ test("the setup check finds tools on PATH, with Windows extensions, and the repo
   assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
   mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
   assert.deepEqual(missing({}), ["Node", "npx", "git", "GitHub CLI"]);
+});
+
+test("the Wizard opens --repo, else the checkout it runs in, else the last repo; the recent list keeps 5 factory repos, newest first", () => {
+  const root = mkdtempSync(join(tmpdir(), "repos-"));
+  const repo = (name: string, factory = true) => {
+    const path = join(root, name);
+    mkdirSync(factory ? join(path, "factory") : path, { recursive: true });
+    return path;
+  };
+  const file = join(root, "app", "repos.json");
+  const plain = repo("plain", false);
+  assert.equal(isFactoryRepo(plain), false);
+  assert.equal(startRepo(undefined, plain, true, file), undefined);
+  const names = ["a", "b", "c", "d", "e", "f"].map((n) => repo(n));
+  for (const path of names) addRecent(file, path);
+  addRecent(file, names[2]);
+  assert.deepEqual(readRecent(file), [names[2], names[5], names[4], names[3], names[1]]);
+  assert.equal(readRecent(file).length, MAX_RECENT);
+  rmSync(names[5], { recursive: true });
+  assert.deepEqual(readRecent(file), [names[2], names[4], names[3], names[1]]);
+  assert.equal(startRepo(undefined, names[0], true, file), names[2]);
+  assert.equal(startRepo(undefined, names[0], false, file), names[0]);
+  assert.equal(startRepo(plain, names[0], true, file), plain);
 });

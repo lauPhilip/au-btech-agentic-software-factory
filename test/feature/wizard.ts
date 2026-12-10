@@ -1,6 +1,7 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
-// On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -22,6 +23,7 @@ export interface RepoOptions {
   copy?: string[];
   agents?: Record<string, Record<string, string>>;
   approval?: "ask" | "auto";
+  start?: "flag" | "recent";
 }
 
 export function wizardYaml(agents: Record<string, Record<string, string>> = { claude: {} }): string {
@@ -77,11 +79,16 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   const home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   const exe = process.env.WIZARD_EXE;
   const sandbox = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
+  const recent = options.start === "recent";
+  if (recent) {
+    mkdirSync(join(home, "data"), { recursive: true });
+    writeFileSync(join(home, "data", "repos.json"), JSON.stringify({ repos: [repo] }));
+  }
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe } : {}),
-    args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, "--repo", repo],
-    cwd: ROOT,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ...(display ? { DISPLAY: display } : {}) },
+    args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, ...(recent ? [] : ["--repo", repo])],
+    cwd: recent ? home : ROOT,
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", ...(recent ? { FACTORY_WIZARD_DATA: join(home, "data") } : {}), ...(display ? { DISPLAY: display } : {}) },
     timeout: 60_000,
   });
   const page = await app.firstWindow();
@@ -91,7 +98,21 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
     if (child.exitCode === null) child.kill();
     xvfb?.kill();
-    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { app, page, repo, close };
+}
+
+export async function tellLead(page: Page, text: string, project = "demo"): Promise<void> {
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  if (!(await send.isVisible())) await page.getByRole("button", { name: `Start lead for ${project}` }).click();
+  await page.getByRole("textbox", { name: "Message the lead" }).fill(text);
+  await send.click();
+}
+
+export async function startThread(page: Page, task: string, project = "demo"): Promise<void> {
+  await tellLead(page, `start thread: ${task}`, project);
+  const card = page.locator(".card", { hasText: `Start a thread? ${task}` });
+  if (await card.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await card.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByText("Thread: started.").last().waitFor();
 }

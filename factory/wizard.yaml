@@ -9,7 +9,16 @@
 # agent_timeout_minutes: the Wizard stops a turn when the agent sends nothing for this long, e.g. a local model that is too slow.
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
+# classify: the Classify station. The lead may add only these labels, plus one verdict label: ready, needs-info or out-of-scope.
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
+# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
+# This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
+# checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# related: the command for the inner loop, with {files} for the tests that import a changed file; tests: which files are tests. The full run comes before a PR.
+# on_fail: person makes a failing check go straight to a person instead of back to the agent.
+# repair_tries: how many times the agent gets its failed checks back to fix them before the thread stops as blocked (0: off).
+# verify_agent: the agent profile for the Verify station. Left out: the default agent, in a fresh session.
+# "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
 agents:
@@ -46,9 +55,23 @@ agent_check_seconds: 60
 sign_out_after_minutes: 30
 sign_out_on_lock: true
 max_threads: 3
+checks:
+  - name: lint
+    run: npm run lint
+  - name: types
+    run: npm run typecheck
+  - name: tests
+    run: npm test
+    related: npx tsx --test {files}
+    tests: test/*.test.ts
+  - name: factory
+repair_tries: 3
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local
 research:
   participant: ""
   study: ""
+classify:
+  labels: [bug, feature, docs, chore, "size:small", "size:medium", "size:large"]
+  verdicts: { ready: factory, needs-info: needs-info, out-of-scope: out-of-scope }

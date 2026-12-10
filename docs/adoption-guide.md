@@ -35,7 +35,7 @@ For each system agents need to reach, add a module in `integrations/` with sandb
 
 ## 5. Run agents
 
-People run agents from [Factory Wizard](wizard.md) on their own machines, where the checks run too. To also let agents pick up GitHub issues on their own, compile the workflows with `gh aw compile`, add your engine's API key as a secret, and label an issue `factory`. This is optional.
+People run agents from [Factory Wizard](wizard.md) on their own machines, where the checks run too. To also let agents pick up GitHub issues on their own, add your engine's API key (`ANTHROPIC_API_KEY`) as a repository secret and label an issue `factory`. The compiled workflows (`.github/workflows/factory-*.lock.yml`) ship with the template. If you change a station's `.md`, install the [gh-aw extension](https://github.github.com/gh-aw/) and run `gh aw compile` again. This is optional.
 
 ## 6. Measure and widen
 
