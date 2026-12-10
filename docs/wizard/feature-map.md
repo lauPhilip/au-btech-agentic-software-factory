@@ -41,6 +41,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | dash |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
+| P13 | Numbers tab: factory metrics from the local log and git | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts` | metrics.test.ts | numbers.feature; cli.test.ts: factory metrics |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
 | L2 | Chat with the lead: Markdown replies, folded steps | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/markdown.ts` | properties.test.ts: folding; Markdown | agents.feature: steps fold; Markdown |
@@ -48,6 +49,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | L4 | Thread tools for the lead (start, list, read, message, stop, context) | `server/tools.ts`, `server/bridge.ts`, `mcp.ts` | wizard.test.ts: thread tools; MCP server | dash |
 | L5 | "Start a thread?" card when approval is ask | `ui/items.ts`, `server/approvals.ts` | wizard.test.ts: new thread waits for an answer | dash |
 | L6 | Thread reports in the lead chat | `server/lead.ts`, `ui/items.ts` | wizard.test.ts: UI folds… approval cards | dash |
+| L8 | Classify station: Classify new issues button, `list_new_issues` and `classify_issue` tools | `ui/lead.ts`, `server/classify.ts`, `server/tools.ts` | classify.test.ts; wizard.test.ts: thread tools | classify.feature (skipped on Windows) |
 | L7 | The lead knows if GitHub is signed in, and asks you first | `server/lead.ts`, `server/github.ts` | wizard.test.ts: lead starts with the project context | dash |
 | T1 | Thread list with state, LOCAL and pending badges | `ui/threads.ts`, `server/states.ts` | wizard.test.ts: UI folds… thread states | threads.feature (list line) |
 | T2 | Each thread in its own worktree and branch; only the lead starts threads | `server/sessions.ts` | checks.test.ts: desk sessions run an ACP agent… | approvals.feature: no New thread bar |
@@ -58,6 +60,8 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts` | dash | dash |
 | T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | dash |
 | T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | dash | dash |
+| T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
+| T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
 | T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
 
 Paths are under `wizard/`.

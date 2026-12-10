@@ -13,6 +13,8 @@ Work moves through six stations. Agents run four of them; people decide at the o
 
 A failed check at station 5 sends the work back to station 4.
 
+In Factory Wizard, Classify runs from the lead chat: **Classify new issues** has the lead judge each open issue with no verdict yet, and the Wizard adds the labels (`factory` for ready, `needs-info`, `out-of-scope`, plus type and size from `classify.labels` in `factory/wizard.yaml`). Ready issues are the ones Propose may start on.
+
 ## Design sources
 
 - Stations and the rule that the reviewer never sees the implementer's reasoning come from Vercel's [eve software factory template](https://github.com/vercel-labs/eve-software-factory-template).
