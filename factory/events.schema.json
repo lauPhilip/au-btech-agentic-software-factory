@@ -16,7 +16,8 @@
         "checks", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
         "autonomy.changed", "decision.recorded", "connector.added", "connector.removed", "connector.blocked",
         "change.reverted", "issue.reopened",
-        "deploy.started", "deploy.finished", "deploy.rolled_back"
+        "deploy.started", "deploy.finished", "deploy.rolled_back",
+        "duplicate.found"
       ]
     },
     "actor": { "enum": ["human", "agent", "gate", "config", "wizard"] },

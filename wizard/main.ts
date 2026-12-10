@@ -1,5 +1,5 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
-// instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
+// instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -15,7 +15,7 @@ import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
-import { readProject, readProjects, registerProjectAgent, type Project } from "./server/projects.ts";
+import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
 import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
 import { startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
@@ -26,6 +26,7 @@ import type { Server } from "node:net";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
+import { zoomStep } from "./zoom.ts";
 
 const PATHS = appPaths(import.meta.dirname);
 
@@ -37,6 +38,8 @@ function openWindow(hub: Hub): void {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
+    minWidth: 1024,
+    minHeight: 640,
     title: "Factory Wizard",
     icon: PATHS.icon,
     backgroundColor: "#3a6b4c",
@@ -57,6 +60,12 @@ function openWindow(hub: Hub): void {
   ipcMain.on("wizard:ready", ready);
   ipcMain.on("wizard:send", receive);
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.on("before-input-event", (event, input) => {
+    const step = zoomStep(input);
+    if (step === undefined) return;
+    event.preventDefault();
+    contents.setZoomLevel(step === 0 ? 0 : Math.min(3, Math.max(-2, contents.getZoomLevel() + step)));
+  });
   contents.on("will-navigate", (event, url) => {
     if (!url.startsWith(`${SCHEME}://`)) event.preventDefault();
   });
@@ -118,6 +127,7 @@ function start(repo: string): void {
   registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
+  registerProjectCreate(hub, repo);
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);

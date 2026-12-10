@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -103,4 +103,20 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
   assert.ok(await wizard.click("Plain font"));
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
+});
+
+test("New project writes factory/projects/<name>/ and selects the new project", async () => {
+  assert.ok(await wizard.click("New project"));
+  await wizard.eval(`(() => {
+    const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
+    fill("Project name", "invoices");
+    fill("What it is for", "Invoice app for finance");
+    fill("GitHub repo", "acme/invoices");
+  })()`);
+  assert.ok(await wizard.click("Create"));
+  const text = await wizard.waitFor(/Invoice app for finance/);
+  assert.match(text, /acme\/invoices \(main\)/);
+  const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
+  assert.match(yaml, /^name: invoices$/m);
+  assert.match(yaml, /github: acme\/invoices/);
 });
