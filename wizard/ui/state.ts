@@ -80,6 +80,7 @@ export function agentLabel(c: { agent?: string; local?: boolean }): string {
 
 export function signInText(a: AgentStatusView, models?: LocalModelsView): string {
   if (a.error) return `Could not start: ${a.error}`;
+  if (a.state === "checking") return "Checking…";
   if (a.local) return models?.ollama || models?.lmstudio ? "Model server is running." : "No model server found. Install Ollama from ollama.com.";
   if (a.state === "authenticated") return a.accounts.length > 0 ? `Signed in as ${a.accounts.join(", ")}.` : "Signed in.";
   if (a.state === "not_required") return "Ready, no sign-in needed.";
@@ -87,7 +88,7 @@ export function signInText(a: AgentStatusView, models?: LocalModelsView): string
 }
 
 export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolean {
-  if (a.error) return false;
+  if (a.error || a.state === "checking") return false;
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
 }
 
@@ -151,6 +152,10 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, error: String(event.data) };
     case "agents":
       return { ...state, agents: event.data as AgentStatusView[], signingIn: undefined };
+    case "agents.one": {
+      const one = event.data as AgentStatusView;
+      return { ...state, agents: state.agents?.map((a) => (a.name === one.name ? one : a)), signingIn: state.signingIn === one.name ? undefined : state.signingIn };
+    }
     case "agents.signin":
       return { ...state, signingIn: String(data.name) };
     case "models":
