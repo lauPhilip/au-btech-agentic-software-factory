@@ -59,6 +59,7 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   min-height: 0;
 
   &__title { margin: 0; font: 600 15px $fds-font-ui; }
+  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
 
@@ -94,7 +95,7 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
     .button { width: auto; min-height: 0; padding: 0 6px; }
   }
 
-  &--inactive &__title { @include fds-titlebar(false); }
+  &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
 
   &--strip &__title { flex-direction: column; height: auto; padding: 6px 0; }
   &--strip h2 { writing-mode: vertical-rl; }
@@ -137,4 +138,16 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 
   .field { flex: 1; }
   .button { width: auto; }
+}
+
+.thread-why {
+  display: block;
+  color: $fds-status-error;
+  font: 14px $fds-font-ui;
+}
+
+:focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
+
+.font-plain body, .font-plain .field, .font-plain .button, .font-plain .list, .font-plain .entry, .font-plain .tabs__tab, .font-plain .appbar__item {
+  font-family: "Segoe UI", system-ui, sans-serif;
 }

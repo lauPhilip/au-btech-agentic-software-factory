@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -55,9 +55,9 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello"; t.dispatchEvent(new Event("input")); })()`);
+  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings?"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello/);
+  await wizard.waitFor(/Done: say hello, which settings\? \(settings user\)/);
 });
 
 test("the agent's steps fold into one line that opens to show each step", async () => {
@@ -70,6 +70,8 @@ test("the agent's steps fold into one line that opens to show each step", async 
   assert.doesNotMatch(folded, /Read README\.md|Look at the readme/);
   await wizard.eval(`[...document.querySelectorAll(".entry--steps summary")].at(-1).click()`);
   await wizard.waitFor(/Look at the readme first\.[\s\S]*Read README\.md[\s\S]*List files/);
+  const heights = await wizard.eval<number[]>(`[...[...document.querySelectorAll(".entry--steps .steps")].at(-1).children].map((li) => li.getBoundingClientRect().height)`);
+  assert.ok(heights.length === 3 && heights.every((h) => h < 40), `each step is one line, got ${heights}`);
 });
 
 test("the agent's Markdown shows as formatted text and code blocks, not raw marks", async () => {
@@ -90,4 +92,15 @@ test("the setup bar says the repo needs npm ci, and Check again clears it once i
   assert.ok(await wizard.click("Check again"));
   for (let i = 0; i < 40 && /Repo packages/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
   assert.doesNotMatch(await wizard.text(), /Repo packages/);
+});
+
+test("basic accessibility: main heading, keyboard-reachable transcript, readable inactive titles, plain font", async () => {
+  assert.equal(await wizard.eval<string>(`document.querySelector("h1")?.textContent.trim()`), "FACTORY WIZARD");
+  assert.equal(await wizard.eval<string | null>(`document.querySelector(".transcript")?.getAttribute("tabindex")`), "0");
+  const inactive = await wizard.eval<string | null>(`(() => { const h = document.querySelector(".window--inactive h2"); return h ? getComputedStyle(h).color : null; })()`);
+  if (inactive) assert.equal(inactive, "rgb(27, 42, 30)");
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
+  assert.ok(await wizard.click("Plain font"));
+  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });
