@@ -1,5 +1,5 @@
-// Tests for cost per thread: the runner logs agent.usage after each turn with run time and the tokens the agent reports,
-// in the shape of factory/events.schema.json. Uses an in-process ACP agent. A new file because test/wizard.test.ts is at 300 lines.
+// Tests for cost per thread: the runner logs agent.usage after each turn with run time and the tokens the agent reports, and the
+// Wizard UI adds the turns up into a short label with tokens, minutes and the cost the agent sends. Uses an in-process ACP agent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,6 +7,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { AgentRunner, turnUsage } from "../wizard/server/runner.ts";
 import { event } from "../wizard/server/log.ts";
+import { addTurn, initial, reduce, usageLabel } from "../wizard/ui/state.ts";
 
 test("turn usage has the run time, and tokens only when the agent sends them", () => {
   assert.deepEqual(turnUsage(1234), { seconds: 1.2 });
@@ -31,4 +32,16 @@ test("the runner logs agent.usage before agent.stop, in the event schema", async
   assert.deepEqual(usage.tokens, { input: 1000, output: 500, cached: 0, total: 1500 });
   const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
   assert.ok(valid(event("s", "agent.usage", usage)), JSON.stringify(valid.errors));
+});
+
+test("the thread header adds turns up into tokens, time and the agent's own cost", () => {
+  assert.equal(usageLabel(undefined), "");
+  const two = addTurn(addTurn(undefined, { seconds: 50, tokens: { total: 1500 } }), { seconds: 40 });
+  assert.deepEqual(two, { seconds: 90, tokens: 1500, turns: 2 });
+  assert.equal(usageLabel(two), "2k tokens, 2 min");
+  assert.equal(usageLabel({ seconds: 12, tokens: 0, turns: 1 }), "12 s");
+  assert.equal(usageLabel({ seconds: 3600, tokens: 250_400, turns: 4 }), "250k tokens, 60 min");
+  let state = reduce(initial, { type: "agent.usage", session: "t", data: { seconds: 3, tokens: { total: 800 } } });
+  state = reduce(state, { type: "agent.update", session: "t", data: { sessionUpdate: "usage_update", used: 800, size: 1000, cost: { amount: 0.25, currency: "USD" } } });
+  assert.equal(usageLabel(state.threads.t.usage), "800 tokens, 3 s, 0.25 USD");
 });

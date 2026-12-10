@@ -16,6 +16,7 @@ export interface Environment {
   rollback: string;
   on_smoke_fail: "ask" | "auto";
   secrets: string[];
+  mint?: Record<string, string>;
   timeout_minutes: number;
 }
 
