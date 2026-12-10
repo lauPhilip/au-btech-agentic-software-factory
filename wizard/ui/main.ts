@@ -5,3 +5,5 @@ import "@fontsource/vt323/400.css";
 import "@fontsource/press-start-2p/400.css";
 import "./wizard.scss";
 import "./app.ts";
+import "./projects.ts";
+import "./lead.ts";
