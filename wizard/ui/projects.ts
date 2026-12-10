@@ -1,8 +1,13 @@
 // Projects column: the projects found in the repo, with their repos and thread settings. Picking one sets the project the lead works on.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
+import { autonomy, connectors } from "./factory.ts";
+
+const VIEWS = ["Project", "Rules", "Connectors"] as const;
 
 export class ProjectList extends Light {
+  private view: (typeof VIEWS)[number] = "Project";
+
   render(): TemplateResult {
     const { projects, project } = store.state;
     const current = projects.find((p) => p.name === project);
@@ -12,7 +17,11 @@ export class ProjectList extends Light {
         ${projects.length === 0 ? html`<li>No projects yet. Add one in factory/projects/.</li>` : ""}
         ${projects.map((p) => html`<li><button type="button" aria-current=${p.name === project} @click=${() => pick(p.name)}>${p.name}</button></li>`)}
       </ul>
-      ${current
+      <div class="tabs" role="tablist">
+        ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} @click=${() => ((this.view = v), this.requestUpdate())}>${v}</button>`)}
+      </div>
+      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Connectors" ? connectors(store.state.factory) : ""}
+      ${this.view === "Project" && current
         ? html`<div class="document">
             <p>${current.description}</p>
             <h3>Repos</h3>

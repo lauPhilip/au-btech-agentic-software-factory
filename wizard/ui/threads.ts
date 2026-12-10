@@ -5,6 +5,7 @@ import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { STATUS, transcript } from "./items.ts";
 import { LABELS } from "./state.ts";
+import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
 
@@ -37,11 +38,18 @@ export class ThreadList extends Light {
   }
 }
 
-const TABS = ["Agent", "Terminal", "Diff and checks"] as const;
+const TABS = ["Agent", "Proposal", "Terminal", "Diff and checks"] as const;
 
 export class ThreadView extends Light {
   private tab: (typeof TABS)[number] = "Agent";
   private draft = "";
+  private note = { value: "" };
+
+  private open(tab: (typeof TABS)[number], id: string): void {
+    this.tab = tab;
+    if (tab === "Proposal") store.send({ type: "review.get", session: id });
+    this.requestUpdate();
+  }
 
   render(): TemplateResult {
     const { threads, selected } = store.state;
@@ -59,7 +67,9 @@ export class ThreadView extends Light {
       this.requestUpdate();
     };
     const body =
-      this.tab === "Terminal"
+      this.tab === "Proposal"
+        ? proposal(t, this.note)
+        : this.tab === "Terminal"
         ? html`<wizard-terminal .items=${t.items}></wizard-terminal>`
         : this.tab === "Diff and checks"
           ? html`<wizard-review .thread=${t}></wizard-review>`
@@ -76,7 +86,7 @@ export class ThreadView extends Light {
     return html`<section class="window" aria-label="Thread">
       <header class="window__title"><h2>${t.title || t.branch} · ${LABELS[t.state]}</h2></header>
       <div class="tabs" role="tablist">
-        ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => ((this.tab = name), this.requestUpdate())}>${name}</button>`)}
+        ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}
       </div>
       <div class="window__body">${body}</div>
     </section>`;

@@ -27,7 +27,7 @@ body {
 
 .desktop {
   display: grid;
-  grid-template-columns: minmax(240px, 0.9fr) 1.6fr 1.5fr;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.6fr) minmax(0, 1.5fr);
   grid-template-rows: auto 1fr;
   grid-template-areas:
     "projects lead threads"
@@ -42,7 +42,11 @@ body {
 .threads { grid-area: threads; max-height: 32vh; }
 .thread { grid-area: thread; }
 
-wizard-projects, wizard-lead, wizard-threads, wizard-thread { display: flex; min-height: 0; }
+wizard-projects, wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
+
+wizard-projects .document { flex: 1; overflow: auto; }
+
+wizard-projects .tabs { flex-wrap: wrap; }
 
 wizard-projects > .window, wizard-lead > .window, wizard-threads > .window, wizard-thread > .window { flex: 1; }
 
@@ -51,6 +55,7 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window, wiza
   display: flex;
   flex-direction: column;
   padding: map.get($fds-space, 1);
+  min-width: 0;
   min-height: 0;
 
   &__title {
@@ -72,6 +77,7 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window, wiza
     flex-direction: column;
     gap: map.get($fds-space, 2);
     padding: map.get($fds-space, 2);
+    min-width: 0;
     min-height: 0;
   }
 }

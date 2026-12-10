@@ -16,7 +16,7 @@ import type { Server } from "node:net";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 
-const UI_DIR = resolve(import.meta.dirname, "../desk-ui");
+const UI_DIR = resolve(import.meta.dirname, "../wizard-ui");
 
 function serveUi(): void {
   protocol.handle(SCHEME, (request) => uiResponse(UI_DIR, request.url));

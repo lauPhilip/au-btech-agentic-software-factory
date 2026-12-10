@@ -8,8 +8,6 @@ Factory Wizard was called Factory Desk until December 2026. The design decisions
 - [decision 0002](../factory/decisions/0002-desk-zone.md), the zone
 - [decision 0003](../factory/decisions/0003-factory-wizard.md), the Electron + Lit desktop app and the rename
 
-Projects, a lead agent and sub-agent threads are planned in issue #53.
-
 ## Start it
 
 You need:
@@ -27,36 +25,29 @@ The Wizard builds its UI and opens its own window. Nothing listens on a network 
 
 On npm 11 and later, `allowScripts` in `package.json` approves the install scripts of Electron and esbuild, so that `npm install` downloads the Electron binary.
 
-## How a thread runs
+## How it works
 
-1. **Sessions:** describe the change or paste an issue, then press Start agent. The Wizard does two things, so the agent never touches your checkout or `main`:
-   - it creates a branch `wizard/<words>-<id>`
-   - it creates a git worktree under `.factory/worktrees/`
-2. **Agent:** the transcript shows the agent's messages, plan and tool calls. When the agent asks for permission, the zone gate answers from `factory/autonomy.yaml`:
+The window has three columns.
 
-   | Tool kind | Allowed from level |
-   | --- | --- |
-   | read, search, think | 1 |
-   | edit, delete, move | 2 |
-   | execute, fetch | 3 |
-   | anything else | always asks |
+1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Connectors tab shows what each connector tool may do.
+2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report.
+3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. You can also start one by hand. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small.
 
-   The strictest zone among the touched files wins. Some requests always ask you:
-   - paths outside the worktree
-   - edits without a path
-   - connector tools listed as irreversible
+Open a thread to see these tabs:
 
-   Tools on a connector's deny list are refused. Each automatic answer shows its reason.
-3. **Proposal:** when the agent writes `specs/<change>/proposal.md`, approve or reject it, with an optional note. The Wizard records your decision in the file. It then tells the agent to continue to station 3, or to revise.
-4. **Diff and checks:** this view shows:
-   - every changed file, with its zone and level
-   - a side-by-side diff
-   - the result of `factory check all`, which runs after every agent turn
+- **Agent:** what the agent says and does, and its requests. The rules answer each request from `factory/autonomy.yaml`:
 
-   Open draft PR is enabled once every file is committed and every check passes. Merging stays with people on GitHub.
-5. **Terminal:** the commands the agent ran and their output.
+  | Tool kind | Allowed from level |
+  | --- | --- |
+  | read, search, think | 1 |
+  | edit, delete, move | 2 |
+  | execute, fetch | 3 |
+  | anything else | always asks |
 
-**Autonomy map** and **Integrations** show the current zones and connector modules, read-only.
+  The strictest zone wins. Paths outside the worktree, edits without a path and irreversible connector tools always ask you. Tools on a deny list are refused.
+- **Proposal:** approve or reject the agent's `specs/<change>/proposal.md`, with an optional note.
+- **Terminal:** the commands the agent ran, read-only.
+- **Diff and checks:** changed files with their zone and level, a side-by-side diff, and `factory check all`, which runs after every agent turn. Open draft PR works once every file is committed and every check passes. Merging stays with people on GitHub.
 
 ## Settings
 
