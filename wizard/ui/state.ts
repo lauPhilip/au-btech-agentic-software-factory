@@ -3,6 +3,7 @@
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
+import { reduceDeliver } from "./deliver.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -134,7 +135,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, () => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], state: "queued" }));
     case "session.prompt":
     case "prompt":
-      return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
+      return update(state, pool, id, (c) => ({ gap: undefined, state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
     case "agent.stop":
       return update(state, pool, id, (c) => ({ quiet: undefined, state: pool === "leads" ? "idle" : c.state }));
     case "agent.update":
@@ -164,6 +165,13 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ proposals: c.proposals?.map((p) => (p.path === data.path ? { ...p, status: String(data.status) } : p)) }));
     case "checks":
       return update(state, pool, id, () => ({ checks: data as unknown as Checks }));
+    case "repair.try":
+      return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Checks failed (${(data.failed as string[]).join(", ")}). The Wizard sent them back to the agent, try ${String(data.try)} of ${String(data.of)}.` }] }));
+    case "repair.stop":
+      return update(state, pool, id, (c) => ({ gap: String(data.gap), items: [...c.items, { kind: "report", text: `The Wizard stopped the repair loop: ${String(data.gap)}` }] }));
+    case "verify.started":
+    case "verify.verdict":
+      return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict) } }));
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":
@@ -204,6 +212,12 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, models: event.data as LocalModelsView };
     case "setup":
       return { ...state, setup: event.data as SetupItemView[] };
+    case "deliver":
+    case "deliver.running":
+    case "deliver.ask":
+    case "deliver.answer":
+    case "deliver.result":
+      return { ...state, deliver: reduceDeliver(state.deliver, event) };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":
@@ -214,6 +228,13 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, selected: event.session };
     case "project":
       return { ...state, project: String(data.name) };
+    case "project.created":
+      return { ...state, projects: [...state.projects.filter((p) => p.name !== data.name), event.data as ProjectView], project: String(data.name) };
+    case "note.added": {
+      const noted = { ...state, notes: (state.notes ?? 0) + 1 };
+      if (!event.session || !state.threads[event.session]) return noted;
+      return update(noted, "threads", event.session, (c) => ({ items: [...c.items, { kind: "report", text: `Your note: ${String(data.text)}` }] }));
+    }
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
     case "project.connector":
@@ -222,7 +243,8 @@ export function reduce(state: State, event: DeskEvent): State {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
       const setup = (data.setup as SetupItemView[] | undefined) ?? state.setup;
-      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, error: undefined };
+      const log = (data.log as State["log"] | undefined) ?? state.log;
+      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, log, error: undefined };
       return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
     }
     case "thread.approval": {
@@ -252,7 +274,7 @@ export const LABELS: Record<ThreadState, string> = {
   stopped: "stopped",
 };
 
-const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
+const LOCAL = ["deliver.answer", "permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
 
 export interface Bridge {
   send(event: DeskEvent): void;

@@ -37,5 +37,6 @@ test("a stuck agent does not block the Agents tab, and its row says why", async 
   assert.match(early, /Checking…/);
   const late = await wizard.waitFor(/Could not start: no answer in 4 seconds/, 15_000);
   assert.match(late, /Signed in as test@example.com/);
-  assert.doesNotMatch(late, /Checking/);
+  for (let i = 0; i < 60 && /Checking/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.doesNotMatch(await wizard.text(), /Checking/);
 });

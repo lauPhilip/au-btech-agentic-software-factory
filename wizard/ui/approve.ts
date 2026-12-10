@@ -7,7 +7,11 @@ export interface Verdict {
   level?: number;
 }
 
-const LEVELS = ["autocomplete", "intern", "junior", "developer", "team", "dark factory"];
+export const LEVELS = ["autocomplete", "intern", "junior", "developer", "team", "dark factory"];
+
+export function allowed(level: number): string {
+  return level >= 3 ? "read, edit, run commands" : level === 2 ? "read, edit" : level === 1 ? "read" : "nothing on their own";
+}
 
 const ACTIONS: Record<string, string> = {
   read: "read files",

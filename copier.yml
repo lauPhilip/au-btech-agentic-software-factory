@@ -10,6 +10,7 @@ _exclude:
   - CITATION.cff
   - "specs/20*"
   - "factory/decisions/0*"
+  - "factory/projects/factory"
 
 _message_after_copy: |
   The factory is in place. Next:
