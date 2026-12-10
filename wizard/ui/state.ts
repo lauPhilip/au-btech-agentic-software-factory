@@ -2,6 +2,7 @@
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import { action, why, type Verdict } from "./approve.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -57,12 +58,14 @@ export function applyUpdate(c: ConversationView, u: SessionUpdate): Partial<Conv
 }
 
 function permission(data: Data, auto: boolean): Item {
-  const toolCall = (data.toolCall ?? {}) as { title?: string; name?: string };
-  const verdict = (auto ? data : (data.verdict ?? {})) as { reason?: string };
+  const toolCall = (data.toolCall ?? {}) as { title?: string; name?: string; kind?: string };
+  const verdict = (auto ? data : (data.verdict ?? {})) as Verdict;
   return {
     kind: "permission",
     id: String(data.id ?? data.optionId ?? Math.random()),
     title: toolCall.title ?? toolCall.name ?? "tool call",
+    ask: `The agent wants to ${action(toolCall.kind)}`,
+    why: why(verdict, toolCall.kind),
     reason: verdict.reason ?? "",
     options: (data.options as PermissionOption[] | undefined) ?? [],
     answer: auto ? String(data.optionId) : undefined,
