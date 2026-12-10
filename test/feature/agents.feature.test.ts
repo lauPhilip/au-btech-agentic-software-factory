@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -126,4 +126,16 @@ test("New project writes factory/projects/<name>/ and selects the new project", 
   const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
   assert.match(yaml, /^name: invoices$/m);
   assert.match(yaml, /github: acme\/invoices/);
+});
+
+test("the Projects tabs move with the arrow keys, and only the open tab is in the Tab order", async () => {
+  assert.ok(await wizard.click("Project"));
+  const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
+  const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
+  await press("ArrowRight");
+  assert.deepEqual(await open(), ["Agents", "-1", "0", "-1", "-1", "-1", "-1"]);
+  await press("End");
+  assert.deepEqual((await open())[0], "Deliver");
+  await press("ArrowRight");
+  assert.deepEqual((await open())[0], "Project");
 });
