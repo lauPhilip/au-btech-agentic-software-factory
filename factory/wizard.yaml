@@ -15,7 +15,7 @@ agents:
     key_env: ANTHROPIC_API_KEY
   codex:
     command: npx
-    args: ["-y", "@zed-industries/codex-acp@0.16.0"]
+    args: ["-y", "@agentclientprotocol/codex-acp@2.13.0"]
     key_env: OPENAI_API_KEY
   gemini:
     command: npx
