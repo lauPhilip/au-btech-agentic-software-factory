@@ -1,0 +1,107 @@
+// Factory Wizard UI types: the events from the main process and the views the UI keeps for projects, the lead chat and each thread.
+import type { PermissionOption, PlanEntry, ToolKind } from "@agentclientprotocol/sdk";
+
+export interface DeskEvent {
+  type: string;
+  session?: string;
+  data?: unknown;
+}
+
+export type Item =
+  | { kind: "report"; text: string }
+  | { kind: "approval"; id: string }
+  | { kind: "message"; role: "user" | "agent" | "thought"; text: string }
+  | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
+  | { kind: "permission"; id: string; title: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
+
+export interface FileChange {
+  path: string;
+  status: "added" | "modified" | "deleted";
+  zone: string;
+  level: number;
+  committed: boolean;
+  oldText: string;
+  newText: string;
+}
+
+export interface Checks {
+  ok: boolean;
+  results: { name: string; ok: boolean; details: string[] }[];
+}
+
+export interface Proposal {
+  path: string;
+  status: string;
+  text: string;
+}
+
+export interface Zone {
+  name: string;
+  paths: string[];
+  level: number;
+  owner: string;
+  legacy?: boolean;
+  gates: string[];
+}
+
+export interface Connector {
+  name: string;
+  description: string;
+  owner: string;
+  environment: string;
+  server: { package: string; version: string };
+  tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
+  added: boolean;
+}
+
+export interface FactoryView {
+  autonomy: { default_level: number; zones: Zone[] } | null;
+  connectors: Connector[];
+}
+
+export type ThreadState = "queued" | "working" | "waiting" | "review" | "blocked" | "idle" | "done" | "stopped";
+
+export interface ConversationView {
+  id: string;
+  title: string;
+  branch: string;
+  prompt: string;
+  state: ThreadState;
+  pending: number;
+  items: Item[];
+  plan: PlanEntry[];
+  files?: FileChange[];
+  proposals?: Proposal[];
+  checks?: Checks;
+  prUrl?: string;
+}
+
+export interface ProjectView {
+  name: string;
+  description: string;
+  repos: { github: string; main?: boolean }[];
+  threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
+}
+
+export interface ApprovalCard {
+  id: string;
+  project: string;
+  title: string;
+  task: string;
+  answer?: boolean;
+}
+
+export interface State {
+  connected: boolean;
+  repo: string;
+  projects: ProjectView[];
+  project?: string;
+  lead?: string;
+  leads: Record<string, ConversationView>;
+  threads: Record<string, ConversationView>;
+  approvals: ApprovalCard[];
+  selected?: string;
+  factory?: FactoryView;
+  error?: string;
+}
+
