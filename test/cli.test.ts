@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events` and `factory follow-up` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory follow-up` and `factory deliver` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,13 +28,13 @@ function repo(): { dir: string; commit: (message: string, files: Record<string, 
     git("add", ".");
     git("-c", "user.name=Ada", "-c", "user.email=ada@example.org", "commit", "-qm", message);
   };
-  git("init", "-q");
+  git("init", "-q", "-b", "main");
   git("config", "core.autocrlf", "false");
-  for (const file of ["factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md"]) {
+  for (const file of ["factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md", "factory/delivery.yaml", "factory/delivery.schema.json"]) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     copyFileSync(join(ROOT, file), join(dir, file));
   }
-  commit("start", {});
+  commit("start", { ".gitignore": ".factory/\n" });
   return { dir, commit };
 }
 
@@ -48,7 +48,7 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -105,4 +105,22 @@ test("factory follow-up lists reverts with their zone, and the export counts the
   assert.match(run.out, /✓ 1 revert\(s\); skipped GitHub/);
   assert.equal(factory(dir, "export-events").code, 0);
   assert.match(readFileSync(join(dir, ".factory/export/events.csv"), "utf8"), /change\.reverted,human/);
+});
+
+test("factory deliver runs the example commands, records the commit, and refuses work that is not merged", () => {
+  const { dir, commit } = repo();
+  const run = factory(dir, "deliver", "staging");
+  assert.equal(run.code, 0, run.err);
+  for (const step of ["before: echo build", "deploy: echo deploy", "smoke: echo smoke check staging"]) assert.match(run.out, new RegExp(`✓ ${step}`));
+  assert.match(run.out, /✓ deliver staging at [0-9a-f]{7}/);
+  const log = readFileSync(join(dir, ".factory/wizard/deliver-staging.jsonl"), "utf8");
+  assert.match(log, /"type":"deploy.started".*\n.*"type":"deploy.finished".*"ok":true/);
+  assert.match(factory(dir, "deliver", "staging", "--rollback").err, /nothing to roll back to/);
+  execFileSync("git", ["-C", dir, "checkout", "-q", "-b", "side"]);
+  commit(`(add): side work${TRAILER}`, { "docs/a.md": "a\n", "docs/b.md": "b\n" });
+  const side = factory(dir, "deliver", "staging", "HEAD");
+  assert.equal(side.code, 1);
+  assert.match(side.err, /not on main; only merged work is deployed/);
+  writeFileSync(join(dir, "factory/delivery.yaml"), "version: 1\nenvironments: []\n");
+  assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
 });
