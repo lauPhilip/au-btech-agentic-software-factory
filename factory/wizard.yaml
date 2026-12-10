@@ -1,0 +1,11 @@
+# Factory Wizard settings: which ACP agent the Wizard starts for each thread, where thread worktrees and branches go, and whether it keeps a local event log.
+# Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
+# event_log writes every prompt, tool call, permission decision and stop to .factory/wizard/<session>.jsonl (git-ignored, local only).
+
+agent:
+  command: npx
+  args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
+
+worktrees: .factory/worktrees
+branch_prefix: wizard/
+event_log: true
