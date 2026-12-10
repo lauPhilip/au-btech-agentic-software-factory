@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -80,14 +80,22 @@ export function agentLabel(c: { agent?: string; local?: boolean }): string {
 
 export function signInText(a: AgentStatusView, models?: LocalModelsView): string {
   if (a.error) return `Could not start: ${a.error}`;
+  if (a.state === "checking") return "Checking…";
   if (a.local) return models?.ollama || models?.lmstudio ? "Model server is running." : "No model server found. Install Ollama from ollama.com.";
   if (a.state === "authenticated") return a.accounts.length > 0 ? `Signed in as ${a.accounts.join(", ")}.` : "Signed in.";
   if (a.state === "not_required") return "Ready, no sign-in needed.";
   return a.state === "unauthenticated" ? "Not signed in." : "Sign-in status unknown.";
 }
 
+export function githubText(g?: GitHubView): string {
+  if (!g) return "Checking…";
+  if (!g.installed) return "GitHub CLI not found. Install it from cli.github.com, then press Check again.";
+  if (g.signedIn) return `Signed in as ${g.account ?? "your GitHub account"}.`;
+  return `Not signed in${g.error ? ` (${g.error})` : ""}. The lead and threads need this to open issues and pull requests.`;
+}
+
 export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolean {
-  if (a.error) return false;
+  if (a.error || a.state === "checking") return false;
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
 }
 
@@ -151,10 +159,20 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, error: String(event.data) };
     case "agents":
       return { ...state, agents: event.data as AgentStatusView[], signingIn: undefined };
+    case "agents.one": {
+      const one = event.data as AgentStatusView;
+      return { ...state, agents: state.agents?.map((a) => (a.name === one.name ? one : a)), signingIn: state.signingIn === one.name ? undefined : state.signingIn };
+    }
+    case "github":
+      return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
+    case "github.signin":
+      return { ...state, signingIn: "github" };
     case "agents.signin":
       return { ...state, signingIn: String(data.name) };
     case "models":
       return { ...state, models: event.data as LocalModelsView };
+    case "setup":
+      return { ...state, setup: event.data as SetupItemView[] };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":
@@ -165,10 +183,13 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, project: String(data.name) };
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
+    case "project.connector":
+      return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, connectors: data.connectors as string[] } : p)) };
     case "hello": {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
-      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, error: undefined };
+      const setup = (data.setup as SetupItemView[] | undefined) ?? state.setup;
+      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, error: undefined };
       return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
     }
     case "thread.approval": {
@@ -198,7 +219,7 @@ export const LABELS: Record<ThreadState, string> = {
   stopped: "stopped",
 };
 
-const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin"];
+const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
 
 export interface Bridge {
   send(event: DeskEvent): void;

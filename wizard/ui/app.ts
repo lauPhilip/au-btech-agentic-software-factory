@@ -1,5 +1,6 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
 // above three columns (projects, lead chat, threads).
+// A setup bar under the header lists tools missing on this computer.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -40,6 +41,16 @@ export function explain(error: string): string {
   return /auth/i.test(error) ? `${error}. ${SIGN_IN}` : error;
 }
 
+function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
+  const missing = (state.setup ?? []).filter((item) => !item.ok);
+  if (missing.length === 0) return nothing;
+  return html`<aside class="setup" aria-label="Setup">
+    <strong>Missing on this computer</strong>
+    <ul>${missing.map((item) => html`<li><b>${item.name}:</b> ${item.fix}</li>`)}</ul>
+    <button class="button" type="button" @click=${() => store.send({ type: "setup.get" })}>Check again</button>
+  </aside>`;
+}
+
 export class WizardApp extends Light {
   connectedCallback(): void {
     super.connectedCallback();
@@ -60,6 +71,7 @@ export class WizardApp extends Light {
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
         </nav>
       </header>
+      ${setupBar(state)}
       <main class="desktop">
         <wizard-projects class="projects"></wizard-projects>
         <wizard-lead class="lead"></wizard-lead>

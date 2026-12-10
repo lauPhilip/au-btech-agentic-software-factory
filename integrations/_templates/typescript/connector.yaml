@@ -1,0 +1,20 @@
+# __NAME__ connector: made from the TypeScript template with `npm run factory -- integrations new __NAME__`.
+# Fill in the description, owner, hosts and secrets, sort every tool into a class, and run `npm run factory -- integrations verify __NAME__`.
+name: __NAME__
+description: __NAME__ (describe the system in one line)
+owner: "@your-github-handle"
+environment: sandbox
+status: draft
+run:
+  command: npx
+  args: ["tsx", "integrations/__NAME__/src/server.mts"]
+hosts:
+  - api.example.com
+secrets:
+  - __SECRET__
+tools:
+  read:
+    - __TOOL___list_items
+  write: []
+  irreversible: []
+  deny: []

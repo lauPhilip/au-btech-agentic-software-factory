@@ -16,7 +16,7 @@ In `connector.yaml`:
 
 - `run`: the command and arguments that start the connector, from the repo root.
 - `status`: `draft` while it is being built, `reviewed` once a person has checked the code and tool classes.
-- `hosts`: the only hosts the connector may call, such as `restapi.e-conomic.com`.
+- `hosts`: the only hosts the connector may call, such as `restapi.e-conomic.com`. `*.example.com` matches any subdomain. Factory Wizard starts each connector behind a local proxy (`HTTPS_PROXY`) that refuses every other host and logs it as `connector.blocked`. Connectors talk HTTPS only.
 - `secrets`: names of environment variables it needs. Never the values.
 
 `economic/` is a draft example. It still runs a community server and will be rebuilt as our own code.
@@ -41,6 +41,21 @@ Every tool the server offers goes in exactly one class:
 | `write` | Changes data that can be changed back | After asking, against the sandbox only |
 | `irreversible` | Cannot be undone, such as booking an invoice | Only with the connector owner's approval |
 | `deny` | Never available to agents, such as raw API passthrough | No |
+
+## Making a new connector
+
+```bash
+npm run factory -- integrations new <name>
+```
+
+This copies `_templates/typescript/` to `integrations/<name>/` and fills in the name, a tool prefix and a secret name. You get a small MCP server built on the [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) with one read tool. Then:
+
+1. Fill in `connector.yaml`: description, owner, hosts and secrets.
+2. Write the tools in `src/`, and list every one under `read`, `write`, `irreversible` or `deny`.
+3. Write `feature-map.md` with the people who know the system.
+4. Run `npm run factory -- integrations verify <name>` until it passes.
+
+A connector can be in any language. Only TypeScript has a template so far. For another language, copy the folder by hand and change `run`.
 
 ## Adding a module
 

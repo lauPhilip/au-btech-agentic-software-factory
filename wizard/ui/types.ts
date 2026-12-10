@@ -88,6 +88,7 @@ export interface ProjectView {
   model?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
+  connectors?: string[];
 }
 
 export interface ApprovalCard {
@@ -109,10 +110,23 @@ export interface AgentStatusView {
   model?: boolean;
 }
 
+export interface GitHubView {
+  installed: boolean;
+  signedIn: boolean;
+  account?: string;
+  error?: string;
+}
+
 export interface LocalModelsView {
   ollama: boolean;
   lmstudio: boolean;
   models: { server: string; id: string; bytes?: number; fits: boolean; reason?: string }[];
+}
+
+export interface SetupItemView {
+  name: string;
+  ok: boolean;
+  fix: string;
 }
 
 export interface State {
@@ -131,5 +145,7 @@ export interface State {
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   signingIn?: string;
+  github?: GitHubView;
+  setup?: SetupItemView[];
 }
 

@@ -71,9 +71,11 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.ok(events.every((e) => e.type.startsWith("lead.") && e.session === id));
   assert.ok(events.some((e) => e.type === "lead.permission.auto"));
   assert.deepEqual(events.find((e) => e.type === "lead.started")?.data, { project: "factory", repo: ".", agent: "claude", local: false });
-  leads.report("factory", threadReport("t1", "review", "Opened the draft PR"));
+  leads.report("factory", threadReport("Add installer", "review", "Opened the draft PR"));
   for (let i = 0; i < 100 && seen.prompts.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
-  assert.match(seen.prompts[2], /^Thread reports from the Wizard:\n\nThread t1 is now review\. Its agent's last words:\n\nOpened the draft PR$/);
+  assert.match(seen.prompts[2], /^Thread reports from the Wizard:\n\nThread "Add installer" is now review\. Its last message:\n\nOpened the draft PR$/);
+  leads.report("factory", threadReport("Add installer", "done", ""), false);
+  assert.deepEqual([events.filter((e) => e.type === "lead.report").length, events.filter((e) => e.type === "lead.prompt").length], [2, 2]);
   leads.report("other", "ignored");
   assert.equal(seen.prompts.length, 3);
   await leads.closeAll();
@@ -172,6 +174,8 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
   const connectors = projectServers(".", { connectors: ["economic"] }, {});
   const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"), () => connectors);
+  const states: string[][] = [];
+  sessions.onState = (_, state, reply, title) => void states.push([state, reply, title]);
   const path = socketPath();
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
   const call = toolClient(path, "tok");
@@ -181,12 +185,14 @@ test("the lead's thread tools start, read, message and close threads over the lo
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
     assert.ok(tools.owns(id) && !tools.owns("other"));
-    assert.match(used[0], /^@zed-industries\/codex-acp@/);
+    assert.match(used[0], /^@agentclientprotocol\/codex-acp@/);
     assert.deepEqual(mcp, [{ name: "economic", command: "npx", args: ["-y", "@available-dev/e-conomic-mcp@0.3.0"], env: [] }]);
     assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
     assert.deepEqual(asked, ["Nope", "Add installer"]);
     for (let i = 0; i < 100 && !JSON.parse(await call("read_thread", { id })).said; i++) await new Promise((r) => setTimeout(r, 10));
     assert.match(JSON.parse(await call("read_thread", { id })).said, /did Add installer/);
+    for (let i = 0; i < 100 && !states.some(([s]) => s === "idle"); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(states.find(([s]) => s === "idle"), ["idle", "did Add installer", "Add installer"]);
     assert.equal(await call("message_thread", { id, text: "Also sign it" }), "sent");
     assert.match(await call("read_context", {}), /The lead agent coordinates/);
     await assert.rejects(call("start_thread", { title: "" }), /needs title/);

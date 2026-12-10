@@ -21,6 +21,7 @@ export interface DeskConfig {
   branchPrefix: string;
   eventLog: LogMode;
   quietMinutes: number;
+  checkSeconds?: number;
   research: Research;
 }
 
@@ -34,6 +35,8 @@ interface Session {
   prompt: string;
   state: ThreadState;
   transcript: string;
+  turn: string;
+  reply: string;
   runner: AgentRunner;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
@@ -45,6 +48,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
   branchPrefix: "wizard/",
   eventLog: "local",
   quietMinutes: 10,
+  checkSeconds: 60,
   research: { participant: "", study: "" },
 };
 
@@ -58,6 +62,7 @@ export function readConfig(repo: string): DeskConfig {
     branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
     eventLog: logMode(raw.event_log),
     quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
+    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
   };
 }
@@ -89,7 +94,7 @@ export const spawnConnect: Connect = (agent, cwd) => {
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
-  onState?: (id: string, state: ThreadState, said: string) => void;
+  onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
     private readonly repo: string,
@@ -153,8 +158,12 @@ export class Sessions {
       this.log(id, type, data);
       this.hub.broadcast({ type, session: id, data });
       const s = this.sessions.get(id);
-      if (s) this.track(s, type, data);
-      if (s) s.transcript = (s.transcript + said(type, data)).slice(-TRANSCRIPT);
+      if (s) {
+        s.transcript = (s.transcript + said(type, data)).slice(-TRANSCRIPT);
+        s.turn += type === "agent.stop" ? "" : said(type, data);
+        if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
+        this.track(s, type, data);
+      }
       if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
@@ -162,7 +171,7 @@ export class Sessions {
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const { target, stop } = this.connect(agent.profile, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", runner, stop, pending });
+    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, stop, pending });
     await runner.start(target, mcpServers);
     emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
     void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
@@ -260,7 +269,7 @@ export class Sessions {
     s.state = state;
     this.log(s.id, "thread.state", { state });
     this.hub.broadcast({ type: "thread.state", session: s.id, data: { state } });
-    this.onState?.(s.id, state, s.transcript);
+    this.onState?.(s.id, state, s.reply, s.prompt.split("\n")[0].trim());
   }
 
   private get(session: string | undefined): Session {

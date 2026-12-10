@@ -57,6 +57,22 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Warn about code changes with no test change
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          code=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- src/ wizard/ integrations/ ':!*.md' ':!*.scss')
+          tests=$(git diff --name-only "origin/${BASE_REF}...HEAD" -- test/ 'integrations/*/test/')
+          if [ -n "$code" ] && [ -z "$tests" ]; then
+            echo "::warning::This PR changes code but no test. rules/tests.md: every feature needs unit tests and a feature test."
+            {
+              echo "### Code changed, no test changed"
+              echo "rules/tests.md asks for unit tests and a feature test. Reviewer: check the PR says why none was needed."
+              echo "$code" | sed 's/^/- /'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   features:
     runs-on: ubuntu-latest
     steps:

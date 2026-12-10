@@ -1,15 +1,17 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, the machine-local model and key choices, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, GitHub CLI sign-in, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
-import { probe, signIn, terminalCommand } from "../wizard/server/signin.ts";
+import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
+import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { checkSetup, onPath } from "../wizard/server/setup.ts";
 import { cpSync } from "node:fs";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -46,6 +48,64 @@ test("the Wizard reads an agent's sign-in methods and status, and signs in throu
 
   const broken = await probe(() => { throw new Error("npx not found"); }, "codex", PROFILE, ".");
   assert.deepEqual([broken.state, broken.error], ["unknown", "npx not found"]);
+});
+
+test("each agent is checked on its own, and one that never answers shows an error on its own row", async () => {
+  const silent = () => acp.agent({ name: "silent" }).onRequest(acp.methods.agent.initialize, () => new Promise<never>(() => undefined));
+  const stuck = await probe(() => ({ target: silent() }), "codex", PROFILE, ".", 100);
+  assert.match(stuck.error ?? "", /no answer in 0.1 seconds/);
+
+  const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const hub = { on: (type: string, fn: (typeof handlers)[string]) => (handlers[type] = fn), broadcast: () => undefined };
+  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] } };
+  const connect = (p: { args: string[] }) => ({ target: p.args[0] === "stuck" ? silent() : signInAgent({ authenticated: [], terminal: [] }) });
+  registerAgents(hub as never, { default: "claude", profiles }, ".", connect as never, 0.2);
+  const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
+  handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
+  assert.deepEqual(sent[0].type, "agents");
+  assert.deepEqual((sent[0].data as unknown as { state: string }[]).map((a) => a.state), ["checking", "checking"]);
+  for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [["agents.one", "claude", "authenticated", false], ["agents.one", "codex", "unknown", true]]);
+
+  const { reduce, initial, signInText, agentReady } = await import("../wizard/ui/state.ts");
+  const checking = reduce(initial, sent[0] as never);
+  assert.equal(signInText(checking.agents![1]), "Checking…");
+  assert.equal(agentReady(checking.agents![0]), false);
+  const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
+  assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
+  assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
+});
+
+test("the Agents view shows whether the GitHub CLI is installed and signed in, and signs in through gh in a console", async () => {
+  const answers: Record<string, { code: number | "missing"; out: string }> = {
+    missing: { code: "missing", out: "" },
+    out: { code: 1, out: "You are not logged into any GitHub hosts. To log in, run: gh auth login" },
+    bad: { code: 1, out: "github.com\n  X Failed to log in to github.com using token (GH_TOKEN)\n  - The token in GH_TOKEN is invalid." },
+    in: { code: 0, out: "github.com\n  ✓ Logged in to github.com account lauPhilip (keyring)" },
+  };
+  const status = (k: string) => githubStatus(async () => answers[k]);
+  assert.deepEqual(await status("missing"), { installed: false, signedIn: false });
+  assert.deepEqual(await status("out"), { installed: true, signedIn: false });
+  assert.deepEqual(await status("bad"), { installed: true, signedIn: false, error: "Failed to log in to github.com using token (GH_TOKEN)" });
+  assert.deepEqual(await status("in"), { installed: true, signedIn: true, account: "lauPhilip" });
+
+  const handlers: Record<string, (e: unknown, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const sent: { type: string; data: unknown }[] = [];
+  let key = "out";
+  const opened: string[][] = [];
+  const hub = { on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn), broadcast: (e: { type: string; data: unknown }) => sent.push(e) };
+  registerGitHub(hub as never, async () => answers[key], async (command, args) => void (opened.push([command, ...args]), (key = "in")));
+  handlers["github.signin"]({}, () => undefined);
+  for (let i = 0; i < 50 && sent.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(opened[0].join(" ").includes(LOGIN.join(" ")));
+  assert.deepEqual(sent[0], { type: "github", data: { installed: true, signedIn: true, account: "lauPhilip" } });
+
+  const { reduce, initial, githubText } = await import("../wizard/ui/state.ts");
+  const waiting = reduce(initial, { type: "github.signin" });
+  assert.equal(waiting.signingIn, "github");
+  const back = reduce(waiting, sent[0] as never);
+  assert.deepEqual([back.signingIn, githubText(back.github)], [undefined, "Signed in as lauPhilip."]);
+  assert.match(githubText({ installed: false, signedIn: false }), /cli\.github\.com/);
 });
 
 test("terminal sign-in runs the agent's login in its own console window", () => {
@@ -102,4 +162,17 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.equal(readProject(repo, "factory").agent, undefined);
   assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
   assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
+});
+
+test("the setup check finds tools on PATH, with Windows extensions, and the repo's packages", () => {
+  const bin = mkdtempSync(join(tmpdir(), "bin-"));
+  const repo = mkdtempSync(join(tmpdir(), "repo-"));
+  writeFileSync(join(bin, "git"), "");
+  writeFileSync(join(bin, "npx.cmd"), "");
+  assert.deepEqual([onPath("git", { PATH: bin }, "linux"), onPath("gh", { PATH: bin }, "linux")], [true, false]);
+  assert.deepEqual([onPath("npx", { Path: bin, PATHEXT: ".EXE;.CMD" }, "win32"), onPath("npx", { PATH: bin }, "linux")], [true, false]);
+  const missing = (env: NodeJS.ProcessEnv) => checkSetup(repo, env, "linux").filter((i) => !i.ok).map((i) => i.name);
+  assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
+  mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
+  assert.deepEqual(missing({}), ["Node", "npx", "git", "GitHub CLI"]);
 });

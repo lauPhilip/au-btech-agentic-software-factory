@@ -1,5 +1,6 @@
 # e-conomic connector: Danish accounting system. Draft example: it still runs a community MCP server on this machine
-# and will be replaced by our own code before it is reviewed. Sandbox agreement only.
+# and will be replaced by our own code before it is reviewed. registry.npmjs.org is listed only because npx downloads that server.
+# Sandbox agreement only.
 name: economic
 description: e-conomic accounting (customers, invoices, vouchers) through the REST API
 owner: "@lauPhilip"
@@ -12,6 +13,7 @@ run:
 source: https://github.com/available-dev/e-conomic-mcp
 hosts:
   - restapi.e-conomic.com
+  - registry.npmjs.org
 secrets:
   - ECONOMIC_APP_SECRET_TOKEN
   - ECONOMIC_AGREEMENT_GRANT_TOKEN
