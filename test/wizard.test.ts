@@ -12,6 +12,7 @@ import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.
 import { isLocal, pickAgent, readAgents } from "../wizard/server/agents.ts";
 import { AgentRunner, spawnAgent } from "../wizard/server/runner.ts";
 import { threadReport, ThreadTools, TOOLS } from "../wizard/server/tools.ts";
+import { projectServers } from "../wizard/server/connectors.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
 import { Approvals } from "../wizard/server/approvals.ts";
 import { appPaths } from "../wizard/paths.ts";
@@ -140,11 +141,11 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
 });
 
-const threadAgent = () =>
+const threadAgent = (mcp: unknown[] = []) =>
   acp
     .agent({ name: "fake-thread" })
     .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
-    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "t" }))
+    .onRequest(acp.methods.agent.session.new, ({ params }) => (mcp.push(...params.mcpServers), { sessionId: "t" }))
     .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
       const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("").split("\n")[0];
       const update = { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `did ${text}` } } as const;
@@ -162,10 +163,12 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = () => undefined;
   const used: string[] = [];
-  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: "off" }, (agent) => (used.push(agent.args[1]), { target: threadAgent() }));
+  const mcp: unknown[] = [];
+  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: "off" }, (agent) => (used.push(agent.args[1]), { target: threadAgent(mcp) }));
   const asked: string[] = [];
   const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
-  const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"));
+  const connectors = projectServers(".", { connectors: ["economic"] }, {});
+  const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"), () => connectors);
   const path = socketPath();
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
   const call = toolClient(path, "tok");
@@ -176,6 +179,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
     assert.ok(tools.owns(id) && !tools.owns("other"));
     assert.match(used[0], /^@zed-industries\/codex-acp@/);
+    assert.deepEqual(mcp, [{ name: "economic", command: "npx", args: ["-y", "@available-dev/e-conomic-mcp@0.3.0"], env: [] }]);
     assert.match(await call("start_thread", { title: "Second", task: "y" }), /max_parallel 1/);
     assert.deepEqual(asked, ["Nope", "Add installer"]);
     for (let i = 0; i < 100 && !JSON.parse(await call("read_thread", { id })).said; i++) await new Promise((r) => setTimeout(r, 10));
