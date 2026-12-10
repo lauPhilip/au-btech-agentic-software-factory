@@ -48,8 +48,7 @@ test("with nobody at the computer, the Wizard warns, signs out and deletes its a
   await wizard.waitFor(/Not signed in/);
   const login = join(find(home, "agent-homes")!, "claude", "login.json");
   writeFileSync(login, "{}");
-  const agentsCheck = `[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Check again").at(-1)?.click() === undefined`;
-  assert.ok(await wizard.eval<boolean>(agentsCheck));
+  assert.ok(await wizard.clickLast("Check again"));
   await wizard.waitFor(/Signed in as test@example.com/);
   const after = await wizard.waitFor(/Signed out of your agents after 0.25 min of no use/, 30_000);
   assert.ok(!existsSync(login));

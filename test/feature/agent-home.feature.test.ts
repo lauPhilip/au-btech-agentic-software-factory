@@ -51,7 +51,6 @@ test("the Wizard's agent ignores a login made elsewhere and uses one in the Wiza
   const own = find(home, "agent-homes");
   assert.ok(own, "the Wizard made an agent-homes folder in its app data");
   writeFileSync(join(own!, "claude", "login.json"), "{}");
-  const agentsCheck = `[...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Check again").at(-1)?.click() === undefined`;
-  assert.ok(await wizard.eval<boolean>(agentsCheck));
+  assert.ok(await wizard.clickLast("Check again"));
   await wizard.waitFor(/Signed in as test@example.com/);
 });

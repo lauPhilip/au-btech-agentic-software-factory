@@ -1,5 +1,5 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first.
+// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 
@@ -38,7 +38,7 @@ export class Wizard {
     const electron = ["node_modules/.bin/electron", "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
     const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
     const child = spawn(command, args, { env: { ...process.env, ...env }, stdio: "ignore", detached: true });
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
       const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
       const page = pages.find((p) => p.type === "page");
@@ -80,6 +80,10 @@ export class Wizard {
 
   click(label: string): Promise<boolean> {
     return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${literal(label)}); b?.click(); return !!b; })()`);
+  }
+
+  clickLast(label: string): Promise<boolean> {
+    return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === ${literal(label)}).at(-1); b?.click(); return !!b; })()`);
   }
 
   choose(selector: string, value: string): Promise<boolean> {
