@@ -1,10 +1,15 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, and finding local models in Ollama and LM Studio. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, finding local models in Ollama and LM Studio, and the machine-local model and key choices. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
 import { probe, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
+import { AgentChoices } from "../wizard/server/choices.ts";
+import { readConfig } from "../wizard/server/sessions.ts";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const PROFILE = { command: "npx", args: ["-y", "agent@1"], env: {}, local: false };
 
@@ -63,4 +68,23 @@ test("the Wizard finds local models in Ollama and LM Studio and marks the ones t
   delete answers["http://localhost:1234/v1/models"];
   const onlyOllama = await findLocalModels(get, 4 * GB, 16 * GB);
   assert.deepEqual([onlyOllama.lmstudio, onlyOllama.models.length], [false, 2]);
+});
+
+test("machine-local choices set the model and an encrypted API key in the agent's env, and can be cleared", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "choices-")), "agents.json");
+  const reverse = (t: string) => [...t].reverse().join("");
+  const choices = new AgentChoices(file, { encrypt: reverse, decrypt: reverse });
+  const { agents } = readConfig(".");
+  choices.setModel("local", "qwen3:4b");
+  choices.setKey("codex", "sk-123");
+  choices.apply(agents);
+  assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3:4b");
+  assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, "sk-123");
+  assert.ok(!readFileSync(file, "utf8").includes("sk-123"));
+  assert.deepEqual(choices.summary(), { models: { local: "qwen3:4b" }, keys: ["codex"] });
+  choices.setModel("local", "");
+  choices.setKey("codex", "");
+  choices.apply(agents);
+  assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
+  assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
 });
