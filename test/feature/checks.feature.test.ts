@@ -51,6 +51,8 @@ test("failed checks go back to the agent, and the thread stops when a fix change
   for (let i = 0; i < 40 && stops().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
   assert.match(stops()[0] ?? "", /"reason":"person","gap":"The last fix changed nothing: style still fails\./);
   assert.equal(await pane().getByText(/try 2 of 3/).count(), 0);
+  await wizard.page.getByRole("status").getByText("Needs a person: The last fix changed nothing: style still fails.").waitFor();
+  await pane().getByText("Checks failed (style). The Wizard sent them back to the agent, try 1 of 3.").waitFor();
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
 });
 

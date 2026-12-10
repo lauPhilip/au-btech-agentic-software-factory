@@ -123,3 +123,15 @@ test("a thread shows that verifying started, then the verdict with its commit", 
   state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified" } });
   assert.equal(state.threads.s.verdict?.verdict, "not verified");
 });
+
+test("a repair try and a repair stop show in the transcript, and the gap says why the thread is blocked", () => {
+  let state = reduce(initial, { type: "repair.try", session: "s", data: { try: 1, of: 3, commit: "c", failed: ["tests"] } });
+  assert.match(JSON.stringify(state.threads.s.items.at(-1)), /Checks failed \(tests\)\. The Wizard sent them back to the agent, try 1 of 3\./);
+  state = reduce(state, { type: "repair.stop", session: "s", data: { reason: "budget", gap: "tests still fails after 3 tries.", tries: 3, commit: "c", failed: ["tests"] } });
+  state = reduce(state, { type: "thread.state", session: "s", data: { state: "blocked" } });
+  assert.equal(blockedReason(state.threads.s), "Needs a person: tests still fails after 3 tries.");
+  state = reduce(state, { type: "session.prompt", session: "s", data: { prompt: "try another way" } });
+  assert.equal(state.threads.s.gap, undefined);
+  const couldNot = { state: "blocked" as const, checks: { ok: false, output: "Error: Cannot find module tsx", results: [{ name: "lint", ok: true, details: [] }] } };
+  assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
+});
