@@ -1,6 +1,7 @@
 // Zone gate for the Wizard: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
 // Each verdict names the rule that made it: permissions.json, the autonomy map, the lead rule or local-only. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
+// People never get "Always allow": the agent would stop asking and later calls would skip the gate, so an always-answer goes to the agent as a one-time answer.
 // Zones marked local_only refuse any agent that is not on a local model; calls that name no file then ask a person.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
@@ -113,4 +114,16 @@ export function pickOption(options: acp.PermissionOption[], verdict: Verdict["ve
     if (option) return option.optionId;
   }
   return undefined;
+}
+
+export function forPeople(options: acp.PermissionOption[]): acp.PermissionOption[] {
+  const safe = options.filter((o) => o.kind !== "allow_always");
+  return safe.some((o) => o.kind === "allow_once") ? safe : options;
+}
+
+export function once(options: acp.PermissionOption[], outcome: acp.RequestPermissionOutcome): acp.RequestPermissionOutcome {
+  if (outcome.outcome !== "selected") return outcome;
+  const picked = options.find((o) => o.optionId === outcome.optionId);
+  const single = options.find((o) => o.kind === "allow_once");
+  return picked?.kind === "allow_always" && single ? { outcome: "selected", optionId: single.optionId } : outcome;
 }
