@@ -1,11 +1,12 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerModels } from "./server/models.ts";
+import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
@@ -95,6 +96,12 @@ function start(repo: string): void {
   };
   sessions.register();
   leads.register();
+  const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
+    encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
+    decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
+  });
+  choices.apply(config.agents);
+  registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, spawnConnect);
   registerModels(hub);
   openWindow(hub);
