@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
+import { registerModels } from "./server/models.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
@@ -95,6 +96,7 @@ function start(repo: string): void {
   sessions.register();
   leads.register();
   registerAgents(hub, config.agents, repo, spawnConnect);
+  registerModels(hub);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
