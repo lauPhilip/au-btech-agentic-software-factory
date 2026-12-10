@@ -56,13 +56,13 @@ after(() => {
 test("the Store tab shows every connector as a card with its tool counts", async () => {
   assert.ok(await wizard.click("Store"));
   await wizard.waitFor(/5 read · 6 write · 2 irreversible/);
-  assert.deepEqual(await names(), ["economic", "sap"]);
+  assert.deepEqual(await names(), ["economic", "sap", "signals"]);
 });
 
 test("the shelves and the search narrow the list", async () => {
   assert.ok(await wizard.click("Draft"));
   await settle();
-  assert.deepEqual(await names(), ["economic"]);
+  assert.deepEqual(await names(), ["economic", "signals"]);
   assert.ok(await wizard.click("Reviewed"));
   await settle();
   assert.deepEqual(await names(), ["sap"]);
