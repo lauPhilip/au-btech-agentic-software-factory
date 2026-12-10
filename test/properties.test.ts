@@ -116,7 +116,7 @@ test("factory init gives every CODEOWNERS rule and every zone the new owner, and
       assert.equal(map.default_level, level);
       assert.deepEqual(map.zones.map((z: { owner: string }) => z.owner), map.zones.map(() => who));
       assert.deepEqual(map.zones.map((z: { paths: string[] }) => z.paths), parseYaml(autonomy).zones.map((z: { paths: string[] }) => z.paths));
-      const rules = setCodeowners(codeowners, who).split("\n").filter((l) => l.trim() && !l.startsWith("#"));
+      const rules = setCodeowners(codeowners, who).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
       assert.ok(rules.length > 0 && rules.every((l) => l.endsWith(` ${who}`)));
     }),
   );
