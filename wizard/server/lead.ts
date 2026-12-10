@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
+import { pickAgent } from "./agents.ts";
 import { judgeLead, pickOption } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
@@ -47,10 +48,11 @@ export class Lead {
   async start(): Promise<void> {
     const emit = (type: string, data: unknown) => this.emit(type, data);
     this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request));
-    const { target, stop } = this.connect(this.config.agent, this.repo);
+    const agent = pickAgent(this.config.agents);
+    const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;
     await this.runner.start(target, this.mcpServers);
-    this.emit("lead.started", { project: this.project.name, repo: this.repo });
+    this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: agent.profile.local });
   }
 
   async prompt(text: string): Promise<acp.StopReason> {

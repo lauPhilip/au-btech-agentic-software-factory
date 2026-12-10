@@ -8,7 +8,9 @@ import { judgeLead } from "../wizard/server/gate.ts";
 import { event, logMode, openLog, saveConsent } from "../wizard/server/log.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
-import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
+import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
+import { pickAgent, readAgents } from "../wizard/server/agents.ts";
+import { spawnAgent } from "../wizard/server/runner.ts";
 import { threadReport, ThreadTools, TOOLS } from "../wizard/server/tools.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
 import { Approvals } from "../wizard/server/approvals.ts";
@@ -66,6 +68,7 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.deepEqual(seen.answers.slice(0, 3), ["no", "yes", "yes"]);
   assert.ok(events.every((e) => e.type.startsWith("lead.") && e.session === id));
   assert.ok(events.some((e) => e.type === "lead.permission.auto"));
+  assert.deepEqual(events.find((e) => e.type === "lead.started")?.data, { project: "factory", repo: ".", agent: "claude", local: false });
   leads.report("factory", threadReport("t1", "review", "Opened the draft PR"));
   for (let i = 0; i < 100 && seen.prompts.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
   assert.match(seen.prompts[2], /^Thread reports from the Wizard:\n\nThread t1 is now review\. Its agent's last words:\n\nOpened the draft PR$/);
@@ -73,6 +76,23 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.equal(seen.prompts.length, 3);
   await leads.closeAll();
   assert.throws(() => leads.get(id));
+});
+
+test("agent profiles: commercial and local agents from wizard.yaml, the old single agent form, and env for the agent process", async () => {
+  const { agents } = readConfig(".");
+  assert.equal(agents.default, "claude");
+  assert.deepEqual(Object.keys(agents.profiles), ["claude", "codex", "gemini", "local"]);
+  assert.equal(pickAgent(agents, "local").profile.env?.ANTHROPIC_BASE_URL, "http://localhost:11434");
+  assert.ok(pickAgent(agents, "local").profile.local && !pickAgent(agents).profile.local);
+  assert.throws(() => pickAgent(agents, "nope"), /no agent profile "nope"/);
+  assert.deepEqual(readAgents({ command: "my-agent", args: ["acp"] }, undefined).profiles, { claude: { command: "my-agent", args: ["acp"], env: {}, local: false } });
+  assert.throws(() => readAgents("codex", {}), /agent "codex" is not in agents/);
+  assert.throws(() => readAgents("x", { x: { args: [] } }), /needs a command/);
+  const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
+  const script = "require('fs').writeFileSync('env.txt', process.env.ANTHROPIC_BASE_URL)";
+  const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { ANTHROPIC_BASE_URL: "http://localhost:1234" } }, dir);
+  await new Promise((done) => child.on("exit", done));
+  assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
 });
 
 test("the lead's gate allows reads and thread tools, refuses code changes and asks; the log records who decided", () => {
