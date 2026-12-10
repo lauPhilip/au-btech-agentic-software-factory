@@ -1,10 +1,11 @@
-// Tests for the Factory Wizard lead agent and its thread tools: the lead starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
+// Tests for the Factory Wizard lead agent, its thread tools and who decided each permission in the event log: the lead starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
 // gets thread reports after its turn, and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { judgeLead } from "../wizard/server/gate.ts";
+import { event } from "../wizard/server/log.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
@@ -81,6 +82,9 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.equal(judgeLead(call("execute")).verdict, "deny");
   assert.equal(judgeLead(call("move")).verdict, "deny");
   assert.equal(judgeLead(call("fetch")).verdict, "ask");
+  assert.deepEqual([event("s", "permission.auto", judgeLead(call("execute"))).actor, event("s", "permission.auto", { rule: "permissions", reason: "deny list" }).actor], ["gate", "config"]);
+  const asked = event("s", "permission.request", { id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "r", zone: "governance", level: 1 } });
+  assert.deepEqual([asked.actor, asked.source, asked.zone, asked.level], ["gate", "autonomy: r", "governance", 1]);
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
 });
 
