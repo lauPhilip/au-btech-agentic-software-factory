@@ -24,6 +24,7 @@ import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
+import { sessionMeta } from "../wizard/server/runner.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -182,6 +183,10 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
   for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);
+  const vault = mkdtempSync(join(tmpdir(), "vault-"));
+  mkdirSync(join(vault, "factory"));
+  writeFileSync(join(vault, "factory/autonomy.yaml"), "default_level: 2\nzones:\n  - { name: vault, paths: ['**/.env'], level: 0 }\n");
+  assert.deepEqual(sessionMeta(vault), { claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny: ["Read(**/.env)", "Edit(**/.env)"] } } } } });
   assert.equal(verdict("edit", "/etc/passwd"), "ask");
   assert.equal(verdict("edit"), "ask");
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");

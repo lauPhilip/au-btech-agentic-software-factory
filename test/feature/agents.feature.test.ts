@@ -3,7 +3,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -17,6 +17,7 @@ before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
+  appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], level: 0, owner: "@x", gates: [] }\n`);
   const agent = (signedIn: string) => `{ command: node, args: [${JSON.stringify(fake)}], env: { FAKE_SIGNED_IN: "${signedIn}" } }`;
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no")}\nevent_log: off\n`);
   execFileSync("git", ["init", "-q"], { cwd: repo });
@@ -57,7 +58,7 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
   await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings?"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello, which settings\? \(settings user\)/);
+  await wizard.waitFor(/Done: say hello, which settings\? \(settings user .*Read\(vault\) Edit\(vault\)\)/);
 });
 
 test("the agent's steps fold into one line that opens to show each step", async () => {
