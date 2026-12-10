@@ -19,7 +19,7 @@ In `connector.yaml`:
 - `hosts`: the only hosts the connector may call, such as `restapi.e-conomic.com`. `*.example.com` matches any subdomain. Factory Wizard starts each connector behind a local proxy (`HTTPS_PROXY`) that refuses every other host and logs it as `connector.blocked`. Connectors talk HTTPS only.
 - `secrets`: names of environment variables it needs. Never the values.
 
-`economic/` is a draft example. It still runs a community server and will be rebuilt as our own code.
+`economic/` is the worked example: our own read-only server in TypeScript, still a draft until a person reviews it.
 
 `connector.yaml` must validate against `connector.schema.json`. `factory check connectors` runs in CI.
 
