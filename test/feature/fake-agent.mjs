@@ -1,6 +1,6 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
-// every prompt with "Done: <first line of the prompt>". It never calls a model.
+// every prompt with "Done: <last line of the prompt>". A prompt with "steps" first sends a thought and two tool calls. It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -20,6 +20,13 @@ const app = acp
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
     const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
     const last = text.trim().split("\n").at(-1);
+    const update = (u) => client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: u });
+    if (last.includes("steps")) {
+      await update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Look at the readme first." } });
+      for (const [id, title] of [["r1", "Read README.md"], ["r2", "List files"]]) {
+        await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
+      }
+    }
     await client.notify(acp.methods.client.session.update, {
       sessionId: params.sessionId,
       update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Done: ${last}` } },

@@ -52,7 +52,7 @@ export class ProjectList extends Light {
     const current = projects.find((p) => p.name === project);
     const pick = (name: string) => store.apply({ type: "project", data: { name } });
     return win("Projects", html`
-      <ul class="list" aria-label="Projects">
+      <ul class="list projects__list" aria-label="Projects">
         ${projects.length === 0 ? html`<li>No projects yet. Add one in factory/projects/.</li>` : ""}
         ${projects.map((p) => html`<li><button type="button" aria-current=${p.name === project} @click=${() => pick(p.name)}>${p.name}</button></li>`)}
       </ul>
