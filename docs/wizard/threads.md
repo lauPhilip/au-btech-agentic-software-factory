@@ -2,15 +2,15 @@
 
 The right column: every thread, and the open thread with its work. A thread is one task in its own branch and git worktree. Back to the [feature map](feature-map.md).
 
-![The Agent tab with a permission card, then Diff and checks, Terminal and Proposal](img/thread-tabs.png)
+![A permission card, a blocked thread, then Diff and checks, Terminal and Proposal](img/thread-tabs.png)
 
-From left to right: a thread waiting for you on the Agent tab, then Diff and checks, Terminal and Proposal.
+From left to right: a thread waiting for you on the Agent tab, a blocked thread, then Diff and checks, Terminal and Proposal.
 
 ## Thread list (T1)
 
 Code: `wizard/ui/threads.ts`, `wizard/server/states.ts`
 
-Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. Click a row to open it. Stopped threads are hidden unless open.
+Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. A blocked thread also says why in one line (T10). Click a row to open it. Stopped threads are hidden unless open. With no threads, the list says to ask the lead.
 
 | State | Means |
 | --- | --- |
@@ -25,24 +25,23 @@ Each row shows the title (the first line of the task), its state, a LOCAL badge 
 
 Done and stopped are final.
 
-## Start a thread by hand (T2)
+## Where threads come from (T2)
 
-Code: `wizard/ui/threads.ts`, `start` in `wizard/server/sessions.ts`
+Code: `start` in `wizard/server/sessions.ts`, `wizard/server/tools.ts`
 
-Type one task in **New thread** and press Start or Enter. The Wizard makes a branch `wizard/<words>-<id>` and a worktree under `.factory/worktrees/`, starts the agent there and sends the task.
+Only the lead starts threads, with its `start_thread` tool (see [Lead chat](lead.md)). There is no New thread bar, so every thread goes through the project's agent, model, connectors, approval setting and `max_parallel`. The Wizard makes a branch `wizard/<words>-<id>` and a worktree under `.factory/worktrees/`, starts the agent there and sends the task.
 
-A thread started by hand uses the Wizard's default agent. It does not use the project's agent, model, connectors, approval setting or `max_parallel`. Threads from the lead do.
-
-## Agent tab (T3, T4, T5)
+## Agent tab (T3, T4, T5, T10)
 
 Code: `wizard/ui/threads.ts`, `wizard/ui/items.ts`, `wizard/server/gate.ts`, `wizard/server/runner.ts`
 
 | Part | What it does |
 | --- | --- |
 | Title line | Task, agent and state. |
+| Blocked line | For a blocked thread, why in one plain line, such as "Checks could not run: the repo needs npm ci once." or which checks fail. |
 | Plan | The agent's plan, if it sends one: … pending, ▶ in progress, ✓ done, ✗ failed. |
 | Transcript | The task, folded step groups and replies, as in the [lead chat](lead.md). |
-| Needs your OK | A request the rules did not answer: what the agent wants, the reason (for example "execute needs level 3, zone is at 2"), and the agent's options plus Cancel. "Always allow" is never offered, so the gate sees every later call. |
+| Needs your OK | A request the rules did not answer, in plain words: what the agent wants ("The agent wants to run a command"), why it needs you ("The tooling zone is at level 2 (junior)…"), the rule behind it, and the agent's options plus Stop turn. "Always allow" is never offered, so the gate sees every later call. |
 | Rule answered | A request the rules answered for you, with the reason. |
 | Follow up and Send | Another message to the agent. Off while it works or waits. |
 | Stop | Cancels the current turn. |
@@ -80,7 +79,7 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 | Part | What it does |
 | --- | --- |
 | Changed files | A, M or D, the path, its zone and level, and "uncommitted" if the agent has not committed it. Click a file to diff it. |
-| Checks | `factory check all`, run in the worktree after every agent turn: ✓ or ✗ per check with details. If the checks cannot start, the last lines of their output. |
+| Checks | `factory check all`, run in the worktree after every agent turn: ✓ or ✗ per check with details. If the checks cannot start, a plain reason, with the raw output behind Show details. |
 | Diff | Side-by-side Monaco diff against the thread's base commit. Loaded only when the tab first opens. |
 | Refresh | Reads the changes again. |
 | Run checks | Runs the checks now. |
@@ -89,6 +88,6 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 
 ## Tests
 
-- Unit: `test/wizard.test.ts` (UI folds thread states; quiet agent), `test/checks.test.ts` (sessions in a worktree; zone gate; UI state for transcript, review and checks; check output; proposal decisions)
-- Feature: `test/feature/approvals.feature.test.ts` (no Always allow)
-- No feature test yet for the thread list, follow-ups, Stop and Done, Proposal, Terminal, Diff and checks or Open draft PR. PR #219 adds most of them (#182, #185).
+- Unit: `test/ui.test.ts` (plain approval cards; blocked reason), `test/wizard.test.ts` (UI folds thread states; quiet agent), `test/checks.test.ts` (sessions in a worktree; zone gate; UI state for transcript, review and checks; check output; proposal decisions)
+- Feature: `test/feature/approvals.feature.test.ts` (no New thread bar; no Always allow), `test/feature/threads.feature.test.ts` (blocked thread says why)
+- No feature test yet for follow-ups, Stop and Done, Proposal, Terminal, Diff and checks or Open draft PR. PR #219 adds most of them (#182, #185).

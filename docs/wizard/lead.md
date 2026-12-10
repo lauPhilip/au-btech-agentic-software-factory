@@ -21,7 +21,7 @@ Code: `wizard/ui/lead.ts`, `wizard/ui/items.ts`, `wizard/ui/steps.ts`, `wizard/u
 | Your message | Shown as you wrote it. |
 | Step group | The agent's tool calls and thoughts in a row fold into one line: ▶ with what it does now, ✓ with the number of steps and the last one, or ✗ with how many failed. Click to see each step. |
 | Agent reply | Rendered as Markdown: headings, lists, tables, quotes, links and code blocks. Never as raw HTML. |
-| Permission card | When the lead asks to use a tool the rules do not answer. See below. |
+| Permission card | When the lead asks to use a tool the rules do not answer, in plain words, with the agent's options and Stop turn. See below. |
 | Message box and Send | Enter sends, Shift+Enter adds a line. Send is off while the lead works. |
 
 The chat scrolls to the newest item.
