@@ -10,5 +10,6 @@ Each task is one issue and one pull request, part of #105.
 - [ ] Adoption guide: rollout plan in phases (#310)
 - [ ] FAQ and troubleshooting (#312)
 - [ ] Windows smoke test in CI, then a manual run (#109)
-- [ ] Worked brownfield example (#108)
+- [ ] Connect Microsoft tools how-to (#324)
+- [ ] Worked brownfield example (#108): eShopOnWeb, CardDemo later
 - [ ] macOS and Linux notes (#110)

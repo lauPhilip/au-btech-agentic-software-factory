@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-10
-- **Status:** draft
+- **Status:** approved
 
 ## Problem
 
@@ -38,6 +38,7 @@ Option 1. The pages, each its own issue and PR:
 | `docs/roles.md`: owner, zone owner, domain expert, developer, agent | Explanation | #309 |
 | `docs/glossary.md`: station, zone, level, gate, lead, thread, connector | Reference | #308 |
 | `docs/faq.md`: questions and fixes for common errors | Reference | #312 |
+| `docs/connect-microsoft.md`: SharePoint, Power BI and Power Platform through an in-house connector | How-to | #324 |
 | macOS and Linux notes in the getting-started page | How-to | #110 |
 
 The Factory Wizard feature map (every screen and what it does) is written in its own workstream. The docs index links to it.
