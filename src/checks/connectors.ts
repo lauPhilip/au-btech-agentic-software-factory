@@ -1,9 +1,11 @@
 // Connector check: every integrations/*/connector.yaml validates against its schema and lists each tool in one class only.
+// A reviewed connector gets only short-lived tokens: each secret needs a mint command, and mint may only name listed secrets.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
+import { longLived } from "../credentials.js";
 
 export const TOOL_CLASSES = ["read", "write", "irreversible", "deny"] as const;
 export type ToolClass = (typeof TOOL_CLASSES)[number];
@@ -18,6 +20,7 @@ export interface Connector {
   source?: string;
   hosts: string[];
   secrets: string[];
+  mint?: Record<string, string>;
   tools: Record<ToolClass, string[]>;
 }
 
@@ -26,9 +29,16 @@ export function checkConnector(connector: unknown, schema: object, source: strin
   if (!validate(connector)) {
     return (validate.errors ?? []).map((e) => ({ sha: source, rule: "connector-schema", detail: `${e.instancePath || "/"} ${e.message}` }));
   }
-  const tools = TOOL_CLASSES.flatMap((c) => (connector as Connector).tools[c]);
+  const c = connector as Connector;
+  const tools = TOOL_CLASSES.flatMap((k) => c.tools[k]);
   const repeated = new Set(tools.filter((t, i) => tools.indexOf(t) !== i));
-  return [...repeated].map((t) => ({ sha: source, rule: "connector-tool-class", detail: `tool "${t}" is listed in more than one class` }));
+  const unknown = Object.keys(c.mint ?? {}).filter((n) => !c.secrets.includes(n));
+  const lasting = c.status === "reviewed" ? longLived(c.secrets, c.mint) : [];
+  return [
+    ...[...repeated].map((t) => ({ sha: source, rule: "connector-tool-class", detail: `tool "${t}" is listed in more than one class` })),
+    ...unknown.map((n) => ({ sha: source, rule: "connector-mint", detail: `mint names ${n}, which is not in secrets` })),
+    ...lasting.map((n) => ({ sha: source, rule: "connector-long-lived-secret", detail: `${n} has no mint command; a reviewed connector only gets short-lived tokens` })),
+  ];
 }
 
 export function loadConnector(name: string, root = "integrations"): Connector {
