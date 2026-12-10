@@ -12,6 +12,8 @@
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
 # agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
 # This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
+# checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
 agents:
@@ -48,6 +50,14 @@ agent_check_seconds: 60
 sign_out_after_minutes: 30
 sign_out_on_lock: true
 max_threads: 3
+checks:
+  - name: lint
+    run: npm run lint
+  - name: types
+    run: npm run typecheck
+  - name: tests
+    run: npm test
+  - name: factory
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local

@@ -11,7 +11,8 @@ import { addWorktree, branchName, said, spawnConnect, type Connect } from "./wor
 import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
-import { changes, openDraftPr, runChecks } from "./review.ts";
+import { changes, openDraftPr } from "./review.ts";
+import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep } from "./checks.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -31,6 +32,7 @@ export interface DeskConfig {
   research: Research;
   agentHosts?: string[];
   maxThreads?: number;
+  checks: CheckStep[];
 }
 
 interface Session {
@@ -44,6 +46,7 @@ interface Session {
   turn: string;
   reply: string;
   runner: AgentRunner;
+  checks?: CheckRun;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -60,6 +63,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
     "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
     "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
   ],
+  checks: DEFAULT_CHECKS,
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -77,6 +81,7 @@ export function readConfig(repo: string): DeskConfig {
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
     agentHosts: raw.agent_hosts === "any" ? undefined : (raw.agent_hosts ?? DEFAULT_CONFIG.agentHosts),
     maxThreads: readMax(raw.max_threads),
+    checks: readChecks(raw.checks),
   };
 }
 
@@ -216,6 +221,10 @@ export class Sessions {
   review(session: string | undefined) {
     const s = this.get(session);
     const files = changes(s.worktree, s.base, readGate(this.repo).map);
+    if (s.checks && !s.checks.stale && !isCurrent(s.checks, s.worktree)) {
+      s.checks = { ...s.checks, stale: true };
+      this.hub.broadcast({ type: "checks", session: s.id, data: s.checks });
+    }
     return { base: s.base, files, proposals: readProposals(s.worktree, files.map((f) => f.path)) };
   }
 
@@ -231,7 +240,8 @@ export class Sessions {
 
   async check(session: string | undefined) {
     const s = this.get(session);
-    const result = await runChecks(this.repo, s.worktree, s.base);
+    const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks);
+    s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
@@ -240,11 +250,12 @@ export class Sessions {
 
   async openPr(session: string | undefined): Promise<string> {
     const s = this.get(session);
-    const checks = await this.check(session);
-    if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
+    const checks = s.checks?.ok && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
+    if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
+    if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
     await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
+    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
     this.log(s.id, "pr.opened", { url });
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });

@@ -3,6 +3,7 @@
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
+import { reduceDeliver } from "./deliver.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -204,6 +205,12 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, models: event.data as LocalModelsView };
     case "setup":
       return { ...state, setup: event.data as SetupItemView[] };
+    case "deliver":
+    case "deliver.running":
+    case "deliver.ask":
+    case "deliver.answer":
+    case "deliver.result":
+      return { ...state, deliver: reduceDeliver(state.deliver, event) };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":
@@ -254,7 +261,7 @@ export const LABELS: Record<ThreadState, string> = {
   stopped: "stopped",
 };
 
-const LOCAL = ["permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
+const LOCAL = ["deliver.answer", "permission.answer", "session.prompt", "lead.permission.answer", "select", "agents.signin", "github.signin"];
 
 export interface Bridge {
   send(event: DeskEvent): void;
