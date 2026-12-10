@@ -173,6 +173,12 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
 
   const events: DeskEvent[] = [];
   const hub = new Hub(() => ({ type: "hello" }));
+  const window: DeskEvent[] = [];
+  const client = hub.attach((e) => void window.push(e));
+  client.receive({ type: "nope" });
+  client.receive("not json");
+  assert.deepEqual(window.map((e) => e.type), ["hello", "error", "error"]);
+  client.detach();
   hub.broadcast = (e) => void events.push(e);
   const waitFor = async (type: string) => {
     for (let i = 0; i < 100 && !events.some((e) => e.type === type); i++) await new Promise((r) => setTimeout(r, 10));
