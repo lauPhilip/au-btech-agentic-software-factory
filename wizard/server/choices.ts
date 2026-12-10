@@ -1,7 +1,8 @@
 // Machine-local agent choices for the Wizard: the model you picked for each agent and your API keys, saved in the Wizard's own folder on
 // this machine, never in the repo. Keys are encrypted with the OS secure store before they are written, and put into the agent's env when it starts.
+// Each agent with home_env keeps its login in its own folder next to this file, apart from the CLI and other apps, so the Wizard can sign it out.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import type { Agents } from "./agents.ts";
 import type { Hub } from "./hub.ts";
 
@@ -51,8 +52,16 @@ export class AgentChoices {
       const env = { ...base };
       if (profile.modelEnv && models[name]) env[profile.modelEnv] = models[name];
       if (profile.keyEnv && keys[name]) env[profile.keyEnv] = this.crypt.decrypt(keys[name]);
+      if (profile.homeEnv) {
+        mkdirSync(this.home(name), { recursive: true });
+        env[profile.homeEnv] = this.home(name);
+      }
       profile.env = env;
     }
+  }
+
+  home(agent: string): string {
+    return join(dirname(this.file), "agent-homes", agent);
   }
 
   summary(): { models: Record<string, string>; keys: string[] } {
