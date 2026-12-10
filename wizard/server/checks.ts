@@ -1,13 +1,19 @@
 // Check runner for Wizard threads: runs the named check commands from factory/wizard.yaml in a worktree and ties the result to the commit it ran on.
 // A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
+// In the inner loop a check with a `related` command runs only the tests that import a changed file (see related.ts); the full suite runs before a PR.
 // The built-in check "factory" runs the repo's own `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
+import { changedFiles, needsAll, relatedTests } from "./related.ts";
 
 export interface CheckStep {
   name: string;
   run?: string;
+  related?: string;
+  tests?: string;
 }
+
+export type Scope = "full" | "related";
 
 export interface CheckResult {
   name: string;
@@ -19,6 +25,7 @@ export interface CheckRun {
   commit: string;
   clean: boolean;
   ok: boolean;
+  scope: Scope;
   results: CheckResult[];
   output: string;
   stale?: boolean;
@@ -33,7 +40,7 @@ export function readChecks(raw: unknown): CheckStep[] {
   return raw.map((c: Partial<CheckStep>, i) => {
     if (typeof c?.name !== "string" || !c.name) throw new Error(`checks[${i}] in factory/wizard.yaml needs a name`);
     if (c.name !== "factory" && typeof c.run !== "string") throw new Error(`check "${c.name}" in factory/wizard.yaml needs a run command`);
-    return { name: c.name, run: c.run };
+    return { name: c.name, run: c.run, related: c.related, tests: c.tests };
   });
 }
 
@@ -79,14 +86,26 @@ function tail(output: string): string[] {
   return output.trim().split("\n").filter(Boolean).slice(-TAIL);
 }
 
-export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS): Promise<CheckRun> {
+function pickCommand(step: CheckStep, worktree: string, base: string, scope: Scope): string | undefined {
+  if (scope === "full" || !step.related) return step.run!.replaceAll("{base}", base);
+  const changed = changedFiles(worktree, base);
+  if (needsAll(changed)) return step.run!.replaceAll("{base}", base);
+  const tests = relatedTests(worktree, changed, step.tests);
+  return tests.length === 0 ? undefined : step.related.replaceAll("{base}", base).replaceAll("{files}", tests.map((t) => JSON.stringify(t)).join(" "));
+}
+
+export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full"): Promise<CheckRun> {
   const before = headOf(worktree);
   const results: CheckResult[] = [];
   let output = "";
   let ok = true;
   for (const step of steps) {
     const builtIn = step.name === "factory" && !step.run;
-    const command = builtIn ? factoryCommand(repo, base) : step.run!.replaceAll("{base}", base);
+    const command = builtIn ? factoryCommand(repo, base) : pickCommand(step, worktree, base, scope);
+    if (command === undefined) {
+      results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
+      continue;
+    }
     const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
     output += `$ ${step.name}\n${ran.output}\n`;
     const parsed = builtIn ? parseChecks(ran.output) : [];
@@ -96,5 +115,5 @@ export async function runChecks(repo: string, worktree: string, base: string, st
   }
   const after = headOf(worktree);
   const clean = before.clean && after.clean && before.commit === after.commit;
-  return { commit: before.commit, clean, ok, results, output: output.slice(-KEEP) };
+  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP) };
 }

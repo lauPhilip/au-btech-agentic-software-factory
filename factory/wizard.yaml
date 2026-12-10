@@ -13,6 +13,7 @@
 # agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
 # This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
 # checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# related: the command for the inner loop, with {files} for the tests that import a changed file; tests: which files are tests. The full run comes before a PR.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
@@ -57,6 +58,8 @@ checks:
     run: npm run typecheck
   - name: tests
     run: npm test
+    related: npx tsx --test {files}
+    tests: test/*.test.ts
   - name: factory
 worktrees: .factory/worktrees
 branch_prefix: wizard/
