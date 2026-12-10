@@ -2,8 +2,8 @@
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
-// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
-// It never calls a model.
+// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would,
+// and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says "Tool: <result>". It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -49,16 +49,24 @@ const app = acp
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
     }
-    if (last.startsWith("start thread: ")) {
-      const task = last.slice("start thread: ".length);
+    const callWizard = async (name, args) => {
       const wizard = servers.find((s) => s.name === "wizard");
       const env = { ...process.env, ...Object.fromEntries(wizard.env.map((e) => [e.name, e.value])) };
       const tools = new Client({ name: "fake-agent", version: "1.0.0" });
       await tools.connect(new StdioClientTransport({ command: wizard.command, args: wizard.args, env }));
-      const result = await tools.callTool({ name: "start_thread", arguments: { title: task, task } }, undefined, { timeout: 120_000 });
-      await tools.close();
-      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.content[0].text.startsWith("not") ? "not started" : "started"}. ` } });
+      try {
+        return (await tools.callTool({ name, arguments: args }, undefined, { timeout: 120_000 })).content[0].text;
+      } finally {
+        await tools.close();
+      }
+    };
+    if (last.startsWith("start thread: ")) {
+      const task = last.slice("start thread: ".length);
+      const result = await callWizard("start_thread", { title: task, task });
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}. ` } });
     }
+    const call = /^call tool: (\S+) (.*)$/.exec(last);
+    if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
     const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
