@@ -14,6 +14,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [Getting started on Windows](getting-started-windows.md): clean machine to your first agent proposal
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
 - [Roles](roles.md): who decides what at each step
+- [Worked example](example-brownfield.md): the factory on eShopOnWeb, an older .NET web shop
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
 - [Connectors](connectors.md): let agents reach your own systems
 
