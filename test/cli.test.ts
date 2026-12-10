@@ -1,12 +1,16 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics` and `factory deliver` as a command in a temp git repo, the way CI and people
-// use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { alertsUrl, toSignals } from "../integrations/signals/src/server.mts";
+import { issueFor, marker, pullSignals, type Issue, type Signal } from "../src/signals.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLI = join(ROOT, "src/cli.ts");
@@ -14,7 +18,7 @@ const TSX = import.meta.resolve("tsx");
 const MODULES = fileURLToPath(new URL("../..", TSX));
 const TRAILER = "\n\nCo-authored-by: Ada <ada@example.org>";
 
-function repo(): { dir: string; commit: (message: string, files: Record<string, string>) => void } {
+function repo(): { dir: string; commit: (message: string, files: Record<string, string>, author?: string) => void } {
   const dir = mkdtempSync(join(tmpdir(), "factory-cli-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
   const write = (files: Record<string, string>) => {
@@ -23,10 +27,10 @@ function repo(): { dir: string; commit: (message: string, files: Record<string, 
       writeFileSync(join(dir, path), text);
     }
   };
-  const commit = (message: string, files: Record<string, string>) => {
+  const commit = (message: string, files: Record<string, string>, author = "Ada") => {
     write(files);
     git("add", ".");
-    git("-c", "user.name=Ada", "-c", "user.email=ada@example.org", "commit", "-qm", message);
+    git("-c", `user.name=${author}`, "-c", "user.email=ada@example.org", "commit", "-qm", message);
   };
   git("init", "-q", "-b", "main");
   git("config", "core.autocrlf", "false");
@@ -39,7 +43,12 @@ function repo(): { dir: string; commit: (message: string, files: Record<string, 
 }
 
 function factory(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
-  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  return factoryAs(undefined, dir, ...args);
+}
+
+function factoryAs(opener: string | undefined, dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const env = { ...process.env, PR_OPENER: opener ?? "" };
+  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8", env });
   return { code: run.status, out: run.stdout, err: run.stderr };
 }
 
@@ -63,6 +72,27 @@ test("factory check fails with the broken rules and their commit", () => {
   const map = factory(dir, "check", "autonomy");
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
+});
+
+test("factory check exempts a bot commit only on a PR the bot opened", () => {
+  const { dir, commit } = repo();
+  commit("(chore): bump x", { "package.json": "{}\n" }, "dependabot[bot]");
+  assert.equal(factoryAs("dependabot[bot]", dir, "check", "commits", "HEAD~1..HEAD").code, 0);
+  for (const opener of ["lauPhilip", undefined]) {
+    const run = factoryAs(opener, dir, "check", "commits", "HEAD~1..HEAD");
+    assert.equal(run.code, 1, String(opener));
+    assert.match(run.err, /\[co-author\]/);
+  }
+});
+
+test("factory check passes an adopter's Copier setup commit, however many files it adds", () => {
+  const { dir, commit } = repo();
+  const files = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`rules/r${i}.md`, "# rule\n"]));
+  commit(`(add): factory setup${TRAILER}`, { ...files, ".copier-answers.yml": "owner: '@acme'\n" });
+  const run = factory(dir, "check", "all", "HEAD~1..HEAD");
+  assert.equal(run.code, 0, run.err);
+  commit(`(add): too many${TRAILER}`, { "a.md": "a\n", "b.md": "b\n", "c.md": "c\n", "d.md": "d\n" });
+  assert.match(factory(dir, "check", "commits", "HEAD~1..HEAD").err, /\[files-per-commit\]/);
 });
 
 test("factory shows usage and exits 2 for an unknown command", () => {
@@ -109,6 +139,18 @@ test("factory integrations new makes a TypeScript connector that passes its own 
   assert.match(factory(dir, "integrations", "new", "sap-orders").err, /already exists/);
 });
 
+test("factory follow-up lists reverts with their zone, and the export counts them", () => {
+  const { dir, commit } = repo();
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
+  execFileSync("git", ["-C", dir, "-c", "user.name=Ada", "-c", "user.email=ada@example.org", "revert", "--no-edit", "HEAD"]);
+  const run = factory(dir, "follow-up", "--no-github");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /↩ commit [0-9a-f]{7} reverts [0-9a-f]{7} \(zone tooling, level 2\)/);
+  assert.match(run.out, /✓ 1 revert\(s\); skipped GitHub/);
+  assert.equal(factory(dir, "export-events").code, 0);
+  assert.match(readFileSync(join(dir, ".factory/export/events.csv"), "utf8"), /change\.reverted,human/);
+});
+
 test("factory deliver runs the example commands, records the commit, and refuses work that is not merged", () => {
   const { dir, commit } = repo();
   const run = factory(dir, "deliver", "staging");
@@ -125,4 +167,61 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(side.err, /not on main; only merged work is deployed/);
   writeFileSync(join(dir, "factory/delivery.yaml"), "version: 1\nenvironments: []\n");
   assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
+});
+
+test("factory signals pull lists firing alerts from a local Alertmanager through the signals connector", async () => {
+  const { dir } = repo();
+  cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
+  symlinkSync(MODULES, join(dir, "node_modules"), "junction");
+  const alerts = [{ fingerprint: "f1", startsAt: "2030-01-01T10:00:00Z", labels: { alertname: "Down", severity: "page", environment: "staging" }, status: { state: "active" } }];
+  const server = createServer((req, res) => res.writeHead(req.url?.startsWith("/api/v2/alerts?active=true") ? 200 : 404).end(JSON.stringify(alerts)));
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const { port } = server.address() as { port: number };
+  const yaml = join(dir, "integrations/signals/connector.yaml");
+  writeFileSync(yaml, readFileSync(yaml, "utf8").replace("https://alertmanager.example.com", `http://127.0.0.1:${port}`));
+  const run = (...args: string[]) => promisify(execFile)(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  try {
+    const verify = await run("integrations", "verify", "signals");
+    assert.match(verify.stdout, /✓ contract signals: no violations/);
+    const pull = await run("signals", "pull", "--dry-run");
+    assert.match(pull.stdout, /• Signal: Down \(page\) \[f1\]\n✓ 1 firing alert\(s\); dry run, no issues opened/);
+  } finally {
+    server.close();
+  }
+});
+
+const alert = (fingerprint: string, labels: Record<string, string>, state = "active") => ({
+  fingerprint,
+  startsAt: "2030-01-01T10:00:00Z",
+  labels: { alertname: "HighErrorRate", severity: "critical", ...labels },
+  annotations: { summary: "5xx above 5%", description: "customer 4711 Jane Doe failed checkout" },
+  status: { state },
+});
+
+test("alerts become signals with only the allow-listed fields", () => {
+  const [s, ...rest] = toSignals([alert("a1", { environment: "staging", customer: "4711", instance: "10.0.0.7" }), alert("a2", {}, "suppressed")]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(s, { fingerprint: "a1", name: "HighErrorRate", severity: "critical", summary: "5xx above 5%", startsAt: "2030-01-01T10:00:00Z", labels: { environment: "staging" } });
+  assert.ok(!JSON.stringify(s).includes("Jane"));
+  assert.equal(alertsUrl("https://am.example.com/").toString(), "https://am.example.com/api/v2/alerts?active=true&silenced=false&inhibited=false");
+});
+
+test("an issue names the alert, its labels and the last deploy to its environment", () => {
+  const [s] = toSignals([alert("a1", { environment: "staging", service: "shop" })]) as Signal[];
+  const issue = issueFor(s, { staging: { current: "0123456789abcdef", at: "2030-01-01T09:00:00Z" } });
+  assert.equal(issue.title, "Signal: HighErrorRate (critical)");
+  assert.deepEqual(issue.labels, ["signal"]);
+  assert.match(issue.body, /Last deploy to staging:\*\* 0123456 at 2030-01-01T09:00:00Z/);
+  assert.match(issue.body, /Labels:\*\* environment=staging, service=shop/);
+  assert.ok(issue.body.endsWith(marker("a1")));
+  assert.match(issueFor({ ...s, labels: { env: "prod" } }, {}).body, /Last deploy to prod:\*\* none recorded/);
+});
+
+test("pull opens one issue per new fingerprint and skips ones that already have an open issue", () => {
+  const made: Issue[] = [];
+  const gh = { openBodies: () => [`old\n${marker("a1")}`], create: (i: Issue) => (made.push(i), `https://github.com/o/r/issues/${made.length}`) };
+  const signals = toSignals([alert("a1", {}), alert("a2", {}), alert("a2", {})]) as Signal[];
+  assert.deepEqual(pullSignals(signals, {}, gh), { opened: ["https://github.com/o/r/issues/1"], skipped: ["a1", "a2"] });
+  assert.equal(made.length, 1);
+  assert.ok(made[0].body.includes(marker("a2")));
 });

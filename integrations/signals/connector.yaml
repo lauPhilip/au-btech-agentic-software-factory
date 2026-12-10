@@ -1,0 +1,21 @@
+# Production signals connector: reads firing alerts from Prometheus Alertmanager (API v2), so `factory signals pull` can turn them into
+# issues for the Classify station. Our own code, read only. Set --url and hosts to your Alertmanager; Grafana and others speak the same API.
+# SIGNALS_TOKEN is optional: send it as a bearer token if your Alertmanager sits behind one. Give it a mint command once reviewed.
+name: signals
+description: Production alerts from Alertmanager (API v2), read only
+owner: "@lauPhilip"
+environment: test
+status: draft
+run:
+  command: npx
+  args: ["tsx", "integrations/signals/src/server.mts", "--url", "https://alertmanager.example.com"]
+hosts:
+  - alertmanager.example.com
+secrets:
+  - SIGNALS_TOKEN
+tools:
+  read:
+    - signals_list_alerts
+  write: []
+  irreversible: []
+  deny: []

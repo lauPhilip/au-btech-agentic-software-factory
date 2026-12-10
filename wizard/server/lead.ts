@@ -4,7 +4,7 @@
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner } from "./runner.ts";
+import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import { githubLine, githubStatus, type GitHubStatus } from "./github.ts";
 import { closed, forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
@@ -21,6 +21,7 @@ export function primer(project: Project): string {
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
+    UNTRUSTED_RULE,
     "",
     "## Project context",
     "",

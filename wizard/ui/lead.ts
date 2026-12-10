@@ -1,10 +1,12 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
-// and starts the lead for the selected project.
+// and starts the lead for the selected project. Before a lead runs it shows the first-run steps.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
 import { agentLabel, stateLabel } from "./state.ts";
+import { loadAgents } from "./agents.ts";
+import { welcome } from "./welcome.ts";
 
 export class LeadChat extends Light {
   private draft = "";
@@ -18,7 +20,8 @@ export class LeadChat extends Light {
     const lead = id ? leads[id] : undefined;
     if (!lead) {
       const start = () => store.send({ type: "lead.start", data: { project } });
-      return win("Lead", html`<p>Talk to the lead agent. It plans the work and runs threads for it.</p>
+      if (!store.state.agents) loadAgents();
+      return win("Lead", html`${welcome(store.state)}
         <button class="button" type="button" ?disabled=${!connected || !project} @click=${start}>Start lead for ${project ?? "a project"}</button>`, "", false);
     }
     const answers = {
