@@ -11,7 +11,7 @@ export class ProjectList extends Light {
   private view: (typeof VIEWS)[number] = "Project";
   private collapsed = globalThis.localStorage?.getItem(KEY) === "1";
 
-  private toggle(): void {
+  toggle(): void {
     this.collapsed = !this.collapsed;
     globalThis.localStorage?.setItem(KEY, this.collapsed ? "1" : "0");
     this.requestUpdate();

@@ -1,6 +1,6 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
-import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
@@ -30,6 +30,8 @@ function openWindow(hub: Hub): void {
     title: "Factory Wizard",
     icon: ICON,
     backgroundColor: "#3a6b4c",
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#D6D3C8", symbolColor: "#1B2A1E", height: 48 },
     webPreferences: { preload: join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const contents: WebContents = win.webContents;
@@ -61,6 +63,7 @@ function main(): void {
   const repo = resolve(String(values.repo));
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
+  if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   void app.whenReady().then(() => start(repo));
 }
 
