@@ -87,6 +87,7 @@ export interface ProjectView {
   agent?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
+  connectors?: string[];
 }
 
 export interface ApprovalCard {

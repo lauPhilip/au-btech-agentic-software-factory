@@ -60,7 +60,10 @@ export class ProjectList extends Light {
         ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
       ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Agents" ? agentsView(store.state) : ""}
-      ${this.view === "Store" ? storeView(store.state.factory, this.shop, (next) => ((this.shop = next), this.requestUpdate())) : ""}
+      ${this.view === "Store"
+        ? storeView(store.state.factory, this.shop, (next) => ((this.shop = next), this.requestUpdate()), current, (connector, on) =>
+            store.send({ type: "project.connector", data: { name: current?.name, connector, on } }))
+        : ""}
       ${this.view === "Project" && current
         ? html`<div class="document">
             <p>${current.description}</p>
