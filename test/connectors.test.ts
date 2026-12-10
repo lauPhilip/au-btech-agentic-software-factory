@@ -22,7 +22,7 @@ import { request } from "node:http";
 import { createServer as tcpServer } from "node:net";
 import { spawn } from "node:child_process";
 import { initial, reduce } from "../wizard/ui/state.ts";
-import { alertsUrl, toSignals } from "../integrations/signals/src/alerts.mts";
+import { alertsUrl, toSignals } from "../integrations/signals/src/server.mts";
 import { issueFor, marker, pullSignals, type Issue, type Signal } from "../src/signals.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
