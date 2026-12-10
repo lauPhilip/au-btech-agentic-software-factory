@@ -1,41 +1,30 @@
 // Threads panel: one window with every thread, its state and agent (a LOCAL badge for local models), and the open thread below
-// with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Threads are started by the lead or by hand.
+// with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Only the lead starts threads.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { STATUS, transcript } from "./items.ts";
-import { agentLabel, LABELS, stateLabel } from "./state.ts";
+import { agentLabel, LABELS, stateLabel, usageLabel } from "./state.ts";
 import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
+import { blockedReason } from "./blocked.ts";
+import { onTabKey } from "./tabs.ts";
 
 export class ThreadList extends Light {
-  private draft = "";
-
   render(): TemplateResult {
-    const { threads, selected, connected } = store.state;
+    const { threads, selected } = store.state;
     const list = Object.values(threads).filter((t) => t.state !== "stopped" || t.id === selected);
-    const start = () => {
-      if (!this.draft.trim()) return;
-      store.send({ type: "session.start", data: { prompt: this.draft } });
-      this.draft = "";
-      this.requestUpdate();
-    };
     return win("Threads", html`
       <ul class="list" aria-label="Threads">
-        ${list.length === 0 ? html`<li>No threads yet. Ask the lead, or start one below.</li>` : nothing}
+        ${list.length === 0 ? html`<li>No threads yet. Ask the lead to plan the work and it starts them.</li>` : nothing}
         ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id })}>
           ${t.title || t.branch || t.id.slice(0, 8)} <span class="state state--${t.state}">${LABELS[t.state]}</span>
           ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
+          ${blockedReason(t) ? html`<span class="thread-why">${blockedReason(t)}</span>` : nothing}
         </button></li>`)}
       </ul>
-      <div class="composer">
-        <input class="field" aria-label="New thread" placeholder="New thread: describe one task" .value=${live(this.draft)}
-          @input=${(e: Event) => (this.draft = (e.target as HTMLInputElement).value)}
-          @keydown=${(e: KeyboardEvent) => e.key === "Enter" && start()} />
-        <button class="button" type="button" ?disabled=${!connected} @click=${start}>Start</button>
-      </div>
       <wizard-thread></wizard-thread>`);
   }
 }
@@ -86,9 +75,10 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
               </div>`;
     return html`<section class="thread-pane" aria-label="Thread">
-      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t)].filter(Boolean).join(" · ")}</h3>
-      <div class="tabs" role="tablist">
-        ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} @click=${() => this.open(name, t.id)}>${name}</button>`)}
+      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t), usageLabel(t.usage)].filter(Boolean).join(" · ")}</h3>
+      ${blockedReason(t) ? html`<p class="thread-pane__blocked" role="status"><strong>Blocked:</strong> ${blockedReason(t)}</p>` : nothing}
+      <div class="tabs" role="tablist" @keydown=${onTabKey}>
+        ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} tabindex=${this.tab === name ? 0 : -1} @click=${() => this.open(name, t.id)}>${name}</button>`)}
       </div>
       <div class="thread-pane__body">${body}</div>
     </section>`;

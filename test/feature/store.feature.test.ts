@@ -49,20 +49,20 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
 test("the Store tab shows every connector as a card with its tool counts", async () => {
   assert.ok(await wizard.click("Store"));
   await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
-  assert.deepEqual(await names(), ["economic", "sap"]);
+  assert.deepEqual(await names(), ["economic", "sap", "signals"]);
 });
 
 test("the shelves and the search narrow the list", async () => {
   assert.ok(await wizard.click("Draft"));
   await settle();
-  assert.deepEqual(await names(), ["economic"]);
+  assert.deepEqual(await names(), ["economic", "signals"]);
   assert.ok(await wizard.click("Reviewed"));
   await settle();
   assert.deepEqual(await names(), ["sap"]);

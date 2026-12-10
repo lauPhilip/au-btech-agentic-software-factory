@@ -24,6 +24,7 @@ import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
+import { sessionMeta, UNTRUSTED_RULE } from "../wizard/server/runner.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/autonomy.schema.json", import.meta.url), "utf8"));
 
@@ -51,11 +52,20 @@ test("a missing co-author trailer is flagged", () => {
   assert.deepEqual(checkCommit({ ...ok, message: "(fix): bug" }).map((v) => v.rule), ["co-author"]);
 });
 
-test("Dependabot is exempt from file count and co-author, but not from the tag", () => {
-  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]" };
+test("Dependabot is exempt from file count and co-author on its own PRs, but not from the tag", () => {
+  const bump = { sha: "c".repeat(40), message: "(chore): Bump x", files: ["package.json"], author: "dependabot[bot]", opener: "dependabot[bot]" };
+  const both = ["files-per-commit", "co-author"];
   assert.deepEqual(checkCommit(bump), []);
   assert.deepEqual(checkCommit({ ...bump, message: "Bump x" }).map((v) => v.rule), ["tag-prefix"]);
-  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]" }).map((v) => v.rule), ["files-per-commit", "co-author"]);
+  assert.deepEqual(checkCommit({ ...bump, author: "someone[bot]", opener: "someone[bot]" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: "lauPhilip" }).map((v) => v.rule), both);
+  assert.deepEqual(checkCommit({ ...bump, opener: undefined }).map((v) => v.rule), both);
+});
+
+test("a Copier setup commit may touch any number of files, but still needs a tag and co-author", () => {
+  const setup = { ...ok, files: [".copier-answers.yml", ...Array.from({ length: 150 }, (_, i) => `f${i}`)] };
+  assert.deepEqual(checkCommit(setup), []);
+  assert.deepEqual(checkCommit({ ...setup, message: "setup" }).map((v) => v.rule), ["tag-prefix", "co-author"]);
 });
 
 test("violations from several commits are collected", () => {
@@ -67,6 +77,7 @@ test("a pull request with more than 8 files is flagged", () => {
   const files = (n: number) => Array.from({ length: n }, (_, i) => `f${i}.ts`);
   assert.deepEqual(checkPrSize(files(8), "main..HEAD"), []);
   assert.deepEqual(checkPrSize(files(9), "main..HEAD").map((v) => v.rule), ["pr-size"]);
+  assert.deepEqual(checkPrSize([...files(150), ".copier-answers.yml"], "main..HEAD"), []);
 });
 
 test("comments are allowed only in the file header", () => {
@@ -178,8 +189,15 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("edit", "/w/factory/autonomy.yaml"), "ask");
   assert.equal(verdict("edit", "docs/adoption-guide.md"), "allow");
   assert.equal(verdict("edit", "/w/rules/code.md"), "ask");
+  for (const file of ["skills/verify/SKILL.md", "CLAUDE.md", "wizard/CLAUDE.md", ".claude/settings.json", "src/AGENTS.md"]) assert.equal(verdict("edit", `/w/${file}`), "ask", file);
   assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
+  for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);
+  const vault = mkdtempSync(join(tmpdir(), "vault-"));
+  mkdirSync(join(vault, "factory"));
+  writeFileSync(join(vault, "factory/autonomy.yaml"), "default_level: 2\nzones:\n  - { name: vault, paths: ['**/.env'], level: 0 }\n");
+  const deny = ["Read(**/.env)", "Edit(**/.env)"];
+  assert.deepEqual(sessionMeta(vault), { systemPrompt: { append: UNTRUSTED_RULE }, claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny } } } } });
   assert.equal(verdict("edit", "/etc/passwd"), "ask");
   assert.equal(verdict("edit"), "ask");
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
@@ -251,7 +269,7 @@ test("desk reads factory check output into results", () => {
 test("desk reads the factory and records proposal decisions", () => {
   const factory = readFactory(".");
   assert.ok((factory.autonomy as AutonomyMap).zones.some((z) => z.name === "wizard"));
-  assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false]]);
+  assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false], ["signals", false]]);
 
   const dir = mkdtempSync(join(tmpdir(), "desk-proposal-"));
   mkdirSync(join(dir, "specs/x"), { recursive: true });

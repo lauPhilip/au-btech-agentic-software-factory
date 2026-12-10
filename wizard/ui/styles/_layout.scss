@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
 // thread state badges and the approval and report cards in the lead chat.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -40,9 +40,11 @@ body {
   gap: map.get($fds-space, 4);
   padding: map.get($fds-space, 4);
   min-height: 0;
+
+  &--thread { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.8fr); }
 }
 
-.projects { grid-area: projects; width: 22vw; }
+.projects { grid-area: projects; width: 22vw; min-width: 200px; max-width: 320px; }
 .projects--collapsed { width: auto; }
 .lead { grid-area: lead; }
 .threads { grid-area: threads; }
@@ -59,6 +61,7 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   min-height: 0;
 
   &__title { margin: 0; font: 600 15px $fds-font-ui; }
+  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
 
@@ -94,7 +97,7 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
     .button { width: auto; min-height: 0; padding: 0 6px; }
   }
 
-  &--inactive &__title { @include fds-titlebar(false); }
+  &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
 
   &--strip &__title { flex-direction: column; height: auto; padding: 6px 0; }
   &--strip h2 { writing-mode: vertical-rl; }
@@ -135,6 +138,18 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
   display: flex;
   gap: map.get($fds-space, 2);
 
-  .field { flex: 1; }
-  .button { width: auto; }
+  .field { flex: 1; min-width: 120px; }
+  .button { width: auto; flex: none; }
+}
+
+.thread-why {
+  display: block;
+  color: $fds-status-error;
+  font: 14px $fds-font-ui;
+}
+
+:focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
+
+.font-plain body, .font-plain .field, .font-plain .button, .font-plain .list, .font-plain .entry, .font-plain .tabs__tab, .font-plain .appbar__item {
+  font-family: "Segoe UI", system-ui, sans-serif;
 }

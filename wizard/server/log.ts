@@ -1,8 +1,10 @@
 // Event log for the Wizard: one JSON line per event in .factory/wizard/<session>.jsonl, in the shape of factory/events.schema.json. It never leaves the machine.
 // Gate and config decisions carry the rule, zone and level that decided them. Modes: off, local (default) and research, which adds the participant code once they consent.
+// The window shows which mode is on, and a person can add a note to the log to mark a moment for later.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Verdict } from "./gate.ts";
+import type { Hub } from "./hub.ts";
 
 export type Actor = "human" | "agent" | "gate" | "config" | "wizard";
 export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; level?: number };
@@ -12,7 +14,9 @@ export type Research = { participant: string; study: string };
 
 const ACTORS: Record<string, Actor> = {
   "permission.answer": "human",
+  "note.added": "human",
   "proposal.decision": "human",
+  acceptance: "human",
   "lead.prompt": "human",
   "permission.auto": "gate",
   checks: "gate",
@@ -67,4 +71,23 @@ export function openLog(repo: string, mode: LogMode, research?: Research): Log {
   if (mode === "off") return noLog;
   if (mode === "research" && research?.participant && hasConsent(repo, research)) return fileLog(repo, { on_behalf_of: research.participant });
   return fileLog(repo);
+}
+
+export interface LogStatus {
+  mode: LogMode;
+  participant?: string;
+}
+
+export function logStatus(repo: string, mode: LogMode, research?: Research): LogStatus {
+  if (mode === "research" && research?.participant && hasConsent(repo, research)) return { mode, participant: research.participant };
+  return { mode: mode === "off" ? "off" : "local" };
+}
+
+export function registerNotes(hub: Hub, log: Log): void {
+  hub.on("note.add", (e, reply) => {
+    const text = String((e.data as { text?: unknown } | undefined)?.text ?? "").trim();
+    if (!text) return reply({ type: "error", data: "a note needs some text" });
+    log(e.session ?? "notes", "note.added", { text });
+    reply({ type: "note.added", session: e.session, data: { text } });
+  });
 }

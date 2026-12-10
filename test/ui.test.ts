@@ -1,0 +1,137 @@
+// Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
+// Also: blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps, the About window and the log label.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { action, allowed, why } from "../wizard/ui/approve.ts";
+import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
+import { blockedReason } from "../wizard/ui/blocked.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
+import { logLabel } from "../wizard/ui/notes.ts";
+import { readFont, toggleFont } from "../wizard/ui/font.ts";
+import { zoomStep } from "../wizard/zoom.ts";
+import { external } from "../wizard/links.ts";
+import { about } from "../wizard/ui/about.ts";
+import { steps } from "../wizard/ui/welcome.ts";
+import { nextTab } from "../wizard/ui/tabs.ts";
+
+test("approval cards explain the gate's verdict in plain words", () => {
+  assert.equal(action("execute"), "run a command");
+  assert.equal(action(undefined), "use a tool");
+  assert.equal(why({ rule: "autonomy", reason: "execute needs level 3, zone is at 2", zone: "tooling", level: 2 }, "execute"),
+    "The tooling zone is at level 2 (junior). Agents there may not run a command on their own.");
+  assert.equal(why({ rule: "autonomy", reason: "path outside the worktree" }, "edit"), "It touches files outside this thread's own folder.");
+  assert.equal(why({ rule: "permissions", reason: "irreversible connector tool" }, "other"), "This connector action cannot be undone.");
+  assert.equal(why({ rule: "lead", reason: "tool kind other asks for the lead" }, "other"), "The lead needs your OK for this.");
+  assert.equal(why({ rule: "x", reason: "something new" }, "read"), "something new");
+});
+
+test("a permission request becomes a card with the plain ask and the rule detail", () => {
+  const state = reduce(initial, { type: "permission.request", session: "s", data: {
+    id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "edit needs level 2, zone is at 1", zone: "governance", level: 1 },
+    toolCall: { toolCallId: "t", title: "Edit rules/code.md", kind: "edit" }, options: [],
+  } });
+  const card = state.threads.s.items.find((i) => i.kind === "permission");
+  assert.ok(card && card.kind === "permission");
+  assert.equal(card.ask, "The agent wants to change files");
+  assert.match(card.why, /governance zone is at level 1 \(intern\)/);
+  assert.equal(card.reason, "edit needs level 2, zone is at 1");
+});
+
+test("a blocked thread says why in one line", () => {
+  const output = "Error: Cannot find module 'tsx'\n  code: 'MODULE_NOT_FOUND'";
+  assert.equal(blockedReason({ state: "idle" }), undefined);
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, output, results: [] } }), "Checks could not run: the repo needs npm ci once.");
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, results: [{ name: "commits", ok: false, details: [] }, { name: "files", ok: true, details: [] }] } }),
+    "Checks fail: commits. See Diff and checks.");
+  assert.equal(blockedReason({ state: "blocked", error: "agent crashed\nstack" }), "agent crashed");
+  const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "error", session: "t", data: "agent crashed" });
+  assert.equal(state.threads.t.error, "agent crashed");
+  assert.equal(state.error, undefined);
+});
+
+test("the header counts what waits for a person and notifies only in the background", () => {
+  assert.deepEqual(waiting(initial), { count: 0, thread: undefined, text: "" });
+  const asked = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "Fix dates" } }), {
+    type: "permission.request", session: "t", data: { id: "p", verdict: { verdict: "ask" }, toolCall: { toolCallId: "x", title: "Run", kind: "execute" }, options: [] },
+  });
+  const cards = { ...asked, approvals: [{ id: "a", project: "factory", title: "New", task: "Do it" }] };
+  assert.deepEqual(waiting(cards), { count: 2, thread: "t", text: "Fix dates needs your OK" });
+  assert.equal(shouldNotify(0, 1, false), true);
+  assert.equal(shouldNotify(0, 1, true), false);
+  assert.equal(shouldNotify(1, 1, false), false);
+});
+
+test("the plain font setting is kept on this machine", () => {
+  const kept = new Map<string, string>();
+  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  assert.equal(readFont(storage), "pixel");
+  assert.equal(toggleFont("pixel", storage), "plain");
+  assert.equal(readFont(storage), "plain");
+  assert.equal(toggleFont("plain", storage), "pixel");
+  assert.equal(readFont(undefined), "pixel");
+});
+
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
+  const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
+  assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
+  assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
+});
+
+test("the About window shows the version and only https links leave the app", () => {
+  const info = about();
+  assert.match(info.version, /^\d+\.\d+\.\d+/);
+  assert.equal(info.licence, "Apache-2.0");
+  assert.deepEqual(info.links.map((link) => link.label), ["Read the docs", "Report a bug", "What changed"]);
+  assert.ok(info.links.every((link) => external(link.href)));
+  assert.equal(external("file:///etc/passwd"), false);
+  assert.equal(external("http://example.com"), false);
+  assert.equal(external("not a url"), false);
+});
+
+test("the first-run steps tick from the app's own state", () => {
+  assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
+  const ready = {
+    ...initial,
+    setup: [{ name: "git", ok: true, fix: "" }],
+    agents: [{ name: "claude", local: false, state: "authenticated", accounts: [], methods: [] }],
+    projects: [{ name: "invoices", description: "d", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } }],
+    project: "invoices",
+  };
+  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+});
+
+test("arrow keys, Home and End move along a tab row and wrap around", () => {
+  assert.deepEqual([nextTab(0, 4, "ArrowRight"), nextTab(3, 4, "ArrowRight"), nextTab(0, 4, "ArrowLeft"), nextTab(2, 4, "Home"), nextTab(1, 4, "End")], [1, 0, 3, 0, 3]);
+  assert.equal(nextTab(1, 4, "a"), undefined);
+});
+
+test("the Rules tab says what agents may do at each level", () => {
+  assert.deepEqual([allowed(0), allowed(1), allowed(2), allowed(3), allowed(5)], ["nothing on their own", "read", "read, edit", "read, edit, run commands", "read, edit, run commands"]);
+});
+
+test("the header says which event log mode is on, and a saved note shows on its thread", () => {
+  assert.deepEqual([logLabel(undefined), logLabel({ mode: "off" }), logLabel({ mode: "local" }), logLabel({ mode: "research", participant: "p-03" })],
+    ["", "Log: off", "Log: on this computer", "Log: research (p-03)"]);
+  const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "note.added", session: "t", data: { text: "we argued" } });
+  assert.equal(state.notes, 1);
+  assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
+});
+
+test("a thread shows that verifying started, then the verdict with its commit", () => {
+  let state = reduce(initial, { type: "verify.started", session: "s", data: { commit: "abc1234def", verifier: "v" } });
+  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined });
+  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified" } });
+  assert.equal(state.threads.s.verdict?.verdict, "not verified");
+});
+
+test("a repair try and a repair stop show in the transcript, and the gap says why the thread is blocked", () => {
+  let state = reduce(initial, { type: "repair.try", session: "s", data: { try: 1, of: 3, commit: "c", failed: ["tests"] } });
+  assert.match(JSON.stringify(state.threads.s.items.at(-1)), /Checks failed \(tests\)\. The Wizard sent them back to the agent, try 1 of 3\./);
+  state = reduce(state, { type: "repair.stop", session: "s", data: { reason: "budget", gap: "tests still fails after 3 tries.", tries: 3, commit: "c", failed: ["tests"] } });
+  state = reduce(state, { type: "thread.state", session: "s", data: { state: "blocked" } });
+  assert.equal(blockedReason(state.threads.s), "Needs a person: tests still fails after 3 tries.");
+  state = reduce(state, { type: "session.prompt", session: "s", data: { prompt: "try another way" } });
+  assert.equal(state.threads.s.gap, undefined);
+  const couldNot = { state: "blocked" as const, checks: { ok: false, output: "Error: Cannot find module tsx", results: [{ name: "lint", ok: true, details: [] }] } };
+  assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
+});

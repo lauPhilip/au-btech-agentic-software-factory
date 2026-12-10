@@ -1,31 +1,28 @@
-// Wizard threads: reads factory/wizard.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
+// Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
-import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
+import { AgentRunner, type Decide } from "./runner.ts";
+import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
+import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
-import { changes, openDraftPr, runChecks } from "./review.ts";
+import { changes, openDraftPr } from "./review.ts";
+import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import type { DeskConfig } from "./config.ts";
+import { DEFAULT_TRIES, nextStep } from "./repair.ts";
+import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
+import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
+import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
+import { readMax, Slots } from "./capacity.ts";
 
-export interface DeskConfig {
-  agents: Agents;
-  worktrees: string;
-  branchPrefix: string;
-  eventLog: LogMode;
-  quietMinutes: number;
-  checkSeconds?: number;
-  research: Research;
-}
+export { branchName, spawnConnect, type Connect } from "./worktree.ts";
+export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
-export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
+const TRANSCRIPT = 4000;
 
 interface Session {
   id: string;
@@ -38,62 +35,18 @@ interface Session {
   turn: string;
   reply: string;
   runner: AgentRunner;
+  checks?: CheckRun;
+  tries: number;
+  verifies?: string;
+  verdict?: VerdictRecord;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
 
-export const DEFAULT_CONFIG: DeskConfig = {
-  agents: DEFAULT_AGENTS,
-  worktrees: ".factory/worktrees",
-  branchPrefix: "wizard/",
-  eventLog: "local",
-  quietMinutes: 10,
-  checkSeconds: 60,
-  research: { participant: "", study: "" },
-};
-
-export function readConfig(repo: string): DeskConfig {
-  const path = join(repo, "factory/wizard.yaml");
-  if (!existsSync(path)) return DEFAULT_CONFIG;
-  const raw = parse(readFileSync(path, "utf8")) ?? {};
-  return {
-    agents: readAgents(raw.agent, raw.agents),
-    worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
-    branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
-    eventLog: logMode(raw.event_log),
-    quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
-    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
-    research: { ...DEFAULT_CONFIG.research, ...raw.research },
-  };
-}
-
-const TRANSCRIPT = 4000;
-
-function said(type: string, data: unknown): string {
-  const update = data as { sessionUpdate?: string; content?: { type?: string; text?: string } } | undefined;
-  if (type === "agent.update" && update?.sessionUpdate === "agent_message_chunk" && update.content?.type === "text") return update.content.text ?? "";
-  return type === "agent.stop" ? "\n\n" : "";
-}
-
-export function branchName(prefix: string, prompt: string, id: string): string {
-  const words = prompt.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join("-");
-  return `${prefix}${words || "session"}-${id.slice(0, 6)}`;
-}
-
-export function addWorktree(repo: string, dir: string, branch: string): string {
-  const path = join(repo, dir, branch.replaceAll("/", "-"));
-  execFileSync("git", ["-C", repo, "worktree", "add", "-b", branch, path, "HEAD"], { stdio: "pipe" });
-  return path;
-}
-
-export const spawnConnect: Connect = (agent, cwd) => {
-  const { target, child } = spawnAgent(agent, cwd);
-  return { target, stop: () => child.kill() };
-};
-
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
+  private readonly slots: Slots;
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
@@ -101,8 +54,10 @@ export class Sessions {
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
+    private readonly prs: ListPrs = ghPrs(repo),
   ) {
     this.log = openLog(repo, config.eventLog, config.research);
+    this.slots = new Slots(readMax(config.maxThreads));
   }
 
   register(): void {
@@ -113,7 +68,6 @@ export class Sessions {
         .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
     const handle = (type: string, work: (e: DeskEvent) => unknown) =>
       this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
-    handle("session.start", (e) => this.start(text(e, "prompt")));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
@@ -126,6 +80,7 @@ export class Sessions {
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
     handle("pr.open", (e) => this.openPr(e.session));
+    handle("verify.start", (e) => this.verify(e.session));
   }
 
   transcript(session: string | undefined): string {
@@ -139,6 +94,7 @@ export class Sessions {
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
     this.track(s, "session.prompt");
+    s.tries = 0;
     await s.runner.prompt(text);
   }
 
@@ -148,11 +104,13 @@ export class Sessions {
     await this.close(s.id);
   }
 
-  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string): Promise<string> {
+  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string, verifies?: Session): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
+    if (!verifies) await this.unique(prompt, "Not started");
     const id = randomUUID();
-    const branch = branchName(this.config.branchPrefix, prompt, id);
-    const worktree = addWorktree(this.repo, this.config.worktrees, branch);
+    const commit = verifies?.checks?.commit ?? "";
+    const branch = verifies ? `verify ${commit.slice(0, 7)}` : branchName(this.config.branchPrefix, prompt, id);
+    const worktree = verifies ? addVerifyWorktree(this.repo, this.config.worktrees, commit, id) : addWorktree(this.repo, this.config.worktrees, branch);
     const base = execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const emit = (type: string, data: unknown) => {
       this.log(id, type, data);
@@ -164,18 +122,55 @@ export class Sessions {
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
       }
-      if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
+      if (type === "agent.stop" && s?.verifies) this.verdict(s);
+      else if (type === "agent.stop") {
+        const previous = s?.checks;
+        void this.check(id, "related")
+          .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))
+          .catch((err: Error) => emit("error", err.message));
+      }
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const { target, stop } = this.connect(agent.profile, worktree);
-    this.sessions.set(id, { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, stop, pending });
-    await runner.start(target, mcpServers);
-    emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
-    void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0, verifies: verifies?.id };
+    this.sessions.set(id, s);
+    const slot = this.slots.take(id);
+    const launch = slot.ready.then(async (waited) => {
+      if (waited < 0) return;
+      if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
+      const { target, stop } = this.connect(agent.profile, worktree);
+      s.stop = stop;
+      await runner.start(target, mcpServers);
+      emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
+      void runner.prompt(prompt + this.hint(prompt)).catch((err: Error) => emit("error", err.message));
+    });
+    if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
+    else {
+      emit("thread.queued", { branch, prompt, ...this.slots.counts, max: this.slots.max });
+      void launch.catch((err: Error) => emit("error", err.message));
+    }
     return id;
+  }
+
+  private hint(prompt: string): string {
+    const issue = issueOf(prompt);
+    const known = issue === undefined ? [] : proposalsFor(this.repo, issue);
+    return known.length > 0 ? `\n\nA proposal for #${issue} is already in ${known.join(", ")}. Build on it; do not write a new one.` : "";
+  }
+
+  async duplicate(text: string, verb = "Not started", self?: Session): Promise<string | undefined> {
+    const dup = await findDuplicate(text, [...this.sessions.values()], this.prs, self);
+    if (!dup) return undefined;
+    this.log(self?.id ?? "wizard", "duplicate.found", dup);
+    this.hub.broadcast({ type: "error", data: `${verb}: ${dup.reason}.` });
+    return dup.reason;
+  }
+
+  private async unique(text: string, verb: string, self?: Session): Promise<void> {
+    const reason = await this.duplicate(text, verb, self);
+    if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
   answer(session: string | undefined, requestId: string, optionId?: string): void {
@@ -191,6 +186,10 @@ export class Sessions {
   review(session: string | undefined) {
     const s = this.get(session);
     const files = changes(s.worktree, s.base, readGate(this.repo).map);
+    if (s.checks && !s.checks.stale && !isCurrent(s.checks, s.worktree)) {
+      s.checks = { ...s.checks, stale: true };
+      this.hub.broadcast({ type: "checks", session: s.id, data: s.checks });
+    }
     return { base: s.base, files, proposals: readProposals(s.worktree, files.map((f) => f.path)) };
   }
 
@@ -199,14 +198,16 @@ export class Sessions {
     const s = this.get(session);
     const proposal = decideProposal(s.worktree, path, status);
     this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
+    this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
     this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
     const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
     await s.runner.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
 
-  async check(session: string | undefined) {
+  async check(session: string | undefined, scope: Scope = "full") {
     const s = this.get(session);
-    const result = await runChecks(this.repo, s.worktree, s.base);
+    const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks, scope);
+    s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
@@ -215,12 +216,15 @@ export class Sessions {
 
   async openPr(session: string | undefined): Promise<string> {
     const s = this.get(session);
-    const checks = await this.check(session);
-    if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
+    const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
+    if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
+    if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
+    await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
+    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
     this.log(s.id, "pr.opened", { url });
+    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
     this.track(s, "pr.opened");
     return url;
@@ -235,6 +239,7 @@ export class Sessions {
   async close(session: string | undefined): Promise<void> {
     const s = this.get(session);
     for (const id of [...s.pending.keys()]) this.answer(session, id);
+    this.slots.release(s.id);
     await s.runner.close();
     s.stop?.();
     this.track(s, "session.closed");
@@ -261,6 +266,41 @@ export class Sessions {
         emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
       });
     };
+  }
+
+  async verify(session: string | undefined): Promise<string> {
+    const s = this.get(session);
+    const run = s.checks;
+    if (!run?.ok || run.scope !== "full" || !isCurrent(run, s.worktree)) throw new Error("run all checks at the latest commit before verifying");
+    const proposals = this.review(s.id).proposals.map((p) => p.path);
+    const prompt = verifyPrompt(this.repo, { base: s.base, commit: run.commit, task: s.prompt, proposals });
+    const id = await this.start(prompt, this.config.verifyAgent, [], undefined, s);
+    this.log(s.id, "verify.started", { commit: run.commit, verifier: id });
+    this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
+    return id;
+  }
+
+  private verdict(verifier: Session): void {
+    const verdict = parseVerdict(verifier.reply);
+    if (!verdict || !verifier.verifies) return;
+    const data = { commit: verifier.base, verdict, verifier: verifier.id };
+    const author = this.sessions.get(verifier.verifies);
+    if (author) author.verdict = data;
+    this.log(verifier.verifies, "verify.verdict", data);
+    this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
+  }
+
+  private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
+    const s = this.sessions.get(id);
+    if (!s) return;
+    const step = nextStep(run, this.config.checks, s.tries, this.config.repairTries ?? DEFAULT_TRIES, previous);
+    s.tries = step.tries;
+    if (step.kind === "none") return;
+    const type = step.kind === "try" ? "repair.try" : "repair.stop";
+    this.log(id, type, step.data);
+    this.hub.broadcast({ type, session: id, data: step.data });
+    this.track(s, type);
+    if (step.kind === "try") await s.runner.prompt(step.prompt);
   }
 
   private track(s: Session, type: string, data?: unknown): void {
