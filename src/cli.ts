@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify <name> | factory export-events [--content]. Exits non-zero on failure.
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -7,7 +7,7 @@ import { readAutonomy } from "./checks/autonomy.js";
 import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
-import { addIntegration } from "./integrations.js";
+import { addIntegration, newIntegration } from "./integrations.js";
 import { exportEvents } from "./events/export.js";
 import { existsSync } from "node:fs";
 
@@ -24,7 +24,7 @@ const checks: Record<string, Check> = {
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
-  console.error("       factory integrations add|verify <name>");
+  console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   process.exit(2);
 }
@@ -41,8 +41,15 @@ function report(name: string, violations: Violation[]): void {
   process.exitCode = 1;
 }
 
-async function integrations(action: string | undefined, name: string | undefined): Promise<void> {
-  if ((action !== "add" && action !== "verify") || !name) usage();
+async function integrations(action: string | undefined, name: string | undefined, template?: string): Promise<void> {
+  if (!["add", "verify", "new"].includes(action ?? "") || !name) usage();
+  if (action === "new") {
+    const problems = newIntegration(name, template);
+    for (const p of problems) console.error(`✗ ${name}: ${p}`);
+    if (problems.length > 0) process.exit(1);
+    console.log(`✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`);
+    return;
+  }
   if (!existsSync(`integrations/${name}/connector.yaml`)) {
     console.error(`✗ no connector module at integrations/${name}/connector.yaml`);
     process.exit(1);
@@ -64,7 +71,7 @@ if (args[0] === "export-events") {
   process.exit(0);
 }
 if (args[0] === "integrations") {
-  await integrations(args[1], args[2]);
+  await integrations(args[1], args[2], args[3]);
   process.exit(process.exitCode ?? 0);
 }
 const [command, name, range = "origin/main..HEAD"] = args;
