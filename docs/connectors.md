@@ -1,0 +1,65 @@
+# Connectors
+
+A connector lets agents reach one of your systems, such as an accounting system or SAP. You build each connector yourself, as code in this repo, so your data goes straight from your machine to your system and never through a vendor.
+
+Each connector is a small [MCP](https://modelcontextprotocol.io) server. Claude Code, Copilot, Codex and Factory Wizard can all use it. You can write it in any language.
+
+## What a connector looks like
+
+```text
+integrations/<name>/
+├── connector.yaml   # how to run it, owner, status, hosts, secrets, tool classes
+├── feature-map.md   # how the system works, written with the people who know it
+├── src/             # the code
+└── test/            # tests with recorded answers, no live calls
+```
+
+`connector.yaml`:
+
+| Field | What it says |
+| --- | --- |
+| `run` | The command and arguments that start the connector, from the repo root |
+| `status` | `draft` while you build it, `reviewed` once a person has checked the code and the tool classes |
+| `environment` | `sandbox` or `test`. Production credentials never enter the factory |
+| `hosts` | The only hosts it may call. `*.example.com` matches any subdomain |
+| `secrets` | Names of the environment variables it needs, never the values |
+| `tools` | Every tool, sorted into `read`, `write`, `irreversible` or `deny` |
+
+## Tool classes
+
+| Class | Meaning | The agent may call it |
+| --- | --- | --- |
+| `read` | Reads data, changes nothing | Yes |
+| `write` | Changes data that can be changed back | After asking, against the sandbox only |
+| `irreversible` | Cannot be undone, such as booking an invoice | Only with your approval, every time |
+| `deny` | Never for agents, such as raw API passthrough | No |
+
+## Make a connector
+
+1. Run `npm run factory -- integrations new <name>`. This copies the TypeScript template to `integrations/<name>/`.
+2. Fill in `connector.yaml`: description, owner, hosts and secrets.
+3. Write the tools in `src/`, and list every one in a class.
+4. Write `feature-map.md` with the people who know the system.
+5. Run `npm run factory -- integrations verify <name>`. It starts the connector, asks for its tools, and fails if a tool is missing from `connector.yaml` or listed there but not offered.
+6. Open a pull request. A reviewer checks the code and the classes, then sets `status: reviewed`.
+
+For another language, copy the folder by hand and change `run`, for example to `uv run integrations/<name>/server.py`.
+
+## Add a connector to a project
+
+In Factory Wizard, open **Store** in the projects column. It shows every connector as a card. You can search, and filter by Draft, Reviewed or Added. Open a card to see its hosts and what each tool may do, then click **Add to <project>**. Drafts can be added too, with a warning.
+
+This writes `connectors:` in `factory/projects/<project>/project.yaml` and the tool policy in `factory/permissions.json`. From then on, the project's lead and every new thread start with the connector.
+
+Without the Wizard, `npm run factory -- integrations add <name>` adds the connector to `.mcp.json` for the whole repo.
+
+## Safety
+
+- **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
+- **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused.
+- **Secrets:** a connector gets only the secrets it names, from your environment.
+- **Contract check:** `integrations verify` catches tools that slipped in without a class.
+
+## Event log
+
+The Wizard logs `connector.added` and `connector.removed` (by a person, from the Store) and `connector.blocked` (by the host proxy). See [Event log](wizard.md#event-log).

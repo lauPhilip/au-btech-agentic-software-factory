@@ -37,6 +37,8 @@ Sign in once in a terminal. The Wizard then uses that sign-in.
 - **Codex:** run `npx @openai/codex login`.
 - **Gemini:** run `npx @google/gemini-cli` and sign in with your Google account.
 
+The Agents tab checks each agent on its own. An agent that does not answer within 60 seconds shows an error on its own row; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
+
 An API key in your environment works for all three and is the safest choice for company use. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
 
 ## Local model
