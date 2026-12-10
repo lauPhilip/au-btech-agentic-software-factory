@@ -8,10 +8,8 @@ import { checkFile, isCodeFile } from "../src/checks/files.ts";
 import { checkAutonomy } from "../src/checks/autonomy.ts";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { serverEntry, toolPolicy } from "../src/integrations.ts";
-import { isLocalHost, isLocalOrigin, readCookie, tokenMatches } from "../desk/server/auth.ts";
-import { csp, startDesk, uiFile } from "../desk/server/main.ts";
+import { CSP, uiResponse } from "../wizard/protocol.ts";
 import { initial, reduce, type Action } from "../desk/ui/state.ts";
-import { WebSocket } from "ws";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
@@ -108,46 +106,6 @@ test("a connector becomes a pinned MCP server and a tool policy", () => {
   assert.deepEqual(policy.deny, ["mcp__economic__economic_request"]);
 });
 
-test("desk auth accepts only the run token on a local host and origin", () => {
-  assert.ok(tokenMatches("abc", "abc"));
-  assert.ok(!tokenMatches("abd", "abc") && !tokenMatches(undefined, "abc") && !tokenMatches("ab", "abc"));
-  assert.ok(isLocalHost("127.0.0.1:4545", 4545) && isLocalHost("localhost:4545", 4545));
-  assert.ok(!isLocalHost("evil.example:4545", 4545) && !isLocalHost("127.0.0.1:80", 4545));
-  assert.ok(isLocalOrigin("http://localhost:4545", 4545) && !isLocalOrigin("https://evil.example", 4545));
-  assert.equal(readCookie("a=1; factory_desk=t0k=n"), "t0k=n");
-});
-
-test("desk server needs the token cookie for pages and sockets", async () => {
-  const desk = await startDesk({ repo: ".", port: 0, token: "secret" });
-  const base = `http://127.0.0.1:${desk.port}`;
-  try {
-    assert.equal((await fetch(`${base}/api/health`)).status, 403);
-    const login = await fetch(`${base}/?token=secret`, { redirect: "manual" });
-    assert.equal(login.status, 302);
-    const cookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
-    const health = await fetch(`${base}/api/health`, { headers: { cookie } });
-    assert.equal(health.status, 200);
-    assert.equal(health.headers.get("content-security-policy"), csp(desk.port));
-    assert.match(csp(desk.port), /script-src|default-src 'self'/);
-    assert.doesNotMatch(csp(desk.port), /script-src[^;]*unsafe/);
-
-    const hello = await new Promise<string>((done, fail) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${desk.port}/ws`, { headers: { cookie, origin: base } });
-      ws.on("message", (m) => (ws.close(), done(JSON.parse(m.toString()).type)));
-      ws.on("error", fail);
-    });
-    assert.equal(hello, "hello");
-    const refused = await new Promise<boolean>((done) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${desk.port}/ws`, { headers: { cookie, origin: "https://evil.example" } });
-      ws.on("open", () => (ws.close(), done(false)));
-      ws.on("error", () => done(true));
-    });
-    assert.ok(refused);
-  } finally {
-    await desk.close();
-  }
-});
-
 const fakeAgent = () =>
   acp
     .agent({ name: "fake" })
@@ -239,13 +197,16 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(pickOption(options.slice(1), "allow"), undefined);
 });
 
-test("desk serves only files inside the built UI folder", () => {
-  const dir = mkdtempSync(join(tmpdir(), "desk-ui-"));
+test("wizard serves only files inside the built UI folder, each with a strict CSP", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "wizard-ui-"));
   writeFileSync(join(dir, "index.html"), "<!doctype html>");
-  assert.equal(uiFile(dir, "/"), join(dir, "index.html"));
-  assert.equal(uiFile(dir, "/missing.js"), undefined);
-  assert.equal(uiFile(dir, "/../package.json"), undefined);
-  assert.equal(uiFile(dir, "/%2e%2e/package.json"), undefined);
+  const status = (path: string) => uiResponse(dir, `wizard://app${path}`).status;
+  assert.equal(await uiResponse(dir, "wizard://app/").text(), "<!doctype html>");
+  assert.equal(uiResponse(dir, "wizard://app/index.html").headers.get("content-security-policy"), CSP);
+  assert.equal(status("/missing.js"), 404);
+  assert.equal(status("/../package.json"), 404);
+  assert.equal(status("/%2e%2e/package.json"), 404);
+  assert.doesNotMatch(CSP, /script-src[^;]*unsafe/);
 });
 
 test("desk UI state folds events into a session transcript", () => {
