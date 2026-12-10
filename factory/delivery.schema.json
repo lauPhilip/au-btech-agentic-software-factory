@@ -23,6 +23,7 @@
           "rollback": { "type": "string", "minLength": 1 },
           "on_smoke_fail": { "enum": ["ask", "auto"] },
           "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" } },
+          "mint": { "type": "object", "propertyNames": { "pattern": "^[A-Z][A-Z0-9_]*$" }, "additionalProperties": { "type": "string", "minLength": 1 } },
           "timeout_minutes": { "type": "integer", "minimum": 1, "maximum": 240 }
         }
       }

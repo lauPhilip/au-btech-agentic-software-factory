@@ -40,6 +40,7 @@ test("the thread header adds turns up into tokens, time and the agent's own cost
   assert.deepEqual(two, { seconds: 90, tokens: 1500, turns: 2 });
   assert.equal(usageLabel(two), "2k tokens, 2 min");
   assert.equal(usageLabel({ seconds: 12, tokens: 0, turns: 1 }), "12 s");
+  assert.equal(usageLabel({ seconds: 3600, tokens: 250_400, turns: 4 }), "250k tokens, 60 min");
   let state = reduce(initial, { type: "agent.usage", session: "t", data: { seconds: 3, tokens: { total: 800 } } });
   state = reduce(state, { type: "agent.update", session: "t", data: { sessionUpdate: "usage_update", used: 800, size: 1000, cost: { amount: 0.25, currency: "USD" } } });
   assert.equal(usageLabel(state.threads.t.usage), "800 tokens, 3 s, 0.25 USD");
