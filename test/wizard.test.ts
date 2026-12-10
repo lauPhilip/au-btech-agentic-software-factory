@@ -122,7 +122,7 @@ test("a quiet agent gets waiting notes, then a timeout that cancels its turn wit
   assert.equal(await runner.prompt("hi"), "cancelled");
   const types = seen.map(([t]) => t);
   assert.ok(types.includes("agent.waiting"));
-  assert.deepEqual(types.slice(-3), ["agent.timeout", "error", "agent.stop"]);
+  assert.deepEqual(types.filter((t) => t !== "agent.usage").slice(-3), ["agent.timeout", "error", "agent.stop"]);
   assert.match(String(seen.find(([t]) => t === "error")?.[1]), /No answer from the agent in 0 minutes/);
   await runner.close();
 });
