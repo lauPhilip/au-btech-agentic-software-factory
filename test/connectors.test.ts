@@ -1,17 +1,17 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
-// and how a connector becomes an MCP server and a tool policy.
+// how a connector becomes an MCP server and a tool policy, and adding connectors to a Wizard project.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { serverEntry, toolPolicy } from "../src/integrations.ts";
 import { checkContract, compareTools } from "../src/checks/contract.ts";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
+import { projectServers, setConnector } from "../wizard/server/connectors.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
 
@@ -68,4 +68,27 @@ test("feature: factory integrations verify passes for a matching connector and f
   assert.match(verify(), /✓ contract fake: no violations/);
   write([]);
   assert.throws(verify, /tool "fake_create" is offered but not in connector.yaml/);
+});
+
+test("feature: a project lists its connectors, the project check knows them, and each becomes an MCP server", () => {
+  const repo = mkdtempSync(join(tmpdir(), "connectors-"));
+  cpSync("integrations", join(repo, "integrations"), { recursive: true });
+  cpSync("factory/projects", join(repo, "factory/projects"), { recursive: true });
+  cpSync("factory/project.schema.json", join(repo, "factory/project.schema.json"));
+  const check = () => execFileSync(process.execPath, ["--import", import.meta.resolve("tsx"), resolve("src/cli.ts"), "check", "projects"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
+  assert.deepEqual(setConnector(repo, "factory", "economic", true), ["economic"]);
+  assert.match(check(), /✓ projects: no violations/);
+  const yaml = readFileSync(join(repo, "factory/projects/factory/project.yaml"), "utf8");
+  assert.match(yaml, /^# Factory Wizard project/);
+  assert.match(yaml, /connectors:\n {2}- economic/);
+  const policy = JSON.parse(readFileSync(join(repo, "factory/permissions.json"), "utf8"));
+  assert.deepEqual(policy.economic.deny, ["mcp__economic__economic_request"]);
+  const [server] = projectServers(repo, { connectors: ["economic", "gone"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo" });
+  assert.deepEqual([server.name, server.env], ["economic", [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }]]);
+  assert.throws(() => setConnector(repo, "factory", "sap", true), /no connector module/);
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  writeFileSync(file, readFileSync(file, "utf8").replace("- economic", "- sap"));
+  assert.throws(check, /\[project-connector\] connector "sap" has no module in integrations\//);
+  assert.deepEqual(setConnector(repo, "factory", "sap", false), []);
+  assert.doesNotMatch(readFileSync(join(repo, "factory/projects/factory/project.yaml"), "utf8"), /connectors/);
 });
