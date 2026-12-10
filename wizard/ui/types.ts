@@ -97,6 +97,23 @@ export interface ApprovalCard {
   answer?: boolean;
 }
 
+export interface AgentStatusView {
+  name: string;
+  local: boolean;
+  state: string;
+  accounts: string[];
+  methods: { id: string; name: string; description: string; terminal: boolean }[];
+  error?: string;
+  key?: boolean;
+  model?: boolean;
+}
+
+export interface LocalModelsView {
+  ollama: boolean;
+  lmstudio: boolean;
+  models: { server: string; id: string; bytes?: number; fits: boolean; reason?: string }[];
+}
+
 export interface State {
   connected: boolean;
   repo: string;
@@ -109,5 +126,9 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   error?: string;
+  agents?: AgentStatusView[];
+  models?: LocalModelsView;
+  choices?: { models: Record<string, string>; keys: string[] };
+  signingIn?: string;
 }
 
