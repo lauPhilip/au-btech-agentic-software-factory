@@ -1,11 +1,12 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices } from "../wizard/server/choices.ts";
+import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
@@ -113,11 +114,41 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   assert.deepEqual(choices.summary(), { models: { local: "qwen3:4b" }, keys: ["codex"] });
   assert.deepEqual([agents.profiles.claude.env?.CLAUDE_CONFIG_DIR, agents.profiles.codex.env?.CODEX_HOME], [choices.home("claude"), choices.home("codex")]);
   assert.ok(existsSync(choices.home("codex")) && choices.home("gemini").startsWith(dirname(file)) && !agents.profiles.local.env?.CLAUDE_CONFIG_DIR);
+  writeFileSync(join(choices.home("claude"), ".credentials.json"), "{}");
+  choices.signOut(agents);
+  assert.ok(!existsSync(join(choices.home("claude"), ".credentials.json")) && existsSync(choices.home("claude")));
+  assert.deepEqual([choices.summary(), agents.profiles.codex.env?.OPENAI_API_KEY], [{ models: { local: "qwen3:4b" }, keys: [] }, undefined]);
+  choices.setKey("codex", "sk-123");
   choices.setModel("local", "");
   choices.setKey("codex", "");
   choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
+});
+
+test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back", async () => {
+  let idle = 0;
+  let lock = () => undefined as void;
+  const done: string[] = [];
+  const warned: number[] = [];
+  const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
+  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, async (reason) => void done.push(reason), (s) => warned.push(s));
+  watch.start();
+  for (const seconds of [60, 1700, 1750, 1800, 1900]) {
+    idle = seconds;
+    await watch.check();
+  }
+  assert.deepEqual([warned, done], [[100], ["idle"]]);
+  idle = 5;
+  await watch.check();
+  lock();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(done, ["idle", "lock"]);
+  watch.stop();
+  const off = new IdleWatch({ minutes: 0, onLock: false }, source, async () => void done.push("off"), () => undefined);
+  off.start();
+  assert.equal(done.length, 2);
+  assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
 });
 
 test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents", () => {
