@@ -12,6 +12,7 @@ import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
+import { addVerifyWorktree, parseVerdict, verifyPrompt } from "./verify.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -36,6 +37,7 @@ interface Session {
   runner: AgentRunner;
   checks?: CheckRun;
   tries: number;
+  verifies?: string;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -77,6 +79,7 @@ export class Sessions {
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
     handle("pr.open", (e) => this.openPr(e.session));
+    handle("verify.start", (e) => this.verify(e.session));
   }
 
   transcript(session: string | undefined): string {
@@ -100,12 +103,13 @@ export class Sessions {
     await this.close(s.id);
   }
 
-  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string): Promise<string> {
+  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string, verifies?: Session): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
-    await this.unique(prompt, "Not started");
+    if (!verifies) await this.unique(prompt, "Not started");
     const id = randomUUID();
-    const branch = branchName(this.config.branchPrefix, prompt, id);
-    const worktree = addWorktree(this.repo, this.config.worktrees, branch);
+    const commit = verifies?.checks?.commit ?? "";
+    const branch = verifies ? `verify ${commit.slice(0, 7)}` : branchName(this.config.branchPrefix, prompt, id);
+    const worktree = verifies ? addVerifyWorktree(this.repo, this.config.worktrees, commit, id) : addWorktree(this.repo, this.config.worktrees, branch);
     const base = execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const emit = (type: string, data: unknown) => {
       this.log(id, type, data);
@@ -117,7 +121,8 @@ export class Sessions {
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
       }
-      if (type === "agent.stop") {
+      if (type === "agent.stop" && s?.verifies) this.verdict(s);
+      else if (type === "agent.stop") {
         const previous = s?.checks;
         void this.check(id, "related")
           .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))
@@ -128,7 +133,7 @@ export class Sessions {
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0 };
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0, verifies: verifies?.id };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -258,6 +263,26 @@ export class Sessions {
         emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
       });
     };
+  }
+
+  async verify(session: string | undefined): Promise<string> {
+    const s = this.get(session);
+    const run = s.checks;
+    if (!run?.ok || run.scope !== "full" || !isCurrent(run, s.worktree)) throw new Error("run all checks at the latest commit before verifying");
+    const proposals = this.review(s.id).proposals.map((p) => p.path);
+    const prompt = verifyPrompt(this.repo, { base: s.base, commit: run.commit, task: s.prompt, proposals });
+    const id = await this.start(prompt, this.config.verifyAgent, [], undefined, s);
+    this.log(s.id, "verify.started", { commit: run.commit, verifier: id });
+    this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
+    return id;
+  }
+
+  private verdict(verifier: Session): void {
+    const verdict = parseVerdict(verifier.reply);
+    if (!verdict || !verifier.verifies) return;
+    const data = { commit: verifier.base, verdict, verifier: verifier.id };
+    this.log(verifier.verifies, "verify.verdict", data);
+    this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
   }
 
   private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
