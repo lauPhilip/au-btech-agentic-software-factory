@@ -1,5 +1,5 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
+// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
 import { spawn, type ChildProcess } from "node:child_process";
 import { createServer } from "node:net";
 
@@ -90,15 +90,23 @@ export class Wizard {
     return this.eval<boolean>(`(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`);
   }
 
-  async startThread(task: string): Promise<void> {
+  async tellLead(text: string): Promise<void> {
     const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
     if (!(await this.eval<boolean>(ready))) await this.click("Start lead for factory");
     for (let i = 0; i < 80 && !(await this.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(`start thread: ${task}`)}; t.dispatchEvent(new Event("input")); })()`);
+    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(text)}; t.dispatchEvent(new Event("input")); })()`);
     await this.click("Send");
+  }
+
+  async startThread(task: string): Promise<void> {
+    await this.tellLead(`start thread: ${task}`);
     await this.waitFor(new RegExp(`Start a thread\\? ${task}`));
     await this.click("Start");
     await this.waitFor(/Thread: started\./);
+  }
+
+  async key(key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
+    for (const type of ["rawKeyDown", "keyUp"]) await this.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
   }
 
   close(): void {

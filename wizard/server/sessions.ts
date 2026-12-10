@@ -15,6 +15,7 @@ import { changes, openDraftPr, runChecks } from "./review.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
+import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -86,6 +87,7 @@ export class Sessions {
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
+    private readonly prs: ListPrs = ghPrs(repo),
   ) {
     this.log = openLog(repo, config.eventLog, config.research);
     this.slots = new Slots(readMax(config.maxThreads));
@@ -135,6 +137,7 @@ export class Sessions {
 
   async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string): Promise<string> {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
+    await this.unique(prompt, "Not started");
     const id = randomUUID();
     const branch = branchName(this.config.branchPrefix, prompt, id);
     const worktree = addWorktree(this.repo, this.config.worktrees, branch);
@@ -165,7 +168,7 @@ export class Sessions {
       s.stop = stop;
       await runner.start(target, mcpServers);
       emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
-      void runner.prompt(prompt).catch((err: Error) => emit("error", err.message));
+      void runner.prompt(prompt + this.hint(prompt)).catch((err: Error) => emit("error", err.message));
     });
     if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
     else {
@@ -173,6 +176,25 @@ export class Sessions {
       void launch.catch((err: Error) => emit("error", err.message));
     }
     return id;
+  }
+
+  private hint(prompt: string): string {
+    const issue = issueOf(prompt);
+    const known = issue === undefined ? [] : proposalsFor(this.repo, issue);
+    return known.length > 0 ? `\n\nA proposal for #${issue} is already in ${known.join(", ")}. Build on it; do not write a new one.` : "";
+  }
+
+  async duplicate(text: string, verb = "Not started", self?: Session): Promise<string | undefined> {
+    const dup = await findDuplicate(text, [...this.sessions.values()], this.prs, self);
+    if (!dup) return undefined;
+    this.log(self?.id ?? "wizard", "duplicate.found", dup);
+    this.hub.broadcast({ type: "error", data: `${verb}: ${dup.reason}.` });
+    return dup.reason;
+  }
+
+  private async unique(text: string, verb: string, self?: Session): Promise<void> {
+    const reason = await this.duplicate(text, verb, self);
+    if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
   answer(session: string | undefined, requestId: string, optionId?: string): void {
@@ -214,6 +236,7 @@ export class Sessions {
     const s = this.get(session);
     const checks = await this.check(session);
     if (!checks.ok) throw new Error("factory checks fail; fix them before opening a pull request");
+    await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
     const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\n\`\`\`\n${checks.output.trim()}\n\`\`\``;
     const url = await openDraftPr(s.worktree, s.branch, title, body);
