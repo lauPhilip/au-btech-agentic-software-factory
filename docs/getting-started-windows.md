@@ -51,20 +51,21 @@ Copier asks three questions:
 - **owner:** the GitHub handle accountable for the factory, starting with `@`
 - **starting_level:** keep `1`, so agents stop after every step
 
-If a file already exists, such as `package.json` or `README.md`, Copier asks before it overwrites. Say no and merge by hand. See the [FAQ](faq.md).
+Copier keeps your own `README.md`, `.gitignore`, `.github/dependabot.yml` and `LICENSE`. If `package.json` already exists, it asks before it overwrites: say no and merge by hand. See the [FAQ](faq.md).
 
 ## 5. Install and run the checks
 
 ```powershell
 npm install
+npm run factory -- init
 npm run factory -- check all
 ```
 
-Every check should show a tick. If one fails, read its message; it names the rule.
+`factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting level. Every check should show a tick. If one fails, read its message; it names the rule.
 
 ## 6. Map your zones
 
-Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a level. Start low: 1 for core and legacy code, 2 or 3 for docs and tests. Replace `@lauPhilip` in `.github/CODEOWNERS` with your own people. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
+Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a level. Start low: 1 for core and legacy code, 2 or 3 for docs and tests. Then give each zone its real owner, in `factory/autonomy.yaml` and `.github/CODEOWNERS`. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
 
 Run `npm run factory -- check all` again, then commit and push:
 
@@ -73,6 +74,8 @@ git add -A
 git commit -m "(add): factory setup" -m "Co-authored-by: Your Name <you@example.com>"
 git push -u origin factory-setup
 ```
+
+This first commit holds the whole factory. The size checks let it through because it adds `.copier-answers.yml`; keep your own changes out of it.
 
 Open a pull request on GitHub and let a colleague review it.
 
