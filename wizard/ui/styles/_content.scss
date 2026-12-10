@@ -132,6 +132,22 @@ wizard-review, wizard-terminal {
   font: 15px $fds-font-ui;
 }
 
+.entry__text, .document {
+  white-space: normal;
+
+  p, ul, ol, blockquote, pre { margin: 0 0 6px; }
+  ul, ol { padding-left: 20px; }
+  blockquote { padding-left: 8px; border-left: 3px solid $fds-surface-shadow; }
+  code { font: 17px $fds-font-mono; }
+
+  pre.code {
+    @include fds-sunken($fds-surface-light);
+    padding: 4px 8px;
+    overflow: auto;
+    white-space: pre;
+  }
+}
+
 .entry {
   padding: 4px 6px;
   white-space: pre-wrap;
