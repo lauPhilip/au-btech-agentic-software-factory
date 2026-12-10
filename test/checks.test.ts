@@ -1,4 +1,4 @@
-// Tests for the rule checks in src/checks/, the Factory Desk server in desk/server/ (using an in-process ACP agent) and the Desk UI state in desk/ui/.
+// Tests for the rule checks in src/checks/, the Factory Wizard server in wizard/server/ (using an in-process ACP agent) and the Desk UI state in desk/ui/.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,8 +15,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Hub, type DeskEvent } from "../desk/server/hub.ts";
-import { branchName, DEFAULT_CONFIG, Sessions } from "../desk/server/sessions.ts";
+import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
 import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
@@ -145,8 +145,8 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   const sessions = new Sessions(repo, hub, DEFAULT_CONFIG, () => ({ target: fakeAgent() }));
   const id = await sessions.start("Fix the login bug!");
   const [session] = sessions.list();
-  assert.match(session.branch, /^desk\/fix-the-login-bug-/);
-  assert.match(git("worktree", "list"), /\.factory\/worktrees\/desk-fix-the-login-bug/);
+  assert.match(session.branch, /^wizard\/fix-the-login-bug-/);
+  assert.match(git("worktree", "list"), /\.factory\/worktrees\/wizard-fix-the-login-bug/);
 
   const request = await waitFor("permission.request");
   assert.equal((request?.data as { toolCall: { title: string } }).toolCall.title, "Edit src/a.ts");
@@ -163,8 +163,8 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.equal(review.files[0].oldText, "export {};\n");
   await sessions.closeAll();
   assert.equal(sessions.list().length, 0);
-  const [logFile] = readdirSync(join(repo, ".factory/desk"));
-  const logged = readText(join(repo, ".factory/desk", logFile), "utf8").trim().split("\n").map((l) => JSON.parse(l).type);
+  const [logFile] = readdirSync(join(repo, ".factory/wizard"));
+  const logged = readText(join(repo, ".factory/wizard", logFile), "utf8").trim().split("\n").map((l) => JSON.parse(l).type);
   assert.deepEqual(logged.slice(0, 3), ["session.started", "agent.update", "permission.request"]);
   assert.ok(logged.includes("permission.answer") && logged.includes("agent.stop"));
   assert.equal(branchName("desk/", "  ", "abcdef12"), "desk/session-abcdef");
