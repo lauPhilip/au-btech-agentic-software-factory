@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerModels } from "./server/models.ts";
+import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
@@ -74,7 +75,7 @@ function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
   const projects = () => readProjects(repo).map(({ name, description, agent, repos, threads }) => ({ name, description, agent, repos, threads }));
-  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects() } }));
+  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo) } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
@@ -105,6 +106,7 @@ function start(repo: string): void {
   registerAgents(hub, config.agents, repo, spawnConnect);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerModels(hub);
+  registerSetup(hub, repo);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
