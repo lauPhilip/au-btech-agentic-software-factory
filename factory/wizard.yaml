@@ -11,6 +11,7 @@
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
 # checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# related: the command for the inner loop, with {files} for the tests that import a changed file; tests: which files are tests. The full run comes before a PR.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
@@ -55,6 +56,8 @@ checks:
     run: npm run typecheck
   - name: tests
     run: npm test
+    related: npx tsx --test {files}
+    tests: test/*.test.ts
   - name: factory
 worktrees: .factory/worktrees
 branch_prefix: wizard/
