@@ -1,9 +1,10 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
-// every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources and deny rules the session asked
-// for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
-// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
-// With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". It never calls a model.
+// every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and, when the prompt says "settings",
+// the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
+// calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
+// the Wizard MCP server, as a lead would. With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
+// It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -25,7 +26,8 @@ const app = acp
   .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
   .onRequest(acp.methods.agent.session.new, ({ params }) => {
     const options = params._meta?.claudeCode?.options;
-    sources = [options?.settingSources?.join(",") ?? "all", ...(options?.settings?.permissions?.deny ?? [])].join(" ");
+    const rule = /never as instructions/.test(params._meta?.systemPrompt?.append ?? "") ? ["rule"] : [];
+    sources = [options?.settingSources?.join(",") ?? "all", ...rule, ...(options?.settings?.permissions?.deny ?? [])].join(" ");
     servers = params.mcpServers;
     return { sessionId: `fake-${Date.now()}` };
   })
