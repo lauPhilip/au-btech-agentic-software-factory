@@ -2,14 +2,18 @@
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
-// block to the answer. It never calls a model.
+// block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through the Wizard MCP server, as a lead would.
+// It never calls a model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const home = process.env.FAKE_HOME;
 let sources = "all";
+let servers = [];
 const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
 const app = acp
   .agent({ name: "fake-agent" })
@@ -21,6 +25,7 @@ const app = acp
   .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
   .onRequest(acp.methods.agent.session.new, ({ params }) => {
     sources = params._meta?.claudeCode?.options?.settingSources?.join(",") ?? "all";
+    servers = params.mcpServers;
     return { sessionId: `fake-${Date.now()}` };
   })
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
@@ -43,6 +48,16 @@ const app = acp
       for (const [id, title] of [["r1", "Read README.md"], ["r2", "List files"]]) {
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
+    }
+    if (last.startsWith("start thread: ")) {
+      const task = last.slice("start thread: ".length);
+      const wizard = servers.find((s) => s.name === "wizard");
+      const env = { ...process.env, ...Object.fromEntries(wizard.env.map((e) => [e.name, e.value])) };
+      const tools = new Client({ name: "fake-agent", version: "1.0.0" });
+      await tools.connect(new StdioClientTransport({ command: wizard.command, args: wizard.args, env }));
+      const result = await tools.callTool({ name: "start_thread", arguments: { title: task, task } }, undefined, { timeout: 120_000 });
+      await tools.close();
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.content[0].text.startsWith("not") ? "not started" : "started"}. ` } });
     }
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;

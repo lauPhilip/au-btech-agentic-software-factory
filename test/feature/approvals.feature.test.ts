@@ -1,7 +1,7 @@
 // Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
 // The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you.
-// Only the lead starts threads, so the Threads panel has no New thread bar; the test starts one through the bridge.
+// Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -29,14 +29,15 @@ before(async () => {
 after(() => {
   wizard?.close();
   rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 test("an approval card never offers Always allow, and the agent gets a one-time answer", async () => {
   assert.equal(await wizard.eval(`!!document.querySelector('input[aria-label="New thread"]')`), false);
   assert.match(await wizard.waitFor(/No threads yet/), /Ask the lead to plan the work and it starts them\./);
-  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: "Run the tests" } })`);
-  await wizard.waitFor(/Run the tests/);
+  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: "Sneak in" } })`);
+  await wizard.startThread("Run the tests");
+  assert.doesNotMatch(await wizard.text(), /Sneak in/);
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
   const card = await wizard.waitFor(/Run npm test[\s\S]*Allow/);
   assert.match(card, /Waiting for you: 1/);
