@@ -1,4 +1,4 @@
-// Desk UI state: folds the server's events into one view per session (status, transcript of messages, tool calls, plans and permission requests), plus the WebSocket hook that feeds it.
+// Desk UI state: folds the server's events into one view per session (status, transcript of messages, tool calls, plans and permission requests), plus the hook that feeds it from the Wizard window bridge or, in a browser, a WebSocket.
 import { useEffect, useReducer, useRef } from "react";
 import type { PermissionOption, PlanEntry, SessionUpdate, ToolCallContent, ToolKind } from "@agentclientprotocol/sdk";
 
@@ -224,10 +224,22 @@ export function reduce(state: State, action: Action): State {
 
 const LOCAL = ["permission.answer", "session.prompt"];
 
+interface Bridge {
+  send(event: DeskEvent): void;
+  onEvent(listener: (event: DeskEvent) => void): void;
+}
+
+const bridge = (globalThis as { wizard?: Bridge }).wizard;
+
 export function useDesk(): [State, (e: DeskEvent) => void] {
   const [state, dispatch] = useReducer(reduce, initial);
   const socket = useRef<WebSocket | null>(null);
   useEffect(() => {
+    if (bridge) {
+      bridge.onEvent(dispatch);
+      dispatch({ type: "socket", data: true });
+      return;
+    }
     let retry: ReturnType<typeof setTimeout>;
     const open = () => {
       const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
@@ -247,7 +259,8 @@ export function useDesk(): [State, (e: DeskEvent) => void] {
     };
   }, []);
   const send = (e: DeskEvent) => {
-    socket.current?.send(JSON.stringify(e));
+    if (bridge) bridge.send(e);
+    else socket.current?.send(JSON.stringify(e));
     if (LOCAL.includes(e.type)) dispatch(e);
   };
   return [state, send];
