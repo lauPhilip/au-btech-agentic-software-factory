@@ -2,8 +2,8 @@
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
 // for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
-// block to the answer. It never calls a model.
-import { existsSync } from "node:fs";
+// block to the answer. With FAKE_MCP_OUT set it writes the MCP servers a session gets to that file. It never calls a model.
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
@@ -21,6 +21,7 @@ const app = acp
   .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
   .onRequest(acp.methods.agent.session.new, ({ params }) => {
     sources = params._meta?.claudeCode?.options?.settingSources?.join(",") ?? "all";
+    if (process.env.FAKE_MCP_OUT) writeFileSync(process.env.FAKE_MCP_OUT, JSON.stringify(params.mcpServers));
     return { sessionId: `fake-${Date.now()}` };
   })
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {

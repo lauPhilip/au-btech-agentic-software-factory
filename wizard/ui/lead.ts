@@ -1,10 +1,17 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
-// and starts the lead for the selected project.
+// and starts the lead for the selected project. "Classify new issues" asks the lead to run the Classify station with its Wizard tools.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
 import { agentLabel, stateLabel } from "./state.ts";
+
+export const CLASSIFY = [
+  "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
+  "small and in scope; needs-info when you need an answer first, with your question as the reason; out-of-scope otherwise. Add labels",
+  "from the list and the zones the work would touch. Do not start threads for them yet.",
+  "Then tell me what you classified, in a short list.",
+].join("\n");
 
 export class LeadChat extends Light {
   private draft = "";
@@ -30,10 +37,10 @@ export class LeadChat extends Light {
       cards: approvals,
     };
     const busy = lead.state === "working";
-    const send = () => {
-      if (!this.draft.trim() || busy) return;
-      store.send({ type: "lead.prompt", session: lead.id, data: { text: this.draft } });
-      this.draft = "";
+    const send = (text = this.draft) => {
+      if (!text.trim() || busy) return;
+      store.send({ type: "lead.prompt", session: lead.id, data: { text } });
+      if (text === this.draft) this.draft = "";
       this.requestUpdate();
     };
     return win(`Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`, html`
@@ -42,7 +49,8 @@ export class LeadChat extends Light {
         <textarea class="field" rows="2" aria-label="Message the lead" .value=${live(this.draft)}
           @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
-        <button class="button" type="button" ?disabled=${busy} @click=${send}>Send</button>
+        <button class="button" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
+        <button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
       </div>`);
   }
 }
