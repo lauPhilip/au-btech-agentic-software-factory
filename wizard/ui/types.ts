@@ -12,7 +12,7 @@ export type Item =
   | { kind: "approval"; id: string }
   | { kind: "message"; role: "user" | "agent" | "thought"; text: string }
   | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
-  | { kind: "permission"; id: string; title: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
+  | { kind: "permission"; id: string; title: string; ask: string; why: string; reason: string; options: PermissionOption[]; answer?: string; auto: boolean };
 
 export interface FileChange {
   path: string;
@@ -79,12 +79,14 @@ export interface ConversationView {
   agent?: string;
   local?: boolean;
   quiet?: number;
+  error?: string;
 }
 
 export interface ProjectView {
   name: string;
   description: string;
   agent?: string;
+  model?: string;
   repos: { github: string; main?: boolean }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];

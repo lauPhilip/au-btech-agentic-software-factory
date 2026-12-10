@@ -1,0 +1,55 @@
+// Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
+// A blocked thread says why in one line, and the header counts what waits for a person.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { action, why } from "../wizard/ui/approve.ts";
+import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
+import { blockedReason } from "../wizard/ui/blocked.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
+
+test("approval cards explain the gate's verdict in plain words", () => {
+  assert.equal(action("execute"), "run a command");
+  assert.equal(action(undefined), "use a tool");
+  assert.equal(why({ rule: "autonomy", reason: "execute needs level 3, zone is at 2", zone: "tooling", level: 2 }, "execute"),
+    "The tooling zone is at level 2 (junior). Agents there may not run a command on their own.");
+  assert.equal(why({ rule: "autonomy", reason: "path outside the worktree" }, "edit"), "It touches files outside this thread's own folder.");
+  assert.equal(why({ rule: "permissions", reason: "irreversible connector tool" }, "other"), "This connector action cannot be undone.");
+  assert.equal(why({ rule: "lead", reason: "tool kind other asks for the lead" }, "other"), "The lead needs your OK for this.");
+  assert.equal(why({ rule: "x", reason: "something new" }, "read"), "something new");
+});
+
+test("a permission request becomes a card with the plain ask and the rule detail", () => {
+  const state = reduce(initial, { type: "permission.request", session: "s", data: {
+    id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "edit needs level 2, zone is at 1", zone: "governance", level: 1 },
+    toolCall: { toolCallId: "t", title: "Edit rules/code.md", kind: "edit" }, options: [],
+  } });
+  const card = state.threads.s.items.find((i) => i.kind === "permission");
+  assert.ok(card && card.kind === "permission");
+  assert.equal(card.ask, "The agent wants to change files");
+  assert.match(card.why, /governance zone is at level 1 \(intern\)/);
+  assert.equal(card.reason, "edit needs level 2, zone is at 1");
+});
+
+test("a blocked thread says why in one line", () => {
+  const output = "Error: Cannot find module 'tsx'\n  code: 'MODULE_NOT_FOUND'";
+  assert.equal(blockedReason({ state: "idle" }), undefined);
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, output, results: [] } }), "Checks could not run: the repo needs npm ci once.");
+  assert.equal(blockedReason({ state: "blocked", checks: { ok: false, results: [{ name: "commits", ok: false, details: [] }, { name: "files", ok: true, details: [] }] } }),
+    "Checks fail: commits. See Diff and checks.");
+  assert.equal(blockedReason({ state: "blocked", error: "agent crashed\nstack" }), "agent crashed");
+  const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "error", session: "t", data: "agent crashed" });
+  assert.equal(state.threads.t.error, "agent crashed");
+  assert.equal(state.error, undefined);
+});
+
+test("the header counts what waits for a person and notifies only in the background", () => {
+  assert.deepEqual(waiting(initial), { count: 0, thread: undefined, text: "" });
+  const asked = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "Fix dates" } }), {
+    type: "permission.request", session: "t", data: { id: "p", verdict: { verdict: "ask" }, toolCall: { toolCallId: "x", title: "Run", kind: "execute" }, options: [] },
+  });
+  const cards = { ...asked, approvals: [{ id: "a", project: "factory", title: "New", task: "Do it" }] };
+  assert.deepEqual(waiting(cards), { count: 2, thread: "t", text: "Fix dates needs your OK" });
+  assert.equal(shouldNotify(0, 1, false), true);
+  assert.equal(shouldNotify(0, 1, true), false);
+  assert.equal(shouldNotify(1, 1, false), false);
+});

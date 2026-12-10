@@ -22,6 +22,7 @@ export interface DeskConfig {
   eventLog: LogMode;
   quietMinutes: number;
   checkSeconds?: number;
+  signOut?: { minutes: number; onLock: boolean };
   research: Research;
 }
 
@@ -63,6 +64,7 @@ export function readConfig(repo: string): DeskConfig {
     eventLog: logMode(raw.event_log),
     quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
     checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
+    signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
     research: { ...DEFAULT_CONFIG.research, ...raw.research },
   };
 }
