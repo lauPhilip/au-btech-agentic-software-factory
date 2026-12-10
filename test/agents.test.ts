@@ -9,10 +9,10 @@ import { AgentChoices } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
-import { cpSync } from "node:fs";
+import { cpSync, existsSync } from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 const PROFILE = { command: "npx", args: ["-y", "agent@1"], env: {}, local: false };
 
@@ -85,6 +85,8 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, "sk-123");
   assert.ok(!readFileSync(file, "utf8").includes("sk-123"));
   assert.deepEqual(choices.summary(), { models: { local: "qwen3:4b" }, keys: ["codex"] });
+  assert.deepEqual([agents.profiles.claude.env?.CLAUDE_CONFIG_DIR, agents.profiles.codex.env?.CODEX_HOME], [choices.home("claude"), choices.home("codex")]);
+  assert.ok(existsSync(choices.home("codex")) && choices.home("gemini").startsWith(dirname(file)) && !agents.profiles.local.env?.CLAUDE_CONFIG_DIR);
   choices.setModel("local", "");
   choices.setKey("codex", "");
   choices.apply(agents);
