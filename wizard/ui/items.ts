@@ -46,7 +46,7 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
         ${i.paths.length > 0 ? html`<span class="entry__paths"> ${i.paths.join(", ")}</span>` : nothing}
       </li>`;
     case "permission":
-      return html`<li class="entry entry--permission ${i.auto ? "entry--auto" : ""}">
+      return html`<li class="entry entry--permission ${i.auto ? "entry--auto" : ""}" role=${i.auto || i.answer ? "listitem" : "alert"}>
         <strong>${i.auto ? "Rule answered" : "Needs your OK"}:</strong> ${i.ask}: <code>${i.title}</code>
         ${i.auto ? nothing : html`<p class="entry__why">${i.why}</p>`}
         ${i.reason ? html`<div class="label">Rule: ${i.reason}</div>` : nothing}
@@ -61,5 +61,5 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
 }
 
 export function transcript(items: Item[], answers: Answers): TemplateResult {
-  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite">${fold(items).map((r) => item(r, answers))}</ul>`;
+  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite" aria-relevant="additions" tabindex="0">${fold(items).map((r) => item(r, answers))}</ul>`;
 }
