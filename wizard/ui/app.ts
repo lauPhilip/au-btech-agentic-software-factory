@@ -59,13 +59,11 @@ export class WizardApp extends Light {
           <button type="button" class="appbar__item" @click=${projects}>Projects</button>
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
         </nav>
-        <span class="appbar__status"><span class=${state.connected ? "ok" : "error"}>${state.connected ? "● online" : "● offline"}</span></span>
       </header>
       <main class="desktop">
         <wizard-projects class="projects"></wizard-projects>
         <wizard-lead class="lead"></wizard-lead>
         <wizard-threads class="threads"></wizard-threads>
-        <wizard-thread class="thread"></wizard-thread>
       </main>
     </div>`;
   }
