@@ -18,6 +18,8 @@ import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
 import { nextState } from "../wizard/server/states.ts";
+import { mainRepo, ProjectStore, readProjects } from "../wizard/server/projects.ts";
+import { checkProject, readProjectChecks } from "../src/checks/projects.ts";
 import { judge, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
@@ -265,4 +267,23 @@ test("desk reads the factory and records proposal decisions", () => {
   assert.equal(decideProposal(dir, "specs/x/proposal.md", "approved").status, "approved");
   assert.match(readText(join(dir, "specs/x/proposal.md"), "utf8"), /- \*\*Status:\*\* approved/);
   assert.throws(() => decideProposal(dir, "../etc/proposal.md", "approved"));
+
+  const [project] = readProjects(".");
+  assert.equal(mainRepo(project).github, "lauPhilip/au-btech-agentic-software-factory");
+  assert.equal(project.threads.approval, "ask");
+  assert.match(project.context, /The lead agent coordinates/);
+  assert.deepEqual(readProjectChecks(), []);
+  const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
+  const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }] };
+  delete two.context;
+  delete two.notes;
+  assert.deepEqual(checkProject("other", two, false, schema, "p").map((v) => v.rule), ["project-name", "project-main-repo", "project-context"]);
+  assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
+
+  const store = new ProjectStore(join(dir, "settings", "wizard.json"));
+  assert.throws(() => store.link("a/b", dir));
+  store.link("lauPhilip/au-btech-agentic-software-factory", ".");
+  assert.deepEqual(store.projects().map((p) => p.name), ["factory"]);
+  store.unlink("lauPhilip/au-btech-agentic-software-factory");
+  assert.deepEqual(store.repos(), {});
 });
