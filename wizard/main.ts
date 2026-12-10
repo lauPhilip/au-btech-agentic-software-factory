@@ -97,9 +97,12 @@ function start(repo: string): void {
     return [wizard, ...projectServers(repo, project, process.env, hosts)];
   };
   const leads = new Leads(repo, hub, config, spawnConnect, log, toolServer);
-  sessions.onState = (id, state, said) => {
+  const told = new Map<string, string>();
+  sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
-    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(id, state, said));
+    const fresh = told.get(id) !== reply;
+    told.set(id, reply);
+    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(title, state, fresh ? reply : ""), fresh);
   };
   sessions.register();
   leads.register();
