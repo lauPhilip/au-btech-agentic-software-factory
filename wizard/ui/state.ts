@@ -78,6 +78,11 @@ export function agentLabel(c: { agent?: string; local?: boolean }): string {
   return c.agent ? `${c.agent}${c.local ? " (local model)" : ""}` : "";
 }
 
+export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
+  const quiet = c.quiet && c.state === "working" ? `, no reply for ${Math.round(c.quiet / 60)} min` : "";
+  return `${LABELS[c.state]}${quiet}`;
+}
+
 function conversation(state: State, pool: Pool, id: string, type: string, data: Data): State {
   switch (type) {
     case "session.started":
@@ -86,9 +91,13 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "prompt":
       return update(state, pool, id, (c) => ({ state: pool === "leads" ? "working" : c.state, items: say(c.items, "user", String(data.prompt ?? data.text)) }));
     case "agent.stop":
-      return pool === "leads" ? update(state, pool, id, () => ({ state: "idle" })) : state;
+      return update(state, pool, id, (c) => ({ quiet: undefined, state: pool === "leads" ? "idle" : c.state }));
     case "agent.update":
-      return update(state, pool, id, (c) => applyUpdate(c, data as unknown as SessionUpdate));
+      return update(state, pool, id, (c) => ({ ...applyUpdate(c, data as unknown as SessionUpdate), quiet: undefined }));
+    case "agent.waiting":
+      return update(state, pool, id, () => ({ quiet: Number(data.seconds) }));
+    case "agent.timeout":
+      return update(state, pool, id, (c) => ({ quiet: undefined, items: [...c.items, { kind: "report", text: `No answer from the agent in ${String(data.minutes)} minutes, so the Wizard stopped this turn. A local model may be too slow on this machine.` }] }));
     case "permission.request":
       return update(state, pool, id, (c) => ({ pending: c.pending + 1, items: [...c.items, permission(data, false)] }));
     case "permission.auto":

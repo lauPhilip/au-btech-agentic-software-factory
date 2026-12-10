@@ -77,6 +77,7 @@ export interface ConversationView {
   prUrl?: string;
   agent?: string;
   local?: boolean;
+  quiet?: number;
 }
 
 export interface ProjectView {

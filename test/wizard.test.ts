@@ -10,7 +10,7 @@ import { Leads, primer } from "../wizard/server/lead.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
 import { isLocal, pickAgent, readAgents } from "../wizard/server/agents.ts";
-import { spawnAgent } from "../wizard/server/runner.ts";
+import { AgentRunner, spawnAgent } from "../wizard/server/runner.ts";
 import { threadReport, ThreadTools, TOOLS } from "../wizard/server/tools.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
 import { Approvals } from "../wizard/server/approvals.ts";
@@ -79,7 +79,8 @@ test("the lead starts with the project context and may coordinate but not code",
 });
 
 test("agent profiles: commercial and local agents from wizard.yaml, the old single agent form, and env for the agent process", async () => {
-  const { agents } = readConfig(".");
+  const { agents, quietMinutes } = readConfig(".");
+  assert.equal(quietMinutes, 10);
   assert.equal(agents.default, "claude");
   assert.deepEqual(Object.keys(agents.profiles), ["claude", "codex", "gemini", "local"]);
   assert.equal(pickAgent(agents, "local").profile.env?.ANTHROPIC_BASE_URL, "http://localhost:11434");
@@ -96,6 +97,25 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { ANTHROPIC_BASE_URL: "http://localhost:1234" } }, dir);
   await new Promise((done) => child.on("exit", done));
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
+});
+
+test("a quiet agent gets waiting notes, then a timeout that cancels its turn with a clear message", async () => {
+  let stop: (reason: "cancelled") => void = () => undefined;
+  const quiet = acp
+    .agent({ name: "quiet" })
+    .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "q" }))
+    .onRequest(acp.methods.agent.session.prompt, () => new Promise<{ stopReason: "cancelled" }>((done) => (stop = (stopReason) => done({ stopReason }))))
+    .onNotification(acp.methods.agent.session.cancel, () => stop("cancelled"));
+  const seen: [string, unknown][] = [];
+  const runner = new AgentRunner(".", (type, data) => void seen.push([type, data]), async () => ({ outcome: "cancelled" }), 60, 20);
+  await runner.start(quiet);
+  assert.equal(await runner.prompt("hi"), "cancelled");
+  const types = seen.map(([t]) => t);
+  assert.ok(types.includes("agent.waiting"));
+  assert.deepEqual(types.slice(-3), ["agent.timeout", "error", "agent.stop"]);
+  assert.match(String(seen.find(([t]) => t === "error")?.[1]), /No answer from the agent in 0 minutes/);
+  await runner.close();
 });
 
 test("the lead's gate allows reads and thread tools, refuses code changes and asks; the log records who decided", () => {
@@ -209,7 +229,7 @@ test("a new thread waits for the user's answer on an approval card", async () =>
 });
 
 test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
-  const { agentLabel, reduce, initial, Store } = await import("../wizard/ui/state.ts");
+  const { agentLabel, reduce, initial, stateLabel, Store } = await import("../wizard/ui/state.ts");
   const events: DeskEvent[] = [
     { type: "hello", data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] } },
     { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
@@ -232,6 +252,10 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   assert.equal(state.threads.t1.title, "Add installer");
   assert.equal(state.threads.t1.state, "working");
   assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
+  const quiet = [{ type: "agent.waiting", session: "t1", data: { seconds: 180 } }, { type: "agent.timeout", session: "t1", data: { minutes: 10 } }];
+  assert.equal(stateLabel(reduce(state, quiet[0]).threads.t1), "working, no reply for 3 min");
+  const stopped = quiet.reduce(reduce, state).threads.t1;
+  assert.deepEqual([stopped.quiet, stopped.items.at(-1)?.kind], [undefined, "report"]);
 
   const sent: DeskEvent[] = [];
   let listener: (e: DeskEvent) => void = () => undefined;
