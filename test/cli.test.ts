@@ -65,6 +65,22 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.match(map.err, /\[autonomy-schema\]/);
 });
 
+test("factory check files covers C# and Python, and follows factory/files.yaml", () => {
+  const { dir, commit } = repo();
+  const order = "// Orders.\nnamespace Shop;\npublic class Order {}\n";
+  commit(`(add): order and job${TRAILER}`, { "src/Order.cs": order, "jobs/run.py": '"""Nightly job."""\nimport os\n' });
+  assert.equal(factory(dir, "check", "files", "HEAD~1..HEAD").code, 0);
+  commit(`(fix): order${TRAILER}`, { "src/Order.cs": `${order}// TODO later\n`, "jobs/run.py": 'import os\n\ndef run():\n    """Run it."""\n' });
+  const run = factory(dir, "check", "files", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /src\/Order.cs \[comment-placement\] line 4/);
+  assert.match(run.err, /jobs\/run.py \[comment-placement\] line 4/);
+  writeFileSync(join(dir, "factory/files.yaml"), "languages:\n  c: [\".ts\"]\n");
+  assert.equal(factory(dir, "check", "files", "HEAD~1..HEAD").code, 0);
+  writeFileSync(join(dir, "factory/files.yaml"), "languages:\n  lisp: [\".el\"]\n");
+  assert.match(factory(dir, "check", "files", "HEAD~1..HEAD").err, /\[files-config\] unknown comment style "lisp"/);
+});
+
 test("factory shows usage and exits 2 for an unknown command", () => {
   const { dir } = repo();
   const run = factory(dir, "check", "nope");
