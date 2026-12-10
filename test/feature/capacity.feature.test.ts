@@ -30,10 +30,7 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const startThread = async (prompt: string) => {
-  await wizard.eval(`(() => { const t = document.querySelector('input[aria-label="New thread"]'); t.value = ${JSON.stringify(prompt)}; t.dispatchEvent(new Event("input")); })()`);
-  assert.ok(await wizard.click("Start"));
-};
+const startThread = (prompt: string) => wizard.eval(`wizard.send({ type: "session.start", data: { prompt: ${JSON.stringify(prompt)} } })`);
 
 const pick = (title: string) => wizard.eval(`[...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes(${JSON.stringify(title)}))?.click() === undefined`);
 

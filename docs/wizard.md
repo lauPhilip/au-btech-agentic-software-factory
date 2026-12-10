@@ -57,6 +57,7 @@ Open a thread to see these tabs:
 - the worktree folder
 - the branch prefix
 - the event log
+- `max_threads`: how many threads run at once on this install (default 3). More wait as queued and start, oldest first, when one closes. Use 1 for a slow local model
 
 ## Event log
 
