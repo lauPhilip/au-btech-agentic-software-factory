@@ -1,12 +1,12 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
-import { app, BrowserWindow, ipcMain, protocol, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, protocol, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
-import { readConfig, Sessions, spawnConnect } from "./server/sessions.ts";
+import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
-import { fileLog, noLog } from "./server/log.ts";
+import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProjects, type Project } from "./server/projects.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
@@ -63,7 +63,7 @@ function main(): void {
 
 function start(repo: string): void {
   serveUi();
-  const config = readConfig(repo);
+  const config = askConsent(repo, readConfig(repo));
   const projects = () => readProjects(repo).map(({ name, description, repos, threads }) => ({ name, description, repos, threads }));
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects() } }));
   const sessions: Sessions = new Sessions(repo, hub, config);
@@ -80,7 +80,7 @@ function start(repo: string): void {
     const args = [join(import.meta.dirname, "mcp.js")];
     return [{ name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) }];
   };
-  const leads = new Leads(repo, hub, config, spawnConnect, config.eventLog ? fileLog(repo) : noLog, toolServer);
+  const leads = new Leads(repo, hub, config, spawnConnect, openLog(repo, config.eventLog, config.research), toolServer);
   sessions.onState = (id, state, said) => {
     if (!REPORTED.includes(state)) return;
     for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(id, state, said));
@@ -93,6 +93,22 @@ function start(repo: string): void {
     for (const server of servers) server.close();
     void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit());
   });
+}
+
+function askConsent(repo: string, config: DeskConfig): DeskConfig {
+  const { participant, study } = config.research;
+  if (config.eventLog !== "research" || !participant || hasConsent(repo, config.research)) return config;
+  const answer = dialog.showMessageBoxSync({
+    type: "question",
+    buttons: ["Yes, take part", "No"],
+    defaultId: 1,
+    cancelId: 1,
+    title: "Research study",
+    message: `This repo is part of a research study. Can the Wizard mark its event log with your participant code ${participant}?`,
+    detail: `The log stays on this machine. You choose later what to export and hand over. Study information: ${study}`,
+  });
+  if (answer === 0) saveConsent(repo, config.research);
+  return config;
 }
 
 main();

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add <name>. Exits non-zero on failure.
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add <name> | factory export-events [--content]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -7,6 +7,7 @@ import { readAutonomy } from "./checks/autonomy.js";
 import { readConnectors } from "./checks/connectors.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration } from "./integrations.js";
+import { exportEvents } from "./events/export.js";
 import { existsSync } from "node:fs";
 
 type Check = (range: string) => Violation[];
@@ -23,6 +24,7 @@ const checks: Record<string, Check> = {
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error("       factory integrations add <name>");
+  console.error("       factory export-events [--content]");
   process.exit(2);
 }
 
@@ -51,6 +53,11 @@ function integrations(action: string | undefined, name: string | undefined): voi
 }
 
 const args = process.argv.slice(2);
+if (args[0] === "export-events") {
+  const count = exportEvents(".", ".factory/export", args.includes("--content"));
+  console.log(`✓ ${count} events written to .factory/export/events.csv and events.ocel.json`);
+  process.exit(0);
+}
 if (args[0] === "integrations") {
   integrations(args[1], args[2]);
   process.exit(0);
