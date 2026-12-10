@@ -9,7 +9,7 @@ import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
 import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
-import { judge, pickOption, readGate } from "./gate.ts";
+import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr, runChecks } from "./review.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
@@ -257,8 +257,8 @@ export class Sessions {
       }
       return new Promise((resolve) => {
         const id = randomUUID();
-        pending.set(id, resolve);
-        emit("permission.request", { id, verdict, ...request });
+        pending.set(id, (outcome) => resolve(once(request.options, outcome)));
+        emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
       });
     };
   }

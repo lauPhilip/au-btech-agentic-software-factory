@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
 import { isLocal, pickAgent } from "./agents.ts";
-import { judgeLead, localOnly, pickOption, readGate } from "./gate.ts";
+import { forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { readProject, type Project } from "./projects.ts";
@@ -117,8 +117,8 @@ export class Lead {
     }
     return new Promise((resolve) => {
       const id = randomUUID();
-      this.pending.set(id, resolve);
-      this.emit("permission.request", { id, verdict, ...request });
+      this.pending.set(id, (outcome) => resolve(once(request.options, outcome)));
+      this.emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
     });
   }
 }
