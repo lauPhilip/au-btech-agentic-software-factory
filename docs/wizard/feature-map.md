@@ -36,7 +36,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P4 | Agents tab: sign-in status and Sign in buttons | `ui/agents.ts`, `server/signin.ts` | agents.test.ts: sign-in methods; each agent checked on its own; terminal sign-in | agents.feature: Agents tab; agent-check.feature |
 | P5 | Agents tab: GitHub row | `ui/agents.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
 | P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
-| P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | dash |
+| P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
 | P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
@@ -70,8 +70,8 @@ Most of these are already tracked under #177:
 
 - #182 lead chat, threads and approvals (L5, L6, T1, T3)
 - #185 review, Rules and Connectors tabs (P9, T6, T8, T9)
-- #187 agent profiles and sign-in status (P6, P7)
-- PR #219 adds feature tests for threads, approvals and review, and PR #204 adds a Playwright helper for them
+- #187 agent profiles and sign-in status (P6; P7 done)
+- PR #219 added feature tests for threads, approvals and review, PR #204 a Playwright helper, and PR #412 runs them all on Windows
 
 The rest is in #347: W1 and P3 (header and collapse), T5 (quiet agent in the UI), T7 (terminal tab).
 
