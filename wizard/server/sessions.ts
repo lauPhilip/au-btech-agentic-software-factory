@@ -12,7 +12,7 @@ import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./a
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
-import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep } from "./checks.ts";
+import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep, type Scope } from "./checks.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -163,7 +163,7 @@ export class Sessions {
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
       }
-      if (type === "agent.stop") void this.check(id).catch((err: Error) => emit("error", err.message));
+      if (type === "agent.stop") void this.check(id, "related").catch((err: Error) => emit("error", err.message));
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName, model);
@@ -238,9 +238,9 @@ export class Sessions {
     await s.runner.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
 
-  async check(session: string | undefined) {
+  async check(session: string | undefined, scope: Scope = "full") {
     const s = this.get(session);
-    const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks);
+    const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks, scope);
     s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
@@ -250,7 +250,7 @@ export class Sessions {
 
   async openPr(session: string | undefined): Promise<string> {
     const s = this.get(session);
-    const checks = s.checks?.ok && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
+    const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
     if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
     if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
     await this.unique(s.prompt, "No new pull request", s);
