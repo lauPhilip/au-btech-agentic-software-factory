@@ -5,7 +5,8 @@
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
 // the Wizard MCP server, as a lead would. With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
-// the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. It never calls a model.
+// the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets "Verdict: verified"
+// as its last line. It never calls a model.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -81,7 +82,8 @@ const app = acp
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}`;
-    const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
+    const verdict = text.startsWith("You are the Verify station") ? "\n\nVerdict: verified" : "";
+    const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
     await update({ sessionUpdate: "usage_update", used: 1500, size: 200000, cost: { amount: 0.25, currency: "USD" } });

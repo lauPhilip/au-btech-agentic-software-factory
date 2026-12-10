@@ -1,6 +1,6 @@
 // Tests for the Wizard's verify loop (specs/verify-loop/proposal.md): the check runner ties results to a commit and a clean tree, and a thread
 // shows old results as out of date and refuses a draft PR on uncommitted work. In the inner loop only tests that import a changed file run,
-// and failed checks go back to the agent within a retry budget. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
+// failed checks go back to the agent within a retry budget, and a verifier thread checks the commit on its own. A new file because test/checks.test.ts and test/wizard.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -11,6 +11,7 @@ import { join } from "node:path";
 import * as acp from "@agentclientprotocol/sdk";
 import { headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS, type CheckRun } from "../wizard/server/checks.ts";
 import { classify, nextStep, readTries } from "../wizard/server/repair.ts";
+import { parseVerdict } from "../wizard/server/verify.ts";
 import { changedFiles, globToRegExp, needsAll, relatedTests } from "../wizard/server/related.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
@@ -197,4 +198,54 @@ test("a thread hands failed checks back to the agent until the budget runs out, 
   const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
   assert.ok(lines.every((l) => valid(l)), JSON.stringify(valid.errors));
   assert.deepEqual(lines.filter((l) => l.type.startsWith("repair.")).map((l) => l.type), ["repair.try", "repair.try", "repair.stop"]);
+});
+
+test("the verdict is the last verdict line of the verifier's answer", () => {
+  assert.equal(parseVerdict("Looks fine.\n\nVerdict: verified"), "verified");
+  assert.equal(parseVerdict("**Verdict:** Not verified\n- point 1: no evidence"), "not verified");
+  assert.equal(parseVerdict("Verdict: verified\nVerdict: not verifiable"), "not verifiable");
+  assert.equal(parseVerdict("I could not decide."), undefined);
+});
+
+test("a verifier thread checks the commit in its own worktree without the author's transcript, and its verdict lands on the author's thread", async () => {
+  const { dir } = tempRepo();
+  const prompts: { cwd: string; text: string }[] = [];
+  const agent = () => {
+    let cwd = "";
+    return acp
+      .agent({ name: "pair" })
+      .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+      .onRequest(acp.methods.agent.session.new, ({ params }) => ((cwd = params.cwd), { sessionId: "p1" }))
+      .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
+        const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
+        prompts.push({ cwd, text });
+        const answer = text.startsWith("You are the Verify station") ? "Ran the tests.\nVerdict: not verified" : "my secret reasoning";
+        await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: answer } } });
+        return { stopReason: "end_turn" as const };
+      });
+  };
+  const events: DeskEvent[] = [];
+  const hub = new Hub(() => ({ type: "hello" }));
+  hub.broadcast = (e) => void events.push(e);
+  const sessions = new Sessions(dir, hub, { ...DEFAULT_CONFIG, checks: [{ name: "ok", run: node("") }] }, () => ({ target: agent() }));
+  const author = await sessions.start("Change the greeting");
+  for (let i = 0; i < 200 && !events.some((e) => e.type === "checks"); i++) await new Promise((r) => setTimeout(r, 10));
+  await assert.rejects(sessions.verify(author), /run all checks/);
+  const run = await sessions.check(author);
+  const verifier = await sessions.verify(author);
+  for (let i = 0; i < 300 && !events.some((e) => e.type === "verify.verdict"); i++) await new Promise((r) => setTimeout(r, 10));
+  const verdict = events.find((e) => e.type === "verify.verdict");
+  assert.deepEqual([verdict?.session, verdict?.data], [author, { commit: run.commit, verdict: "not verified", verifier }]);
+  const asked = prompts.find((p) => p.text.startsWith("You are the Verify station"))!;
+  assert.match(asked.text, /Check commit [0-9a-f]{40}[\s\S]*The task was: Change the greeting[\s\S]*Verdict: verified, Verdict: not verified/);
+  assert.doesNotMatch(asked.text, /secret reasoning/);
+  const tree = sessions.list().find((s) => s.id === verifier)!.worktree;
+  assert.equal(asked.cwd, tree);
+  assert.equal(headOf(tree).commit, run.commit);
+  assert.equal(execFileSync("git", ["-C", tree, "branch", "--show-current"], { encoding: "utf8" }).trim(), "");
+  await sessions.closeAll();
+  const logs = readdirSync(join(dir, ".factory/wizard")).flatMap((f) => readFileSync(join(dir, ".factory/wizard", f), "utf8").trim().split("\n").map((l) => JSON.parse(l)));
+  const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
+  assert.ok(logs.every((l) => valid(l)), JSON.stringify(valid.errors));
+  assert.deepEqual(logs.filter((l) => l.type.startsWith("verify.")).map((l) => [l.type, l.session]), [["verify.started", author], ["verify.verdict", author]]);
 });
