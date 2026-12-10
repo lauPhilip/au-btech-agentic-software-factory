@@ -21,6 +21,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 ## Working with agents every day
 
 - [Factory Wizard](wizard.md): the desktop app for running and reviewing agents
+- [Factory Wizard feature map](wizard/feature-map.md): every screen and button, and what it does
 - [AGENTS.md](../AGENTS.md) and [rules/](../rules/): what agents and people must follow
 - [Review rules](../rules/review.md): what to check before you merge
 

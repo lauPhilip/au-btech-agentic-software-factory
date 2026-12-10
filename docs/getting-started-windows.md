@@ -111,5 +111,5 @@ These notes are not yet tested on a clean machine.
 ## Next
 
 - [Adoption guide](adoption-guide.md): how to roll out to more teams and widen autonomy
-- [Factory Wizard](wizard.md): every part of the app
+- [Factory Wizard feature map](wizard/feature-map.md): every screen and button, and what it does
 - [FAQ](faq.md): common questions and fixes
