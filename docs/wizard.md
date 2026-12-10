@@ -21,6 +21,8 @@ npm install
 npm run wizard -- --repo /path/to/your/repo
 ```
 
+On Windows you can also install it as a normal program. See [install.md](install.md).
+
 The Wizard builds its UI and opens its own window. Nothing listens on a network port. The window talks to the agent process over Electron IPC, through a preload bridge that only sends and receives Wizard events. The page itself is sandboxed and has no Node access.
 
 On npm 11 and later, `allowScripts` in `package.json` approves the install scripts of Electron and esbuild, so that `npm install` downloads the Electron binary.
