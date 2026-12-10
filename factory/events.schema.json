@@ -14,7 +14,7 @@
         "session.started", "thread.state", "agent.update", "agent.stop", "agent.waiting", "agent.timeout", "error",
         "permission.request", "permission.auto", "permission.answer", "proposal.decision",
         "checks", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
-        "autonomy.changed", "decision.recorded", "connector.added", "connector.removed", "connector.blocked"
+        "autonomy.changed", "decision.recorded", "connector.added", "connector.removed", "connector.blocked", "agent.blocked"
       ]
     },
     "actor": { "enum": ["human", "agent", "gate", "config", "wizard"] },
