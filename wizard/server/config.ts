@@ -1,0 +1,51 @@
+// Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
+// sign-out, the thread limit and the check commands. Missing keys fall back to the defaults here.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import { DEFAULT_AGENTS, readAgents, type Agents } from "./agents.ts";
+import { DEFAULT_CHECKS, readChecks, type CheckStep } from "./checks.ts";
+import { logMode, type LogMode, type Research } from "./log.ts";
+import { readMax } from "./capacity.ts";
+
+export interface DeskConfig {
+  agents: Agents;
+  worktrees: string;
+  branchPrefix: string;
+  eventLog: LogMode;
+  quietMinutes: number;
+  checkSeconds?: number;
+  signOut?: { minutes: number; onLock: boolean };
+  research: Research;
+  maxThreads?: number;
+  checks: CheckStep[];
+}
+
+export const DEFAULT_CONFIG: DeskConfig = {
+  agents: DEFAULT_AGENTS,
+  worktrees: ".factory/worktrees",
+  branchPrefix: "wizard/",
+  eventLog: "local",
+  quietMinutes: 10,
+  checkSeconds: 60,
+  research: { participant: "", study: "" },
+  checks: DEFAULT_CHECKS,
+};
+
+export function readConfig(repo: string): DeskConfig {
+  const path = join(repo, "factory/wizard.yaml");
+  if (!existsSync(path)) return DEFAULT_CONFIG;
+  const raw = parse(readFileSync(path, "utf8")) ?? {};
+  return {
+    agents: readAgents(raw.agent, raw.agents),
+    worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
+    branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
+    eventLog: logMode(raw.event_log),
+    quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
+    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
+    signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
+    research: { ...DEFAULT_CONFIG.research, ...raw.research },
+    maxThreads: readMax(raw.max_threads),
+    checks: readChecks(raw.checks),
+  };
+}

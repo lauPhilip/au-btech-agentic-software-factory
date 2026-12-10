@@ -1,38 +1,26 @@
-// Wizard threads: reads factory/wizard.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
+// Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, type Decide } from "./runner.ts";
 import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
-import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
+import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
-import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep, type Scope } from "./checks.ts";
+import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import type { DeskConfig } from "./config.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
+import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
+export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
-export interface DeskConfig {
-  agents: Agents;
-  worktrees: string;
-  branchPrefix: string;
-  eventLog: LogMode;
-  quietMinutes: number;
-  checkSeconds?: number;
-  signOut?: { minutes: number; onLock: boolean };
-  research: Research;
-  maxThreads?: number;
-  checks: CheckStep[];
-}
+const TRANSCRIPT = 4000;
 
 interface Session {
   id: string;
@@ -49,37 +37,6 @@ interface Session {
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
-
-export const DEFAULT_CONFIG: DeskConfig = {
-  agents: DEFAULT_AGENTS,
-  worktrees: ".factory/worktrees",
-  branchPrefix: "wizard/",
-  eventLog: "local",
-  quietMinutes: 10,
-  checkSeconds: 60,
-  research: { participant: "", study: "" },
-  checks: DEFAULT_CHECKS,
-};
-
-export function readConfig(repo: string): DeskConfig {
-  const path = join(repo, "factory/wizard.yaml");
-  if (!existsSync(path)) return DEFAULT_CONFIG;
-  const raw = parse(readFileSync(path, "utf8")) ?? {};
-  return {
-    agents: readAgents(raw.agent, raw.agents),
-    worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
-    branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
-    eventLog: logMode(raw.event_log),
-    quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
-    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
-    signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
-    research: { ...DEFAULT_CONFIG.research, ...raw.research },
-    maxThreads: readMax(raw.max_threads),
-    checks: readChecks(raw.checks),
-  };
-}
-
-const TRANSCRIPT = 4000;
 
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
