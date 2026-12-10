@@ -24,14 +24,16 @@ wizard-review, wizard-terminal {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 2px;
   margin: map.get($fds-space, 1) map.get($fds-space, 1) 0;
 
   &__tab {
     @include fds-raised;
     border: 0;
-    padding: 6px 16px;
+    padding: 6px 12px;
     color: $fds-accent-ink;
+    white-space: nowrap;
     font: 15px $fds-font-ui;
     cursor: pointer;
 
