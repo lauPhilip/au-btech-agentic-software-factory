@@ -51,10 +51,10 @@ export class Review extends Light {
     const files = t?.files ?? [];
     const c = t?.checks;
     const current = Boolean(c && c.clean !== false && !c.stale);
-    const pass = c?.ok === true && current;
+    const pass = c?.ok === true && current && c.scope !== "related";
     const committed = files.length > 0 && files.every((f) => f.committed);
-    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : !pass ? "Every check must pass first" : "Ready for a draft PR";
-    const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}</li>` : nothing;
+    const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : c?.ok && c.scope === "related" ? "Related tests pass. Run all checks before a PR" : !pass ? "Every check must pass first" : "Ready for a draft PR";
+    const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}${c.scope === "related" ? ", related tests only" : ""}</li>` : nothing;
     return html`<div class="review__top">
         <ul class="list review__files" aria-label="Changed files">
           ${files.length === 0 ? html`<li>No changes yet</li>` : nothing}
@@ -70,7 +70,7 @@ export class Review extends Light {
       <div class="diff"></div>
       <div class="composer">
         <button class="button" type="button" @click=${() => this.ask("review.get")}>Refresh</button>
-        <button class="button" type="button" @click=${() => this.ask("checks.run")}>Run checks</button>
+        <button class="button" type="button" @click=${() => this.ask("checks.run")}>Run all checks</button>
         <span class="label">${t?.prUrl ? html`<a href=${t.prUrl} target="_blank" rel="noreferrer">${hint}</a>` : hint}</span>
         <button class="button" type="button" ?disabled=${!pass || !committed || Boolean(t?.prUrl)} @click=${() => this.ask("pr.open")}>Open draft PR</button>
       </div>`;

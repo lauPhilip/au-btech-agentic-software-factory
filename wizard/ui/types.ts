@@ -29,6 +29,7 @@ export interface Checks {
   commit?: string;
   clean?: boolean;
   stale?: boolean;
+  scope?: "full" | "related";
   output?: string;
   results: { name: string; ok: boolean; details: string[] }[];
 }
