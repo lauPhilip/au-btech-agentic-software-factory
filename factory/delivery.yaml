@@ -4,6 +4,7 @@
 # Only commits on branch are deployed. before: commands that must pass first. smoke: a quick check after the deploy.
 # When smoke fails: rollback ask means a person decides; auto rolls back at once, but only if every zone the change touched is level 3+.
 # secrets: names of environment variables the commands need, never the values. timeout_minutes stops a command that hangs.
+# mint: per secret, a command that prints a short-lived token (at most 60 minutes), run fresh before each step. Prefer it over a stored secret.
 
 version: 1
 branch: main

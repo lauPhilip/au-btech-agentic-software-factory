@@ -1,5 +1,6 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
+// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -16,7 +17,8 @@ import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } fro
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
-import { connectorHosts, projectServers, registerProjectConnector } from "./server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
+import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
@@ -93,6 +95,7 @@ function main(): void {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
+  const vault = takeSecrets(secretNames(repo));
   const log = openLog(repo, config.eventLog, config.research);
   const hostsOf = connectorHosts(repo);
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
@@ -109,13 +112,13 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), process.env, hosts), () => leads.outside(project.name));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [PATHS.mcp];
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
-    return [wizard, ...projectServers(repo, project, process.env, hosts)];
+    return [wizard, ...projectServers(repo, project, vault, hosts)];
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer);
   const told = new Map<string, string>();
@@ -141,7 +144,7 @@ function start(repo: string): void {
   registerGitHub(hub);
   registerNumbers(hub, repo);
   registerSetup(hub, repo);
-  registerDeliver(hub, repo);
+  registerDeliver(hub, repo, undefined, vault);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();

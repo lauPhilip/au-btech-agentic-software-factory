@@ -12,7 +12,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { stringify } from "yaml";
-import { connectorHosts, projectServers, registerProjectConnector, setConnector } from "../wizard/server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, secretNames, setConnector } from "../wizard/server/connectors.ts";
 import type { Handler, Hub } from "../wizard/server/hub.ts";
 import { event } from "../wizard/server/log.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -100,6 +100,12 @@ test("feature: a project lists its connectors, the project check knows them, and
   assert.deepEqual(policy.economic.deny, ["mcp__economic__economic_request"]);
   const [server] = projectServers(repo, { connectors: ["economic", "gone"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo" });
   assert.deepEqual([server.name, server.env], ["economic", [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }]]);
+  const yamlPath = join(repo, "integrations/economic/connector.yaml");
+  writeFileSync(yamlPath, `${readFileSync(yamlPath, "utf8")}mint:\n  ECONOMIC_AGREEMENT_GRANT_TOKEN: node -e "console.log('minted')"\n`);
+  const [minted] = projectServers(repo, { connectors: ["economic"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo", ECONOMIC_AGREEMENT_GRANT_TOKEN: "long-lived" });
+  assert.deepEqual(minted.env, [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }, { name: "ECONOMIC_AGREEMENT_GRANT_TOKEN", value: "minted" }]);
+  writeFileSync(join(repo, "factory/delivery.yaml"), "version: 1\nenvironments:\n  - { name: prod, deploy: x, smoke: x, rollback: x, secrets: [DEPLOY_TOKEN, ECONOMIC_APP_SECRET_TOKEN] }\n");
+  assert.deepEqual(secretNames(repo), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"]);
   assert.throws(() => setConnector(repo, "factory", "sap", true), /no connector module/);
   const file = join(repo, "factory/projects/factory/project.yaml");
   writeFileSync(file, readFileSync(file, "utf8").replace("- economic", "- sap"));
