@@ -1,4 +1,4 @@
-// Factory views for the Desk: the autonomy map, the connector modules with their tool classes, the proposals a session changed, and recording a person's decision on a proposal.
+// Factory views for the Wizard: the autonomy map, the connector modules with their tool classes, the proposals a session changed, and recording a person's decision on a proposal.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { parse } from "yaml";
