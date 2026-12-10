@@ -20,6 +20,15 @@ agent: local
 
 The project's lead and all its threads use that agent. Without `agent:`, the project uses the default from `factory/wizard.yaml`. `npm run factory -- check projects` fails if the name is not in `agents`.
 
+A project can also fix the model, so everyone on it uses the same one. This is optional. Without it, each person picks a model on their own machine in the Wizard's Agents tab.
+
+```yaml
+agent: local
+model: qwen3:8b
+```
+
+`model:` only works with an agent that takes a model (`model_env` in `factory/wizard.yaml`), and the check fails otherwise.
+
 ## Commercial agents
 
 Sign in once in a terminal. The Wizard then uses that sign-in.
