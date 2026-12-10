@@ -12,6 +12,26 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 | Lead time | Issue labelled `factory` to PR merged | Whether the factory helps |
 | Rules turned into checks | Rules in `rules/` with an automated check ÷ all rules | How much is enforced by structure |
 
+## Compute them
+
+```bash
+npm run factory -- metrics          # a table
+npm run factory -- metrics --json   # the same as JSON
+```
+
+The command reads the Wizard event logs in `.factory/wizard/` and the git history. Factory Wizard shows the same numbers in the Numbers tab of the projects column. Today it computes:
+
+| Measure | From |
+| --- | --- |
+| Proposal approval rate | `proposal.decision` events |
+| Check failure rate | `checks` events |
+| Time waiting for a person, blocked and queued | `thread.state` and `thread.dequeued` events |
+| Tokens and agent time per thread, and per zone | `agent.usage` events; a thread counts for every zone its tool calls touched |
+| Revert rate | revert commits (`This reverts commit`) against merged pull requests in git |
+| Rules turned into checks | rows in `rules/*.md` not enforced by review |
+
+Merge approval rate and lead time need pull request data from GitHub. They show "needs GitHub" until the command reads it. Tokens show only when the agent reports them; local models still report agent time. A cost in money shows only when the agent sends one. The factory never guesses prices.
+
 ## Research use
 
 These metrics describe how an organisation senses, seizes and reconfigures around agents. Adopters who take part in research share them only with consent, aggregated and anonymised, under the study's data management plan. The factory never sends metrics anywhere by itself.
