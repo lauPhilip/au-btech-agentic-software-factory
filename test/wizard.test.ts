@@ -39,6 +39,8 @@ function leadAgent(seen: { prompts: string[]; mcp: unknown[]; answers: string[] 
     })
     .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
       seen.prompts.push(params.prompt.map((p) => (p.type === "text" ? p.text : "")).join(""));
+      const web = { sessionUpdate: "tool_call", toolCallId: "w", title: "Fetch example.com", kind: "fetch" } as const;
+      if (seen.prompts.at(-1)?.endsWith("web page")) await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: web });
       const calls = [
         { toolCallId: "e", title: "Edit src/cli.ts", kind: "edit" as const },
         { toolCallId: "t", title: "mcp__wizard__start_thread", kind: "other" as const },
@@ -81,6 +83,9 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.deepEqual([events.filter((e) => e.type === "lead.report").length, events.filter((e) => e.type === "lead.prompt").length], [2, 2]);
   leads.report("other", "ignored");
   assert.equal(seen.prompts.length, 3);
+  assert.equal(leads.outside("factory"), false);
+  await leads.get(id).prompt("Read the web page");
+  assert.equal(leads.outside("factory"), true);
   await leads.closeAll();
   assert.throws(() => leads.get(id));
 });
@@ -163,7 +168,7 @@ const threadAgent = (mcp: unknown[] = []) =>
       return { stopReason: "end_turn" as const };
     });
 
-test("the lead's thread tools start, read, message and close threads over the local tool bridge", async () => {
+test("the lead's thread tools start, read, message and close threads over the local tool bridge, and ask after outside text", async () => {
   const repo = mkdtempSync(join(tmpdir(), "wizard-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "-q");
@@ -176,9 +181,9 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const mcp: unknown[] = [];
   const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, agents: readConfig(".").agents, eventLog: "off" }, (agent) => (used.push(agent.args[1]), { target: threadAgent(mcp) }));
   const asked: string[] = [];
-  const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "ask" as const, workspace: "local" as const, max_parallel: 1 } };
+  const project = { ...readProject(".", "factory"), agent: "codex", threads: { approval: "auto" as const, workspace: "local" as const, max_parallel: 1 } };
   const connectors = projectServers(".", { connectors: ["economic"] }, {});
-  const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"), () => connectors);
+  const tools = new ThreadTools(sessions, project, async (title) => (asked.push(title), title !== "Nope"), () => connectors, () => true);
   const states: string[][] = [];
   sessions.onState = (_, state, reply, title) => void states.push([state, reply, title]);
   const path = socketPath();

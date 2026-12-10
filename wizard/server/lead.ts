@@ -1,5 +1,6 @@
 // Lead agent for a Wizard project: one ACP session in the project's main repo that the user chats with. It starts with the project
 // context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
+// Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -37,6 +38,7 @@ export class Lead {
   private busy = false;
   private github?: string;
   private readonly reports: string[] = [];
+  private outside = false;
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
 
   constructor(
@@ -68,6 +70,7 @@ export class Lead {
   async prompt(text: string, show = true): Promise<acp.StopReason> {
     if (!this.runner) throw new Error("the lead has not started");
     if (show) this.emit("lead.prompt", { text });
+    if (show) this.outside = false;
     this.busy = true;
     try {
       const line = show ? githubLine(await this.gh()) : this.github;
@@ -80,6 +83,10 @@ export class Lead {
       this.busy = false;
       this.flush();
     }
+  }
+
+  get readOutside(): boolean {
+    return this.outside;
   }
 
   get projectName(): string {
@@ -114,12 +121,19 @@ export class Lead {
   }
 
   private emit(type: string, data: unknown): void {
+    if (type === "agent.update" && (data as acp.SessionUpdate).sessionUpdate === "tool_call") this.mark(data as acp.ToolCall);
     this.log(this.id, type, data);
     const event: DeskEvent = { type: type.startsWith("lead.") ? type : `lead.${type}`, session: this.id, data };
     this.hub.broadcast(event);
   }
 
+  private mark(call: acp.ToolCallUpdate): void {
+    const name = `${(call._meta?.claudeCode as { toolName?: string } | undefined)?.toolName ?? ""} ${call.title ?? ""}`;
+    if (call.kind === "fetch" || call.kind === "execute" || /mcp__(?!wizard__)|mcp__wizard__list_new_issues/.test(name)) this.outside = true;
+  }
+
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
+    this.mark(request.toolCall);
     const verdict = localOnly(readGate(this.repo).map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
     const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
     if (optionId) {
@@ -182,6 +196,10 @@ export class Leads {
   async close(id: string | undefined): Promise<void> {
     await this.get(id).close();
     this.leads.delete(id ?? "");
+  }
+
+  outside(project: string): boolean {
+    return [...this.leads.values()].some((lead) => lead.projectName === project && lead.readOutside);
   }
 
   working(): boolean {

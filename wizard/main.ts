@@ -92,7 +92,7 @@ function start(repo: string): void {
     const path = socketPath();
     const hosts = await proxy;
     const connectors = () => projectServers(repo, readProject(repo, project.name), process.env, hosts);
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), connectors, new Classifier(ghIn(repo), loadClassify(repo), log));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), connectors, () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };

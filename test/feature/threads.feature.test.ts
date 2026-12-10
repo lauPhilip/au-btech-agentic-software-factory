@@ -27,11 +27,11 @@ before(async () => {
 after(() => {
   wizard?.close();
   rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 });
 
 test("a blocked thread says why in the list and at the top of the thread", async () => {
-  await wizard.eval(`wizard.send({ type: "session.start", data: { prompt: "Fix the date format" } })`);
+  await wizard.startThread("Fix the date format");
   const list = await wizard.waitFor(/blocked[\s\S]*Checks could not run: the repo needs npm ci once\./);
   assert.match(list, /Fix the date format/);
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
