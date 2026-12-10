@@ -1,5 +1,5 @@
 // Tests for the Factory Wizard lead agent, its thread tools and who decided each permission in the event log: the lead starts with the project context, gets the Wizard MCP servers, may use thread tools and read,
-// gets thread reports after its turn, and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
+// gets its GitHub sign-in state, gets thread reports after its turn, and is refused when it tries to edit code or run commands. Uses an in-process ACP agent. test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -7,6 +7,7 @@ import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { judgeLead } from "../wizard/server/gate.ts";
 import { event, logMode, openLog, saveConsent } from "../wizard/server/log.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
+import type { GitHubStatus } from "../wizard/server/github.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
 import { isLocal, pickAgent, readAgents } from "../wizard/server/agents.ts";
@@ -57,16 +58,18 @@ test("the lead starts with the project context and may coordinate but not code",
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = (e) => void events.push(e);
   const server = { name: "wizard", command: "node", args: ["mcp.js"], env: [] };
-  const leads = new Leads(".", hub, DEFAULT_CONFIG, () => ({ target: leadAgent(seen) }), () => undefined, () => [server]);
+  let gh: GitHubStatus = { installed: true, signedIn: false };
+  const leads = new Leads(".", hub, DEFAULT_CONFIG, () => ({ target: leadAgent(seen) }), () => undefined, () => [server], async () => gh);
 
   const id = await leads.start("factory");
   assert.deepEqual(seen.mcp, [server]);
   await leads.get(id).prompt("Plan the Windows installer");
+  gh = { installed: true, signedIn: true, account: "lau" };
   await leads.get(id).prompt("Go ahead");
   assert.match(seen.prompts[0], /lead agent for the Factory Wizard project "factory"/);
   assert.match(seen.prompts[0], /The lead agent coordinates/);
-  assert.match(seen.prompts[0], /Plan the Windows installer$/);
-  assert.equal(seen.prompts[1], "Go ahead");
+  assert.match(seen.prompts[0], /GitHub: not signed in\. Before you plan issue or pull request work, ask the user to click Sign in to GitHub[\s\S]*Plan the Windows installer$/);
+  assert.equal(seen.prompts[1], "GitHub: signed in as lau. You and threads can open issues and pull requests.\n\nGo ahead");
   assert.deepEqual(seen.answers.slice(0, 3), ["no", "yes", "yes"]);
   assert.ok(events.every((e) => e.type.startsWith("lead.") && e.session === id));
   assert.ok(events.some((e) => e.type === "lead.permission.auto"));
@@ -106,17 +109,19 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
 });
 
-test("a quiet agent gets waiting notes, then a timeout that cancels its turn with a clear message", async () => {
+test("a quiet agent gets waiting notes, then a timeout that cancels its turn with a clear message; the session loads no repo settings", async () => {
+  let meta: unknown;
   let stop: (reason: "cancelled") => void = () => undefined;
   const quiet = acp
     .agent({ name: "quiet" })
     .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
-    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "q" }))
+    .onRequest(acp.methods.agent.session.new, ({ params }) => ((meta = params._meta), { sessionId: "q" }))
     .onRequest(acp.methods.agent.session.prompt, () => new Promise<{ stopReason: "cancelled" }>((done) => (stop = (stopReason) => done({ stopReason }))))
     .onNotification(acp.methods.agent.session.cancel, () => stop("cancelled"));
   const seen: [string, unknown][] = [];
   const runner = new AgentRunner(".", (type, data) => void seen.push([type, data]), async () => ({ outcome: "cancelled" }), 60, 20);
   await runner.start(quiet);
+  assert.deepEqual(meta, { claudeCode: { options: { settingSources: ["user"] } } });
   assert.equal(await runner.prompt("hi"), "cancelled");
   const types = seen.map(([t]) => t);
   assert.ok(types.includes("agent.waiting"));

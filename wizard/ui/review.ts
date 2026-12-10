@@ -4,6 +4,7 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { store } from "./app.ts";
 import type { Diff } from "./diff.ts";
 import type { ConversationView, FileChange } from "./types.ts";
+import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
 
@@ -62,7 +63,7 @@ export class Review extends LitElement {
             ${LETTER[f.status]} ${f.path} <span class="badge">${f.zone}:${f.level}</span>${f.committed ? nothing : html`<span class="warn"> uncommitted</span>`}</button></li>`)}
         </ul>
         <ul class="list review__checks" aria-label="Checks">
-          ${t?.checks && t.checks.results.length === 0 ? html`<li class="error">Checks could not run<div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></li>` : nothing}
+          ${t?.checks && t.checks.results.length === 0 ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
       </div>

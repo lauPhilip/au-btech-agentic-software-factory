@@ -47,13 +47,14 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
       </li>`;
     case "permission":
       return html`<li class="entry entry--permission ${i.auto ? "entry--auto" : ""}">
-        <strong>${i.auto ? "Rule answered" : "Needs your OK"}:</strong> ${i.title}
-        ${i.reason ? html`<div class="label">${i.reason}</div>` : nothing}
+        <strong>${i.auto ? "Rule answered" : "Needs your OK"}:</strong> ${i.ask}: <code>${i.title}</code>
+        ${i.auto ? nothing : html`<p class="entry__why">${i.why}</p>`}
+        ${i.reason ? html`<div class="label">Rule: ${i.reason}</div>` : nothing}
         ${i.answer
           ? html`<div class="label">Answer: ${i.options.find((o) => o.optionId === i.answer)?.name ?? i.answer}</div>`
           : html`<div class="entry__actions">
               ${i.options.map((o) => html`<button class="button" type="button" @click=${() => answers.permission(i.id, o.optionId)}>${o.name}</button>`)}
-              <button class="button" type="button" @click=${() => answers.permission(i.id)}>Cancel</button>
+              <button class="button" type="button" title="Stop the agent's turn without an answer" @click=${() => answers.permission(i.id)}>Stop turn</button>
             </div>`}
       </li>`;
   }
