@@ -1,6 +1,6 @@
 // Check runner for Wizard threads: runs the named check commands from factory/wizard.yaml in a worktree and ties the result to the commit it ran on.
 // A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
-// The built-in check "factory" runs the repo's own `factory check all <base>..HEAD` and lists each rule check on its own line.
+// The built-in check "factory" runs the repo's own `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
 import { execFileSync, spawn } from "node:child_process";
 import { join } from "node:path";
 
@@ -83,16 +83,18 @@ export async function runChecks(repo: string, worktree: string, base: string, st
   const before = headOf(worktree);
   const results: CheckResult[] = [];
   let output = "";
+  let ok = true;
   for (const step of steps) {
     const builtIn = step.name === "factory" && !step.run;
     const command = builtIn ? factoryCommand(repo, base) : step.run!.replaceAll("{base}", base);
     const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
     output += `$ ${step.name}\n${ran.output}\n`;
-    const parsed = step.name === "factory" ? parseChecks(ran.output) : [];
+    const parsed = builtIn ? parseChecks(ran.output) : [];
+    ok &&= ran.ok;
     if (parsed.length > 0 && ran.ok === parsed.every((r) => r.ok)) results.push(...parsed);
-    else results.push({ name: step.name, ok: ran.ok, details: ran.ok ? [] : tail(ran.output) });
+    else if (!builtIn || ran.ok) results.push({ name: step.name, ok: ran.ok, details: ran.ok ? [] : tail(ran.output) });
   }
   const after = headOf(worktree);
   const clean = before.clean && after.clean && before.commit === after.commit;
-  return { commit: before.commit, clean, ok: results.every((r) => r.ok), results, output: output.slice(-KEEP) };
+  return { commit: before.commit, clean, ok, results, output: output.slice(-KEEP) };
 }

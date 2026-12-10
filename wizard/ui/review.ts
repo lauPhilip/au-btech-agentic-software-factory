@@ -1,24 +1,20 @@
 // Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
 // only when this tab first opens), and the button that opens a draft pull request once every file is committed and every check passes.
-import { html, LitElement, nothing, type TemplateResult } from "lit";
-import { store } from "./app.ts";
+import { html, nothing, type TemplateResult } from "lit";
+import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
 import type { ConversationView, FileChange } from "./types.ts";
 import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
 
-export class Review extends LitElement {
+export class Review extends Light {
   static properties = { thread: { attribute: false } };
   thread?: ConversationView;
   private file = 0;
   private editor?: Diff;
   private loading = false;
   private asked?: string;
-
-  protected createRenderRoot(): HTMLElement {
-    return this;
-  }
 
   private ask(type: string): void {
     if (this.thread) store.send({ type, session: this.thread.id });
@@ -51,7 +47,7 @@ export class Review extends LitElement {
   }
 
   render(): TemplateResult {
-    const t = this.thread;
+    const t = this.thread && (store.state.threads[this.thread.id] ?? this.thread);
     const files = t?.files ?? [];
     const c = t?.checks;
     const current = Boolean(c && c.clean !== false && !c.stale);
@@ -67,7 +63,7 @@ export class Review extends LitElement {
         </ul>
         <ul class="list review__checks" aria-label="Checks">
           ${at}
-          ${t?.checks && t.checks.results.length === 0 ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
+          ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
       </div>

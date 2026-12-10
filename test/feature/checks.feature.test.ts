@@ -2,7 +2,7 @@
 // tab shows each result and the commit they ran on, and an edit after the run makes them show as out of date. Runs the real app with the fake agent.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -14,15 +14,12 @@ let repo: string;
 let home: string;
 let wizard: Wizard;
 
-const startThread = (prompt: string) =>
-  wizard.eval(`(() => { const i = document.querySelector('input[aria-label="New thread"]'); i.value = ${JSON.stringify(prompt)}; i.dispatchEvent(new Event("input")); })()`);
-const openThread = (title: string) =>
-  wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll('[aria-label="Threads"] button')].find((b) => b.textContent.includes(${JSON.stringify(title)})); b?.click(); return !!b; })()`);
+const openThread = () => wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
-  mkdirSync(join(repo, "factory"));
+  cpSync("factory", join(repo, "factory"), { recursive: true });
   writeFileSync(join(repo, "README.md"), "# Demo\n");
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: local\n${CHECKS}\n`);
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=test", "-c", "user.email=test@example.com", ...args]);
@@ -30,7 +27,7 @@ before(async () => {
   git("add", ".");
   git("commit", "-qm", "init");
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
-  await wizard.waitFor(/No threads yet/);
+  await wizard.waitFor(/Start lead for factory/);
 });
 
 after(() => {
@@ -40,10 +37,8 @@ after(() => {
 });
 
 test("checks run after a turn and show their results and commit", async () => {
-  await startThread("check my work");
-  await wizard.click("Start");
-  await wizard.waitFor(/check my work/);
-  await openThread("check my work");
+  await wizard.startThread("check my work");
+  await openThread();
   await wizard.waitFor(/Done: check my work/);
   await wizard.click("Diff and checks");
   await wizard.waitFor(/✓ lint/);
