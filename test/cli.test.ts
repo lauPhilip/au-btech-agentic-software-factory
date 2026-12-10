@@ -18,7 +18,7 @@ const TSX = import.meta.resolve("tsx");
 const MODULES = fileURLToPath(new URL("../..", TSX));
 const TRAILER = "\n\nCo-authored-by: Ada <ada@example.org>";
 
-function repo(): { dir: string; commit: (message: string, files: Record<string, string>) => void } {
+function repo(): { dir: string; commit: (message: string, files: Record<string, string>, author?: string) => void } {
   const dir = mkdtempSync(join(tmpdir(), "factory-cli-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
   const write = (files: Record<string, string>) => {
@@ -27,10 +27,10 @@ function repo(): { dir: string; commit: (message: string, files: Record<string, 
       writeFileSync(join(dir, path), text);
     }
   };
-  const commit = (message: string, files: Record<string, string>) => {
+  const commit = (message: string, files: Record<string, string>, author = "Ada") => {
     write(files);
     git("add", ".");
-    git("-c", "user.name=Ada", "-c", "user.email=ada@example.org", "commit", "-qm", message);
+    git("-c", `user.name=${author}`, "-c", "user.email=ada@example.org", "commit", "-qm", message);
   };
   git("init", "-q", "-b", "main");
   git("config", "core.autocrlf", "false");
@@ -43,7 +43,12 @@ function repo(): { dir: string; commit: (message: string, files: Record<string, 
 }
 
 function factory(dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
-  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  return factoryAs(undefined, dir, ...args);
+}
+
+function factoryAs(opener: string | undefined, dir: string, ...args: string[]): { code: number | null; out: string; err: string } {
+  const env = { ...process.env, PR_OPENER: opener ?? "" };
+  const run = spawnSync(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8", env });
   return { code: run.status, out: run.stdout, err: run.stderr };
 }
 
@@ -67,6 +72,17 @@ test("factory check fails with the broken rules and their commit", () => {
   const map = factory(dir, "check", "autonomy");
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
+});
+
+test("factory check exempts a bot commit only on a PR the bot opened", () => {
+  const { dir, commit } = repo();
+  commit("(chore): bump x", { "package.json": "{}\n" }, "dependabot[bot]");
+  assert.equal(factoryAs("dependabot[bot]", dir, "check", "commits", "HEAD~1..HEAD").code, 0);
+  for (const opener of ["lauPhilip", undefined]) {
+    const run = factoryAs(opener, dir, "check", "commits", "HEAD~1..HEAD");
+    assert.equal(run.code, 1, String(opener));
+    assert.match(run.err, /\[co-author\]/);
+  }
 });
 
 test("factory shows usage and exits 2 for an unknown command", () => {
