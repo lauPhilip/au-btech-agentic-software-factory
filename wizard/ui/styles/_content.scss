@@ -14,11 +14,18 @@
   }
 }
 
+wizard-review, wizard-terminal {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: map.get($fds-space, 2);
+  min-height: 0;
+}
+
 .tabs {
   display: flex;
-  grid-area: tabs;
   gap: 2px;
-  margin-bottom: -#{map.get($fds-space, 4)};
+  margin: map.get($fds-space, 1) map.get($fds-space, 1) 0;
 
   &__tab {
     @include fds-raised;

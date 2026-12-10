@@ -7,3 +7,4 @@ import "./wizard.scss";
 import "./app.ts";
 import "./projects.ts";
 import "./lead.ts";
+import "./threads.ts";
