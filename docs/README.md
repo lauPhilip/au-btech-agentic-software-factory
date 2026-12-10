@@ -11,6 +11,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md).
 ## Setting up the factory
 
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
+- [Roles](roles.md): who decides what at each step
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
 - [Connectors](connectors.md): let agents reach your own systems
 
