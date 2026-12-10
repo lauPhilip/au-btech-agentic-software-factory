@@ -11,6 +11,7 @@ export interface CheckStep {
   run?: string;
   related?: string;
   tests?: string;
+  on_fail?: "retry" | "person";
 }
 
 export type Scope = "full" | "related";
@@ -40,7 +41,8 @@ export function readChecks(raw: unknown): CheckStep[] {
   return raw.map((c: Partial<CheckStep>, i) => {
     if (typeof c?.name !== "string" || !c.name) throw new Error(`checks[${i}] in factory/wizard.yaml needs a name`);
     if (c.name !== "factory" && typeof c.run !== "string") throw new Error(`check "${c.name}" in factory/wizard.yaml needs a run command`);
-    return { name: c.name, run: c.run, related: c.related, tests: c.tests };
+    if (c.on_fail !== undefined && c.on_fail !== "retry" && c.on_fail !== "person") throw new Error(`check "${c.name}" in factory/wizard.yaml: on_fail is retry or person`);
+    return { name: c.name, run: c.run, related: c.related, tests: c.tests, on_fail: c.on_fail };
   });
 }
 

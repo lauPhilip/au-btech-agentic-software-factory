@@ -1,39 +1,27 @@
-// Wizard threads: reads factory/wizard.yaml, gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
+// Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, type Decide } from "./runner.ts";
 import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
-import { DEFAULT_AGENTS, isLocal, pickAgent, readAgents, type Agents } from "./agents.ts";
+import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
-import { DEFAULT_CHECKS, isCurrent, readChecks, runChecks, type CheckRun, type CheckStep, type Scope } from "./checks.ts";
+import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import type { DeskConfig } from "./config.ts";
+import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { logMode, openLog, type Log, type LogMode, type Research } from "./log.ts";
+import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
+export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
-export interface DeskConfig {
-  agents: Agents;
-  worktrees: string;
-  branchPrefix: string;
-  eventLog: LogMode;
-  quietMinutes: number;
-  checkSeconds?: number;
-  signOut?: { minutes: number; onLock: boolean };
-  research: Research;
-  agentHosts?: string[];
-  maxThreads?: number;
-  checks: CheckStep[];
-}
+const TRANSCRIPT = 4000;
 
 interface Session {
   id: string;
@@ -47,45 +35,10 @@ interface Session {
   reply: string;
   runner: AgentRunner;
   checks?: CheckRun;
+  tries: number;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
-
-export const DEFAULT_CONFIG: DeskConfig = {
-  agents: DEFAULT_AGENTS,
-  worktrees: ".factory/worktrees",
-  branchPrefix: "wizard/",
-  eventLog: "local",
-  quietMinutes: 10,
-  checkSeconds: 60,
-  research: { participant: "", study: "" },
-  agentHosts: [
-    "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
-    "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
-  ],
-  checks: DEFAULT_CHECKS,
-};
-
-export function readConfig(repo: string): DeskConfig {
-  const path = join(repo, "factory/wizard.yaml");
-  if (!existsSync(path)) return DEFAULT_CONFIG;
-  const raw = parse(readFileSync(path, "utf8")) ?? {};
-  return {
-    agents: readAgents(raw.agent, raw.agents),
-    worktrees: raw.worktrees ?? DEFAULT_CONFIG.worktrees,
-    branchPrefix: raw.branch_prefix ?? DEFAULT_CONFIG.branchPrefix,
-    eventLog: logMode(raw.event_log),
-    quietMinutes: Number(raw.agent_timeout_minutes ?? DEFAULT_CONFIG.quietMinutes),
-    checkSeconds: Number(raw.agent_check_seconds ?? DEFAULT_CONFIG.checkSeconds),
-    signOut: { minutes: Number(raw.sign_out_after_minutes ?? 30), onLock: raw.sign_out_on_lock !== false },
-    research: { ...DEFAULT_CONFIG.research, ...raw.research },
-    agentHosts: raw.agent_hosts === "any" ? undefined : (raw.agent_hosts ?? DEFAULT_CONFIG.agentHosts),
-    maxThreads: readMax(raw.max_threads),
-    checks: readChecks(raw.checks),
-  };
-}
-
-const TRANSCRIPT = 4000;
 
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
@@ -137,6 +90,7 @@ export class Sessions {
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
     this.track(s, "session.prompt");
+    s.tries = 0;
     await s.runner.prompt(text);
   }
 
@@ -163,13 +117,18 @@ export class Sessions {
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
       }
-      if (type === "agent.stop") void this.check(id, "related").catch((err: Error) => emit("error", err.message));
+      if (type === "agent.stop") {
+        const previous = s?.checks;
+        void this.check(id, "related")
+          .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))
+          .catch((err: Error) => emit("error", err.message));
+      }
     };
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, this.gate(id, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending };
+    const s: Session = { id, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0 };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -299,6 +258,19 @@ export class Sessions {
         emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
       });
     };
+  }
+
+  private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
+    const s = this.sessions.get(id);
+    if (!s) return;
+    const step = nextStep(run, this.config.checks, s.tries, this.config.repairTries ?? DEFAULT_TRIES, previous);
+    s.tries = step.tries;
+    if (step.kind === "none") return;
+    const type = step.kind === "try" ? "repair.try" : "repair.stop";
+    this.log(id, type, step.data);
+    this.hub.broadcast({ type, session: id, data: step.data });
+    this.track(s, type);
+    if (step.kind === "try") await s.runner.prompt(step.prompt);
   }
 
   private track(s: Session, type: string, data?: unknown): void {
