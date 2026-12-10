@@ -268,6 +268,9 @@ test("desk reads the factory and records proposal decisions", () => {
   delete two.notes;
   assert.deepEqual(checkProject("other", two, false, schema, "p", ["claude"], ["economic"]).map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-connector", "project-context"]);
   assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
+  const fixed = { ...two, name: "x", repos: [{ github: "a/b" }], connectors: [], model: "qwen3:8b" };
+  assert.deepEqual(checkProject("x", { ...fixed, agent: "codex" }, true, schema, "p", ["claude", "codex", "local"], [], ["local"]).map((v) => v.rule), ["project-model"]);
+  assert.deepEqual(checkProject("x", { ...fixed, agent: "local" }, true, schema, "p", ["claude", "codex", "local"], [], ["local"]), []);
 
   const store = new ProjectStore(join(dir, "settings", "wizard.json"));
   assert.throws(() => store.link("a/b", dir));
