@@ -1,6 +1,6 @@
 // Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
-// The card says in plain words what the agent wants to do and why it needs a person. A read of .env is refused with no card.
+// The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you. A read of .env is refused with no card.
 // Only the lead starts threads, so the Threads panel has no New thread bar; the test starts one through the bridge.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -39,11 +39,13 @@ test("an approval card never offers Always allow, and the agent gets a one-time 
   await wizard.waitFor(/Run the tests/);
   await wizard.eval(`document.querySelector('wizard-threads ul.list button').click()`);
   const card = await wizard.waitFor(/Run npm test[\s\S]*Allow/);
+  assert.match(card, /Waiting for you: 1/);
   assert.doesNotMatch(card, /Always allow/);
   assert.match(card, /The agent wants to run a command/);
   assert.match(card, /The tooling zone is at level 2 \(junior\)\. Agents there may not run a command on their own\./);
   assert.ok(await wizard.click("Allow"));
-  await wizard.waitFor(/Got: once\./);
+  const after = await wizard.waitFor(/Got: once\./);
+  assert.doesNotMatch(after, /Waiting for you/);
 });
 
 test("the gate refuses a read of .env on its own, with no card", async () => {

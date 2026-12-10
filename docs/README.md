@@ -1,15 +1,17 @@
 # Docs
 
-Start with the list for your role. New words are in the [glossary](glossary.md).
+Start with the list for your role. New words are in the [glossary](glossary.md), and common questions in the [FAQ](faq.md).
 
 ## Deciding whether to adopt
 
 - [README](../README.md): what the factory is
 - [Stations](../factory/stations.md): how work moves from idea to merge
 - [Metrics](metrics.md): what to measure before you give agents more room
+- [Rollout plan](adoption-guide.md#rollout-plan): from one pilot team to the whole company
 
 ## Setting up the factory
 
+- [Getting started on Windows](getting-started-windows.md): clean machine to your first agent proposal
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
 - [Roles](roles.md): who decides what at each step
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model

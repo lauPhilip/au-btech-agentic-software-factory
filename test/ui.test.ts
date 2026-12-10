@@ -1,8 +1,9 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// A blocked thread says why in one line.
+// A blocked thread says why in one line, and the header counts what waits for a person.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, why } from "../wizard/ui/approve.ts";
+import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
@@ -39,4 +40,16 @@ test("a blocked thread says why in one line", () => {
   const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "error", session: "t", data: "agent crashed" });
   assert.equal(state.threads.t.error, "agent crashed");
   assert.equal(state.error, undefined);
+});
+
+test("the header counts what waits for a person and notifies only in the background", () => {
+  assert.deepEqual(waiting(initial), { count: 0, thread: undefined, text: "" });
+  const asked = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "Fix dates" } }), {
+    type: "permission.request", session: "t", data: { id: "p", verdict: { verdict: "ask" }, toolCall: { toolCallId: "x", title: "Run", kind: "execute" }, options: [] },
+  });
+  const cards = { ...asked, approvals: [{ id: "a", project: "factory", title: "New", task: "Do it" }] };
+  assert.deepEqual(waiting(cards), { count: 2, thread: "t", text: "Fix dates needs your OK" });
+  assert.equal(shouldNotify(0, 1, false), true);
+  assert.equal(shouldNotify(0, 1, true), false);
+  assert.equal(shouldNotify(1, 1, false), false);
 });
