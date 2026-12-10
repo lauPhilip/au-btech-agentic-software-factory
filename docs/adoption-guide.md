@@ -1,6 +1,6 @@
 # Adoption guide
 
-How a company starts using the Agentic Software Factory in an existing repository. The path is deliberately slow: start with agents that stop after every step, and widen their autonomy only on evidence.
+How a company starts using the Agentic Software Factory in an existing repository. To try it on one machine first, follow [Getting started on Windows](getting-started-windows.md). The path is deliberately slow: start with agents that stop after every step, and widen their autonomy only on evidence.
 
 ## 1. Copy the template
 

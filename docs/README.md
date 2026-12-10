@@ -1,6 +1,6 @@
 # Docs
 
-Start with the list for your role. New words are in the [glossary](glossary.md).
+Start with the list for your role. New words are in the [glossary](glossary.md), and common questions in the [FAQ](faq.md).
 
 ## Deciding whether to adopt
 
@@ -10,6 +10,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md).
 
 ## Setting up the factory
 
+- [Getting started on Windows](getting-started-windows.md): clean machine to your first agent proposal
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
 - [Roles](roles.md): who decides what at each step
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
