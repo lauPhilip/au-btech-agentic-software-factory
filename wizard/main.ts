@@ -18,12 +18,12 @@ import { randomBytes } from "node:crypto";
 import type { Server } from "node:net";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
+import { appPaths } from "./paths.ts";
 
-const UI_DIR = resolve(import.meta.dirname, "../wizard-ui");
-const ICON = resolve(import.meta.dirname, "../../brand/logo/twin-stacks-256.png");
+const PATHS = appPaths(import.meta.dirname);
 
 function serveUi(): void {
-  protocol.handle(SCHEME, (request) => uiResponse(UI_DIR, request.url));
+  protocol.handle(SCHEME, (request) => uiResponse(PATHS.ui, request.url));
 }
 
 function openWindow(hub: Hub): void {
@@ -31,11 +31,11 @@ function openWindow(hub: Hub): void {
     width: 1440,
     height: 900,
     title: "Factory Wizard",
-    icon: ICON,
+    icon: PATHS.icon,
     backgroundColor: "#3a6b4c",
     titleBarStyle: "hidden",
     titleBarOverlay: { color: "#D6D3C8", symbolColor: "#1B2A1E", height: 48 },
-    webPreferences: { preload: join(import.meta.dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: { preload: PATHS.preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const contents: WebContents = win.webContents;
   let client: Client | undefined;
@@ -86,7 +86,7 @@ function start(repo: string): void {
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
-    const args = [join(import.meta.dirname, "mcp.js")];
+    const args = [PATHS.mcp];
     return [{ name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) }];
   };
   const leads = new Leads(repo, hub, config, spawnConnect, openLog(repo, config.eventLog, config.research), toolServer);

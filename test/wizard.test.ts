@@ -14,12 +14,13 @@ import { AgentRunner, spawnAgent } from "../wizard/server/runner.ts";
 import { threadReport, ThreadTools, TOOLS } from "../wizard/server/tools.ts";
 import { serveTools, socketPath, toolClient } from "../wizard/server/bridge.ts";
 import { Approvals } from "../wizard/server/approvals.ts";
+import { appPaths } from "../wizard/paths.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, sep } from "node:path";
 
 const OPTIONS = [
   { optionId: "yes", name: "Allow", kind: "allow_once" as const },
@@ -275,4 +276,12 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   assert.equal(store.state.selected, "t1");
   assert.deepEqual(sent.map((e) => e.type), ["lead.prompt"]);
   assert.equal(renders, 2);
+});
+
+test("the app finds its UI, icon, preload and tool server next to its own bundle, never in the user's repo", () => {
+  const dist = join(tmpdir(), "app.asar", "dist");
+  const paths = appPaths(join(dist, "wizard"));
+  assert.equal(paths.ui, join(dist, "wizard-ui"));
+  assert.equal(paths.icon, join(dist, "wizard-ui", "twin-stacks-256.png"));
+  for (const path of Object.values(paths)) assert.ok(!relative(dist, path).startsWith(".." + sep), path);
 });
