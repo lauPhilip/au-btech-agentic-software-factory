@@ -81,6 +81,16 @@ test("factory check exempts a bot commit only on a PR the bot opened", () => {
   }
 });
 
+test("factory check passes an adopter's Copier setup commit, however many files it adds", () => {
+  const { dir, commit } = repo();
+  const files = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`rules/r${i}.md`, "# rule\n"]));
+  commit(`(add): factory setup${TRAILER}`, { ...files, ".copier-answers.yml": "owner: '@acme'\n" });
+  const run = factory(dir, "check", "all", "HEAD~1..HEAD");
+  assert.equal(run.code, 0, run.err);
+  commit(`(add): too many${TRAILER}`, { "a.md": "a\n", "b.md": "b\n", "c.md": "c\n", "d.md": "d\n" });
+  assert.match(factory(dir, "check", "commits", "HEAD~1..HEAD").err, /\[files-per-commit\]/);
+});
+
 test("factory shows usage and exits 2 for an unknown command", () => {
   const { dir } = repo();
   const run = factory(dir, "check", "nope");
