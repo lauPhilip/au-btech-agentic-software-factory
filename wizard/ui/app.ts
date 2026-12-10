@@ -1,12 +1,13 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
 // above three columns (projects, lead chat, threads).
-// A setup bar under the header lists tools missing on this computer. The header also says when approvals wait for you, and switches to a plain font.
+// A setup bar under the header lists tools missing on this computer. The header also says when approvals wait for you, switches to a plain font, and opens the About window.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { Store, type Bridge } from "./state.ts";
 import { readFont, toggleFont } from "./font.ts";
 import { waiting, watch } from "./attention.ts";
+import { aboutWindow } from "./about.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -56,6 +57,7 @@ function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
 
 export class WizardApp extends Light {
   private font = readFont(globalThis.localStorage);
+  private about = false;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -80,6 +82,7 @@ export class WizardApp extends Light {
           <button type="button" class="appbar__item" aria-pressed=${this.font === "plain"}
             @click=${() => ((this.font = toggleFont(this.font, globalThis.localStorage, document.documentElement)), this.requestUpdate())}>Plain font</button>
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
+          <button type="button" class="appbar__item" @click=${() => void this.showAbout(true)}>About</button>
         </nav>
       </header>
       ${setupBar(state)}
@@ -88,7 +91,15 @@ export class WizardApp extends Light {
         <wizard-lead class="lead"></wizard-lead>
         <wizard-threads class="threads"></wizard-threads>
       </main>
+      ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
     </div>`;
+  }
+
+  private async showAbout(open: boolean): Promise<void> {
+    this.about = open;
+    this.requestUpdate();
+    await this.updateComplete;
+    if (open) this.querySelector<HTMLElement>(".about button")?.focus();
   }
 }
 
