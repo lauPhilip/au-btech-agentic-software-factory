@@ -115,6 +115,12 @@ export interface LocalModelsView {
   models: { server: string; id: string; bytes?: number; fits: boolean; reason?: string }[];
 }
 
+export interface SetupItemView {
+  name: string;
+  ok: boolean;
+  fix: string;
+}
+
 export interface State {
   connected: boolean;
   repo: string;
@@ -131,5 +137,6 @@ export interface State {
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   signingIn?: string;
+  setup?: SetupItemView[];
 }
 

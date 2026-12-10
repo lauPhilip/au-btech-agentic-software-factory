@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, DeskEvent, FactoryView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -155,6 +155,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, signingIn: String(data.name) };
     case "models":
       return { ...state, models: event.data as LocalModelsView };
+    case "setup":
+      return { ...state, setup: event.data as SetupItemView[] };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":
@@ -170,7 +172,8 @@ export function reduce(state: State, event: DeskEvent): State {
     case "hello": {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
-      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, error: undefined };
+      const setup = (data.setup as SetupItemView[] | undefined) ?? state.setup;
+      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, error: undefined };
       return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
     }
     case "thread.approval": {

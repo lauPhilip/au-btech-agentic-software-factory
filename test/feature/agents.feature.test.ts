@@ -1,9 +1,9 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat, and check what lands on disk.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat, and check what lands on disk. The setup bar lists what the test repo is missing.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -58,4 +58,13 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
   await wizard.waitFor(/Done: say hello/);
+});
+
+test("the setup bar says the repo needs npm ci, and Check again clears it once it is done", async () => {
+  const text = await wizard.waitFor(/Missing on this computer/);
+  assert.match(text, /Repo packages: Run npm ci in the repo once/);
+  mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
+  assert.ok(await wizard.click("Check again"));
+  for (let i = 0; i < 40 && /Repo packages/.test(await wizard.text()); i++) await new Promise((r) => setTimeout(r, 250));
+  assert.doesNotMatch(await wizard.text(), /Repo packages/);
 });

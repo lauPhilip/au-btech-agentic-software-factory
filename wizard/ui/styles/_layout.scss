@@ -23,6 +23,14 @@ body {
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100%;
+  &:has(> .setup) { grid-template-rows: auto auto 1fr; }
+}
+
+.setup {
+  @include fds-sunken($fds-accent-glow);
+  margin: map.get($fds-space, 4) map.get($fds-space, 4) 0;
+  padding: map.get($fds-space, 3) map.get($fds-space, 4);
+  ul { margin: map.get($fds-space, 2) 0; padding-left: map.get($fds-space, 6); }
 }
 
 .desktop {
