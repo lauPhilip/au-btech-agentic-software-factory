@@ -23,9 +23,12 @@ export const TOOLS: ToolDef[] = [
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
 
-export function threadReport(id: string, state: string, said: string): string {
-  const tail = said.trim().slice(-600);
-  return `Thread ${id} is now ${state}.${tail ? ` Its agent's last words:\n\n${tail}` : ""}`;
+const REPLY = 3000;
+
+export function threadReport(title: string, state: string, reply: string): string {
+  const text = reply.trim();
+  const body = text.length > REPLY ? `${text.slice(0, REPLY)}…` : text;
+  return `Thread "${title}" is now ${state}.${body ? ` Its last message:\n\n${body}` : ""}`;
 }
 
 export type Approve = (title: string, task: string) => Promise<boolean>;
