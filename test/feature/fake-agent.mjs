@@ -1,14 +1,16 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
-// every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set). A prompt with "steps" first sends a
-// thought and two tool calls; one with "markdown" adds a code block to the answer. With FAKE_ASK=yes it first asks to run a command, or to
-// read .env when the prompt says "secret". It never calls a model.
+// every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and the setting sources the session asked
+// for, when the prompt says "settings"). A prompt with "steps" first sends a thought and two tool calls; one with "markdown" adds a code
+// block to the answer. With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret". It never calls a
+// model.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 
 const home = process.env.FAKE_HOME;
+let sources = "all";
 const signedIn = home ? existsSync(join(home, "login.json")) : process.env.FAKE_SIGNED_IN !== "no";
 const app = acp
   .agent({ name: "fake-agent" })
@@ -18,7 +20,10 @@ const app = acp
     authMethods: [{ id: "fake-login", name: "Log in with Fake", type: "terminal", args: ["--login"] }],
   }))
   .onRequest(acp.methods.agent.auth.status, () => (signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" }))
-  .onRequest(acp.methods.agent.session.new, () => ({ sessionId: `fake-${Date.now()}` }))
+  .onRequest(acp.methods.agent.session.new, ({ params }) => {
+    sources = params._meta?.claudeCode?.options?.settingSources?.join(",") ?? "all";
+    return { sessionId: `fake-${Date.now()}` };
+  })
   .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
     const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
     const last = text.trim().split("\n").at(-1);
@@ -42,7 +47,8 @@ const app = acp
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
     }
-    const done = `Done: ${last}${process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : ""}`;
+    const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}`;
     const reply = last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     return { stopReason: "end_turn" };

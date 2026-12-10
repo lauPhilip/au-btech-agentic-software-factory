@@ -1,4 +1,5 @@
 // ACP agent runner for the Wizard: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
+// The Claude agent may load only the user's own settings: allow rules in a repo's .claude folder would approve tools behind the zone gate.
 // While a turn runs it reports how long the agent has been quiet each minute, and cancels the turn with a clear message when it stays quiet too long.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
@@ -26,6 +27,8 @@ export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stre
   const input = Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>;
   return { target: acp.ndJsonStream(output, input), child };
 }
+
+export const SESSION_META = { claudeCode: { options: { settingSources: ["user"] } } };
 
 export class AgentRunner {
   private context?: acp.ClientContext;
@@ -55,7 +58,7 @@ export class AgentRunner {
             clientCapabilities: {},
             clientInfo: { name: "factory-wizard", version: "0.1.0" },
           });
-          const session = await context.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers });
+          const session = await context.request(acp.methods.agent.session.new, { cwd: this.cwd, mcpServers, _meta: SESSION_META });
           this.context = context;
           this.sessionId = session.sessionId;
           ready();

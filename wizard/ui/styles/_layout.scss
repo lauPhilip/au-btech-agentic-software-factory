@@ -59,6 +59,7 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   min-height: 0;
 
   &__title { margin: 0; font: 600 15px $fds-font-ui; }
+  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
 
@@ -137,4 +138,10 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 
   .field { flex: 1; }
   .button { width: auto; }
+}
+
+.thread-why {
+  display: block;
+  color: $fds-status-error;
+  font: 14px $fds-font-ui;
 }
