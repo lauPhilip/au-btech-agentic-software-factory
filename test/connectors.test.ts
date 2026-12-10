@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
-import { serverEntry, toolPolicy } from "../src/integrations.ts";
+import { newIntegration, serverEntry, toolPolicy } from "../src/integrations.ts";
 import { checkContract, compareTools } from "../src/checks/contract.ts";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
@@ -124,4 +124,17 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
   const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
   const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
   assert.deepEqual(state.projects[0].connectors, ["economic"]);
+});
+
+test("a new connector is copied from a template with its name, tool prefix and secret filled in", () => {
+  const root = mkdtempSync(join(tmpdir(), "templates-"));
+  cpSync("integrations", root, { recursive: true });
+  assert.deepEqual(newIntegration("sap-orders", "typescript", root), []);
+  const made = loadConnector("sap-orders", root);
+  assert.deepEqual([made.name, made.status, made.secrets, made.tools.read], ["sap-orders", "draft", ["SAP_ORDERS_TOKEN"], ["sap_orders_list_items"]]);
+  assert.deepEqual(checkConnector(made, schema, "sap-orders"), []);
+  assert.match(readFileSync(join(root, "sap-orders/src/server.mts"), "utf8"), /registerTool\("sap_orders_list_items"/);
+  assert.match(newIntegration("sap-orders", "typescript", root)[0], /already exists/);
+  assert.match(newIntegration("SAP", "typescript", root)[0], /may only use/);
+  assert.match(newIntegration("x", "cobol", root)[0], /no template "cobol"/);
 });
