@@ -10,6 +10,8 @@
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
+# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
+# This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
 
 agent: claude
 agents:
