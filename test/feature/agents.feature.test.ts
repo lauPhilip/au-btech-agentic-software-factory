@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with two fake ACP agents, one signed in
-// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps), and check what lands on disk. The setup bar lists what the test repo is missing.
+// and one not. The tests click through the Agents tab, the Project agent dropdown and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -70,6 +70,17 @@ test("the agent's steps fold into one line that opens to show each step", async 
   assert.doesNotMatch(folded, /Read README\.md|Look at the readme/);
   await wizard.eval(`[...document.querySelectorAll(".entry--steps summary")].at(-1).click()`);
   await wizard.waitFor(/Look at the readme first\.[\s\S]*Read README\.md[\s\S]*List files/);
+});
+
+test("the agent's Markdown shows as formatted text and code blocks, not raw marks", async () => {
+  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "reply in markdown"; t.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Send"));
+  await wizard.waitFor(/Done: reply in markdown/);
+  const code = `[...document.querySelectorAll(".entry--agent pre.code")].map((p) => p.textContent)`;
+  for (let i = 0; i < 40 && (await wizard.eval<string[]>(code)).length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(await wizard.eval<string[]>(code), ["npm test"]);
+  assert.equal(await wizard.eval<string>(`[...document.querySelectorAll(".entry--agent strong")].at(-1)?.textContent`), "this");
+  assert.doesNotMatch(await wizard.text(), /```|\*\*this\*\*/);
 });
 
 test("the setup bar says the repo needs npm ci, and Check again clears it once it is done", async () => {
