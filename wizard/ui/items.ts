@@ -1,0 +1,57 @@
+// Transcript items for the lead chat and thread views: messages, tool calls, permission requests with answer buttons, thread reports
+// and new-thread approval cards.
+import { html, nothing, type TemplateResult } from "lit";
+import type { ApprovalCard, Item } from "./types.ts";
+
+export const STATUS: Record<string, string> = { pending: "…", in_progress: "▶", completed: "✓", failed: "✗" };
+
+export interface Answers {
+  permission(id: string, optionId?: string): void;
+  approval?(id: string, ok: boolean): void;
+  cards?: ApprovalCard[];
+}
+
+function approval(card: ApprovalCard | undefined, answers: Answers): TemplateResult | typeof nothing {
+  if (!card) return nothing;
+  return html`<li class="card">
+    <h3>Start a thread? ${card.title}</h3>
+    <div>${card.task}</div>
+    ${card.answer === undefined
+      ? html`<div class="entry__actions">
+          <button class="button" type="button" @click=${() => answers.approval?.(card.id, true)}>Start</button>
+          <button class="button" type="button" @click=${() => answers.approval?.(card.id, false)}>Decline</button>
+        </div>`
+      : html`<div class="label">${card.answer ? "Started" : "Declined"}</div>`}
+  </li>`;
+}
+
+export function item(i: Item, answers: Answers): TemplateResult | typeof nothing {
+  switch (i.kind) {
+    case "message":
+      return html`<li class="entry entry--${i.role}">${i.text}</li>`;
+    case "report":
+      return html`<li class="card card--report">${i.text}</li>`;
+    case "approval":
+      return approval(answers.cards?.find((c) => c.id === i.id), answers);
+    case "tool":
+      return html`<li class="entry entry--tool ${i.status === "failed" ? "error" : ""}">
+        <span aria-label=${i.status}>${STATUS[i.status] ?? "·"}</span> ${i.title}
+        ${i.paths.length > 0 ? html`<span class="entry__paths"> ${i.paths.join(", ")}</span>` : nothing}
+      </li>`;
+    case "permission":
+      return html`<li class="entry entry--permission ${i.auto ? "entry--auto" : ""}">
+        <strong>${i.auto ? "Rule answered" : "Needs your OK"}:</strong> ${i.title}
+        ${i.reason ? html`<div class="label">${i.reason}</div>` : nothing}
+        ${i.answer
+          ? html`<div class="label">Answer: ${i.options.find((o) => o.optionId === i.answer)?.name ?? i.answer}</div>`
+          : html`<div class="entry__actions">
+              ${i.options.map((o) => html`<button class="button" type="button" @click=${() => answers.permission(i.id, o.optionId)}>${o.name}</button>`)}
+              <button class="button" type="button" @click=${() => answers.permission(i.id)}>Cancel</button>
+            </div>`}
+      </li>`;
+  }
+}
+
+export function transcript(items: Item[], answers: Answers): TemplateResult {
+  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite">${items.map((i) => item(i, answers))}</ul>`;
+}

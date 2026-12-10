@@ -123,6 +123,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, factory: event.data as FactoryView };
     case "select":
       return { ...state, selected: event.session };
+    case "project":
+      return { ...state, project: String(data.name) };
     case "hello": {
       const projects = (data.projects as ProjectView[] | undefined) ?? [];
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];

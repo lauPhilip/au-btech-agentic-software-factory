@@ -1,9 +1,10 @@
-// Property-based tests (fast-check) for the rule checks in src/checks/; kept apart from checks.test.ts to stay under the 300-line limit.
+// Property-based tests (fast-check) for the rule checks in src/checks/ and the pseudonymised event export; kept apart from checks.test.ts to stay under the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fc from "fast-check";
 import { checkCommit, MAX_FILES, MIN_FILES, TAGS } from "../src/checks/commits.ts";
 import { checkPrSize, MAX_PR_FILES } from "../src/checks/pr-size.ts";
+import { pseudonymise } from "../src/events/export.ts";
 
 const trailer = "\n\nCo-authored-by: Lau <92298088+lauPhilip@users.noreply.github.com>";
 const sha = "a".repeat(40);
@@ -49,6 +50,17 @@ test("pull request size is flagged exactly above the limit", () => {
   fc.assert(
     fc.property(files(0, 30), (names) => {
       assert.equal(checkPrSize(names, "main..HEAD").length > 0, names.length > MAX_PR_FILES);
+    }),
+  );
+});
+
+test("the event export never keeps a person's name or the event content", () => {
+  fc.assert(
+    fc.property(fc.array(fc.string({ minLength: 3 }).filter((n) => !/^p-\d+$/.test(n)), { minLength: 1, maxLength: 5 }), (names) => {
+      const events = names.map((name) => ({ schema: 1 as const, at: "2026-12-10T10:00:00Z", session: "s", type: "lead.prompt", actor: "human" as const, on_behalf_of: name, data: { text: name } }));
+      const out = pseudonymise(events);
+      assert.ok(out.every((e) => /^person-\d+$/.test(e.on_behalf_of ?? "") && e.data === undefined));
+      assert.equal(new Set(out.map((e) => e.on_behalf_of)).size, new Set(names).size);
     }),
   );
 });
