@@ -1,0 +1,91 @@
+// Classify station in the Wizard: the lead reads open issues that have no verdict yet and judges each one; the Wizard does the writing.
+// It adds only labels from the fixed list in factory/wizard.yaml (classify), posts the lead's question when more info is needed, and
+// logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in the main checkout.
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import type { Log } from "./log.ts";
+
+export const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+export interface ClassifyConfig {
+  labels: string[];
+  verdicts: Record<Verdict, string>;
+}
+
+export const DEFAULT_CLASSIFY: ClassifyConfig = {
+  labels: ["bug", "feature", "docs", "chore", "size:small", "size:medium", "size:large"],
+  verdicts: { ready: "factory", "needs-info": "needs-info", "out-of-scope": "out-of-scope" },
+};
+
+export type Gh = (args: string[]) => Promise<string>;
+
+export function ghIn(repo: string): Gh {
+  return (args) =>
+    new Promise((done, fail) => {
+      execFile("gh", args, { cwd: repo, timeout: 30_000, windowsHide: true, maxBuffer: 4_000_000 }, (err, stdout, stderr) =>
+        err ? fail(new Error(`gh ${args[0]} ${args[1] ?? ""} failed: ${(stderr || err.message).trim()}`)) : done(stdout),
+      );
+    });
+}
+
+export function readClassify(raw: unknown): ClassifyConfig {
+  const c = (raw ?? {}) as { labels?: unknown; verdicts?: Partial<Record<Verdict, unknown>> };
+  const labels = Array.isArray(c.labels) ? c.labels.map(String) : DEFAULT_CLASSIFY.labels;
+  const verdicts = { ...DEFAULT_CLASSIFY.verdicts };
+  for (const v of VERDICTS) if (typeof c.verdicts?.[v] === "string") verdicts[v] = String(c.verdicts[v]);
+  return { labels, verdicts };
+}
+
+export function loadClassify(repo: string): ClassifyConfig {
+  const path = join(repo, "factory/wizard.yaml");
+  return readClassify(existsSync(path) ? (parse(readFileSync(path, "utf8")) ?? {}).classify : undefined);
+}
+
+interface Issue {
+  number: number;
+  title: string;
+  body: string;
+  labels: { name: string }[];
+}
+
+const BODY = 2000;
+
+export class Classifier {
+  constructor(
+    private readonly gh: Gh,
+    private readonly config: ClassifyConfig,
+    private readonly log: Log,
+    private readonly session = "classify",
+  ) {}
+
+  async newIssues(): Promise<string> {
+    const raw = await this.gh(["issue", "list", "--state", "open", "--limit", "30", "--json", "number,title,body,labels"]);
+    const done = new Set(Object.values(this.config.verdicts));
+    const fresh = (JSON.parse(raw) as Issue[])
+      .filter((i) => !i.labels.some((l) => done.has(l.name)))
+      .map((i) => ({ number: i.number, title: i.title, labels: i.labels.map((l) => l.name), body: i.body.length > BODY ? `${i.body.slice(0, BODY)}…` : i.body }));
+    return JSON.stringify({ issues: fresh, verdicts: VERDICTS, labels: this.config.labels });
+  }
+
+  async classify(args: Record<string, unknown>): Promise<string> {
+    const issue = Number(args.issue);
+    const verdict = String(args.verdict) as Verdict;
+    const reason = String(args.reason ?? "").trim();
+    const labels = Array.isArray(args.labels) ? args.labels.map(String) : [];
+    const zones = Array.isArray(args.zones) ? args.zones.map(String) : [];
+    if (!Number.isInteger(issue) || issue <= 0) throw new Error("classify_issue needs the issue number");
+    if (!VERDICTS.includes(verdict)) throw new Error(`verdict is one of ${VERDICTS.join(", ")}`);
+    if (!reason) throw new Error("classify_issue needs a reason");
+    const unknown = labels.filter((l) => !this.config.labels.includes(l));
+    if (unknown.length > 0) throw new Error(`labels not in factory/wizard.yaml classify.labels: ${unknown.join(", ")}`);
+    const added = [...labels, this.config.verdicts[verdict]];
+    for (const label of added) await this.gh(["label", "create", label]).catch(() => undefined);
+    await this.gh(["issue", "edit", String(issue), "--add-label", added.join(",")]);
+    if (verdict !== "ready") await this.gh(["issue", "comment", String(issue), "--body", `${verdict === "needs-info" ? "Needs more info" : "Out of scope"}: ${reason}\n\n_Classified by the lead agent in Factory Wizard._`]);
+    this.log(this.session, "issue.classified", { issue, verdict, labels: added, zones, reason }, { actor: "agent" });
+    return `issue #${issue}: ${verdict}, labels ${added.join(", ")}`;
+  }
+}
