@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory deliver <env> [sha] | factory deliver <env> --rollback. Exits non-zero on failure.
+// | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback
+// | factory signals pull [--dry-run]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -9,12 +10,15 @@ import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration, newIntegration } from "./integrations.js";
-import { exportEvents } from "./events/export.js";
+import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
+import { exportEvents, readLogs } from "./events/export.js";
+import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
+import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 
 type Check = (range: string) => Violation[];
 
@@ -32,7 +36,10 @@ function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
+  console.error("       factory follow-up [--no-github]");
+  console.error("       factory metrics [--json]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
+  console.error("       factory signals pull [--dry-run]");
   process.exit(2);
 }
 
@@ -71,6 +78,29 @@ async function integrations(action: string | undefined, name: string | undefined
   console.log(`✓ ${name}: added to .mcp.json and factory/permissions.json`);
 }
 
+function followUp(github: boolean): void {
+  const reverts = revertHistory(".");
+  for (const e of reverts) {
+    const d = e.data as { original: string; pr?: number };
+    console.log(`↩ ${e.source} reverts ${d.original.slice(0, 7)}${d.pr ? ` from PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+  }
+  if (!github) return void console.log(`✓ ${reverts.length} revert(s); skipped GitHub`);
+  let reopened;
+  try {
+    reopened = reopenedIssues(".", ghApi("."));
+  } catch (err) {
+    console.error(`✗ could not read reopened issues from GitHub: ${(err as Error).message.split("\n")[0]}`);
+    return void (process.exitCode = 1);
+  }
+  for (const e of reopened) {
+    const d = e.data as { issue: number; pr?: number };
+    console.log(`⟲ issue #${d.issue} reopened${d.pr ? `, closed before by PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+  }
+  mkdirSync(".factory/wizard", { recursive: true });
+  writeFileSync(".factory/wizard/follow-up.jsonl", reopened.map((e) => `${JSON.stringify(e)}\n`).join(""));
+  console.log(`✓ ${reverts.length} revert(s) and ${reopened.length} reopened issue(s); export-events includes both`);
+}
+
 async function ask(question: string): Promise<boolean> {
   if (!process.stdin.isTTY) return false;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -103,11 +133,47 @@ async function delivery(env: string | undefined, rest: string[]): Promise<void> 
   process.exit(result.ok ? 0 : 1);
 }
 
+async function signals(action: string | undefined, dry: boolean): Promise<void> {
+  if (action !== "pull") usage();
+  if (!existsSync("integrations/signals/connector.yaml")) {
+    console.error("✗ no connector module at integrations/signals/connector.yaml");
+    process.exit(1);
+  }
+  try {
+    const list = await listSignals(loadConnector("signals"));
+    const deploys = readDeploys(".");
+    if (dry) {
+      for (const s of list) console.log(`• ${issueFor(s, deploys).title} [${s.fingerprint}]`);
+      console.log(`✓ ${list.length} firing alert(s); dry run, no issues opened`);
+      return;
+    }
+    const { opened, skipped } = pullSignals(list, deploys, cliGh("."));
+    for (const url of opened) console.log(`✓ opened ${url}`);
+    console.log(`✓ ${opened.length} issue(s) opened, ${skipped.length} alert(s) already have one`);
+  } catch (err) {
+    console.error(`✗ signals: ${(err as Error).message.split("\n")[0]}`);
+    process.exitCode = 1;
+  }
+}
+
 const args = process.argv.slice(2);
+if (args[0] === "signals") {
+  await signals(args[1], args.includes("--dry-run"));
+  process.exit(process.exitCode ?? 0);
+}
+if (args[0] === "follow-up") {
+  followUp(!args.includes("--no-github"));
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] === "deliver") await delivery(args[1], args.slice(2));
 if (args[0] === "export-events") {
   const count = exportEvents(".", ".factory/export", args.includes("--content"));
   console.log(`✓ ${count} events written to .factory/export/events.csv and events.ocel.json`);
+  process.exit(0);
+}
+if (args[0] === "metrics") {
+  const metrics = computeMetrics(readLogs("."), ".");
+  console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);
 }
 if (args[0] === "integrations") {

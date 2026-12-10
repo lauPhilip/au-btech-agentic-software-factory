@@ -2,7 +2,7 @@
 
 A connector lets agents reach one of your systems, such as an accounting system or SAP. You build each connector yourself, as code in this repo, so your data goes straight from your machine to your system and never through a vendor.
 
-Each connector is a small [MCP](https://modelcontextprotocol.io) server. Claude Code, Copilot, Codex and Factory Wizard can all use it. You can write it in any language.
+Each connector is a small [MCP](https://modelcontextprotocol.io) server. For SharePoint, Power BI and Power Platform, see [Connect Microsoft tools](connect-microsoft.md). Claude Code, Copilot, Codex and Factory Wizard can all use it. You can write it in any language.
 
 ## What a connector looks like
 
@@ -57,7 +57,16 @@ Without the Wizard, `npm run factory -- integrations add <name>` adds the connec
 
 - **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
 - **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused.
-- **Secrets:** a connector gets only the secrets it names, from your environment.
+- **Secrets:** a connector gets only the secrets it names. When the Wizard starts, it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+- **Short-lived tokens:** give a secret a `mint` command and the Wizard runs it each time the connector starts, instead of keeping a long-lived secret. The command prints `{"value": "...", "expires_at": "<ISO time>"}` or just the token, like AWS `credential_process`. Tokens may live at most 60 minutes. A reviewed connector must mint every secret; `factory check connectors` fails otherwise.
+
+  ```yaml
+  secrets: [ECONOMIC_AGREEMENT_GRANT_TOKEN]
+  mint:
+    ECONOMIC_AGREEMENT_GRANT_TOKEN: vault read -field=token secret/economic-sandbox
+  ```
+
+  The command can call anything your company already uses: Vault, `az account get-access-token`, `aws sts assume-role`, or a GitHub App token script.
 - **Contract check:** `integrations verify` catches tools that slipped in without a class.
 
 ## Event log

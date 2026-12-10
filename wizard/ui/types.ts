@@ -26,6 +26,10 @@ export interface FileChange {
 
 export interface Checks {
   ok: boolean;
+  commit?: string;
+  clean?: boolean;
+  stale?: boolean;
+  scope?: "full" | "related";
   output?: string;
   results: { name: string; ok: boolean; details: string[] }[];
 }
@@ -76,10 +80,20 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
+  verdict?: { commit: string; verdict?: string; verifier: string };
+  gap?: string;
   agent?: string;
   local?: boolean;
   quiet?: number;
+  usage?: Usage;
   error?: string;
+}
+
+export interface Usage {
+  seconds: number;
+  tokens: number;
+  turns: number;
+  cost?: { amount: number; currency: string };
 }
 
 export interface ProjectView {
@@ -141,6 +155,7 @@ export interface State {
   approvals: ApprovalCard[];
   selected?: string;
   factory?: FactoryView;
+  metrics?: MetricsView;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -148,5 +163,30 @@ export interface State {
   signingIn?: string;
   github?: GitHubView;
   setup?: SetupItemView[];
+  deliver?: DeliverState;
+  log?: { mode: "off" | "local" | "research"; participant?: string };
+  notes?: number;
 }
 
+export interface EnvironmentView {
+  name: string;
+  current?: string;
+  previous?: string;
+  at?: string;
+  waiting?: string;
+  auto: boolean;
+}
+
+export interface DeliverState {
+  environments: EnvironmentView[];
+  error?: string;
+  running?: string;
+  ask?: { env: string; question: string };
+  result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
+
+export interface MetricsView {
+  threads: number;
+  measures: { name: string; value: string; detail: string }[];
+  zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+}

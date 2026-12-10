@@ -16,8 +16,8 @@
   }
 
   &:focus-visible {
-    outline: 1px dotted $fds-accent-ink;
-    outline-offset: -5px;
+    outline: 2px solid $fds-accent-ink;
+    outline-offset: -4px;
   }
 
   &:disabled {
@@ -104,7 +104,7 @@
     color: $fds-accent-ink;
     font: 15px $fds-font-ui;
 
-    &:hover, &:focus-visible { @include fds-raised; outline: none; }
+    &:hover, &:focus-visible { @include fds-raised; }
   }
 
   &__waiting {
@@ -116,7 +116,16 @@
     cursor: pointer;
   }
 
+  &__note {
+    display: flex;
+    gap: map.get($fds-space, 1);
+    -webkit-app-region: no-drag;
+
+    .field { width: 220px; }
+  }
+
   &__brand {
+    margin: 0;
     display: flex;
     align-items: center;
     gap: map.get($fds-space, 2);
@@ -129,3 +138,11 @@
 .warn { color: $fds-status-warn; }
 
 .error { color: $fds-status-error; }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($fds-space, 2);
+
+  &__row { display: flex; flex-direction: column; gap: 2px; }
+}

@@ -11,15 +11,18 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 
 ## Setting up the factory
 
-- [Getting started on Windows](getting-started-windows.md): clean machine to your first agent proposal
+- [Getting started](getting-started-windows.md): clean Windows machine to your first agent proposal, with macOS and Linux notes
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
 - [Roles](roles.md): who decides what at each step
+- [Worked example](example-brownfield.md): the factory on eShopOnWeb, an older .NET web shop
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
 - [Connectors](connectors.md): let agents reach your own systems
+- [Deliver and follow up](deliver.md): deploy, roll back, short-lived tokens, production alerts
 
 ## Working with agents every day
 
 - [Factory Wizard](wizard.md): the desktop app for running and reviewing agents
+- [Factory Wizard feature map](wizard/feature-map.md): every screen and button, and what it does
 - [AGENTS.md](../AGENTS.md) and [rules/](../rules/): what agents and people must follow
 - [Review rules](../rules/review.md): what to check before you merge
 
