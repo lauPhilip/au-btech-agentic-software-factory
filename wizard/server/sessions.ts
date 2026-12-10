@@ -185,11 +185,17 @@ export class Sessions {
     return id;
   }
 
-  private async unique(text: string, verb: string, self?: Session): Promise<void> {
+  async duplicate(text: string, verb = "Not started", self?: Session): Promise<string | undefined> {
     const dup = await findDuplicate(text, [...this.sessions.values()], this.prs, self);
-    if (!dup) return;
+    if (!dup) return undefined;
     this.log(self?.id ?? "wizard", "duplicate.found", dup);
-    throw new Error(`${verb}: ${dup.reason}.`);
+    this.hub.broadcast({ type: "error", data: `${verb}: ${dup.reason}.` });
+    return dup.reason;
+  }
+
+  private async unique(text: string, verb: string, self?: Session): Promise<void> {
+    const reason = await this.duplicate(text, verb, self);
+    if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
   answer(session: string | undefined, requestId: string, optionId?: string): void {
