@@ -17,8 +17,8 @@ zones:
     owner: "@lauPhilip"
     gates: [ci, human-review]
 
-  - name: desk
-    paths: ["desk/**"]
+  - name: wizard
+    paths: ["wizard/**", "desk/**"]
     level: 2
     owner: "@lauPhilip"
     gates: [ci, human-review]
