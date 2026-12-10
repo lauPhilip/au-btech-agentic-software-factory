@@ -10,7 +10,8 @@ import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, openLog, saveConsent } from "./server/log.ts";
-import { readProjects, type Project } from "./server/projects.ts";
+import { readProject, readProjects, type Project } from "./server/projects.ts";
+import { projectServers } from "./server/connectors.ts";
 import { Approvals } from "./server/approvals.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
@@ -82,12 +83,13 @@ function start(repo: string): void {
   const toolsByProject = new Map<string, ThreadTools>();
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name)));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
     const args = [join(import.meta.dirname, "mcp.js")];
-    return [{ name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) }];
+    const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
+    return [wizard, ...projectServers(repo, project)];
   };
   const leads = new Leads(repo, hub, config, spawnConnect, openLog(repo, config.eventLog, config.research), toolServer);
   sessions.onState = (id, state, said) => {
