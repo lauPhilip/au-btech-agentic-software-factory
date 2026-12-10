@@ -14,7 +14,7 @@ import { initial, reduce, type Action } from "../desk/ui/state.ts";
 import { WebSocket } from "ws";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../desk/server/hub.ts";
@@ -166,6 +166,7 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   const repo = mkdtempSync(join(tmpdir(), "desk-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "-q");
+  git("config", "core.autocrlf", "false");
   writeFileSync(join(repo, "a.ts"), "export {};\n");
   git("add", ".");
   git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
@@ -281,7 +282,7 @@ test("desk reads the factory and records proposal decisions", () => {
   assert.deepEqual(factory.connectors.map((c) => [c.name, c.added]), [["economic", false]]);
 
   const dir = mkdtempSync(join(tmpdir(), "desk-proposal-"));
-  execFileSync("mkdir", ["-p", join(dir, "specs/x")]);
+  mkdirSync(join(dir, "specs/x"), { recursive: true });
   writeFileSync(join(dir, "specs/x/proposal.md"), "# Proposal: X\n\n- **Status:** draft\n");
   assert.deepEqual(readProposals(dir, ["specs/x/proposal.md", "src/a.ts"]).map((p) => p.status), ["draft"]);
   assert.equal(decideProposal(dir, "specs/x/proposal.md", "approved").status, "approved");

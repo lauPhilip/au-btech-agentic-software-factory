@@ -1,4 +1,4 @@
-# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request.
+# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the tests on Windows.
 name: CI
 
 on:
@@ -55,3 +55,19 @@ jobs:
               echo "$added" | sed 's/^/- /'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
