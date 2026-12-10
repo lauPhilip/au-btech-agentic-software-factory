@@ -10,13 +10,14 @@ export type Target = acp.Stream | acp.AgentApp;
 export interface AgentCommand {
   command: string;
   args: string[];
+  env?: Record<string, string>;
 }
 
 export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stream; child: ChildProcess } {
   const [command, args] = process.platform === "win32"
     ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", agent.command, ...agent.args]]
     : [agent.command, agent.args];
-  const child = spawn(command, args, { cwd, stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(command, args, { cwd, env: { ...process.env, ...agent.env }, stdio: ["pipe", "pipe", "inherit"] });
   child.stdin!.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code !== "EPIPE") throw err;
   });

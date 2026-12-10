@@ -1,10 +1,29 @@
 # Factory Wizard settings: which ACP agent the Wizard starts for each thread, where thread worktrees and branches go, and whether it keeps a local event log.
 # Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
+# agent names the default profile in agents. Commercial profiles use your own sign-in; local profiles point an agent at a model server on this machine.
 # event_log writes every prompt, tool call, permission decision and stop to .factory/wizard/<session>.jsonl (git-ignored, local only).
 
-agent:
-  command: npx
-  args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
+agent: claude
+agents:
+  claude:
+    command: npx
+    args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
+  codex:
+    command: npx
+    args: ["-y", "@zed-industries/codex-acp@0.16.0"]
+  gemini:
+    command: npx
+    args: ["-y", "@google/gemini-cli@0.73.0", "--acp"]
+  local:
+    command: npx
+    args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
+    local: true
+    env:
+      ANTHROPIC_BASE_URL: http://localhost:11434
+      ANTHROPIC_AUTH_TOKEN: ollama
+      ANTHROPIC_API_KEY: ""
+      ANTHROPIC_MODEL: qwen3-coder:30b
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
 
 worktrees: .factory/worktrees
 branch_prefix: wizard/
