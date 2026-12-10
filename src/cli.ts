@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory deliver <env> [sha] | factory deliver <env> --rollback. Exits non-zero on failure.
+// | factory deliver <env> [sha] | factory deliver <env> --rollback | factory signals pull [--dry-run]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -11,6 +11,7 @@ import { readProjectChecks } from "./checks/projects.js";
 import { addIntegration, newIntegration } from "./integrations.js";
 import { exportEvents } from "./events/export.js";
 import { readDeliveryCheck } from "./delivery/config.js";
+import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
@@ -33,6 +34,7 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
+  console.error("       factory signals pull [--dry-run]");
   process.exit(2);
 }
 
@@ -103,7 +105,34 @@ async function delivery(env: string | undefined, rest: string[]): Promise<void> 
   process.exit(result.ok ? 0 : 1);
 }
 
+async function signals(action: string | undefined, dry: boolean): Promise<void> {
+  if (action !== "pull") usage();
+  if (!existsSync("integrations/signals/connector.yaml")) {
+    console.error("✗ no connector module at integrations/signals/connector.yaml");
+    process.exit(1);
+  }
+  try {
+    const list = await listSignals(loadConnector("signals"));
+    const deploys = readDeploys(".");
+    if (dry) {
+      for (const s of list) console.log(`• ${issueFor(s, deploys).title} [${s.fingerprint}]`);
+      console.log(`✓ ${list.length} firing alert(s); dry run, no issues opened`);
+      return;
+    }
+    const { opened, skipped } = pullSignals(list, deploys, cliGh("."));
+    for (const url of opened) console.log(`✓ opened ${url}`);
+    console.log(`✓ ${opened.length} issue(s) opened, ${skipped.length} alert(s) already have one`);
+  } catch (err) {
+    console.error(`✗ signals: ${(err as Error).message.split("\n")[0]}`);
+    process.exitCode = 1;
+  }
+}
+
 const args = process.argv.slice(2);
+if (args[0] === "signals") {
+  await signals(args[1], args.includes("--dry-run"));
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] === "deliver") await delivery(args[1], args.slice(2));
 if (args[0] === "export-events") {
   const count = exportEvents(".", ".factory/export", args.includes("--content"));

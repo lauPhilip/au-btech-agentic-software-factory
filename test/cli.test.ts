@@ -1,8 +1,10 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events` and `factory deliver` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. A new file because no existing test runs src/cli.ts, and test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { promisify } from "node:util";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -111,4 +113,25 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(side.err, /not on main; only merged work is deployed/);
   writeFileSync(join(dir, "factory/delivery.yaml"), "version: 1\nenvironments: []\n");
   assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
+});
+
+test("factory signals pull lists firing alerts from a local Alertmanager through the signals connector", async () => {
+  const { dir } = repo();
+  cpSync(join(ROOT, "integrations"), join(dir, "integrations"), { recursive: true });
+  symlinkSync(MODULES, join(dir, "node_modules"), "junction");
+  const alerts = [{ fingerprint: "f1", startsAt: "2030-01-01T10:00:00Z", labels: { alertname: "Down", severity: "page", environment: "staging" }, status: { state: "active" } }];
+  const server = createServer((req, res) => res.writeHead(req.url?.startsWith("/api/v2/alerts?active=true") ? 200 : 404).end(JSON.stringify(alerts)));
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  const { port } = server.address() as { port: number };
+  const yaml = join(dir, "integrations/signals/connector.yaml");
+  writeFileSync(yaml, readFileSync(yaml, "utf8").replace("https://alertmanager.example.com", `http://127.0.0.1:${port}`));
+  const run = (...args: string[]) => promisify(execFile)(process.execPath, ["--import", TSX, CLI, ...args], { cwd: dir, encoding: "utf8" });
+  try {
+    const verify = await run("integrations", "verify", "signals");
+    assert.match(verify.stdout, /✓ contract signals: no violations/);
+    const pull = await run("signals", "pull", "--dry-run");
+    assert.match(pull.stdout, /• Signal: Down \(page\) \[f1\]\n✓ 1 firing alert\(s\); dry run, no issues opened/);
+  } finally {
+    server.close();
+  }
 });
