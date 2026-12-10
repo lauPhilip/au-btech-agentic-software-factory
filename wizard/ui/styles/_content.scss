@@ -188,3 +188,10 @@ wizard-review, wizard-terminal {
     color: $fds-status-ok;
   }
 }
+
+.agent__signin {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($fds-space, 1);
+  margin: map.get($fds-space, 1) 0;
+}
