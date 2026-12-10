@@ -7,6 +7,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [README](../README.md): what the factory is
 - [Stations](../factory/stations.md): how work moves from idea to merge
 - [Metrics](metrics.md): what to measure before you give agents more room
+- [Rollout plan](adoption-guide.md#rollout-plan): from one pilot team to the whole company
 
 ## Setting up the factory
 

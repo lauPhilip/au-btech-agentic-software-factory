@@ -31,10 +31,27 @@ Adapt `AGENTS.md` and `rules/` to your conventions. For every rule, name the che
 
 For each system agents need to reach, add a module in `integrations/` with sandbox credentials and run `npm run factory -- integrations add <name>`. Classify every tool as read, write, irreversible or deny, together with the system's domain expert.
 
-## 5. Turn on the stations
+## 5. Run agents
 
-Compile the workflows with `gh aw compile`, add your engine's API key as a secret, and label a first issue `factory`. Review the proposal it opens.
+People run agents from [Factory Wizard](wizard.md) on their own machines, where the checks run too. To also let agents pick up GitHub issues on their own, compile the workflows with `gh aw compile`, add your engine's API key as a secret, and label an issue `factory`. This is optional.
 
 ## 6. Measure and widen
 
 Track the metrics in `docs/metrics.md`. When a zone meets the threshold in your decision records, widen it by one level and record the decision in `factory/decisions/`.
+
+## Rollout plan
+
+Start small, with one team and one zone, and grow on evidence. The weeks are a guide; move on when the exit test is met, not when the calendar says so.
+
+| Phase | When | What you do | Move on when |
+| --- | --- | --- | --- |
+| 0. Prepare | Week 0 | Pick a pilot team of 2 to 5 people and one low-risk zone, such as docs or tests. Name the factory owner, zone owners and a domain expert. Agree which agent and model provider you may use | People and access are in place |
+| 1. Pilot | Weeks 1 to 2 | Copy the template on a branch. Everyone follows [Getting started](getting-started-windows.md). Run small tasks at level 1 in the pilot zone | 10 agent PRs merged, and the team knows the steps |
+| 2. Real work | Weeks 3 to 6 | Add one core zone at level 1. Turn repeated review comments into rules and checks. Track the metrics | The metrics are stable for 2 weeks |
+| 3. Widen | Week 7 on | Raise a zone one level when it meets the bar in [decision 0001](../factory/decisions/0001-start-at-level-1.md), with a new decision record | Each zone has the level its evidence supports |
+| 4. Connect | When needed | Add connectors to other systems, in a sandbox first, with the domain expert. See [Connectors](connectors.md) | Each connector has an owner and classified tools |
+| 5. Spread | When phase 3 works | Add the next team. Each team maps its own zones and starts at level 1 | |
+
+Stop and look again if the revert rate goes up, if reviews turn into rubber stamps, or if people work around the rules. Lower a zone's level the same way you raise it: with a decision record.
+
+[Roles](roles.md) says who decides at each step.
