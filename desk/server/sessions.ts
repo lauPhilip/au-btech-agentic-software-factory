@@ -6,12 +6,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "./runner.ts";
+import { AgentRunner, spawnAgent, type AgentCommand, type Decide, type Target } from "../../wizard/server/runner.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
-import { judge, pickOption, readGate } from "./gate.ts";
-import { changes, openDraftPr, runChecks } from "./review.ts";
-import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { fileLog, noLog, type Log } from "./log.ts";
+import { judge, pickOption, readGate } from "../../wizard/server/gate.ts";
+import { changes, openDraftPr, runChecks } from "../../wizard/server/review.ts";
+import { decideProposal, readFactory, readProposals } from "../../wizard/server/factory.ts";
+import { fileLog, noLog, type Log } from "../../wizard/server/log.ts";
 
 export interface DeskConfig {
   agent: AgentCommand;

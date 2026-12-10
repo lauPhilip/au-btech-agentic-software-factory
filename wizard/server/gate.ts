@@ -1,4 +1,4 @@
-// Zone gate for the Desk: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
+// Zone gate for the Wizard: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
 // Level per tool kind: reads at 1+, edits at 2+, commands and fetches at 3+, anything else always asks. Irreversible connector tools always ask; denied ones are refused.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
