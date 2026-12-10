@@ -110,7 +110,7 @@ function start(repo: string): void {
   });
   choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  const checkAgents = registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
+  registerAgents(hub, config.agents, repo, spawnConnect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
@@ -123,9 +123,9 @@ function start(repo: string): void {
   const forget = () => {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
-    checkAgents();
   };
-  registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, stopAgents, forget);
+  const busy = () => leads.working() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
