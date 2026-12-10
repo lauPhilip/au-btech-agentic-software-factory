@@ -10,6 +10,8 @@
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
+# checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
+# "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
 agents:
@@ -46,6 +48,14 @@ agent_check_seconds: 60
 sign_out_after_minutes: 30
 sign_out_on_lock: true
 max_threads: 3
+checks:
+  - name: lint
+    run: npm run lint
+  - name: types
+    run: npm run typecheck
+  - name: tests
+    run: npm test
+  - name: factory
 worktrees: .factory/worktrees
 branch_prefix: wizard/
 event_log: local
