@@ -1,5 +1,5 @@
 # CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
-# (real app under Xvfb with a fake agent) and the tests on Windows.
+# (real app under Xvfb with a fake agent, and Copier through uv) and the tests on Windows.
 name: CI
 
 on:
@@ -86,6 +86,7 @@ jobs:
           cache: npm
 
       - run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: npm ci
       - run: npm run test:feature
 
