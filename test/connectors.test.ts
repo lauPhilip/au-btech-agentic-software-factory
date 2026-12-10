@@ -16,6 +16,7 @@ import type { Handler, Hub } from "../wizard/server/hub.ts";
 import { event } from "../wizard/server/log.ts";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { counts, filterConnectors } from "../wizard/ui/store.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
 
@@ -108,7 +109,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   assert.deepEqual([logged.length, (logged[0] as { type: string; actor: string }).type, (logged[0] as { actor: string }).actor], [1, "connector.added", "human"]);
 });
 
-test("the store finds connectors by words and shows drafts or reviewed ones", () => {
+test("the store finds connectors by words, shows drafts, reviewed or added ones, and keeps a project's connectors", () => {
   const economic = { ...loadConnector("economic"), added: false };
   const sap = { ...economic, name: "sap", description: "SAP S/4HANA, read only", status: "reviewed" as const, hosts: ["my.s4hana.example.com"] };
   const list = [economic, sap];
@@ -119,4 +120,8 @@ test("the store finds connectors by words and shows drafts or reviewed ones", ()
   assert.deepEqual(filterConnectors(list, "s4hana", "All").map((c) => c.name), ["sap"]);
   assert.deepEqual(filterConnectors(list, "s4hana", "Draft"), []);
   assert.equal(counts(economic), "5 read · 6 write · 2 irreversible");
+  assert.deepEqual(filterConnectors(list, "", "Added", ["sap"]).map((c) => c.name), ["sap"]);
+  const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
+  const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
+  assert.deepEqual(state.projects[0].connectors, ["economic"]);
 });

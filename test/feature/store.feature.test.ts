@@ -1,6 +1,6 @@
 // Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests click the
 // Store tab, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
-// connector to the project through the app's own bridge, which writes project.yaml and the event log.
+// connector to the project with its button, which writes project.yaml and the event log and shows it under Added.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -82,8 +82,8 @@ test("opening a card shows its hosts, the draft warning and what each tool may d
   assert.match(text, /always asks\s+economic_book_draft_invoice/);
 });
 
-test("adding a connector to the project writes project.yaml, the tool policy and the event log", async () => {
-  await wizard.eval(`window.wizard.send({ type: "project.connector", data: { name: "factory", connector: "economic", on: true } })`);
+test("Add to project writes project.yaml, the tool policy and the event log, and the card shows it as added", async () => {
+  assert.ok(await wizard.click("Add to factory (draft)"));
   const file = join(repo, "factory/projects/factory/project.yaml");
   for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("- economic"); i++) await settle();
   assert.match(readFileSync(file, "utf8"), /^connectors:\n {2}- economic$/m);
@@ -91,4 +91,17 @@ test("adding a connector to the project writes project.yaml, the tool policy and
   const logs = join(repo, ".factory/wizard");
   const lines = readdirSync(logs).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
   assert.ok(lines.some((l) => /"type":"connector.added".*"actor":"human"|"actor":"human".*"type":"connector.added"/.test(l)));
+});
+
+test("the Added shelf shows the project's connectors, and Remove takes it out again", async () => {
+  assert.ok(await wizard.click("Added"));
+  await settle();
+  assert.deepEqual(await names(), ["economic"]);
+  assert.ok(await wizard.click("All"));
+  await wizard.waitFor(/Remove from factory/);
+  assert.ok(await wizard.click("Remove from factory"));
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  for (let i = 0; i < 40 && readFileSync(file, "utf8").includes("connectors:"); i++) await settle();
+  assert.doesNotMatch(readFileSync(file, "utf8"), /connectors:/);
+  await wizard.waitFor(/Add to factory \(draft\)/);
 });
