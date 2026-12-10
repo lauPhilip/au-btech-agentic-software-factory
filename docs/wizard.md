@@ -33,7 +33,7 @@ The window has three columns.
 
 1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Store tab lists the connectors, so you can add them to the project. See [Connectors](connectors.md).
 2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report.
-3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
+3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads, so each one uses the project's agent, connectors and approval setting. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
 
 Open a thread to see these tabs:
 
