@@ -13,7 +13,11 @@ export interface Connector {
   description: string;
   owner: string;
   environment: "sandbox" | "test";
-  server: { package: string; version: string; source?: string; secrets: string[] };
+  status: "draft" | "reviewed";
+  run: { command: string; args: string[] };
+  source?: string;
+  hosts: string[];
+  secrets: string[];
   tools: Record<ToolClass, string[]>;
 }
 
