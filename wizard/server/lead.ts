@@ -48,7 +48,7 @@ export class Lead {
   async start(): Promise<void> {
     const emit = (type: string, data: unknown) => this.emit(type, data);
     this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request));
-    const agent = pickAgent(this.config.agents);
+    const agent = pickAgent(this.config.agents, this.project.agent);
     const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;
     await this.runner.start(target, this.mcpServers);
