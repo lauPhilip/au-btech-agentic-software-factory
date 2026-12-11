@@ -39,8 +39,8 @@ Close PowerShell and open a new window, so it reads the new PATH.
 **`npm install` fails while downloading Electron.**
 A company proxy often blocks it. Set `HTTPS_PROXY` to your proxy, or ask IT to allow `github.com` and `objects.githubusercontent.com`, then run `npm install` again.
 
-**Copier asks to overwrite `package.json`.**
-Say no, then copy the scripts and dev dependencies from the template's `package.json` into yours by hand. Copier never touches your `README.md`, `.gitignore`, `.github/dependabot.yml` or `LICENSE`, and it doesn't copy this project's own specs or community files.
+**Does the factory add code to my repository?**
+No. Copier copies only rules, settings, docs and a checks workflow. The CLI is a dev dependency in `package.json`, and Factory Wizard runs from its own folder. Copier never touches your `README.md`, `.gitignore`, `.github/dependabot.yml` or `LICENSE`.
 
 **`uvx copier copy` says no tags were found.**
 Add `--vcs-ref HEAD`, as in [Getting started](getting-started-windows.md).

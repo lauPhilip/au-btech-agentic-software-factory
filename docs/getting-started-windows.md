@@ -51,15 +51,18 @@ Copier asks three questions:
 - **owner:** the GitHub handle accountable for the factory, starting with `@`
 - **starting_level:** keep `1`, so agents stop after every step
 
-Copier keeps your own `README.md`, `.gitignore`, `.github/dependabot.yml` and `LICENSE`. If `package.json` already exists, it asks before it overwrites: say no and merge by hand. See the [FAQ](faq.md).
+Copier copies only the factory's rules, settings and docs. It keeps your own `README.md`, `.gitignore`, `.github/dependabot.yml` and `LICENSE`, and adds nothing to your code folders.
 
-## 5. Install and run the checks
+## 5. Install the factory CLI and run the checks
 
 ```powershell
-npm install
+npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>
+npm pkg set scripts.factory=factory
 npm run factory -- init
 npm run factory -- check all
 ```
+
+Copier prints the exact install line, with the commit it copied from. npm adds the CLI to `package.json` as a dev dependency (it makes a `package.json` if you have none) and does not download Electron or the Wizard.
 
 `factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting level. Every check should show a tick. If one fails, read its message; it names the rule.
 
@@ -67,7 +70,7 @@ npm run factory -- check all
 
 Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a level. Start low: 1 for core and legacy code, 2 or 3 for docs and tests. Then give each zone its real owner, in `factory/autonomy.yaml` and `.github/CODEOWNERS`. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
 
-Run `npm run factory -- check all` again, then commit and push:
+Run `npm run factory -- check all` again, then commit and push, `package.json` and `package-lock.json` included:
 
 ```powershell
 git add -A
@@ -81,8 +84,14 @@ Open a pull request on GitHub and let a colleague review it.
 
 ## 7. Start Factory Wizard
 
+Factory Wizard has no released installer yet, so run it from a clone of the template, next to your repository:
+
 ```powershell
-npm run wizard -- --repo .
+cd $HOME
+gh repo clone lauPhilip/au-btech-agentic-software-factory factory-wizard
+cd factory-wizard
+npm install
+npm run wizard -- --repo $HOME\your-repo
 ```
 
 The first start builds the app, which takes a minute. A window opens. If the setup check lists something missing, install it and press Check again.
