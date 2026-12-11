@@ -2,8 +2,9 @@
 // page from factory/wizard.yaml at each width, and save PNGs and console errors under .factory/wizard/evidence/<thread>/. The capture itself
 // is passed in (a hidden Electron window in the Wizard), so this file has no Electron code and a shared runner could pass its own.
 // sessions.ts calls shootLater when a person presses Verify.
+// The UI gets each shot as a data URL; the log keeps only the paths.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { changedFiles } from "./related.ts";
 
@@ -137,4 +138,9 @@ export function shootLater(job: ShotsJob, report: (data: ShotsRecord) => void): 
   void verifyShots(job)
     .catch((err: Error): ShotsRecord => ({ base: job.base, commit: job.commit, folder: "", shots: [], errors: [err.message] }))
     .then((data) => data && report(data));
+}
+
+export function withImages(record: ShotsRecord): ShotsRecord & { shots: (Shot & { src: string })[] } {
+  const src = (path: string) => (existsSync(path) ? `data:image/png;base64,${readFileSync(path).toString("base64")}` : "");
+  return { ...record, shots: record.shots.map((s) => ({ ...s, src: src(s.path) })) };
 }
