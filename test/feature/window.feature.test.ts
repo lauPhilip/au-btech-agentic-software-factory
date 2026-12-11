@@ -1,5 +1,5 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font), « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Classify
+// font) and the Project page shows it, « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
@@ -39,6 +39,12 @@ test("the header picks the project, and « collapses the column across a reload"
   assert.equal(bar, 16);
   await page.getByRole("button", { name: "Show projects" }).click();
   await page.getByRole("button", { name: "Hide projects" }).waitFor();
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
+  await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Project" }).click();
+  const project = page.locator("main.page");
+  await project.getByRole("heading", { name: "Repos" }).waitFor();
+  await project.getByRole("combobox", { name: "Agent for this project" }).waitFor();
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
 });
 
 test("the taskbar opens the Desktop, which survives a reload, and its icons and keys open the Workbench", async () => {

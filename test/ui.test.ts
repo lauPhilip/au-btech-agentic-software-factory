@@ -184,6 +184,7 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.deepEqual(go(nav, "nope"), { current: "desktop", open: ["workbench"] });
   assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
   assert.equal(pageKey("1", true, true), "workbench");
+  assert.equal(pageKey("2", true, false), "project");
   assert.equal(pageKey("9", true, false), undefined);
   assert.equal(pageKey("Escape", false, false), "desktop");
   assert.equal(pageKey("Escape", false, true), undefined);
