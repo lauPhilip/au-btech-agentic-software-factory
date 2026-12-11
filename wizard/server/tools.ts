@@ -7,7 +7,7 @@
 import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
-import type { Classifier } from "./classify.ts";
+import type { Station } from "./classify.ts";
 
 export interface ToolDef {
   name: string;
@@ -26,7 +26,7 @@ export const TOOLS: ToolDef[] = [
   { name: "stop_thread", description: "Stop a thread. With done true it is marked done and closed to keep its context small.", inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] } },
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "list_new_issues", description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.", inputSchema: { type: "object", properties: {}, required: [] } },
-  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
+  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
 ];
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
@@ -50,7 +50,7 @@ export class ThreadTools {
     private readonly approve: Approve = async () => true,
     private readonly servers: () => McpServer[] = () => [],
     private readonly outside: () => boolean = () => false,
-    private readonly classifier?: Classifier,
+    private readonly classifier?: Station,
     private readonly repos: () => RepoStatus[] = () => [],
   ) {}
 
