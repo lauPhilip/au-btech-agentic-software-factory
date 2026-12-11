@@ -1,32 +1,55 @@
-# Projects column
+# Desktop and pages
 
-The left column: pick a project and set up everything around it. Back to the [feature map](feature-map.md).
+The Wizard opens on the Desktop, or on the last page you used. Back to the [feature map](feature-map.md).
 
-![The Project tab with the Agent box](img/projects-tabs.png)
+![The Desktop with its page icons and the Today window](img/desktop.png)
 
-The tabs are Project, Rules, Store, Numbers and Deliver. Agents are set up in the Project tab; GitHub in the setup bar at the top.
+## Desktop and taskbar (D1)
 
-## Project list (P1)
+Code: `wizard/ui/desktop.ts`, `wizard/ui/pages.ts`, `wizard/ui/app.ts`
 
-Code: `wizard/ui/projects.ts`, `wizard/server/projects.ts`
+The Desktop has one icon per page. Click an icon, or press Enter on it, to open the page full size.
 
-Every folder in `factory/projects/` with a `project.yaml` is one project. Click one to make it the project the lead works on. With no projects, the list says to add one in `factory/projects/`.
+| Key | What it does |
+| --- | --- |
+| Arrow keys, Home, End | Move between the icons |
+| Ctrl+1 to Ctrl+9 | Open a page by its place on the Desktop |
+| Escape | Go back to the Desktop, unless you are typing |
 
-Below the list are the tabs.
+The taskbar at the bottom lists the Desktop and every page you opened. The current page and the open pages are kept on this computer.
 
-## Project tab (P1, P2)
+## Today (D2)
 
-Shows what is in `project.yaml`:
+Code: `wizard/ui/welcome.ts`
+
+The Today window sits next to the icons. It says how many approvals wait for you. **Open it** goes to the first one on the Workbench.
+
+It also lists the open threads, the ones that wait first. A click opens the thread on the Workbench.
+
+Until the first lead starts, it shows **Get started**: four steps from a fresh install to the first task.
+
+## Workbench (D3)
+
+The lead chat on the left and the threads on the right. See [Lead chat](lead.md) and [Threads](threads.md).
+
+## Project page (P1, P2)
+
+Code: `wizard/ui/project.ts`, `wizard/ui/header.ts`, `wizard/server/projects.ts`
+
+![The Project page with the Agent box](img/project-page.png)
+
+Every folder in `factory/projects/` with a `project.yaml` is one project. Pick one in the **Project** list in the header. The lead and every page then work on it.
+
+The Project page shows what is in `project.yaml`:
 
 - the description
 - the repos, with the main one marked
-- **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in` or `codex · not signed in`. Any agent can be picked; its setup shows right under it (see Agent box). Your pick is written to `project.yaml`, keeping its comments, so commit it to share it. Start lead stays off, with "Set up codex in the Project tab first.", until the agent is ready.
+- **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in`. Any agent can be picked, and its setup shows under it. Your pick is written to `project.yaml`, so commit it to share it. Start lead stays off until the agent is ready.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
-- **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
+- **Threads:** whether new threads ask you first or the lead decides, where they run, and how many may be open
+- **Check readiness:** what in this repo would block an agent (P14)
 
-## Collapse (P3)
-
-The « button in the title bar folds the column to a thin strip, about 40px wide, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
+**New project** opens a short form that writes `factory/projects/<name>/`.
 
 ## Agent box (P4 to P8, P12)
 
@@ -48,13 +71,19 @@ Each agent keeps its login in the Wizard's own folder, apart from the CLI and ot
 
 **Sign-out (P12):** when nobody has used the computer for `sign_out_after_minutes` (30 by default), or the screen locks (`sign_out_on_lock`), the Wizard closes idle agents, deletes its own agent logins and forgets typed API keys. It warns two minutes before, in the header. It never signs out while the lead or a thread runs; the clock starts when the last one stops. Code: `wizard/server/signout.ts`.
 
-## Rules tab (P9)
+## Night page (P15)
 
-Code: `wizard/ui/factory.ts`, `wizard/server/factory.ts`
+Code: `wizard/ui/morning.ts`, `wizard/server/night.ts`
 
-The autonomy map from `factory/autonomy.yaml`: the default level, then each zone with its paths and its level from 0 to 5 as a bar. Legacy zones are marked. It is read-only; change the file in a pull request.
+The last night shift's morning report: each night thread with its issue, state, checks and verdict, and the issues it skipped.
 
-## Store tab (P10, P11)
+## Rules page (P9)
+
+Code: `wizard/ui/rules.ts`, `wizard/server/factory.ts`
+
+The autonomy map from `factory/autonomy.yaml`: the default level, then each zone with its paths and its level from 0 to 5. Legacy zones are marked. It is read-only, so change the file in a pull request.
+
+## Store page (P10, P11)
 
 Code: `wizard/ui/store.ts`, `wizard/server/connectors.ts`, `wizard/server/proxy.ts`
 
@@ -70,9 +99,22 @@ Every connector module in `integrations/` as a card:
 
 When a lead or thread runs, each connector reaches the internet only through the Wizard's host proxy, which opens tunnels to the hosts in its `connector.yaml` and nothing else. See [Connectors](../connectors.md).
 
+## Numbers and Deliver pages (P13)
+
+Code: `wizard/ui/numbers.ts`, `wizard/ui/deliver.ts`
+
+Numbers shows the factory's measures from the local event log and git. See [Metrics](../metrics.md). Deliver shows releases and signals after merge. See [Deliver](../deliver.md).
+
+## Settings and Help pages (D4)
+
+Code: `wizard/ui/settings.ts`, `wizard/ui/about.ts`
+
+Settings says the event log mode in plain words and where to change it. It also lists each agent with its state, and the keys.
+
+Help shows the version, the licence, links to the docs and the changelog, and the keys. About in the header menu shows the same in a small window.
+
 ## Tests
 
-- Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
-- Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
-- Collapse (P3): `test/ui.test.ts` (thin strip in the styles), `test/feature/window.feature.test.ts` (strip under 60px, kept across a reload)
-- No feature test yet for API keys (P6), local models (P7) or the Rules tab (P9)
+- Unit: `test/ui.test.ts` (start page, page keys, Today's thread order, log text, header picker), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
+- Feature: `window.feature` (taskbar, Desktop keys, header picker, Project, Settings and Help pages), `approvals.feature` (Today shows a waiting card and opens it), `agents.feature`, `project-model.feature`, `agent-signout.feature`, `agent-check.feature`, `agent-home.feature`, `github.feature`, `store.feature`, `review.feature` (Rules page), `numbers.feature`, `deliver.feature`, `night.feature`
+- No feature test yet for API keys (P6) or local models (P7)
