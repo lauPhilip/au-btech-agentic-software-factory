@@ -17,6 +17,7 @@ import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
+import { electronCapture } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { readProject, readProjects, registerProjectAgent, registerProjectCreate, type Project } from "./server/projects.ts";
@@ -145,6 +146,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer);
   const told = new Map<string, string>();
+  sessions.capture = electronCapture;
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
