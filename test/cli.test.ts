@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -205,6 +205,8 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(run.out, /✓ deliver staging at [0-9a-f]{7}/);
   const log = readFileSync(join(dir, ".factory/wizard/deliver-staging.jsonl"), "utf8");
   assert.match(log, /"type":"deploy.started".*\n.*"type":"deploy.finished".*"ok":true/);
+  const [record] = readdirSync(join(dir, ".factory/deploys"));
+  assert.match(record, /-staging-deploy-[0-9a-f]{7}\.json$/);
   assert.match(factory(dir, "deliver", "staging", "--rollback").err, /nothing to roll back to/);
   execFileSync("git", ["-C", dir, "checkout", "-q", "-b", "side"]);
   commit(`(add): side work${TRAILER}`, { "docs/a.md": "a\n", "docs/b.md": "b\n" });
