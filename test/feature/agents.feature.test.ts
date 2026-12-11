@@ -68,12 +68,16 @@ test("the Project tab's Agent dropdown shows each agent's state, any agent can b
   const beta = await picked("beta");
   assert.match(beta, /Not signed in\.[\s\S]*Log in with Fake[\s\S]*Use an API key instead/);
   assert.doesNotMatch(beta, /Model/);
+  const start = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start lead for factory")?.disabled`;
+  assert.equal(await wizard.eval<boolean>(start), true);
+  assert.match(await wizard.text(), /Set up beta in the Project tab first\./);
   const local = await picked("local");
   assert.match(local, /No model server found[\s\S]*Model/);
   assert.doesNotMatch(local, /Log in with Fake|API key/);
   const claude = await picked("claude");
   assert.match(claude, /Signed in as test@example.com/);
   assert.doesNotMatch(claude, /Log in with Fake|beta|LOCAL/);
+  assert.equal(await wizard.eval<boolean>(start), false);
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
 });
 

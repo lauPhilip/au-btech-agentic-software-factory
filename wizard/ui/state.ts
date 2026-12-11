@@ -116,6 +116,13 @@ export function agentOption(a: AgentStatusView, models?: LocalModelsView): strin
   return `${a.name}${a.default ? " (default)" : ""} · ${agentState(a, models)}`;
 }
 
+export function leadBlocker(state: State, project?: string): string | undefined {
+  const name = state.projects.find((p) => p.name === project)?.agent ?? state.agents?.find((a) => a.default)?.name;
+  const a = state.agents?.find((x) => x.name === name);
+  if (!a || a.state === "checking" || agentReady(a, state.models)) return undefined;
+  return `Set up ${a.name} in the Project tab first.`;
+}
+
 export function addTurn(usage: Usage | undefined, data: Data): Usage {
   const tokens = (data.tokens as { total?: number } | undefined)?.total ?? 0;
   const before = usage ?? { seconds: 0, tokens: 0, turns: 0 };
