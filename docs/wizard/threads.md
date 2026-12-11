@@ -58,7 +58,7 @@ The zone gate answers each request from `factory/autonomy.yaml` and `factory/per
 
 Paths outside the worktree and edits with no path ask you. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
 
-If the agent goes quiet, the transcript shows how long, once a minute. After `agent_timeout_minutes` the Wizard cancels the turn and says why.
+If the agent goes quiet, the transcript shows how long, once a minute (or at half of a timeout under two minutes). After `agent_timeout_minutes` (decimals work, such as 0.5) the Wizard cancels the turn and says why.
 
 ## Proposal tab (T6)
 
