@@ -1,4 +1,5 @@
 // Tests for the decision check in src/checks/decisions.ts: MADR front matter, ids that match the file name, and typed links that agree.
+// A decision on the default agent or model names a replay run.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkDecisions, decisionIndex, readDecisionChecks, splitDecision } from "../src/checks/decisions.ts";
@@ -30,6 +31,14 @@ test("links must point at decisions that exist and agree", () => {
   const replaced = doc("0001-x.md", base("0001").replace("accepted", "superseded") + "\nsuperseded-by: ADR-0002");
   assert.deepEqual(rules([replaced, next]), []);
   assert.deepEqual(rules([doc("0001-x.md", base("0001").replace("accepted", "superseded"))]), ["decision-link"]);
+});
+
+test("a decision on the default agent or model names a replay run", () => {
+  const agent = base("0001").replace('title: "T"', 'title: "Make Codex the default agent"');
+  assert.deepEqual(rules([doc("0001-x.md", agent)]), ["decision-replay"]);
+  assert.deepEqual(rules([doc("0001-x.md", agent, "# Title\n\nEvidence: .factory/replay/2030-01-02-codex.json solved 7 of 10.\n")]), []);
+  assert.deepEqual(rules([doc("0001-x.md", base("0001").replace('title: "T"', 'title: "Switch the local model"'))]), ["decision-replay"]);
+  assert.deepEqual(rules([doc("0001-x.md", base("0001").replace('title: "T"', 'title: "Run CodeQL on every pull request"'))]), []);
 });
 
 test("the index has one record per decision with a hash of its text", () => {

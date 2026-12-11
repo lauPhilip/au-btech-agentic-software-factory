@@ -1,7 +1,8 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
 // tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
-// The Project tab's readiness box names what blocks agents in that repo: it has no tests check.
+// The Project tab's readiness box names what blocks agents in that repo: it has no tests check. A saved replay run shows under Replay,
+// and Replay 10 changes says it needs a check with a related command.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -29,6 +30,9 @@ before(async () => {
   const now = new Date().toISOString();
   const lint = (n: number) => JSON.stringify({ schema: 1, at: now, session: `l${n}`, type: "checks", actor: "gate", data: { ok: false, results: [{ name: "lint", ok: false, details: [`src/f${n}.ts:${n}:1  error  'v${n}' is defined but never used  no-unused-vars`] }] } });
   for (const n of [1, 2, 3]) writeFileSync(join(repo, `.factory/wizard/l${n}.jsonl`), lint(n));
+  const run = { at: "2030-01-02T09:30:00.000Z", agent: "claude", model: "opus", solved: 1, changes: [{ pr: 4, solved: true, minutes: 3 }, { pr: 5, solved: false, minutes: 7 }] };
+  mkdirSync(join(repo, ".factory/replay"), { recursive: true });
+  writeFileSync(join(repo, ".factory/replay/2030-01-02-claude.json"), JSON.stringify(run));
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -53,6 +57,13 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
   assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
+});
+
+test("the Numbers tab lists replay runs, and a replay needs a related test command", async () => {
+  const page = await wizard.waitFor(/Replays your own merged changes[\s\S]*Replay 10 changes/);
+  assert.match(page, /2030-01-02 09:30\s+claude \(opus\)\s+1 of 2\s+7/);
+  assert.ok(await wizard.click("Replay 10 changes"));
+  await wizard.waitFor(/Replay needs a check with a related command/);
 });
 
 test("the Project tab's readiness box says what blocks agents", async () => {

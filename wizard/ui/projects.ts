@@ -56,7 +56,7 @@ export class ProjectList extends Light {
   show(view: (typeof VIEWS)[number]): void {
     this.view = view;
     if (view === "Deliver") store.send({ type: "deliver.get" });
-    if (view === "Numbers") store.send({ type: "metrics.get" });
+    if (view === "Numbers") [{ type: "metrics.get" }, { type: "replay.list" }].forEach((e) => store.send(e));
     if (view === "Night") store.send({ type: "morning.get" });
     this.requestUpdate();
   }
@@ -79,7 +79,7 @@ export class ProjectList extends Light {
         ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} tabindex=${this.view === v ? 0 : -1} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
       ${this.view === "Rules" ? autonomy(store.state.factory) : ""}
-      ${this.view === "Numbers" ? numbersView(store.state.metrics, () => store.send({ type: "metrics.get" })) : ""}
+      ${this.view === "Numbers" ? numbersView(store.state.metrics, () => store.send({ type: "metrics.get" }), store.state.replay, (e) => store.send(e)) : ""}
       ${this.view === "Night" ? morningView(store.state.morning, () => store.send({ type: "morning.get" })) : ""}
       ${this.view === "Deliver" ? deliverTab(store.state.deliver, (e) => store.send(e)) : ""}
       ${this.view === "Project" && current
