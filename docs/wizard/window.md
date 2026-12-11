@@ -21,7 +21,7 @@ Code: `wizard/ui/app.ts`
 
 Code: `wizard/ui/app.ts`, `wizard/server/setup.ts`
 
-It shows only when something is missing. It looks for Node, npx, git and the GitHub CLI on PATH, and for the repo's own packages (`node_modules/tsx`), which the checks need. Each line says how to fix it. Check again looks once more. The check only looks at files; it runs nothing.
+It shows only when something is missing. It looks for Node, npx, git and the GitHub CLI on PATH, and for the repo's own packages (`node_modules`), which the checks need. A repo with no `package.json`, such as a .NET or COBOL repo, needs none: its `factory` check runs the Wizard's own copy of the CLI. Each line says how to fix it. Check again looks once more. The check only looks at files; it runs nothing.
 
 ## How the window talks to the agents (W3)
 
