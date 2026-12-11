@@ -2,11 +2,13 @@
 // back to the last good commit when smoke fails, at once if the zones allow it, otherwise only if a person says yes. Plain module with
 // no Electron code, so the Wizard, `factory deliver` and a company's own scheduler share it. Each step goes in the event log.
 // Each command gets only the secrets its environment names, minted fresh for that step when the secret has a mint command.
+// Every deploy and rollback also leaves a deploy record in .factory/deploys/ (record.ts).
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fill, loadDelivery, mayRollBack, readState, saveState, type Environment } from "./config.js";
 import { resolveSecrets } from "../credentials.js";
+import { writeDeployRecord } from "./record.js";
 
 export interface Step {
   name: "before" | "deploy" | "smoke" | "rollback";
@@ -95,6 +97,7 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   const repo = o.repo ?? ".";
   const exec = o.exec ?? runShell;
   const log = o.log ?? fileLog(repo, o.env, o.by);
+  const started = new Date();
   const config = loadDelivery(repo);
   const env = findEnv(config.environments, o.env);
   const sha = resolveCommit(repo, config.branch, o.sha);
@@ -119,6 +122,7 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   const finish = (r: Omit<DeliverResult, "env" | "sha" | "previous" | "steps">): DeliverResult => {
     const result = { env: env.name, sha, ...(previous ? { previous } : {}), steps, ...r };
     log("deploy.finished", { env: env.name, commit: sha, ok: r.ok, rolled_back: r.rolledBack, steps: steps.map((s) => ({ name: s.name, ok: s.ok })), ...(r.reason ? { reason: r.reason } : {}) }, "wizard");
+    writeDeployRecord(repo, result, o.by, started, "deploy");
     return result;
   };
 
@@ -141,6 +145,7 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
 
 export async function rollBack(o: Omit<DeliverOptions, "sha" | "ask">): Promise<DeliverResult> {
   const repo = o.repo ?? ".";
+  const started = new Date();
   const exec = o.exec ?? runShell;
   const log = o.log ?? fileLog(repo, o.env, o.by);
   const env = findEnv(loadDelivery(repo).environments, o.env);
@@ -150,5 +155,7 @@ export async function rollBack(o: Omit<DeliverOptions, "sha" | "ask">): Promise<
   const step: Step = { name: "rollback", command, ...(await exec(command, repo, env.timeout_minutes * 60_000, secretsFor(env, repo, o.vault)())) };
   log("deploy.rolled_back", { env: env.name, commit: current, to: previous, ok: step.ok, reason: "a person asked" }, "human");
   if (step.ok) saveState(repo, env.name, previous);
-  return { env: env.name, sha: current, previous, ok: step.ok, rolledBack: step.ok, steps: [step], ...(step.ok ? { reason: `rolled back to ${previous.slice(0, 7)}` } : {}) };
+  const result = { env: env.name, sha: current, previous, ok: step.ok, rolledBack: step.ok, steps: [step], ...(step.ok ? { reason: `rolled back to ${previous.slice(0, 7)}` } : {}) };
+  writeDeployRecord(repo, result, o.by, started, "rollback");
+  return result;
 }
