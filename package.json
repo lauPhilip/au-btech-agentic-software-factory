@@ -20,7 +20,7 @@
     "lint": "eslint .",
     "architecture": "depcruise src wizard --config .dependency-cruiser.cjs",
     "test": "tsx --test --test-concurrency=6 test/*.test.ts",
-    "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 --test-timeout=300000 test/feature/*.test.ts",
+    "test:feature": "npm run wizard:build && node -e \"require('electron')\" && tsx --test --test-concurrency=3 --test-timeout=300000 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "desk": "npm run wizard --",

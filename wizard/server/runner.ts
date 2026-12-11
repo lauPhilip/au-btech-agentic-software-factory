@@ -2,7 +2,7 @@
 // The Claude agent may load only the user's own settings: allow rules in a repo's .claude folder would approve tools behind the zone gate.
 // Closed zones (level 0) become the agent's own Read and Edit deny rules, because the Claude agent reads files without asking the gate.
 // Every Claude session gets the untrusted text rule added to its system prompt.
-// While a turn runs it reports how long the agent has been quiet each minute, and cancels the turn with a clear message when it stays quiet too long.
+// While a turn runs it reports how long the agent has been quiet each minute (or each half of a shorter timeout), and cancels the turn with a clear message when it stays quiet too long.
 // After each turn it reports agent.usage: run time, and tokens when the agent sends them (ACP's prompt usage), so a company sees what agent work costs.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
@@ -97,7 +97,8 @@ export class AgentRunner {
 
   async prompt(text: string): Promise<acp.StopReason> {
     const started = (this.heard = Date.now());
-    const watch = setInterval(() => this.check(watch), this.tick);
+    const every = Math.min(this.tick, this.quietLimit / 2);
+    const watch = setInterval(() => this.check(watch, every), every);
     const response = await this.connected()
       .request(acp.methods.agent.session.prompt, { sessionId: this.sessionId, prompt: [{ type: "text", text }] })
       .finally(() => clearInterval(watch));
@@ -115,16 +116,17 @@ export class AgentRunner {
     await this.done;
   }
 
-  private check(watch: ReturnType<typeof setInterval>): void {
+  private check(watch: ReturnType<typeof setInterval>, every: number): void {
     const quiet = Date.now() - this.heard;
     if (quiet < this.quietLimit) {
-      if (quiet >= this.tick) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
+      if (quiet >= every) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
       return;
     }
     clearInterval(watch);
-    const minutes = Math.round(this.quietLimit / 60_000);
-    this.emit("agent.timeout", { minutes });
-    this.emit("error", `No answer from the agent in ${minutes} minutes, so the Wizard stopped this turn. A local model may be too slow on this machine.`);
+    const seconds = Math.round(this.quietLimit / 1000);
+    const minutes = Math.round(seconds / 60);
+    this.emit("agent.timeout", { minutes, seconds });
+    this.emit("error", `No answer from the agent in ${seconds >= 60 ? `${minutes} minutes` : `${seconds} seconds`}, so the Wizard stopped this turn. A local model may be too slow on this machine.`);
     void this.cancel().catch(() => undefined);
   }
 
