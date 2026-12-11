@@ -15,7 +15,7 @@ import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
-import { AgentChoices, registerChoices } from "./server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
@@ -162,7 +162,10 @@ function start(repo: string): void {
   sessions.register();
   leads.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
-    encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
+      return safeStorage.encryptString(text).toString("base64");
+    },
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
   });
   choices.apply(config.agents);

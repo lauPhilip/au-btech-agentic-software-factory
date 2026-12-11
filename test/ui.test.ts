@@ -1,5 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label and the brand icon sprite.
+// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// And: the brand icon sprite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -12,6 +13,8 @@ import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps } from "../wizard/ui/welcome.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
+import { explain } from "../wizard/ui/header.ts";
+import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
 
@@ -150,4 +153,16 @@ test("the brand sprite has every icon the brand README lists", () => {
   const names = [...line.matchAll(/`([a-z]+)`/g)].map((m) => m[1]);
   assert.ok(names.includes("table") && names.includes("chart") && names.includes("box"));
   for (const name of names) assert.match(sprite, new RegExp(`<symbol id="fds-${name}" `), name);
+});
+
+test("the header adds a sign-in step to an auth error and leaves other errors as they are", () => {
+  assert.equal(explain("agent exited"), "agent exited");
+  assert.equal(explain("Authentication required"), "Authentication required. Sign in first: run `claude` and type /login, or set ANTHROPIC_API_KEY. Then restart the Wizard.");
+});
+
+test("the Terminal tab shows only commands, each with its output and status", () => {
+  const tool = (id: string, kind: "execute" | "read", title: string, output: string, status = "completed") => ({ kind: "tool" as const, id, title, tool: kind, status, output, paths: [] });
+  assert.equal(terminalText([]), "");
+  const text = terminalText([tool("a", "read", "Read README.md", "# Demo"), tool("b", "execute", "npm test", "# pass 3\n\n# fail 0\n"), tool("c", "execute", "npm run lint", "", "failed")]);
+  assert.equal(text, "\x1b[1m$ npm test\x1b[0m\r\n# pass 3\r\n# fail 0\r\n[completed]\r\n\r\n\x1b[1m$ npm run lint\x1b[0m\r\n[failed]\r\n");
 });
