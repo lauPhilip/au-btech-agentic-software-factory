@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Agent box in the projects column (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page writes a project and selects it.
+// one not, and one local. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -49,7 +49,8 @@ test("the lead column shows the first-run steps, ticked from what is already don
   assert.deepEqual(ticks, ["", "ok", "ok", ""]);
 });
 
-test("the projects column's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
+test("the Project page's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
+  assert.ok(await wizard.openPage("Project"));
   const select = 'select[aria-label="Agent for this project"]';
   const options = `[...document.querySelectorAll('${select} option')].map((o) => o.textContent.trim())`;
   for (let i = 0; i < 80 && (await wizard.eval<string[]>(options)).some((o) => /checking/.test(o)); i++) await new Promise((r) => setTimeout(r, 250));
@@ -69,15 +70,19 @@ test("the projects column's Agent dropdown shows each agent's state, any agent c
   assert.match(beta, /Not signed in\.[\s\S]*Log in with Fake[\s\S]*Use an API key instead/);
   assert.doesNotMatch(beta, /Model/);
   const start = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start lead for factory")?.disabled`;
+  assert.ok(await wizard.openPage("Workbench"));
   assert.equal(await wizard.eval<boolean>(start), true);
   assert.match(await wizard.text(), /Set up beta on the Project page first\./);
+  assert.ok(await wizard.openPage("Project"));
   const local = await picked("local");
   assert.match(local, /No model server found[\s\S]*Model/);
   assert.doesNotMatch(local, /Log in with Fake|API key/);
   const claude = await picked("claude");
   assert.match(claude, /Signed in as test@example.com/);
   assert.doesNotMatch(claude, /Log in with Fake|beta|LOCAL/);
+  assert.ok(await wizard.openPage("Workbench"));
   assert.equal(await wizard.eval<boolean>(start), false);
+  assert.ok(await wizard.openPage("Project"));
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
 });
 
@@ -102,6 +107,7 @@ test("an API key typed in the Agent box is kept in the OS secure store, never as
 });
 
 test("the lead runs on the project's agent and shows its answer", async () => {
+  assert.ok(await wizard.openPage("Workbench"));
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;

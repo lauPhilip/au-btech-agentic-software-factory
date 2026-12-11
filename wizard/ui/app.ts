@@ -1,5 +1,5 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right),
-// the current page (the Desktop with an icon per page, the Workbench with its three columns: projects, lead chat, threads, or a full-width page from pages.ts) and a taskbar at the bottom.
+// the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
 // opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts).
@@ -113,7 +113,6 @@ export class WizardApp extends Light {
     const shut = html`<button type="button" class="button" aria-label="Close ${name}" @click=${() => this.shut(id)}>X</button>`;
     if (body) return html`<main class="page">${win(name, body, "", true, shut)}</main>`;
     return html`<main class="desktop ${state.selected && state.threads[state.selected] ? "desktop--thread" : ""}">
-        <wizard-projects class="projects"></wizard-projects>
         <wizard-lead class="lead"></wizard-lead>
         <wizard-threads class="threads"></wizard-threads>
       </main>`;
