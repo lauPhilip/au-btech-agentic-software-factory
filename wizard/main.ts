@@ -21,6 +21,7 @@ import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
 import { addRecent, isFactoryRepo, startRepo } from "./server/repos.ts";
+import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
@@ -164,6 +165,11 @@ function start(repo: string): void {
   registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
+  const folder = (title: string) => dialog.showOpenDialogSync({ title, properties: ["openDirectory", "createDirectory"] })?.[0];
+  registerCheckouts(hub, checkouts, (name) => projects().find((p) => p.name === name), {
+    checkout: (github) => folder(`Where is ${github} checked out?`),
+    parent: (github) => folder(`Clone ${github} into which folder?`),
+  });
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);
