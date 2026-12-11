@@ -1,5 +1,5 @@
-// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests click the
-// Store tab, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
+// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests open the
+// Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
 // connector to the project with its button, which writes project.yaml and the event log and shows it under Added.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -53,7 +53,8 @@ after(() => {
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-test("the Store tab shows every connector as a card with its tool counts", async () => {
+test("the Store page opens from the Desktop and shows every connector as a card with its tool counts", async () => {
+  assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Store"));
   await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
   assert.deepEqual(await names(), ["economic", "sap", "signals"]);
