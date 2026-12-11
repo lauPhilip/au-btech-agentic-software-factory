@@ -1,6 +1,7 @@
 // Tests for cost per thread: the runner logs agent.usage after each turn with run time and the tokens the agent reports, and the
 // Wizard UI adds the turns up into a short label with tokens, minutes and the cost the agent sends. Uses an in-process ACP agent.
 // Also the budget per thread: a thread that reaches its minutes or tokens is paused with budget.hit until a person adds budget.
+// The daily budget counts today's agent.usage minutes in the event log and refuses new threads once they are used up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { AgentRunner, turnUsage } from "../wizard/server/runner.ts";
 import { event } from "../wizard/server/log.ts";
 import { addTurn, initial, reduce, usageLabel } from "../wizard/ui/state.ts";
-import { DEFAULT_BUDGET, Guard, readBudget } from "../wizard/server/budget.ts";
+import { dayGate, DEFAULT_BUDGET, Guard, minutesToday, readBudget } from "../wizard/server/budget.ts";
 import { nextState } from "../wizard/server/states.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -58,7 +59,7 @@ test("the budget is 60 agent minutes per thread unless factory/wizard.yaml says 
   assert.deepEqual(readBudget(repo), DEFAULT_BUDGET);
   mkdirSync(join(repo, "factory"));
   writeFileSync(join(repo, "factory/wizard.yaml"), "budget:\n  thread_minutes: 30\n  thread_tokens: 200000\n");
-  assert.deepEqual(readBudget(repo), { threadMinutes: 30, threadTokens: 200000 });
+  assert.deepEqual(readBudget(repo), { threadMinutes: 30, threadTokens: 200000, dayMinutes: 0 });
   writeFileSync(join(repo, "factory/wizard.yaml"), "budget:\n  thread_minutes: -1\n");
   assert.equal(readBudget(repo).threadMinutes, 60);
 });
@@ -101,4 +102,22 @@ test("the thread shows how much budget it used and why it is blocked", () => {
   assert.equal(blockedReason({ ...state.threads.t, state: "blocked" }), "Needs a person: Budget used: 1500 of 1000 tokens. Add more or stop the thread.");
   state = reduce(state, { type: "budget.added", session: "t", data: { grants: 2, minutes: 120, tokens: 2000 } });
   assert.equal(state.threads.t.gap, undefined);
+});
+
+test("the daily budget counts today's agent minutes and refuses new threads once they are used up", () => {
+  const repo = mkdtempSync(join(tmpdir(), "budget-"));
+  mkdirSync(join(repo, "factory"));
+  writeFileSync(join(repo, "factory/wizard.yaml"), "budget:\n  day_minutes: 2\n");
+  const budget = readBudget(repo);
+  assert.equal(budget.dayMinutes, 2);
+  const now = new Date(2026, 11, 11, 15);
+  const used = (at: Date, seconds: number) => ({ ...event("t", "agent.usage", { seconds }), at: at.toISOString() }) as Parameters<typeof minutesToday>[0][number];
+  assert.equal(minutesToday([used(new Date(2026, 11, 11, 9), 90), used(new Date(2026, 11, 10, 23), 600), { ...used(now, 30), type: "agent.stop" }], now), 1.5);
+  mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
+  writeFileSync(join(repo, ".factory/wizard/t.jsonl"), `${JSON.stringify(used(new Date(2026, 11, 11, 9), 90))}\n`);
+  assert.doesNotThrow(() => dayGate(repo, budget, now));
+  writeFileSync(join(repo, ".factory/wizard/u.jsonl"), `${JSON.stringify(used(new Date(2026, 11, 11, 10), 30))}\n`);
+  assert.throws(() => dayGate(repo, budget, now), /today's budget of 2 agent minutes is used up \(2 used\)/);
+  assert.doesNotThrow(() => dayGate(repo, budget, new Date(2026, 11, 12, 8)));
+  assert.doesNotThrow(() => dayGate(repo, DEFAULT_BUDGET, now));
 });

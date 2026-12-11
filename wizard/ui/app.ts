@@ -2,7 +2,7 @@
 // the current page (the Desktop with an icon per page, the Workbench with its three columns: projects, lead chat, threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, names the project,
-// opens the About window, shows the event log mode and takes notes for the log.
+// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts).
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -10,6 +10,7 @@ import { githubText, Store, type Bridge } from "./state.ts";
 import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
+import { brakeBar } from "./brake.ts";
 import { explain } from "./header.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
@@ -81,6 +82,7 @@ export class WizardApp extends Light {
   connectedCallback(): void {
     super.connectedCallback();
     store.send({ type: "factory.get" });
+    store.send({ type: "factory.brake.get" });
     if (LOADS[this.nav.current]) store.send({ type: LOADS[this.nav.current] });
     addEventListener("keydown", this.onKey);
   }
@@ -131,6 +133,7 @@ export class WizardApp extends Light {
         ${noteBar(state, this.noting, () => ((this.noting = !this.noting), this.requestUpdate()),
           (text) => store.send({ type: "note.add", session: state.selected, data: { text } }))}
         <nav class="appbar__menu" aria-label="Menu">
+          ${brakeBar(state, (e) => store.send(e))}
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
           <button type="button" class="appbar__item" @click=${() => void this.showAbout(true)}>About</button>
         </nav>
