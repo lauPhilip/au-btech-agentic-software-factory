@@ -1,5 +1,6 @@
 // Tests for src/metrics/compute.ts: measures from Wizard events (proposal approvals, failed checks, time per state, tokens and time per
-// thread and per zone) and from git (reverts, rules with a check), and the Wizard's Numbers tab that shows them. A new file because
+// thread and per zone) and from git (reverts, rules with a check), and the Wizard's Numbers tab that shows them. Also lessons from
+// src/metrics/lessons.ts: the same mistake in several threads. A new file because
 // test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { computeMetrics, formatMetrics, revertRate, rulesWithChecks, timeInStates, zoneCosts } from "../src/metrics/compute.ts";
+import { findLessons, newLessons } from "../src/metrics/lessons.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { registerNumbers } from "../wizard/server/numbers.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -87,12 +89,41 @@ test("the Wizard answers metrics.get with the numbers, and the UI keeps them", (
   execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "start"]);
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
   writeFileSync(join(repo, ".factory/wizard/a.jsonl"), EVENTS.filter((e) => e.session === "a").map((e) => JSON.stringify(e)).join("\n"));
+  const recent = new Date().toISOString();
+  for (const s of ["l1", "l2", "l3"]) writeFileSync(join(repo, `.factory/wizard/${s}.jsonl`), JSON.stringify({ ...lint(s, 0, "error: same"), at: recent }));
   const hub = new Hub(() => ({ type: "hello" }));
-  registerNumbers(hub, repo);
+  const logged: string[] = [];
+  registerNumbers(hub, repo, (_s, type) => void logged.push(type));
   const got: DeskEvent[] = [];
   hub.attach((e) => void got.push(e)).receive({ type: "metrics.get" });
   const answer = got.find((e) => e.type === "metrics");
   assert.equal((answer?.data as { threads: number }).threads, 1);
   const state = reduce(initial, answer as DeskEvent);
   assert.equal(state.metrics?.measures.find((x) => x.name === "Check failure rate")?.value, "100%");
+  assert.deepEqual([state.metrics?.lessons?.map((l) => l.threads.length), logged], [[3], ["lesson.suggested"]]);
+});
+
+const lint = (session: string, minute: number, line: string) =>
+  ev(session, minute, "checks", { ok: false, results: [{ name: "lint", ok: false, details: ["> eslint .", line] }, { name: "tests", ok: true, details: [] }] });
+
+test("the same mistake in 3 threads is a lesson; fewer threads, old events and passing checks are not", () => {
+  const now = new Date(at(60));
+  const events = [
+    lint("a", 1, "src/a.ts:12:5  error  'x' is defined but never used  no-unused-vars"),
+    lint("a", 2, "src/a.ts:14:1  error  'y' is defined but never used  no-unused-vars"),
+    lint("b", 3, "src/b.ts:3:9  error  'z' is defined but never used  no-unused-vars"),
+    lint("c", 4, "lib/c.ts:40:2  error  'w' is defined but never used  no-unused-vars"),
+    lint("d", 5, "src/d.ts:1:1  error  Missing return type  explicit-function-return-type"),
+    ev("a", 6, "verify.verdict", { verdict: "not verified" }),
+    ev("b", 6, "verify.verdict", { verdict: "verified" }),
+  ];
+  const lessons = findLessons(events, { now });
+  assert.equal(lessons.length, 1);
+  assert.deepEqual(lessons[0].threads, ["a", "b", "c"]);
+  assert.equal(lessons[0].detail, "<file> error … is defined but never used no-unused-vars");
+  assert.match(lessons[0].suggestion, /AGENTS\.md or rules\//);
+  assert.deepEqual(findLessons(events, { now: new Date(Date.parse(at(60)) + 15 * 86_400_000) }), []);
+  assert.equal(findLessons(events, { now, min: 1 }).some((l) => l.key === "verify:not verified"), true);
+  const logged = ev("factory", 7, "lesson.suggested", { key: lessons[0].key });
+  assert.deepEqual(newLessons(lessons, [...events, logged]), []);
 });
