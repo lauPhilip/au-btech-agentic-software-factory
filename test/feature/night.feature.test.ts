@@ -1,0 +1,62 @@
+// Feature test for the night shift: the real Wizard opens a repo with night_shift on for the whole day, a fake `gh` that lists two ready
+// issues, and a Classify log that puts one in a level 2 zone and one in a level 1 zone. Only the first starts as a thread; its permission
+// question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. Linux and macOS only.
+// A new file because no feature test covers the night shift.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
+
+const unix = process.platform !== "win32";
+const ISSUES = [{ number: 11, title: "Fix the docs typo", labels: [{ name: "factory" }] }, { number: 12, title: "Change billing", labels: [{ name: "factory" }] }];
+const ZONES = "version: 1\ndefault_level: 1\nzones:\n  - { name: docs, paths: [\"**/*.md\"], level: 2, owner: \"@ada\", gates: [ci] }\n  - { name: billing, paths: [\"billing/**\"], level: 1, owner: \"@ada\", gates: [ci] }\n";
+const line = (issue: number, zones: string[]) => JSON.stringify({ schema: 1, at: new Date().toISOString(), session: "classify", type: "issue.classified", actor: "agent", data: { issue, verdict: "ready", zones } });
+const CONFIG = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\nnight_shift:\n  enabled: true\n  start: "00:00"\n  end: "23:59"\n`;
+let wizard: Wizard;
+let bin: string;
+let path: string | undefined;
+
+before(async () => {
+  if (!unix) return;
+  bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
+  mkdirSync(join(bin, "bin"));
+  writeFileSync(join(bin, "issues.json"), JSON.stringify(ISSUES));
+  writeFileSync(join(bin, "bin/gh"), `#!/bin/sh\ncase "$1 $2" in\n  "issue list") cat "${join(bin, "issues.json")}" ;;\n  "pr list") echo "[]" ;;\nesac\nexit 0\n`);
+  chmodSync(join(bin, "bin/gh"), 0o755);
+  path = process.env.PATH;
+  process.env.PATH = `${join(bin, "bin")}${delimiter}${path}`;
+  const files = { "factory/wizard.yaml": wizardYaml({ claude: { FAKE_ASK: "yes" } }) + CONFIG, "factory/autonomy.yaml": ZONES, ".factory/wizard/classify.jsonl": `${line(11, ["docs"])}\n${line(12, ["billing"])}\n` };
+  wizard = await openWizard({ files });
+});
+
+after(async () => {
+  await wizard?.close();
+  if (path !== undefined) process.env.PATH = path;
+  if (bin) rmSync(bin, { recursive: true, force: true });
+});
+
+function events(type: string): { session: string; data: Record<string, unknown> }[] {
+  const dir = join(wizard.repo, ".factory/wizard");
+  return readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n").filter((l) => l.includes(`"type":"${type}"`)).map((l) => JSON.parse(l)));
+}
+
+async function until(type: string): Promise<{ session: string; data: Record<string, unknown> }[]> {
+  for (let i = 0; i < 240 && events(type).length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  return events(type);
+}
+
+test("the night shift starts only safe ready issues, parks questions, then checks and verifies", { skip: !unix }, async () => {
+  const [started] = await until("night.started");
+  assert.deepEqual(started.data.issues, [11]);
+  assert.deepEqual(started.data.skipped, [{ issue: 12, reason: "zone billing is at level 1, below 2" }]);
+  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^Work on issue #11: Fix the docs typo/ }).waitFor();
+  const [parked] = await until("permission.parked");
+  assert.equal(parked.data.title, "Run npm test");
+  const answer = events("permission.answer").find((e) => e.session === parked.session)!;
+  assert.deepEqual([answer.data.optionId, answer.data.by], [null, "night shift"]);
+  const [verify] = await until("verify.started");
+  assert.equal(verify.session, parked.session);
+  assert.ok(events("checks").some((e) => e.session === parked.session && e.data.scope === "full" && e.data.ok === true));
+});
