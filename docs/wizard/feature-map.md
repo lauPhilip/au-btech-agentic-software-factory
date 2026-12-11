@@ -27,8 +27,8 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | --- | --- | --- | --- | --- |
 | W1 | Header bar: project, error text, Reload and About | `ui/app.ts` | dash | window.feature: header shows only the project |
 | W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
-| W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | dash |
-| W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | dash |
+| W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | app.feature: wizard://, no Node, strict CSP |
+| W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | notes.feature: local, off, research with consent |
 | W5 | Waiting for you: count in the header, jump to it, desktop notification | `ui/attention.ts`, `ui/app.ts` | ui.test.ts: the header counts what waits… | approvals.feature (Waiting for you: 1) |
 | W6 | Retro scrollbars: 16px, bevelled thumb and arrow buttons, vertical and horizontal | `ui/styles/_controls.scss` | ui.test.ts: an open thread can be closed… retro scrollbars | window.feature: header and Projects (16px bar) |
 | P1 | Project list and Project tab: description, repos, thread settings | `ui/projects.ts`, `server/projects.ts` | wizard.test.ts: UI folds projects… | agents.feature (opens it) |
@@ -70,7 +70,7 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: W3, W4, P6, L7. Features with no unit test: W1, T7.
+Features with no feature test: P6, L7. Features with no unit test: W1, T7.
 
 Most of these are already tracked under #177:
 
