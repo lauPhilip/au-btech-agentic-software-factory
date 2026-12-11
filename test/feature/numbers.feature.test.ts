@@ -1,6 +1,6 @@
-// Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
-// lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
+// Feature test for the Numbers page, opened from the Desktop: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
+// page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
+// lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -40,7 +40,8 @@ after(() => {
   rmSync(home, { recursive: true, force: true });
 });
 
-test("the Numbers tab shows the factory measures from the local log and git", async () => {
+test("the Numbers page shows the factory measures from the local log and git", async () => {
+  assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Numbers"));
   const page = await wizard.waitFor(/From 1 threads in this repo's local event log/);
   assert.match(page, /Check failure rate\s+100%/);
