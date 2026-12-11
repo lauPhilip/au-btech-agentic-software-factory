@@ -25,6 +25,7 @@
     "on_behalf_of": { "type": "string" },
     "zone": { "type": "string" },
     "level": { "type": "integer", "minimum": 0, "maximum": 5 },
+    "repo": { "type": "string", "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", "description": "The GitHub repo a thread worked in, when its project has several repos." },
     "data": {}
   }
 }

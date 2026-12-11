@@ -13,6 +13,7 @@ export interface FactoryEvent {
   on_behalf_of?: string;
   zone?: string;
   level?: number;
+  repo?: string;
   data?: unknown;
 }
 
