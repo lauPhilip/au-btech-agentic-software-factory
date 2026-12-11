@@ -8,7 +8,7 @@ Work moves through seven stations. Agents run four of them; people decide at the
 | 2 | Propose | Agent | `specs/<change>/proposal.md` | A person approves the proposal |
 | 3 | Specify and plan | Agent | `spec.md`, `plan.md`, `tasks.md` next to the proposal | Plan stays within the proposal |
 | 4 | Implement | Agent | Commits on a branch | Agent's own checks pass |
-| 5 | Verify | CI and an independent verifier | Check results and evidence on the PR | All gates for the zones pass |
+| 5 | Verify | CI and an independent verifier | Check results, screenshots for UI changes, evidence on the PR | All gates for the zones pass |
 | 6 | Review and merge | Developer and zone owner | Merged PR | Human approval |
 | 7 | Deliver | A person, with the company's own deploy commands | Deployed commit, smoke check, rollback if needed | Smoke check passes |
 
@@ -25,3 +25,5 @@ In Factory Wizard, Classify runs from the lead chat: **Classify new issues** has
 ## Autonomy
 
 The level in `factory/autonomy.yaml` decides how far an agent may go in a zone without stopping. At level 1 the agent stops after every station. At level 3 it runs stations 3 to 5 on its own and stops only for the merge. Proposal approval and merge are human decisions at every level.
+
+The night shift runs stations 4 and 5 unattended for ready issues in zones at level 2 or higher. See `night_shift` in [docs/wizard.md](../docs/wizard.md#night-shift). It denies every permission question and stops before the pull request.
