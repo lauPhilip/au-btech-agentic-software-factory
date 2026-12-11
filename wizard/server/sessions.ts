@@ -62,7 +62,7 @@ export class Sessions {
   capture?: Capture;
 
   constructor(
-    private readonly repo: string,
+    readonly repo: string,
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,

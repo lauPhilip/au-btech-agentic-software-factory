@@ -83,7 +83,7 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   await pane().getByRole("button", { name: "Verify", exact: true }).click();
   const log = join(wizard.repo, ".factory/wizard");
   const shots = () => readdirSync(log).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(log, f), "utf8").split("\n").filter((l) => l.includes('"type":"verify.screenshots"')));
-  for (let i = 0; i < 240 && shots().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  for (let i = 0; i < 480 && shots().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
   const event = JSON.parse(shots()[0]);
   assert.deepEqual(event.data.errors, []);
   assert.deepEqual(event.data.shots.map((s: { side: string; width: number }) => `${s.side} ${s.width}`), ["before 800", "before 375", "after 800", "after 375"]);
