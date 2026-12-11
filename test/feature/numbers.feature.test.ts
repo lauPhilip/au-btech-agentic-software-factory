@@ -1,5 +1,5 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, and the measures that need GitHub. Three more logs fail the same
+// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -50,6 +50,7 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Wait for a permission answer\s+3 min/);
   assert.match(page, /Hand-offs per thread\s+1/);
   assert.match(page, /docs\s+1\s+9000\s+4 min/);
+  assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
   assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
 });
