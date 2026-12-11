@@ -24,7 +24,7 @@ import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
-import { Guard, readBudget, type Budget } from "./budget.ts";
+import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
@@ -61,13 +61,7 @@ export class Sessions {
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
   capture?: Capture;
 
-  constructor(
-    readonly repo: string,
-    private readonly hub: Hub,
-    private readonly config: DeskConfig,
-    private readonly connect: Connect = spawnConnect,
-    private readonly prs: ListPrs = ghPrs(repo),
-  ) {
+  constructor(readonly repo: string, private readonly hub: Hub, private readonly config: DeskConfig, private readonly connect: Connect = spawnConnect, private readonly prs: ListPrs = ghPrs(repo)) {
     this.log = openLog(repo, config.eventLog, config.research);
     this.slots = new Slots(readMax(config.maxThreads));
     this.budget = readBudget(repo);
@@ -113,6 +107,7 @@ export class Sessions {
     if (!prompt.trim()) throw new Error("a session needs a prompt");
     if (repo !== this.repo && !isFactoryRepo(repo)) throw new Error(`${repo} has no factory/ folder, so it is read only: adopt the factory there first`);
     const config = repoConfig(this.config, this.repo, repo);
+    if (!verifies) dayGate(this.repo, this.budget);
     if (!verifies) await this.unique(prompt, "Not started");
     const id = randomUUID();
     const commit = verifies?.checks?.commit ?? "";
