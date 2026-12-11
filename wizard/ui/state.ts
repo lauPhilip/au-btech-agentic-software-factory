@@ -185,6 +185,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "verify.started":
     case "verify.verdict":
       return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict) } }));
+    case "verify.screenshots":
+      return update(state, pool, id, () => ({ shots: data as unknown as ConversationView["shots"] }));
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":
