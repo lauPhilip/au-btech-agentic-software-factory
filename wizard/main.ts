@@ -12,7 +12,7 @@ import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
 import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
-import { DEFAULT_NIGHT, NightShift, readLevels, type NightIssue } from "./server/night.ts";
+import { DEFAULT_NIGHT, NightShift, readLevels, registerMorning, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
@@ -217,6 +217,7 @@ function start(repo: string): void {
     log,
   });
   hub.attach((e) => night.onEvent(e));
+  registerMorning(hub, repo);
   void night.tick();
   setInterval(() => void night.tick(), 60_000);
   openWindow(hub);
