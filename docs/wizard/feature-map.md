@@ -39,6 +39,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
 | P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
 | P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
+| P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
@@ -51,7 +52,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | L5 | "Start a thread?" card when approval is ask | `ui/items.ts`, `server/approvals.ts` | wizard.test.ts: new thread waits for an answer | approvals.feature: Decline starts nothing; Start in every startThread |
 | L6 | Thread reports in the lead chat | `server/lead.ts`, `ui/items.ts` | wizard.test.ts: UI folds… approval cards | review.feature: Done sends a report |
 | L8 | Classify station: Classify new issues button, `list_new_issues` and `classify_issue` tools | `ui/lead.ts`, `server/classify.ts`, `server/tools.ts` | classify.test.ts; wizard.test.ts: thread tools | classify.feature (skipped on Windows) |
-| L7 | The lead knows if GitHub is signed in, and asks you first | `server/lead.ts`, `server/github.ts` | wizard.test.ts: lead starts with the project context | dash |
+| L7 | The lead knows if GitHub is signed in, and asks you first | `server/lead.ts`, `server/github.ts` | wizard.test.ts: lead starts with the project context | github.feature: the lead hears the GitHub state (skipped on Windows) |
 | T1 | Thread list with state, LOCAL and pending badges | `ui/threads.ts`, `server/states.ts` | wizard.test.ts: UI folds… thread states | threads.feature (list line) |
 | T2 | Each thread in its own worktree and branch; only the lead starts threads | `server/sessions.ts` | checks.test.ts: desk sessions run an ACP agent… | approvals.feature: no New thread bar |
 | T3 | Agent tab: plan, transcript, follow up, Stop, Done | `ui/threads.ts`, `ui/items.ts` | checks.test.ts: UI state folds a thread's events | review.feature: Done |
@@ -70,16 +71,13 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: P6, L7. Features with no unit test: W1, T7.
+Features with no feature test: P6. Features with no unit test: W1, T7.
 
-Most of these are already tracked under #177:
+All of this is tracked under #177:
 
-- #182 lead chat, threads and approvals (L5, L6, T1, T3)
-- #185 review, Rules and Connectors tabs (P9, T6, T8, T9)
-- #187 agent profiles and sign-in status (P6; P7 done)
-- PR #219 added feature tests for threads, approvals and review, PR #204 a Playwright helper, and PR #412 runs them all on Windows
-
-The rest is in #347: W1 (header), T5 (quiet agent in the UI), T7 (terminal tab).
+- #187 agent profiles and sign-in status (P6)
+- #435, #437, #439, #442 and #444 added the feature tests for T9, L3, L5, L4, W3, W4 and L7
+- W1 and T7 still need a unit test
 
 ## Things found while mapping
 

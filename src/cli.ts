@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run]. Exits non-zero on failure.
+// | factory follow-up | factory metrics [--json] [--github] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
+// | factory signals pull [--dry-run] | factory decisions | factory manifest. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -10,11 +10,14 @@ import { readAutonomy } from "./checks/autonomy.js";
 import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
+import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decisions.js";
+import { buildManifest } from "./manifest.js";
 import { addIntegration, newIntegration } from "./integrations.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
+import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
@@ -33,6 +36,7 @@ const checks: Record<string, Check> = {
   connectors: () => readConnectors(),
   projects: () => readProjectChecks(),
   delivery: () => readDeliveryCheck(),
+  decisions: () => readDecisionChecks(),
 };
 
 function usage(): never {
@@ -40,10 +44,12 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
-  console.error("       factory metrics [--json]");
+  console.error("       factory metrics [--json] [--github]");
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
+  console.error("       factory decisions");
+  console.error("       factory manifest");
   process.exit(2);
 }
 
@@ -184,8 +190,24 @@ if (args[0] === "init") {
   console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
   process.exit(0);
 }
+if (args[0] === "decisions") {
+  const index = decisionIndex(readDecisions());
+  mkdirSync(".factory", { recursive: true });
+  writeFileSync(".factory/decisions.json", `${JSON.stringify(index, null, 2)}\n`);
+  console.log(`✓ ${index.length} decisions written to .factory/decisions.json`);
+  process.exit(0);
+}
+if (args[0] === "manifest") {
+  const manifest = buildManifest(".");
+  mkdirSync(".factory", { recursive: true });
+  writeFileSync(".factory/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[]) console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
+  console.log("✓ manifest written to .factory/manifest.json");
+  process.exit(0);
+}
 if (args[0] === "metrics") {
-  const metrics = computeMetrics(readLogs("."), ".");
+  const approvals = args.includes("--github") ? approvalsFrom(ghApi("."), agentPulls(".").map((p) => p.pr).slice(0, 200)) : undefined;
+  const metrics = computeMetrics(readLogs("."), ".", approvals);
   console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);
 }

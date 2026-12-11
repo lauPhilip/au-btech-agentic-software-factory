@@ -1,11 +1,12 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
 // above three columns (projects, lead chat, threads).
-// A setup bar under the header lists tools missing on this computer. The header also says when approvals wait for you, names the project,
+// A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
+// The header also says when approvals wait for you, names the project,
 // opens the About window, shows the event log mode and takes notes for the log.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
-import { Store, type Bridge } from "./state.ts";
+import { githubText, Store, type Bridge } from "./state.ts";
 import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
@@ -46,13 +47,23 @@ export function explain(error: string): string {
   return /auth/i.test(error) ? `${error}. ${SIGN_IN}` : error;
 }
 
+function githubLine(state: typeof store.state): TemplateResult | typeof nothing {
+  const g = state.github;
+  if (!g?.installed || g.signedIn) return nothing;
+  const waiting = state.signingIn === "github";
+  return html`<li><b>GitHub:</b> ${waiting ? "Finish signing in in the window that opened." : githubText(g)}
+    <button class="button" type="button" ?disabled=${waiting} @click=${() => store.send({ type: "github.signin" })}>Sign in to GitHub</button></li>`;
+}
+
 function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
   const missing = (state.setup ?? []).filter((item) => !item.ok);
-  if (missing.length === 0) return nothing;
+  const github = githubLine(state);
+  if (missing.length === 0 && github === nothing) return nothing;
+  const again = () => ["setup.get", "github.get"].forEach((type) => store.send({ type }));
   return html`<aside class="setup" aria-label="Setup">
     <strong>Missing on this computer</strong>
-    <ul>${missing.map((item) => html`<li><b>${item.name}:</b> ${item.fix}</li>`)}</ul>
-    <button class="button" type="button" @click=${() => store.send({ type: "setup.get" })}>Check again</button>
+    <ul>${missing.map((item) => html`<li><b>${item.name}:</b> ${item.fix}</li>`)}${github}</ul>
+    <button class="button" type="button" @click=${again}>Check again</button>
   </aside>`;
 }
 
