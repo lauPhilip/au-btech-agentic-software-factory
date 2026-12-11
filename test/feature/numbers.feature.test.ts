@@ -1,5 +1,6 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, and the measures that need GitHub.
+// tab shows the measures from that log and git, cost per zone, and the measures that need GitHub. The Project tab's readiness box
+// names what blocks agents in that repo: it has no tests check.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -42,4 +43,13 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Rules turned into checks\s+\d+%/);
   assert.match(page, /Lead time\s+needs GitHub/);
   assert.match(page, /docs\s+1\s+9000\s+4 min/);
+});
+
+test("the Project tab's readiness box says what blocks agents", async () => {
+  assert.ok(await wizard.click("Project"));
+  assert.ok(await wizard.click("Check readiness"));
+  const page = await wizard.waitFor(/thing\(s\) block agents\./);
+  assert.match(page, /✗ tests: no tests check, so agents cannot show a change works/);
+  assert.match(page, /Fix: add a check with run: and tests: under checks in factory\/wizard\.yaml/);
+  assert.match(page, /✓ zones: agents may work in/);
 });
