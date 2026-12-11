@@ -286,3 +286,20 @@ wizard-review, wizard-terminal {
 .agent__key summary {
   cursor: pointer;
 }
+
+.repos {
+  padding-left: 0;
+  list-style: none;
+
+  li { padding: 4px 0; }
+
+  &__state {
+    padding: 0 4px;
+    font-size: 0.85em;
+    border: 1px solid currentColor;
+  }
+
+  &__state--linked { color: $fds-status-ok; }
+  &__state--not-linked, &__state--read-only { color: $fds-status-warn; }
+  &__about { font-size: 0.9em; }
+}
