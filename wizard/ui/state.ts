@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, MorningView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, MetricsView, MorningView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
 import { budgetText } from "./blocked.ts";
@@ -134,7 +134,7 @@ export function usageLabel(u: Usage | undefined): string {
 }
 
 export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
-  const quiet = c.quiet && c.state === "working" ? `, no reply for ${Math.round(c.quiet / 60)} min` : "";
+  const quiet = c.quiet && c.state === "working" ? `, no reply for ${c.quiet >= 60 ? `${Math.round(c.quiet / 60)} min` : `${c.quiet} s`}` : "";
   return `${LABELS[c.state]}${quiet}`;
 }
 
@@ -156,7 +156,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "agent.waiting":
       return update(state, pool, id, () => ({ quiet: Number(data.seconds) }));
     case "agent.timeout":
-      return update(state, pool, id, (c) => ({ quiet: undefined, items: [...c.items, { kind: "report", text: `No answer from the agent in ${String(data.minutes)} minutes, so the Wizard stopped this turn. A local model may be too slow on this machine.` }] }));
+      return update(state, pool, id, (c) => ({ quiet: undefined, items: [...c.items, { kind: "report", text: `No answer from the agent in ${Number(data.seconds ?? Number(data.minutes) * 60) >= 60 ? `${String(data.minutes)} minutes` : `${String(data.seconds)} seconds`}, so the Wizard stopped this turn. A local model may be too slow on this machine.` }] }));
     case "permission.request":
       return update(state, pool, id, (c) => ({ pending: c.pending + 1, items: [...c.items, permission(data, false)] }));
     case "permission.auto":
@@ -243,6 +243,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, metrics: event.data as MetricsView };
     case "morning":
       return { ...state, morning: event.data as MorningView | null };
+    case "readiness":
+      return { ...state, readiness: event.data as ReadinessItemView[] };
     case "select":
       return { ...state, selected: event.session };
     case "project":

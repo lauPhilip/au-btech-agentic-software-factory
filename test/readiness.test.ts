@@ -1,10 +1,12 @@
-// Unit tests for the readiness check in src/readiness.ts, with a fake probe. A new file because no existing test covers src/readiness.ts.
+// Unit tests for the readiness check in src/readiness.ts, with a fake probe, and for the Wizard state that keeps its result.
+// A new file because no existing test covers src/readiness.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { formatReadiness, readiness, type Probe } from "../src/readiness.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 function repo(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), "readiness-"));
@@ -53,4 +55,9 @@ test("a missing config only warns, a missing agent or gh sign-in is named", () =
   assert.equal(level(items, "tests"), "block");
   assert.equal(level(items, "agent"), "block");
   assert.equal(level(items, "github"), "warn");
+});
+
+test("the Wizard keeps the latest readiness list in its state", () => {
+  const items = [{ name: "tests", level: "block" as const, detail: "no tests check" }];
+  assert.deepEqual(reduce(initial, { type: "readiness", data: items }).readiness, items);
 });

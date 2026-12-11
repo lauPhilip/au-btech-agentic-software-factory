@@ -2,6 +2,7 @@
 // A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
 // In the inner loop a check with a `related` command runs only the tests that import a changed file (see related.ts); the full suite runs before a PR.
 // The built-in check "factory" runs `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
+// All checks run at the same time, so a run takes as long as its slowest check; results and output keep the order of wizard.yaml.
 // It uses the template's own src/cli.ts, else the CLI the repo installed as a dev dependency. A repo with no package.json (.NET, COBOL) gets the Wizard's bundled copy, and the result says so.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -113,33 +114,35 @@ export async function runChecks(repo: string, worktree: string, base: string, st
   const before = headOf(worktree);
   const started = new Date().toISOString();
   const durations: Record<string, number> = {};
-  const results: CheckResult[] = [];
-  let output = "";
-  let ok = true;
-  for (const step of steps) {
+  const ran = await Promise.all(steps.map(async (step) => {
     const builtIn = step.name === "factory" && !step.run;
     const factory = builtIn ? factoryCommand(repo, base, bundled) : undefined;
-    if (builtIn && !factory) {
-      output += `$ factory\nCannot find module agentic-software-factory: run npm ci in the repo once.\n`;
-      ok = false;
+    if (builtIn && !factory) return { step, builtIn, factory, missing: true, ok: false, output: "Cannot find module agentic-software-factory: run npm ci in the repo once.\n" };
+    const command = factory ? factory.command : pickCommand(step, worktree, base, scope);
+    if (command === undefined) return { step, builtIn, factory, skipped: true, ok: true, output: "" };
+    const t0 = Date.now();
+    const result = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
+    durations[step.name] = Date.now() - t0;
+    return { step, builtIn, factory, ...result };
+  }));
+  const results: CheckResult[] = [];
+  let output = "";
+  for (const { step, builtIn, factory, ok, output: text, ...rest } of ran) {
+    if ("missing" in rest) {
+      output += `$ factory\n${text}`;
       continue;
     }
     if (factory?.bundled) results.push({ name: "factory-cli", ok: true, details: ["This repo has no factory CLI installed, so the Wizard's own copy ran."] });
-    const command = factory ? factory.command : pickCommand(step, worktree, base, scope);
-    if (command === undefined) {
+    if ("skipped" in rest) {
       results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
       continue;
     }
-    const t0 = Date.now();
-    const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
-    durations[step.name] = Date.now() - t0;
-    output += `$ ${step.name}\n${ran.output}\n`;
-    const parsed = builtIn ? parseChecks(ran.output) : [];
-    ok &&= ran.ok;
-    if (parsed.length > 0 && ran.ok === parsed.every((r) => r.ok)) results.push(...parsed);
-    else if (!builtIn || ran.ok) results.push({ name: step.name, ok: ran.ok, details: ran.ok ? [] : tail(ran.output) });
+    output += `$ ${step.name}\n${text}\n`;
+    const parsed = builtIn ? parseChecks(text) : [];
+    if (parsed.length > 0 && ok === parsed.every((r) => r.ok)) results.push(...parsed);
+    else if (!builtIn || ok) results.push({ name: step.name, ok, details: ok ? [] : tail(text) });
   }
   const after = headOf(worktree);
   const clean = before.clean && after.clean && before.commit === after.commit;
-  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP), started, durations };
+  return { commit: before.commit, clean, ok: ran.every((r) => r.ok), scope, results, output: output.slice(-KEEP), started, durations };
 }

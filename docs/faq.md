@@ -49,7 +49,7 @@ Add `--vcs-ref HEAD`, as in [Getting started](getting-started-windows.md).
 Read the message: it names the rule. Most often a commit touches more than 3 files, has no tag such as `(add):`, or misses the `Co-authored-by:` line. See [rules/commits.md](../rules/commits.md).
 
 **The agent shows "Sign in first".**
-Open the Agents tab and press Sign in, or paste an API key. Then start the thread again.
+In the Project tab, pick the agent and press Sign in, or paste an API key under it. Then start the thread again.
 
 **The agent takes very long to answer.**
 The first run downloads the agent, so wait or press Check again. A local model on a laptop is slow; see the hardware table in [Choose an agent](agents.md).

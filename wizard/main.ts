@@ -1,6 +1,7 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
+// FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
@@ -20,6 +21,7 @@ import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
+import { electronCapture } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -89,7 +91,8 @@ function openWindow(hub: Hub): void {
     ipcMain.off("wizard:ready", ready);
     ipcMain.off("wizard:send", receive);
   });
-  void win.loadURL(`${SCHEME}://app/index.html`);
+  const page = process.env.FACTORY_WIZARD_PAGE;
+  void win.loadURL(`${SCHEME}://app/index.html${page ? `#${encodeURIComponent(page)}` : ""}`);
 }
 
 function main(): void {
@@ -155,6 +158,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
+  sessions.capture = electronCapture;
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
