@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { spawnAgent } from "../wizard/server/runner.ts";
+import { spawnAgent, stopAgent } from "../wizard/server/runner.ts";
+import type { spawn } from "node:child_process";
 import { agentEnv, geminiGrep, ripgrepDir, trustFolder, trustKeys } from "../wizard/server/agent-env.ts";
 
 test("an agent starts with the shipped ripgrep first on PATH and its folder trusted in its own Claude login folder", async () => {
@@ -48,4 +49,15 @@ test("a Gemini agent with a Wizard-owned home trusts its folder and skips the rg
   assert.equal(geminiGrep(home), false);
   assert.equal(agentEnv({ GEMINI_CLI_HOME: home }, home, { GEMINI_CLI_TRUST_WORKSPACE: "false" }, null).GEMINI_CLI_TRUST_WORKSPACE, "false");
   assert.equal(agentEnv({}, home, {}, null).GEMINI_CLI_TRUST_WORKSPACE, undefined);
+});
+
+test("stopping an agent ends its whole process tree on Windows, where it runs under cmd.exe, and kills it elsewhere", async () => {
+  const runs: string[][] = [];
+  const fake = ((command: string, args: string[]) => (runs.push([command, ...args]), { on: () => undefined })) as unknown as typeof spawn;
+  const { child } = spawnAgent({ command: "node", args: ["-e", "setInterval(() => {}, 1000)"] }, tmpdir());
+  stopAgent(child, "win32", fake);
+  assert.deepEqual(runs, [["taskkill", "/pid", String(child.pid), "/T", "/F"]]);
+  stopAgent(child);
+  await new Promise((done) => child.on("exit", done));
+  assert.ok(child.killed || child.exitCode !== null);
 });
