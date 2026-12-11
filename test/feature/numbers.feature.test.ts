@@ -1,7 +1,7 @@
 // Feature test for the Numbers page, opened from the Desktop: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
 // page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
-// The Project tab's readiness box names what blocks agents in that repo: it has no tests check. A saved replay run shows under Replay,
+// The Project page's readiness box names what blocks agents in that repo: it has no tests check. A saved replay run shows under Replay,
 // and Replay 10 changes says it needs a check with a related command.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -67,9 +67,8 @@ test("the Numbers page lists replay runs, and a replay needs a related test comm
   await wizard.waitFor(/Replay needs a check with a related command/);
 });
 
-test("the Project tab's readiness box says what blocks agents", async () => {
-  assert.ok(await wizard.click("Workbench"));
-  assert.ok(await wizard.click("Project"));
+test("the Project page's readiness box says what blocks agents", async () => {
+  assert.ok(await wizard.openPage("Project"));
   assert.ok(await wizard.click("Check readiness"));
   const page = await wizard.waitFor(/thing\(s\) block agents\./);
   assert.match(page, /✗ tests: no tests check, so agents cannot show a change works/);
