@@ -123,6 +123,7 @@ export interface AgentStatusView {
   error?: string;
   key?: boolean;
   model?: boolean;
+  default?: boolean;
 }
 
 export interface GitHubView {
