@@ -110,7 +110,7 @@ test("factory check files covers C# and Python, and follows factory/files.yaml",
 
 test("factory check writing scores plain English and flags new long sentences, but not code, tables or old lines", () => {
   assert.deepEqual(["cat", "table", "readable", "the"].map(syllables), [1, 2, 3, 1]);
-  assert.deepEqual(prose("# Title\n\nRun it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), ["Run it.", "Then stop.", "Docs help."]);
+  assert.deepEqual(prose("# Title\n\n<!-- a\nlong note -->Run it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), ["Run it.", "Then stop.", "Docs help."]);
   assert.ok(ease(["The cat sat on the mat."]) > 100 && ease(["Organisational capability reconfiguration necessitates institutionalised deliberation."]) < 0);
   const { dir, commit } = repo();
   const long = "This sentence has far too many words in it because it keeps going on and on about one small thing without a stop.";

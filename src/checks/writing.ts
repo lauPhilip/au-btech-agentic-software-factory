@@ -8,11 +8,15 @@ export const MIN_EASE = 60;
 export const MAX_WORDS = 20;
 const SKIP = /(^|\/)(CHANGELOG|LICENSE|CODE_OF_CONDUCT)\.md$|^specs\/|^node_modules\//;
 
+function dropComments(text: string): string {
+  const parts = text.split("<!--");
+  return [parts[0], ...parts.slice(1).map((p) => (p.includes("-->") ? p.slice(p.indexOf("-->") + 3) : ""))].join("");
+}
+
 export function prose(markdown: string): string[] {
-  const text = markdown
+  const text = dropComments(markdown)
     .replace(/^---\n[\s\S]*?\n---\n/, "")
     .replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "")
-    .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/`[^`]*`/g, "Code")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "link");
