@@ -1,5 +1,5 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
-// the host proxy, new connectors from a template, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard
+// the host proxy (git included), new connectors from a template, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard
 // project, the store's search and shelves, and the e-conomic connector against recorded answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -176,7 +176,10 @@ test("the host proxy only opens tunnels to a connector's or the agents' own host
     assert.equal(await tunnel(proxy.port, "evil.example.net:443", login(AGENT)), 403);
     assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "fake", host: "example.com" } }, { type: "agent.blocked", data: { host: "evil.example.net" } }]);
     const env = (name: string) => Object.fromEntries(proxy.env(name).map((e) => [e.name, e.value]));
-    assert.deepEqual([env(AGENT).NO_PROXY, env("fake").NO_PROXY], ["localhost,127.0.0.1,::1", ""]);
+    assert.deepEqual([env(AGENT).NO_PROXY, env("fake").NO_PROXY, env(AGENT).GIT_HTTP_PROXY_AUTHMETHOD], ["localhost,127.0.0.1,::1", "", "basic"]);
+    const challenge = await new Promise<string | undefined>((done) =>
+      request({ host: "127.0.0.1", port: proxy.port, method: "CONNECT", path: target }).on("connect", (res, socket) => (socket.destroy(), done(res.headers["proxy-authenticate"]))).end());
+    assert.equal(challenge, 'Basic realm="Factory Wizard"');
   } finally {
     proxy.close();
     echo.close();
@@ -198,6 +201,25 @@ test("feature: a connector started with the proxy settings cannot reach a host i
     assert.deepEqual(logged, [{ type: "connector.blocked", data: { connector: "economic", host: "not-listed.example.com" } }]);
   } finally {
     proxy.close();
+  }
+});
+
+test("feature: an agent's git reaches an allowed host through the proxy with the Wizard's own settings", async () => {
+  const target = tcpServer((s) => s.end()).listen(0, "127.0.0.1");
+  await new Promise((r) => target.once("listening", r));
+  const proxy = await startProxy(() => ["127.0.0.1"], () => {});
+  try {
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, GIT_TRACE_CURL: "1", GIT_TRACE_CURL_NO_DATA: "1", GIT_TERMINAL_PROMPT: "0" };
+    for (const e of proxy.env(AGENT)) env[e.name] = e.value;
+    env.NO_PROXY = env.no_proxy = "";
+    const child = spawn("git", ["ls-remote", `https://127.0.0.1:${(target.address() as { port: number }).port}/repo.git`], { env });
+    let err = "";
+    child.stderr.on("data", (d) => (err += d));
+    await new Promise((r) => child.on("exit", r));
+    assert.match(err, /CONNECT tunnel established, response 200/);
+  } finally {
+    proxy.close();
+    target.close();
   }
 });
 

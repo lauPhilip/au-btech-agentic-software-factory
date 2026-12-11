@@ -84,7 +84,7 @@ A shell command that names no file still goes to a person, so check commands lik
 
 ## Limit where agents can connect
 
-The Wizard starts every agent behind its local proxy. Agents can reach only the hosts in `agent_hosts` in `factory/wizard.yaml`, plus this machine. Left out, the list is the model APIs (Anthropic, OpenAI, Google), GitHub and npm. A refused host is logged as `agent.blocked`, so you can see what to add.
+The Wizard starts every agent behind its local proxy. Agents can reach only the hosts in `agent_hosts` in `factory/wizard.yaml`, plus this machine. Left out, the list is the model APIs (Anthropic, OpenAI, Google), GitHub and npm. A refused host is logged as `agent.blocked`, so you can see what to add. Git uses the proxy too, so a thread can `git push` its branch and open its draft PR from inside the Wizard; the Wizard sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for that.
 
 This stops an agent that read a harmful page from sending your code somewhere else. Set `agent_hosts: any` to turn it off.
 
