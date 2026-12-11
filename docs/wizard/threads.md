@@ -79,7 +79,7 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 | Part | What it does |
 | --- | --- |
 | Changed files | A, M or D, the path, its zone and level, and "uncommitted" if the agent has not committed it. Click a file to diff it. |
-| Checks | `factory check all`, run in the worktree after every agent turn: ✓ or ✗ per check with details. If the checks cannot start, a plain reason, with the raw output behind Show details. |
+| Checks | The checks from `factory/wizard.yaml`, run in the worktree after every agent turn, all at the same time, so a run takes as long as the slowest check: ✓ or ✗ per check with details. Lint and type check keep a cache in `.factory/cache/`. If the checks cannot start, a plain reason, with the raw output behind Show details. |
 | Diff | Side-by-side Monaco diff against the thread's base commit. Loaded only when the tab first opens. |
 | Refresh | Reads the changes again. |
 | Run checks | Runs the checks now. |

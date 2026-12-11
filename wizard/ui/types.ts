@@ -57,6 +57,7 @@ export interface Connector {
   status: "draft" | "reviewed";
   hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
+  tags?: { private_data?: string[]; untrusted_input?: string[] };
   added: boolean;
 }
 
@@ -113,6 +114,7 @@ export interface ProjectView {
   repos: { github: string; main?: boolean; about?: string; state?: "linked" | "not linked" | "read only" }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];
+  allow_trio?: string;
 }
 
 export interface ApprovalCard {
