@@ -1,6 +1,6 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
-// tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// pickProject picks a project in the header, and openPage opens a page from the Desktop. tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
@@ -101,6 +101,15 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   };
   return { app, page, repo, close };
+}
+
+export async function pickProject(page: Page, project = "demo"): Promise<void> {
+  await page.locator(".appbar").getByRole("combobox", { name: "Project" }).selectOption(project);
+}
+
+export async function openPage(page: Page, name: string): Promise<void> {
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
+  await page.getByRole("group", { name: "Pages" }).getByRole("button", { name, exact: true }).click();
 }
 
 export async function tellLead(page: Page, text: string, project = "demo"): Promise<void> {
