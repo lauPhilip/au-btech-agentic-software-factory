@@ -169,6 +169,7 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   metrics?: MetricsView;
+  replay?: ReplayState;
   readiness?: ReadinessItemView[];
   error?: string;
   agents?: AgentStatusView[];
@@ -212,4 +213,10 @@ export interface MetricsView {
   zones: { zone: string; threads: number; tokens: number; minutes: number }[];
   advice?: { zone: string; level: number; merged: number; reverted: number; approval: string; advice: string; reason: string }[];
   lessons?: { key: string; what: string; detail: string; threads: string[]; suggestion: string }[];
+}
+
+export interface ReplayState {
+  runs: { at: string; agent: string; model?: string; solved: number; changes: { pr: number; solved: boolean; minutes: number }[] }[];
+  running?: boolean;
+  text?: string;
 }

@@ -4,6 +4,7 @@ import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, MetricsView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
+import { reduceReplay } from "./replay.ts";
 import { budgetText } from "./blocked.ts";
 import { contentText, say } from "./text.ts";
 
@@ -205,6 +206,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
 
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;
+  if (["replay.runs", "replay.started", "replay.done"].includes(event.type)) return { ...state, replay: reduceReplay(state.replay, event) };
   switch (event.type) {
     case "socket":
       return { ...state, connected: event.data === true };
