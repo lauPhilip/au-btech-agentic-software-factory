@@ -13,6 +13,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS, type CheckRun } from "../wizard/server/checks.ts";
 import { classify, nextStep, readTries } from "../wizard/server/repair.ts";
 import { parseVerdict } from "../wizard/server/verify.ts";
+import { saveCtrf } from "../wizard/server/ctrf.ts";
 import { changedFiles, globToRegExp, needsAll, relatedTests } from "../wizard/server/related.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
@@ -74,6 +75,24 @@ test("a check run names its commit, runs every check, and keeps the tail of each
   const missing = await runChecks(dir, dir, base, [{ name: "gone", run: "no-such-command-here" }]);
   assert.equal(missing.ok, false);
   assert.equal(missing.results[0].details.length > 0, true);
+});
+
+test("a clean check run is saved as CTRF per commit, and a check that passes on a retry of the same commit is flaky", async () => {
+  const { dir } = tempRepo();
+  const out = mkdtempSync(join(tmpdir(), "ctrf-"));
+  const flip = join(out, "flip");
+  const steps = [{ name: "lint", run: node("console.log('fine')") }, { name: "tests", run: node(`const f=require('fs');if(!f.existsSync('${flip.replaceAll("\\", "/")}')){f.writeFileSync('${flip.replaceAll("\\", "/")}','');process.exit(1)}`) }];
+  const first = await runChecks(dir, dir, headOf(dir).commit, steps);
+  const path = saveCtrf(out, first)!;
+  const report = JSON.parse(readFileSync(path, "utf8"));
+  assert.equal(report.reportFormat, "CTRF");
+  assert.equal(report.results.environment.commit, first.commit);
+  assert.deepEqual([report.results.summary.passed, report.results.summary.failed], [1, 1]);
+  assert.equal(typeof report.results.tests[0].duration, "number");
+  saveCtrf(out, await runChecks(dir, dir, headOf(dir).commit, steps));
+  const again = JSON.parse(readFileSync(path, "utf8")).results.tests[1];
+  assert.deepEqual([again.status, again.flaky, again.retries], ["passed", true, 1]);
+  assert.equal(saveCtrf(out, { ...first, clean: false }), undefined, "a run on uncommitted files is not saved");
 });
 
 test("a thread marks old checks out of date and refuses a draft PR with uncommitted work", async () => {
