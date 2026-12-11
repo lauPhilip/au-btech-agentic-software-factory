@@ -7,7 +7,7 @@ import type { Verdict } from "./gate.ts";
 import type { Hub } from "./hub.ts";
 
 export type Actor = "human" | "agent" | "gate" | "config" | "wizard";
-export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; level?: number };
+export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; level?: number; repo?: string };
 export type Log = (session: string, type: string, data: unknown, who?: Who) => void;
 export type LogMode = "off" | "local" | "research";
 export type Research = { participant: string; study: string };

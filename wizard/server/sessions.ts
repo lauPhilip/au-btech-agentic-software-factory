@@ -72,7 +72,11 @@ export class Sessions {
     private readonly prs: ListPrs = ghPrs(repo),
     private readonly comment: Comment = ghComment,
   ) {
-    this.log = openLog(repo, config.eventLog, config.research);
+    const write = openLog(repo, config.eventLog, config.research);
+    this.log = (id, type, data, who) => {
+      const s = this.sessions.get(id);
+      write(id, type, data, s && s.name !== s.repo ? { repo: s.name, ...who } : who);
+    };
     this.slots = new Slots(readMax(config.maxThreads));
   }
 
