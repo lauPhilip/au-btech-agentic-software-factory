@@ -31,6 +31,7 @@ import { connectorHosts, projectServers, registerProjectConnector, secretNames }
 import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
+import { Brake, stopThreads } from "./server/stop.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
 import { randomBytes } from "node:crypto";
@@ -148,7 +149,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)), () => brake.stopped());
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -167,6 +168,8 @@ function start(repo: string): void {
   };
   sessions.register();
   leads.register();
+  const brake = new Brake(repo, hub, () => stopThreads(sessions, approvals), log);
+  brake.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
     encrypt: (text) => {
       if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
@@ -218,8 +221,9 @@ function start(repo: string): void {
   });
   hub.attach((e) => night.onEvent(e));
   registerMorning(hub, repo);
-  void night.tick();
-  setInterval(() => void night.tick(), 60_000);
+  const nightTick = () => void (brake.stopped() ? undefined : night.tick());
+  nightTick();
+  setInterval(nightTick, 60_000);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
