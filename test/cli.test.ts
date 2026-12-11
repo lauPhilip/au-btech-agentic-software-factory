@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver`, `factory signals` and `factory readiness` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -142,6 +142,23 @@ test("factory export-events writes the CSV and OCEL files", () => {
   assert.match(run.out, /✓ \d+ events written/);
   assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
   assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});
+
+test("factory readiness lists blockers, runs checks with --run, and exits 1 until the repo is ready", () => {
+  const { dir, commit } = repo();
+  commit(`(add): checks${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(1)\"\n    tests: test/*.js\n", ".env": "KEY=1\n" });
+  const first = factory(dir, "readiness", "--run");
+  assert.equal(first.code, 1);
+  assert.match(first.out, /✗ check tests: fails before any agent change/);
+  assert.match(first.out, /✗ secrets: secret files in git: \.env/);
+  assert.match(first.out, /2 thing\(s\) block agents\./);
+
+  execFileSync("git", ["-C", dir, "rm", "-q", "--cached", ".env"]);
+  commit(`(fix): passing tests${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(0)\"\n    tests: test/*.js\n", ".gitignore": ".factory/\n.env\n" });
+  const json = JSON.parse(factory(dir, "readiness", "--run", "--json").out) as { name: string; level: string }[];
+  assert.equal(json.find((i) => i.name === "check tests")?.level, "ok");
+  assert.equal(json.find((i) => i.name === "secrets")?.level, "ok");
+  assert.equal(json.filter((i) => i.level === "block").length, 0);
 });
 
 test("factory metrics reads the Wizard log and git, as text or JSON", () => {

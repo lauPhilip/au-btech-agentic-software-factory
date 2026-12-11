@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run]. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory readiness [--run] [--json]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -17,6 +17,7 @@ import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
+import { formatReadiness, readiness, realProbe } from "./readiness.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -42,6 +43,7 @@ function usage(): never {
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
+  console.error("       factory readiness [--run] [--json]");
   process.exit(2);
 }
 
@@ -181,6 +183,11 @@ if (args[0] === "init") {
   }
   console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
   process.exit(0);
+}
+if (args[0] === "readiness") {
+  const items = readiness(".", realProbe("."), args.includes("--run"));
+  console.log(args.includes("--json") ? JSON.stringify(items, null, 2) : formatReadiness(items));
+  process.exit(items.some((i) => i.level === "block") ? 1 : 0);
 }
 if (args[0] === "metrics") {
   const metrics = computeMetrics(readLogs("."), ".");
