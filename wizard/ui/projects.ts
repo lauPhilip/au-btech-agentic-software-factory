@@ -1,23 +1,21 @@
 // Projects column: the projects found in the repo, with their agent (one dropdown and its setup), repos and thread settings, and tabs for
-// rules, the connector store, the factory's numbers and Deliver. Picking one sets the project the lead works on.
+// rules, the factory's numbers and Deliver. The Store is a page on the Desktop. Picking one sets the project the lead works on.
 // The column can be collapsed to a thin strip; the choice is kept in local storage. New project opens a short form that writes factory/projects/<name>/. Tab rows move with the arrow keys.
 // Each repo other than the main one can be linked to a folder on this machine, cloned with gh, or unlinked.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy } from "./factory.ts";
 import { agentBox } from "./agents.ts";
-import { storeView, type StoreState } from "./store.ts";
 import { deliverTab } from "./deliver.ts";
 import { numbersView } from "./numbers.ts";
 import { onTabKey } from "./tabs.ts";
 
-const VIEWS = ["Project", "Rules", "Store", "Numbers", "Deliver"] as const;
+const VIEWS = ["Project", "Rules", "Numbers", "Deliver"] as const;
 const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
   private view: (typeof VIEWS)[number] = "Project";
   private collapsed = globalThis.localStorage?.getItem(KEY) === "1";
-  private shop: StoreState = { query: "", shelf: "All" };
   private adding = false;
   private draft = { name: "", description: "", github: "" };
 
@@ -78,10 +76,6 @@ export class ProjectList extends Light {
       </div>
       ${this.view === "Rules" ? autonomy(store.state.factory) : ""}
       ${this.view === "Numbers" ? numbersView(store.state.metrics, () => store.send({ type: "metrics.get" })) : ""}
-      ${this.view === "Store"
-        ? storeView(store.state.factory, this.shop, (next) => ((this.shop = next), this.requestUpdate()), current, (connector, on) =>
-            store.send({ type: "project.connector", data: { name: current?.name, connector, on } }))
-        : ""}
       ${this.view === "Deliver" ? deliverTab(store.state.deliver, (e) => store.send(e)) : ""}
       ${this.view === "Project" && current
         ? html`<div class="document">
