@@ -3,6 +3,8 @@
 // Closed zones (level 0) become the agent's own Read and Edit deny rules, because the Claude agent reads files without asking the gate.
 // Every Claude session gets the untrusted text rule added to its system prompt.
 // While a turn runs it reports how long the agent has been quiet each minute, and cancels the turn with a clear message when it stays quiet too long.
+// On Windows an agent runs under cmd.exe (npx is a .cmd), so stopping it ends the whole process tree with taskkill; killing cmd.exe alone
+// left the agent's node running, one more on every agent check.
 // After each turn it reports agent.usage: run time, and tokens when the agent sends them (ACP's prompt usage), so a company sees what agent work costs.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
@@ -31,6 +33,14 @@ export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stre
   const output = Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>;
   const input = Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>;
   return { target: acp.ndJsonStream(output, input), child };
+}
+
+export function stopAgent(child: ChildProcess, platform = process.platform, run: typeof spawn = spawn): void {
+  if (platform !== "win32" || !child.pid) {
+    child.kill();
+    return;
+  }
+  run("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => child.kill());
 }
 
 export const UNTRUSTED_RULE = [

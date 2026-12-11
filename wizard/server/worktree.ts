@@ -2,7 +2,7 @@
 // and the text the agent says is pulled out of its updates for the transcript the lead reads.
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { spawnAgent, type AgentCommand, type Target } from "./runner.ts";
+import { spawnAgent, stopAgent, type AgentCommand, type Target } from "./runner.ts";
 
 export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
 
@@ -25,5 +25,5 @@ export function addWorktree(repo: string, dir: string, branch: string): string {
 
 export const spawnConnect: Connect = (agent, cwd) => {
   const { target, child } = spawnAgent(agent, cwd);
-  return { target, stop: () => child.kill() };
+  return { target, stop: () => stopAgent(child) };
 };
