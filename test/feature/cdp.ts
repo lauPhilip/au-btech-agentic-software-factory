@@ -1,9 +1,9 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
-// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
+// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() retries while Windows still holds a file of a killed process.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 
 function running(group: number): boolean {
@@ -17,6 +17,10 @@ function running(group: number): boolean {
     }
   }
   return false;
+}
+
+export function remove(...dirs: string[]): void {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 function waitForExit(group: number): void {
