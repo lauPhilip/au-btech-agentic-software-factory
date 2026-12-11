@@ -1,5 +1,5 @@
 # Smoke test for docs/getting-started-windows.md: on a clean Windows runner, copy the template into a small existing repo with Copier,
-# install, run the checks and build Factory Wizard, the way the guide tells adopters to. Signing in and clicking through the Wizard stay manual (#109).
+# install the factory CLI, run the checks and build Factory Wizard, the way the guide tells adopters to. Signing in and clicking through the Wizard stay manual (#109).
 name: Guide
 
 on:
@@ -58,14 +58,22 @@ jobs:
             "$env:GITHUB_WORKSPACE/template" .
           if (-not (Test-Path factory/autonomy.yaml)) { throw "Copier did not copy factory/autonomy.yaml" }
 
-      - name: Step 5, install and run the checks
+      - name: Step 5, install the factory CLI and run the checks
         working-directory: your-repo
         run: |
-          npm install
+          $pack = npm pack --silent --pack-destination $env:RUNNER_TEMP "$env:GITHUB_WORKSPACE/template"
+          npm install --save-dev "$env:RUNNER_TEMP/$pack"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm pkg set scripts.factory=factory
+          npm run factory -- init
           if ($LASTEXITCODE -ne 0) { exit 1 }
           npm run factory -- check all
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (Test-Path node_modules/electron) { throw "The factory CLI pulled in Electron" }
 
-      - name: Step 7, build Factory Wizard
-        working-directory: your-repo
-        run: npm run wizard:build
+      - name: Step 7, build Factory Wizard from the template clone
+        working-directory: template
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run wizard:build
