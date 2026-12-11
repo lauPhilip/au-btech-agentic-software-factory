@@ -2,10 +2,11 @@
 // read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
 // and always ask a person when the lead has read outside text in this turn. A thread on an issue that an open thread or pull request
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
-// repo that is checked out here and has a factory/ folder takes threads.
+// repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
 import type { Project, RepoStatus } from "./projects.ts";
-import type { Sessions } from "./sessions.ts";
+import type { Sessions, Where } from "./sessions.ts";
+import { changeName } from "./changes.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station } from "./classify.ts";
 
@@ -19,7 +20,7 @@ const str = (description: string) => ({ type: "string", description });
 const list = (description: string) => ({ type: "array", description, items: { type: "string" } });
 
 export const TOOLS: ToolDef[] = [
-  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several") }, required: ["title", "task"] } },
+  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"), change: str("For work across repos: the same short change name, like new-checkout, on each repo's thread") }, required: ["title", "task"] } },
   { name: "list_threads", description: "List the project's threads with their branch and state.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "read_thread", description: "Read a thread's state and the latest things its agent said.", inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] } },
   { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
@@ -62,10 +63,10 @@ export class ThreadTools {
     };
     switch (name) {
       case "start_thread":
-        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined);
+        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined, args.change);
       case "list_threads": {
         const names = new Map(this.repos().map((r) => [r.path, r.github]));
-        return JSON.stringify(this.sessions.list().map(({ id, repo, branch, state }) => ({ id, repo: names.get(repo) ?? repo, branch, state })));
+        return JSON.stringify(this.sessions.list().map(({ id, repo, change, branch, state }) => ({ id, repo: names.get(repo) ?? repo, change, branch, state })));
       }
       case "read_thread": {
         const thread = this.sessions.list().find((t) => t.id === text("id"));
@@ -93,33 +94,33 @@ export class ThreadTools {
     return this.started.has(id);
   }
 
-  private where(name?: string): string | undefined {
+  private where(name?: string): { repo?: string; name?: string } {
     const repos = this.repos();
-    if (repos.length <= 1 && !name) return undefined;
+    if (repos.length <= 1 && !name) return {};
     if (!name) throw new Error(`say which repo: ${repos.map((r) => r.github).join(", ")}`);
     const repo = repos.find((r) => r.github.toLowerCase() === name.toLowerCase());
     if (!repo) throw new Error(`${name} is not one of this project's repos`);
     if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it in the Project tab`);
     if (repo.state === "read only") throw new Error(`${repo.github} has no factory/ folder, so it is read only; you may read it, not change it`);
-    return repo.path;
+    return { repo: repo.path, name: repo.github };
   }
 
-  private async start(title: string, task: string, name?: string): Promise<string> {
-    let repo: string | undefined;
+  private async start(title: string, task: string, name?: string, change?: unknown): Promise<string> {
+    let where: Where;
     try {
-      repo = this.where(name);
+      where = { ...this.where(name), change: changeName(change) };
     } catch (err) {
       return `not started: ${(err as Error).message}`;
     }
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
-    const dup = await this.sessions.duplicate(`${title}\n\n${task}`);
+    const dup = await this.sessions.duplicate(`${title}\n\n${task}`, undefined, undefined, where.repo);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const id = await this.sessions.start(`${title}
 
-${task}`, this.project.agent, this.servers(), this.project.model, undefined, repo);
+${task}`, this.project.agent, this.servers(), this.project.model, undefined, where);
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });
