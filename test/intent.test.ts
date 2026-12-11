@@ -37,6 +37,6 @@ test("a repo without an intent file has nothing to check", () => {
 });
 
 test("factory check intent runs from the CLI", () => {
-  const out = execFileSync("npx", ["tsx", "src/cli.ts", "check", "intent"], { encoding: "utf8" });
+  const out = execFileSync(process.execPath, ["--import", import.meta.resolve("tsx"), "src/cli.ts", "check", "intent"], { encoding: "utf8" });
   assert.match(out, /✓ intent: no violations/);
 });
