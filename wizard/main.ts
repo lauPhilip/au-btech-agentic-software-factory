@@ -165,7 +165,7 @@ function start(repo: string): void {
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);
-  registerNumbers(hub, repo);
+  registerNumbers(hub, repo, log);
   registerSetup(hub, repo);
   registerDeliver(hub, repo, undefined, vault);
   registerNotes(hub, log);
