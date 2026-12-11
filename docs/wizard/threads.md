@@ -10,7 +10,7 @@ From left to right: a thread waiting for you on the Agent tab, a blocked thread,
 
 Code: `wizard/ui/threads.ts`, `wizard/server/states.ts`
 
-Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. A blocked thread also says why in one line (T10). Click a row to open it, or click **Waiting for you** in the header to open the first thread that needs you. Stopped threads are hidden unless open. With no threads, the list says to ask the lead.
+Each row shows the title (the first line of the task), its state, a LOCAL badge if it runs on a local model, and **? n** for requests waiting for you. A blocked thread also says why in one line (T10). Click a row to open it, or click **Waiting for you** in the header to open the first thread that needs you. To close the open thread again, click **_** (Minimize thread) next to its title, or click its row once more (T13). The list and the normal column widths come back. Stopped threads are hidden unless open. With no threads, the list says to ask the lead.
 
 | State | Means |
 | --- | --- |
@@ -89,5 +89,6 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 ## Tests
 
 - Unit: `test/ui.test.ts` (plain approval cards; blocked reason), `test/wizard.test.ts` (UI folds thread states; quiet agent), `test/checks.test.ts` (sessions in a worktree; zone gate; UI state for transcript, review and checks; check output; proposal decisions)
-- Feature: `test/feature/approvals.feature.test.ts` (no New thread bar; no Always allow), `test/feature/threads.feature.test.ts` (blocked thread says why)
+- Unit: `test/ui.test.ts` (an open thread can be closed again)
+- Feature: `test/feature/approvals.feature.test.ts` (no New thread bar; no Always allow), `test/feature/threads.feature.test.ts` (blocked thread says why), `test/feature/window.feature.test.ts` (Minimize closes the thread, a click on its row too)
 - No feature test yet for follow-ups, Stop and Done, Proposal, Terminal, Diff and checks or Open draft PR. PR #219 adds most of them (#182, #185).

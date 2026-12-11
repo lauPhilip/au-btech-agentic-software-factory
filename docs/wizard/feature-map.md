@@ -30,9 +30,10 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | dash |
 | W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | dash |
 | W5 | Waiting for you: count in the header, jump to it, desktop notification | `ui/attention.ts`, `ui/app.ts` | ui.test.ts: the header counts what waits… | approvals.feature (Waiting for you: 1) |
+| W6 | Retro scrollbars: 16px, bevelled thumb and arrow buttons, vertical and horizontal | `ui/styles/_controls.scss` | ui.test.ts: an open thread can be closed… retro scrollbars | window.feature: header and Projects (16px bar) |
 | P1 | Project list and Project tab: description, repos, thread settings | `ui/projects.ts`, `server/projects.ts` | wizard.test.ts: UI folds projects… | agents.feature (opens it) |
 | P2 | Agent per project, saved in `project.yaml`, and the project's fixed model | `ui/projects.ts`, `server/projects.ts` | agents.test.ts: setting a project's agent… | agents.feature: picking an agent…; project-model.feature |
-| P3 | Collapse the projects column | `ui/projects.ts` | dash | window.feature: collapse survives a reload |
+| P3 | Collapse the projects column to a thin strip | `ui/projects.ts`, `ui/styles/_layout.scss` | ui.test.ts: … thin collapsed projects strip | window.feature: collapse survives a reload, strip under 60px |
 | P4 | Agents tab: sign-in status and Sign in buttons | `ui/agents.ts`, `server/signin.ts` | agents.test.ts: sign-in methods; each agent checked on its own; terminal sign-in | agents.feature: Agents tab; agent-check.feature |
 | P5 | Agents tab: GitHub row | `ui/agents.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
 | P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
@@ -63,12 +64,13 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
 | T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
+| T13 | Minimize the open thread: the _ button or a click on its row | `ui/threads.ts` | ui.test.ts: an open thread can be closed again… | window.feature: Terminal tab, then Minimize |
 
 Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: W3, W4, P6, P7, L3, L4, L5, L7, T9. Features with no unit test: W1, P3, T7, T9.
+Features with no feature test: W3, W4, P6, P7, L3, L4, L5, L7, T9. Features with no unit test: W1, T7, T9.
 
 Most of these are already tracked under #177:
 
@@ -77,7 +79,7 @@ Most of these are already tracked under #177:
 - #187 agent profiles and sign-in status (P6; P7 done)
 - PR #219 added feature tests for threads, approvals and review, PR #204 a Playwright helper, and PR #412 runs them all on Windows
 
-The rest is in #347: W1 and P3 (header and collapse), T5 (quiet agent in the UI), T7 (terminal tab).
+The rest is in #347: W1 (header), T5 (quiet agent in the UI), T7 (terminal tab).
 
 ## Things found while mapping
 
