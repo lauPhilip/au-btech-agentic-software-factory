@@ -104,9 +104,10 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
 }
 
 export async function tellLead(page: Page, text: string, project = "demo"): Promise<void> {
-  const send = page.getByRole("button", { name: "Send", exact: true });
-  if (!(await send.isVisible())) await page.getByRole("button", { name: `Start lead for ${project}` }).click();
-  await page.getByRole("textbox", { name: "Message the lead" }).fill(text);
+  const lead = page.locator("wizard-lead");
+  const send = lead.getByRole("button", { name: "Send", exact: true });
+  if (!(await send.isVisible())) await lead.getByRole("button", { name: `Start lead for ${project}` }).click();
+  await lead.getByRole("textbox", { name: "Message the lead" }).fill(text);
   await send.click();
 }
 

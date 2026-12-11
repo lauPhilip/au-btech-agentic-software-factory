@@ -1,6 +1,8 @@
 // Classify station in the Wizard: the lead reads open issues that have no verdict yet and judges each one; the Wizard does the writing.
 // It adds only labels from the fixed list in factory/wizard.yaml (classify), posts the lead's question when more info is needed, and
 // logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in each checkout.
+// Each listed issue carries its "Done when" criteria and "Depends on" issues from the issue forms; with require_done_when (the default),
+// an issue without criteria cannot be ready, so the lead asks for them with needs-info (SFF-RFC-0003, agent-readable issues).
 // In a project with several repos it lists issues from every linked repo, each with that repo's own labels, and the lead names the repo for a verdict.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -14,11 +16,13 @@ export type Verdict = (typeof VERDICTS)[number];
 export interface ClassifyConfig {
   labels: string[];
   verdicts: Record<Verdict, string>;
+  require_done_when: boolean;
 }
 
 export const DEFAULT_CLASSIFY: ClassifyConfig = {
   labels: ["bug", "feature", "docs", "chore", "size:small", "size:medium", "size:large"],
   verdicts: { ready: "factory", "needs-info": "needs-info", "out-of-scope": "out-of-scope" },
+  require_done_when: true,
 };
 
 export type Gh = (args: string[]) => Promise<string>;
@@ -33,11 +37,30 @@ export function ghIn(repo: string): Gh {
 }
 
 export function readClassify(raw: unknown): ClassifyConfig {
-  const c = (raw ?? {}) as { labels?: unknown; verdicts?: Partial<Record<Verdict, unknown>> };
+  const c = (raw ?? {}) as { labels?: unknown; verdicts?: Partial<Record<Verdict, unknown>>; require_done_when?: unknown };
   const labels = Array.isArray(c.labels) ? c.labels.map(String) : DEFAULT_CLASSIFY.labels;
   const verdicts = { ...DEFAULT_CLASSIFY.verdicts };
   for (const v of VERDICTS) if (typeof c.verdicts?.[v] === "string") verdicts[v] = String(c.verdicts[v]);
-  return { labels, verdicts };
+  return { labels, verdicts, require_done_when: c.require_done_when !== false };
+}
+
+function section(body: string, name: RegExp): string {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^#{2,4}\s/.test(l) && name.test(l));
+  if (start < 0) return "";
+  const end = lines.findIndex((l, i) => i > start && /^#{1,4}\s/.test(l));
+  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
+}
+
+export function doneWhen(body: string): string[] {
+  return section(body, /done when|acceptance criteria/i)
+    .split("\n")
+    .map((l) => l.replace(/^\s*(?:[-*]|\d+[.)])\s*(?:\[[ x]\]\s*)?/i, "").trim())
+    .filter((l) => l && l !== "_No response_");
+}
+
+export function dependsOn(body: string): number[] {
+  return [...section(body, /depends on/i).matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 }
 
 export function loadClassify(repo: string): ClassifyConfig {
@@ -62,12 +85,15 @@ export class Classifier {
     private readonly session = "classify",
   ) {}
 
+  private readonly criteria = new Map<number, number>();
+
   async newIssues(): Promise<string> {
     const raw = await this.gh(["issue", "list", "--state", "open", "--limit", "30", "--json", "number,title,body,labels"]);
     const done = new Set(Object.values(this.config.verdicts));
     const fresh = (JSON.parse(raw) as Issue[])
       .filter((i) => !i.labels.some((l) => done.has(l.name)))
-      .map((i) => ({ number: i.number, title: i.title, labels: i.labels.map((l) => l.name), body: i.body.length > BODY ? `${i.body.slice(0, BODY)}…` : i.body }));
+      .map((i) => ({ number: i.number, title: i.title, labels: i.labels.map((l) => l.name), done_when: doneWhen(i.body), depends_on: dependsOn(i.body), body: i.body.length > BODY ? `${i.body.slice(0, BODY)}…` : i.body }));
+    for (const i of fresh) this.criteria.set(i.number, i.done_when.length);
     return JSON.stringify({ issues: fresh, verdicts: VERDICTS, labels: this.config.labels });
   }
 
@@ -82,6 +108,9 @@ export class Classifier {
     if (!reason) throw new Error("classify_issue needs a reason");
     const unknown = labels.filter((l) => !this.config.labels.includes(l));
     if (unknown.length > 0) throw new Error(`labels not in factory/wizard.yaml classify.labels: ${unknown.join(", ")}`);
+    if (verdict === "ready" && this.config.require_done_when && this.criteria.get(issue) === 0) {
+      throw new Error(`issue #${issue} has no "Done when" criteria, so it cannot be ready; use needs-info and ask for them`);
+    }
     const added = [...labels, this.config.verdicts[verdict]];
     for (const label of added) await this.gh(["label", "create", label]).catch(() => undefined);
     await this.gh(["issue", "edit", String(issue), "--add-label", added.join(",")]);
