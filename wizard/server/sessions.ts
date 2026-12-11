@@ -179,12 +179,12 @@ export class Sessions {
     if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
-  answer(session: string | undefined, requestId: string, optionId?: string): void {
+  answer(session: string | undefined, requestId: string, optionId?: string, by = "human"): void {
     const s = this.get(session);
     const resolve = s.pending.get(requestId);
     s.pending.delete(requestId);
     if (!resolve) return;
-    this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by });
     this.track(s, "permission.answer");
     resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   }
