@@ -18,6 +18,7 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 ```bash
 npm run factory -- metrics          # a table
 npm run factory -- metrics --json   # the same as JSON
+npm run factory -- metrics --github # also read merged pull requests with gh
 ```
 
 The command reads the Wizard event logs in `.factory/wizard/` and the git history. Factory Wizard shows the same numbers in the Numbers tab of the projects column. Today it computes:
@@ -33,10 +34,14 @@ The command reads the Wizard event logs in `.factory/wizard/` and the git histor
 
 Merge approval rate and lead time need pull request data from GitHub. They show "needs GitHub" until the command reads it. Tokens show only when the agent reports them; local models still report agent time. A cost in money shows only when the agent sends one. The factory never guesses prices.
 
+## Autonomy advice
+
+The command also gives advice per zone in `factory/autonomy.yaml`. A zone may get one more level when it has at least 20 merged agent pull requests, at least 90% approved, and no reverts. A revert among its recent agent pull requests advises narrowing. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
+
 ## Baseline from before the factory
 
 A pilot needs to know whether the factory changed anything. `--before` compares the git history before the date the factory was adopted
-with the time since. It needs no event log and no GitHub calls, so it also works on a team's history from before the template existed.
+with the time since. It needs no event log and no GitHub calls. So it also works on a team's history from before the template.
 
 ```bash
 npm run factory -- metrics --before 2026-09-01             # 90 days before, and since
@@ -50,7 +55,7 @@ npm run factory -- metrics --before 2026-09-01 --days 180  # a longer baseline
 | Median size | lines added plus removed |
 | Reverts and revert rate | commits that say "This reverts commit" |
 
-Pick the date before the first factory change, and keep it in the pilot's decision record so later comparisons use the same one.
+Pick the date before the first factory change. Keep it in the pilot's decision record, so later comparisons use the same date.
 
 ## Follow-up after a merge
 

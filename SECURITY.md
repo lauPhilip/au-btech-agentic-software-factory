@@ -2,24 +2,24 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through [GitHub private vulnerability reporting](https://github.com/lauPhilip/au-btech-agentic-software-factory/security/advisories/new). Do not open a public issue. We aim to acknowledge a report within 7 days.
+Report a security hole in private through [GitHub private vulnerability reporting](https://github.com/lauPhilip/au-btech-agentic-software-factory/security/advisories/new). Do not open a public issue. We aim to reply within 7 days.
 
 ## Agents on a public repository
 
-This repository runs coding agents in CI, and anyone can write issues, pull requests and comments that reach those agents. We follow the "Rule of Two": no agent workflow combines all three of untrusted input, access to secrets, and the power to change state.
+This repo runs coding agents in CI. Anyone can write issues, pull requests and comments that reach those agents. So we follow the "Rule of Two". No agent job has all three of: untrusted input, secrets, and the power to change things.
 
 In practice:
 
 - Agent workflows trigger only for maintainers and collaborators.
-- Workflow tokens are read-only by default. Write access is granted per job, as narrowly as possible.
+- Job tokens can only read by default. A job gets write access only where it needs it.
 - Agents open draft pull requests only and never merge.
 - Third-party actions are pinned to a full commit SHA.
-- CodeQL scans every pull request, and OpenSSF Scorecard checks the repository weekly. Both report to code scanning alerts.
+- CodeQL scans every pull request. OpenSSF Scorecard checks the repo each week. Both report to code scanning.
 - Branch rulesets block direct pushes to `main`.
 - Secret scanning and push protection are enabled.
-- Connectors to external systems use sandbox credentials only. Production credentials never enter the factory.
+- Connectors use test logins only. Real (production) logins never enter the factory.
 
-Prompt injection reports, such as text in an issue that makes an agent leak data or act outside its task, are in scope.
+Prompt injection is in scope. For example: text in an issue that makes an agent leak data or go beyond its task.
 
 ## Supported versions
 
