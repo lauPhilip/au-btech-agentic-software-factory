@@ -16,6 +16,7 @@ import { DEFAULT_NIGHT, NightShift, readLevels, registerMorning, type NightIssue
 import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
+import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
@@ -191,6 +192,7 @@ function start(repo: string): void {
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
+  registerReplay(hub, repo, log);
   registerSetup(hub, repo);
   registerDeliver(hub, repo, undefined, vault);
   registerNotes(hub, log);

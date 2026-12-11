@@ -85,7 +85,8 @@ npm run factory -- replay --plan --count 20  # more changes
 ```
 
 Each run is scored on tests passed, size against the real change, minutes and tokens.
-For now it only plans. Running the agent on each change comes next.
+Factory Wizard runs the agent on each change, one change at a time. Questions that need a person are denied, as no one watches.
+Each run is saved in `.factory/replay/` and logged as `replay.finished`.
 
 ## Research use
 

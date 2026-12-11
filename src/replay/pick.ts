@@ -25,7 +25,7 @@ export interface Attempt {
   tokens?: number;
 }
 
-const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
 export function changeLines(repo: string, from: string, to: string, isTest = TEST_FILE): number {
   return git(repo, ["diff", "--numstat", from, to])
