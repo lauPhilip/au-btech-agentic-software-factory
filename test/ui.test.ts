@@ -1,5 +1,5 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// Also: closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening and closing pages, page keys and arrow keys between icons.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
@@ -136,14 +136,15 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a two-column Workbench, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
   const css = compile("wizard/ui/wizard.scss").css;
   assert.match(css, /::-webkit-scrollbar \{\s*width: 16px;/);
   assert.match(css, /::-webkit-scrollbar-thumb \{[^}]*box-shadow: inset/);
-  assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
+  assert.match(css, /grid-template-areas: "lead threads";/);
+  assert.doesNotMatch(css, /wizard-projects|projects--collapsed/);
   assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
   assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
