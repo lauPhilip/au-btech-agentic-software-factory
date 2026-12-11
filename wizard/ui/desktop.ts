@@ -14,7 +14,10 @@ export interface Page {
   icon: string;
 }
 
-export const PAGES: Page[] = [{ id: "workbench", name: "Workbench", icon: "chat" }];
+export const PAGES: Page[] = [
+  { id: "workbench", name: "Workbench", icon: "chat" },
+  { id: "store", name: "Store", icon: "plug" },
+];
 
 export interface Nav {
   current: string;

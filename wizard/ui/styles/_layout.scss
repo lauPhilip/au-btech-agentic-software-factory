@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons and the taskbar at the bottom, the three-column Workbench (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons and the taskbar at the bottom, full-width pages (the Store) in one window, the three-column Workbench (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
 // a collapsed projects column as a thin strip, thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -47,6 +47,14 @@ body {
     &:hover span, &:focus-visible span { background: $fds-accent-glow; color: $fds-accent-ink; }
     &:focus-visible { outline: 2px dotted $fds-accent-glow; outline-offset: 2px; }
   }
+}
+
+.page {
+  display: flex;
+  min-height: 0;
+  padding: map.get($fds-space, 4);
+  > .window { flex: 1; min-width: 0; }
+  > .window > .window__body { overflow: auto; }
 }
 
 .taskbar {

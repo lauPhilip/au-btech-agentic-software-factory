@@ -6,8 +6,8 @@
 // the Wizard MCP server, as a lead would ("start thread in <owner/name>: <task>" names the repo, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
-// the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding and "Verdict: verified"
-// as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
+// the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding, a met line per domain example
+// and "Verdict: verified" as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -104,7 +104,8 @@ const app = acp
     const github = last.includes("github") ? ` (${text.split("\n").find((l) => l.startsWith("GitHub: ")) ?? "no GitHub line"})` : "";
     const tools = last.includes("ripgrep") ? ` (${toolsLine()})` : "";
     const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}${tools}`;
-    const verdict = text.includes("You are the Verify station") ? "\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo\nVerdict: verified" : "";
+    const examples = [...text.matchAll(/^- (\S+\/[^(\n]+) \(\w+\):/gm)].map((m) => `\nExample: ${m[1]}: met in the fake run`).join("");
+    const verdict = text.includes("You are the Verify station") ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${examples}\nVerdict: verified` : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
