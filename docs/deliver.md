@@ -33,7 +33,7 @@ environments:
 - **Factory Wizard:** open the Deliver tab. It shows each environment, the commit it runs, and the commit waiting on the branch. Press Deploy or Roll back. When a smoke check fails, a card asks "Roll back now" or "Leave it". Agents have no tool for this; only a person presses the button.
 - **Terminal or your own scheduler:** `npm run factory -- deliver staging [sha]`, or `deliver staging --rollback`.
 
-Each run is logged as `deploy.started`, `deploy.finished` and `deploy.rolled_back` events, and in `.factory/wizard/deliver-<env>.jsonl`.
+Each run is logged as `deploy.started`, `deploy.finished` and `deploy.rolled_back` events, and in `.factory/wizard/deliver-<env>.jsonl`. Each run also writes a deploy record to `.factory/deploys/`: environment, commit, previous commit, who, times, steps, and the acceptance events for that commit.
 
 ## Short-lived tokens
 

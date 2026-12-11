@@ -1,7 +1,7 @@
 // Feature tests for the window and thread tools that had none: the header shows only the project (no repo path, no Projects or Plain
-// font), « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the steps line says
-// what a command does in plain words, the Terminal tab replays the command itself, Minimize closes the open thread, and a quiet agent gets
-// a note, then a timeout.
+// font), « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Classify
+// button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
+// itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
@@ -46,6 +46,11 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: run tests");
   await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = "320px"));
+  const button = (await page.locator("wizard-lead .composer .button").last().boundingBox())!;
+  const body = (await page.locator("wizard-lead .window__body").boundingBox())!;
+  assert.ok(button.x + button.width <= body.x + body.width);
+  await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = ""));
   await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
   const pane = page.getByRole("region", { name: "Thread" });
   await pane.getByText("Done: run tests").waitFor();

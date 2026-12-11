@@ -26,6 +26,7 @@ import { BASE, itemPath, listPath, makeClient, slim, tokensFrom, type Fetch } fr
 import { READ_TOOLS, createServer as createEconomic } from "../integrations/economic/src/tools.mts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { CLI } from "./cli-repo.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
 
@@ -83,12 +84,12 @@ test("feature: factory integrations verify passes for e-conomic and a matching c
   const tsx = import.meta.resolve("tsx");
   const fake = { ...loadConnector("economic"), name: "fake", run: { command: process.execPath, args: ["--import", tsx, fixture] } };
   const write = (write: string[]) => writeFileSync(join(repo, "integrations/fake/connector.yaml"), stringify({ ...fake, tools: { read: ["fake_list"], write, irreversible: [], deny: [] } }));
-  const verify = () => execFileSync(process.execPath, ["--import", tsx, resolve("src/cli.ts"), "integrations", "verify", "fake"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
+  const verify = () => execFileSync(process.execPath, [CLI, "integrations", "verify", "fake"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
   write(["fake_create"]);
   assert.match(verify(), /✓ contract fake: no violations/);
   write([]);
   assert.throws(verify, /tool "fake_create" is offered but not in connector.yaml/);
-  const real = execFileSync(process.execPath, ["--import", tsx, resolve("src/cli.ts"), "integrations", "verify", "economic"], { encoding: "utf8", stdio: "pipe" });
+  const real = execFileSync(process.execPath, [CLI, "integrations", "verify", "economic"], { encoding: "utf8", stdio: "pipe" });
   assert.match(real, /✓ contract economic: no violations/);
 });
 
@@ -97,7 +98,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   cpSync("integrations", join(repo, "integrations"), { recursive: true });
   cpSync("factory/projects", join(repo, "factory/projects"), { recursive: true });
   cpSync("factory/project.schema.json", join(repo, "factory/project.schema.json"));
-  const check = () => execFileSync(process.execPath, ["--import", import.meta.resolve("tsx"), resolve("src/cli.ts"), "check", "projects"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
+  const check = () => execFileSync(process.execPath, [CLI, "check", "projects"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
   assert.deepEqual(setConnector(repo, "factory", "economic", true), ["economic"]);
   assert.match(check(), /✓ projects: no violations/);
   const yaml = readFileSync(join(repo, "factory/projects/factory/project.yaml"), "utf8");

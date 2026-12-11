@@ -6,11 +6,12 @@ import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
-import { AgentChoices } from "../wizard/server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
+import { direct, pinnedPackage } from "../wizard/server/packages.ts";
 import { cpSync, existsSync } from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { addRecent, isFactoryRepo, MAX_RECENT, readRecent, startRepo } from "../wizard/server/repos.ts";
@@ -83,6 +84,12 @@ test("each agent is checked on its own, and one that never answers shows an erro
   assert.equal(agentOption(local), "local · no model server");
   assert.equal(agentOption(local, { ollama: true, lmstudio: false, models: [] }), "local · ready");
   assert.equal(agentOption({ ...local, local: false, name: "beta", state: "unauthenticated" }), "beta · not signed in");
+
+  const { leadBlocker } = await import("../wizard/ui/state.ts");
+  const project = (agent?: string) => ({ ...done, projects: [{ name: "p", agent } as never] });
+  assert.equal(leadBlocker(project(), "p"), undefined);
+  assert.equal(leadBlocker(project("codex"), "p"), "Set up codex in the Project tab first.");
+  assert.equal(leadBlocker({ ...checking, projects: [{ name: "p", agent: "codex" } as never] }, "p"), undefined);
 });
 
 test("the Agents view shows whether the GitHub CLI is installed and signed in, and signs in through gh in a console", async () => {
@@ -125,6 +132,25 @@ test("terminal sign-in runs the agent's login in its own console window", () => 
   assert.deepEqual(terminalCommand(PROFILE, method, "linux"), ["x-terminal-emulator", ["-e", "npx", "-y", "agent@1", "--cli", "auth", "login"]]);
 });
 
+test("a pinned npx agent starts with node from the Wizard's folder once installed, and through npx until then", () => {
+  const dir = mkdtempSync(join(tmpdir(), "packages-"));
+  const agent = { command: "npx", args: ["-y", "@acme/agent-acp@1.2.3", "--acp"], env: { A: "1" } };
+  assert.deepEqual(pinnedPackage(agent), { spec: "@acme/agent-acp@1.2.3", name: "@acme/agent-acp", rest: ["--acp"] });
+  assert.equal(pinnedPackage({ command: "npx", args: ["-y", "agent@latest"] }), undefined);
+  assert.equal(pinnedPackage({ command: "node", args: ["agent.js"] }), undefined);
+  const later: unknown[] = [];
+  assert.equal(direct(agent, dir, (a) => later.push(a)), agent);
+  assert.deepEqual(later, [agent]);
+  const root = join(dir, "_acme_agent-acp_1.2.3", "node_modules", "@acme", "agent-acp");
+  mkdirSync(join(root, "dist"), { recursive: true });
+  writeFileSync(join(root, "dist/index.js"), "");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.2.2", bin: { "agent-acp": "dist/index.js" } }));
+  assert.equal(direct(agent, dir), agent, "another version installed is not used");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.2.3", bin: { "agent-acp": "dist/index.js" } }));
+  assert.deepEqual(direct(agent, dir), { command: "node", args: [join(root, "dist/index.js"), "--acp"], env: { A: "1" } });
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("the Wizard finds local models in Ollama and LM Studio and marks the ones too big for free memory", async () => {
   const GB = 1024 ** 3;
   const answers: Record<string, unknown> = {
@@ -141,7 +167,7 @@ test("the Wizard finds local models in Ollama and LM Studio and marks the ones t
   assert.deepEqual([onlyOllama.lmstudio, onlyOllama.models.length], [false, 2]);
 });
 
-test("machine-local choices set the model and an encrypted API key in the agent's env, and can be cleared", () => {
+test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", () => {
   const file = join(mkdtempSync(join(tmpdir(), "choices-")), "agents.json");
   const reverse = (t: string) => [...t].reverse().join("");
   const choices = new AgentChoices(file, { encrypt: reverse, decrypt: reverse });
@@ -165,19 +191,32 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
+
+  const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const locked = new AgentChoices(file, { encrypt: () => { throw new Error(NO_STORE); }, decrypt: reverse });
+  registerChoices({ on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn) } as never, locked, agents);
+  const replies: { type: string; data: unknown }[] = [];
+  handlers["agents.key"]({ data: { name: "codex", key: "sk-456" } }, (e) => replies.push(e));
+  assert.deepEqual(replies, [{ type: "error", data: NO_STORE }]);
+  assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
 
-test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs", async () => {
+test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs or just after it opens", async () => {
   let idle = 0;
+  let now = 0;
   let running = false;
   let lock = () => undefined as void;
   const done: string[] = [];
   const warned: number[] = [];
   const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
-  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s));
+  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s), () => now);
   watch.start();
+  idle = 1900;
+  await watch.check();
+  assert.deepEqual(done, []);
   for (const seconds of [60, 1700, 1750, 1800, 1900]) {
     idle = seconds;
+    now = seconds * 1000;
     await watch.check();
   }
   assert.deepEqual([warned, done], [[100], ["idle"]]);
@@ -236,6 +275,8 @@ test("the setup check finds tools on PATH, with Windows extensions, and the repo
   assert.deepEqual([onPath("git", { PATH: bin }, "linux"), onPath("gh", { PATH: bin }, "linux")], [true, false]);
   assert.deepEqual([onPath("npx", { Path: bin, PATHEXT: ".EXE;.CMD" }, "win32"), onPath("npx", { PATH: bin }, "linux")], [true, false]);
   const missing = (env: NodeJS.ProcessEnv) => checkSetup(repo, env, "linux").filter((i) => !i.ok).map((i) => i.name);
+  assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI"], "a repo with no package.json uses the Wizard's own CLI");
+  writeFileSync(join(repo, "package.json"), "{}");
   assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
   mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
   assert.deepEqual(missing({}), ["Node", "npx", "git", "GitHub CLI"]);

@@ -1,7 +1,9 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
-// sign-out, agent hosts, the thread limit, the check commands, the repair budget and the verifier's agent. Missing keys fall back to the defaults here.
+// sign-out, agent hosts, the thread limit, the check commands, the repair budget and the agent per station (stations: propose, implement, verify;
+// verify_agent still works). Missing keys fall back to the defaults here.
+// In a project with several repos, a thread in another repo takes that repo's own worktrees, branch prefix, checks, repair budget and verifier.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parse } from "yaml";
 import { DEFAULT_AGENTS, readAgents, type Agents } from "./agents.ts";
 import { DEFAULT_CHECKS, readChecks, type CheckStep } from "./checks.ts";
@@ -23,6 +25,15 @@ export interface DeskConfig {
   checks: CheckStep[];
   repairTries?: number;
   verifyAgent?: string;
+  stations: Stations;
+}
+
+export type Station = "propose" | "implement" | "verify";
+export type Stations = Partial<Record<Station, string>>;
+
+export function readStations(raw: unknown): Stations {
+  const map = (raw ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(["propose", "implement", "verify"].filter((s) => typeof map[s] === "string").map((s) => [s, map[s]])) as Stations;
 }
 
 export const DEFAULT_CONFIG: DeskConfig = {
@@ -38,6 +49,7 @@ export const DEFAULT_CONFIG: DeskConfig = {
     "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
   ],
   checks: DEFAULT_CHECKS,
+  stations: {},
 };
 
 export function readConfig(repo: string): DeskConfig {
@@ -57,6 +69,13 @@ export function readConfig(repo: string): DeskConfig {
     maxThreads: readMax(raw.max_threads),
     checks: readChecks(raw.checks),
     repairTries: readTries(raw.repair_tries),
-    verifyAgent: raw.verify_agent,
+    verifyAgent: readStations(raw.stations).verify ?? raw.verify_agent,
+    stations: readStations(raw.stations),
   };
+}
+
+export function repoConfig(home: DeskConfig, homeRepo: string, repo: string): DeskConfig {
+  if (resolve(repo) === resolve(homeRepo)) return home;
+  const own = readConfig(repo);
+  return { ...home, worktrees: own.worktrees, branchPrefix: own.branchPrefix, checks: own.checks, repairTries: own.repairTries, verifyAgent: own.verifyAgent, stations: own.stations };
 }

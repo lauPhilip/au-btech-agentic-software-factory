@@ -1,12 +1,16 @@
 // Wizard thread tools: what the lead agent can do with threads through the Wizard MCP server. Start a thread for one small task, list and
 // read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
 // and always ask a person when the lead has read outside text in this turn. A thread on an issue that an open thread or pull request
-// already works on is not started; the answer says which one to continue.
+// already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
+// repo that is checked out here and has a factory/ folder takes threads.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
-import type { Project } from "./projects.ts";
+// start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
+// For the Grill station the lead grills one issue against factory/intent.yaml; the Wizard posts the result and closes killed issues (see grill.ts).
+import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
-import type { Classifier } from "./classify.ts";
+import type { Station as Classify } from "./classify.ts";
+import { readConfig, type Station } from "./config.ts";
 
 export interface ToolDef {
   name: string;
@@ -18,14 +22,15 @@ const str = (description: string) => ({ type: "string", description });
 const list = (description: string) => ({ type: "array", description, items: { type: "string" } });
 
 export const TOOLS: ToolDef[] = [
-  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent") }, required: ["title", "task"] } },
+  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"), station: str("propose to write a proposal, implement to build an approved one; picks that station's agent") }, required: ["title", "task"] } },
   { name: "list_threads", description: "List the project's threads with their branch and state.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "read_thread", description: "Read a thread's state and the latest things its agent said.", inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] } },
   { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
   { name: "stop_thread", description: "Stop a thread. With done true it is marked done and closed to keep its context small.", inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] } },
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "list_new_issues", description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.", inputSchema: { type: "object", properties: {}, required: [] } },
-  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
+  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
+  { name: "grill_issue", description: "Grill station: record your skills/grill verdict on one issue. The Wizard posts it; kill labels the issue killed and closes it as not planned.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("go, reshape or kill"), goals: list("Goals from factory/intent.yaml the issue serves"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("The grill result in two or three plain sentences; for kill, why it does not fit the intent") }, required: ["issue", "verdict", "reason"] } },
 ];
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
@@ -49,7 +54,8 @@ export class ThreadTools {
     private readonly approve: Approve = async () => true,
     private readonly servers: () => McpServer[] = () => [],
     private readonly outside: () => boolean = () => false,
-    private readonly classifier?: Classifier,
+    private readonly classifier?: Classify,
+    private readonly repos: () => RepoStatus[] = () => [],
   ) {}
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -60,9 +66,11 @@ export class ThreadTools {
     };
     switch (name) {
       case "start_thread":
-        return this.start(text("title"), text("task"));
-      case "list_threads":
-        return JSON.stringify(this.sessions.list().map(({ id, branch, state }) => ({ id, branch, state })));
+        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined, args.station === "propose" || args.station === "implement" ? args.station : undefined);
+      case "list_threads": {
+        const names = new Map(this.repos().map((r) => [r.path, r.github]));
+        return JSON.stringify(this.sessions.list().map(({ id, repo, branch, state }) => ({ id, repo: names.get(repo) ?? repo, branch, state })));
+      }
       case "read_thread": {
         const thread = this.sessions.list().find((t) => t.id === text("id"));
         if (!thread) throw new Error(`no thread ${args.id}`);
@@ -80,6 +88,8 @@ export class ThreadTools {
         return this.classifier ? this.classifier.newIssues() : "the Classify station is not set up";
       case "classify_issue":
         return this.classifier ? this.classifier.classify(args) : "the Classify station is not set up";
+      case "grill_issue":
+        return this.classifier ? this.classifier.grill(args) : "the Grill station is not set up";
       default:
         throw new Error(`unknown tool ${name}`);
     }
@@ -89,16 +99,34 @@ export class ThreadTools {
     return this.started.has(id);
   }
 
-  private async start(title: string, task: string): Promise<string> {
+  private where(name?: string): string | undefined {
+    const repos = this.repos();
+    if (repos.length <= 1 && !name) return undefined;
+    if (!name) throw new Error(`say which repo: ${repos.map((r) => r.github).join(", ")}`);
+    const repo = repos.find((r) => r.github.toLowerCase() === name.toLowerCase());
+    if (!repo) throw new Error(`${name} is not one of this project's repos`);
+    if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it in the Project tab`);
+    if (repo.state === "read only") throw new Error(`${repo.github} has no factory/ folder, so it is read only; you may read it, not change it`);
+    return repo.path;
+  }
+
+  private async start(title: string, task: string, name?: string, station?: Station): Promise<string> {
+    let repo: string | undefined;
+    try {
+      repo = this.where(name);
+    } catch (err) {
+      return `not started: ${(err as Error).message}`;
+    }
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
     const dup = await this.sessions.duplicate(`${title}\n\n${task}`);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
+    const agent = station ? readConfig(repo ?? this.sessions.repo).stations[station] : undefined;
     const id = await this.sessions.start(`${title}
 
-${task}`, this.project.agent, this.servers(), this.project.model);
+${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo);
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });

@@ -52,6 +52,13 @@ after(() => {
 });
 
 test("the Wizard never signs out while the lead works, and signs out and deletes its agent login once nobody is using it", async () => {
+  assert.ok(await wizard.click("Project"));
+  await wizard.waitFor(/Not signed in\./);
+  const login = join(find(home, "agent-homes")!, "claude", "login.json");
+  writeFileSync(login, "{}");
+  assert.ok(await wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".agent button")].find((x) => x.textContent.trim() === "Check again"); b?.click(); return !!b; })()`));
+  await wizard.waitFor(/Signed in as test@example.com/);
+
   const opened = Date.now();
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
@@ -59,13 +66,6 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
   await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "take your time"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-
-  assert.ok(await wizard.click("Agents"));
-  await wizard.waitFor(/Not signed in/);
-  const login = join(find(home, "agent-homes")!, "claude", "login.json");
-  writeFileSync(login, "{}");
-  assert.ok(await wizard.clickLast("Check again"));
-  await wizard.waitFor(/Signed in as test@example.com/);
   await new Promise((r) => setTimeout(r, Math.max(0, opened + 18_000 - Date.now())));
   assert.doesNotMatch(await wizard.text(), /Signed out/);
   assert.ok(existsSync(login));
@@ -73,5 +73,5 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   await wizard.waitFor(/Done: take your time/, 30_000);
   await wizard.waitFor(/Signed out of your agents after 0.25 min of no use/, 30_000);
   assert.ok(!existsSync(login));
-  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again in the Agents tab/);
+  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again in the Project tab/);
 });

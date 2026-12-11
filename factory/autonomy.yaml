@@ -30,6 +30,12 @@ zones:
     owner: "@lauPhilip"
     gates: [ci, human-review, decision-record]
 
+  - name: domain
+    paths: ["domain/**"]
+    level: 1
+    owner: "@lauPhilip"
+    gates: [ci, human-review, domain-expert]
+
   - name: integrations
     paths: ["integrations/**"]
     level: 1

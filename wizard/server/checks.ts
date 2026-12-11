@@ -1,8 +1,10 @@
 // Check runner for Wizard threads: runs the named check commands from factory/wizard.yaml in a worktree and ties the result to the commit it ran on.
 // A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
 // In the inner loop a check with a `related` command runs only the tests that import a changed file (see related.ts); the full suite runs before a PR.
-// The built-in check "factory" runs the repo's own `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
+// The built-in check "factory" runs `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
+// It uses the template's own src/cli.ts, else the CLI the repo installed as a dev dependency. A repo with no package.json (.NET, COBOL) gets the Wizard's bundled copy, and the result says so.
 import { execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { changedFiles, needsAll, relatedTests } from "./related.ts";
 
@@ -30,6 +32,8 @@ export interface CheckRun {
   results: CheckResult[];
   output: string;
   stale?: boolean;
+  started?: string;
+  durations?: Record<string, number>;
 }
 
 export const DEFAULT_CHECKS: CheckStep[] = [{ name: "factory" }];
@@ -79,9 +83,18 @@ function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ 
   });
 }
 
-function factoryCommand(repo: string, base: string): string {
+export const BUNDLED_CLI = join(import.meta.dirname, "factory.js");
+const PACKAGE = "node_modules/agentic-software-factory/bin/factory.mjs";
+
+export function factoryCommand(repo: string, base: string, bundled = BUNDLED_CLI): { command: string; bundled: boolean } | undefined {
   const quote = (s: string) => JSON.stringify(s);
-  return [process.execPath, join(repo, "node_modules/tsx/dist/cli.mjs"), join(repo, "src/cli.ts"), "check", "all", `${base}..HEAD`].map(quote).join(" ");
+  const args = ["check", "all", `${base}..HEAD`];
+  const own = join(repo, "src/cli.ts");
+  const tsx = join(repo, "node_modules/tsx/dist/cli.mjs");
+  const noPackage = !existsSync(join(repo, "package.json"));
+  const cli = existsSync(own) && existsSync(tsx) ? [tsx, own] : existsSync(join(repo, PACKAGE)) ? [join(repo, PACKAGE)] : noPackage && existsSync(bundled) ? [bundled] : undefined;
+  if (!cli) return undefined;
+  return { command: [process.execPath, ...cli, ...args].map(quote).join(" "), bundled: cli[0] === bundled };
 }
 
 function tail(output: string): string[] {
@@ -96,19 +109,30 @@ function pickCommand(step: CheckStep, worktree: string, base: string, scope: Sco
   return tests.length === 0 ? undefined : step.related.replaceAll("{base}", base).replaceAll("{files}", tests.map((t) => JSON.stringify(t)).join(" "));
 }
 
-export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full"): Promise<CheckRun> {
+export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full", bundled = BUNDLED_CLI): Promise<CheckRun> {
   const before = headOf(worktree);
+  const started = new Date().toISOString();
+  const durations: Record<string, number> = {};
   const results: CheckResult[] = [];
   let output = "";
   let ok = true;
   for (const step of steps) {
     const builtIn = step.name === "factory" && !step.run;
-    const command = builtIn ? factoryCommand(repo, base) : pickCommand(step, worktree, base, scope);
+    const factory = builtIn ? factoryCommand(repo, base, bundled) : undefined;
+    if (builtIn && !factory) {
+      output += `$ factory\nCannot find module agentic-software-factory: run npm ci in the repo once.\n`;
+      ok = false;
+      continue;
+    }
+    if (factory?.bundled) results.push({ name: "factory-cli", ok: true, details: ["This repo has no factory CLI installed, so the Wizard's own copy ran."] });
+    const command = factory ? factory.command : pickCommand(step, worktree, base, scope);
     if (command === undefined) {
       results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
       continue;
     }
+    const t0 = Date.now();
     const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
+    durations[step.name] = Date.now() - t0;
     output += `$ ${step.name}\n${ran.output}\n`;
     const parsed = builtIn ? parseChecks(ran.output) : [];
     ok &&= ran.ok;
@@ -117,5 +141,5 @@ export async function runChecks(repo: string, worktree: string, base: string, st
   }
   const after = headOf(worktree);
   const clean = before.clean && after.clean && before.commit === after.commit;
-  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP) };
+  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP), started, durations };
 }
