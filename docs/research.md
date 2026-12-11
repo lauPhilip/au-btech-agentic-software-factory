@@ -31,7 +31,7 @@ Every event says who decided: a person, the agent, the zone gate or the config. 
    npm run factory -- export-events
    ```
 
-   This writes `.factory/export/events.csv` and `events.ocel.json` (OCEL 2.0, for process mining). Names become `person-1`, `person-2`. Prompts, file content and paths are left out. Add `--content` only if the participant agrees to share them.
+   This writes `.factory/export/events.csv` and `events.ocel.json` (OCEL 2.0, for process mining). Names become `person-1`, `person-2`. Prompts, file content and paths are left out. Add `--content` only if the participant agrees to share them. In a project with several repos, each thread event has a `repo` column, so you can compare repos in one organisation.
 5. The participant reads the files and sends them to the researcher. Nothing is sent by the factory.
 
 To stop, set `event_log: local` or `off`, or delete `.factory/wizard/consent.json`.

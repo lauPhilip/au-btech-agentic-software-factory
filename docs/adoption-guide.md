@@ -41,6 +41,10 @@ People run agents from [Factory Wizard](wizard.md) on their own machines, where 
 
 Track the metrics in `docs/metrics.md`. When a zone meets the threshold in your decision records, widen it by one level and record the decision in `factory/decisions/`.
 
+## 7. Add more repos
+
+A project in Factory Wizard can span several repos, for example a web app, an API and an old billing system. Copy the factory into each repo that agents may change (step 1), so each team keeps its own zones, rules and checks. List the repos in the project's `project.yaml` with a short `about:` line, then link or clone each one in the Wizard's Project tab. A repo without the factory stays read only: the lead can read it to plan, but no thread changes it. See [Several repos](wizard/projects.md#several-repos-p14).
+
 ## Rollout plan
 
 Start small, with one team and one zone, and grow on evidence. The weeks are a guide; move on when the exit test is met, not when the calendar says so.
