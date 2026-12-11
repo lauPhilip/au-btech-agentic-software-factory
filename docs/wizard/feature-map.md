@@ -2,7 +2,7 @@
 
 Every feature in Factory Wizard: what it does, where its code is, and which tests cover it. Use it to find your way around the app, to review a change, or to spot what is not tested yet.
 
-It describes `main` on 11 December 2026. Screenshots come from the real app, run with the fake agent from the feature tests (`test/feature/fake-agent.mjs`), so no model was called.
+It describes `main` on 11 December 2026. Screenshots come from the real app with the fake agent from the feature tests (`test/feature/fake-agent.mjs`). No model was called.
 
 ![The Workbench with the lead chat and one thread](img/overview.png)
 

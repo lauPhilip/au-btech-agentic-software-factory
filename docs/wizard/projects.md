@@ -75,13 +75,13 @@ Each agent keeps its login in the Wizard's own folder, apart from the CLI and ot
 
 Code: `wizard/ui/morning.ts`, `wizard/server/night.ts`
 
-The last night shift's morning report: each night thread with its issue, state, checks and verdict, and the issues it skipped.
+The last night shift's morning report. It lists each night thread with its issue, state, checks and verdict, and the skipped issues.
 
 ## Rules page (P9)
 
 Code: `wizard/ui/rules.ts`, `wizard/server/factory.ts`
 
-The autonomy map from `factory/autonomy.yaml`: the default level, then each zone with its paths and its level from 0 to 5. Legacy zones are marked. It is read-only, so change the file in a pull request.
+The autonomy map from `factory/autonomy.yaml`. It shows the default level, then each zone with its paths and level. Legacy zones are marked. It is read-only, so change the file in a pull request.
 
 ## Store page (P10, P11)
 
@@ -115,6 +115,11 @@ Help shows the version, the licence, links to the docs and the changelog, and th
 
 ## Tests
 
-- Unit: `test/ui.test.ts` (start page, page keys, Today's thread order, log text, header picker), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
-- Feature: `window.feature` (taskbar, Desktop keys, header picker, Project, Settings and Help pages), `approvals.feature` (Today shows a waiting card and opens it), `agents.feature`, `project-model.feature`, `agent-signout.feature`, `agent-check.feature`, `agent-home.feature`, `github.feature`, `store.feature`, `review.feature` (Rules page), `numbers.feature`, `deliver.feature`, `night.feature`
+- Unit: `test/ui.test.ts` covers the start page, page keys, Today's thread order, log text and header picker.
+- Unit: `test/agents.test.ts` covers sign-in, GitHub, local models, choices, the project agent and sign-out.
+- Unit: `test/checks.test.ts` reads the factory. `test/connectors.test.ts` covers the store filter and proxy.
+- Feature: `window.feature` covers the taskbar, Desktop keys, header picker and the Project, Settings and Help pages.
+- Feature: `approvals.feature` sees a waiting card in Today and opens it. `review.feature` opens the Rules page.
+- Feature: `agents`, `project-model`, `agent-signout`, `agent-check`, `agent-home`, `github` and `store`.
+- Feature: `numbers`, `deliver` and `night`.
 - No feature test yet for API keys (P6) or local models (P7)
