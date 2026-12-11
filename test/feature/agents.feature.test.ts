@@ -154,7 +154,7 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
 });
 
 test("New project on the Project page writes factory/projects/<name>/ and selects the new project", async () => {
-  assert.ok((await wizard.click("Desktop")) && (await wizard.click("Project")));
+  assert.ok(await wizard.openPage("Project"));
   assert.ok(await wizard.click("New project"));
   await wizard.eval(`(() => {
     const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };

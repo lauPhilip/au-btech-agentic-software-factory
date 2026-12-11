@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 const unix = process.platform !== "win32";
 const ISSUES = [{ number: 11, title: "Fix the docs typo", labels: [{ name: "factory" }] }, { number: 12, title: "Change billing", labels: [{ name: "factory" }] }];
@@ -64,9 +64,8 @@ test("the night shift starts only safe ready issues, parks questions, then check
 
 test("the Night page shows the morning report", { skip: !unix }, async () => {
   const { page } = wizard;
-  await page.locator(".appbar").getByRole("combobox", { name: "Project" }).selectOption("demo");
-  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
-  await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Night", exact: true }).click();
+  await pickProject(page);
+  await openPage(page, "Night");
   await page.getByText("Morning report").waitFor();
   const row = page.getByRole("table", { name: "Night threads" }).getByRole("row", { name: /#11/ });
   await row.getByText("Run npm test").waitFor();
