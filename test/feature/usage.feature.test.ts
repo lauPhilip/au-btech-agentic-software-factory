@@ -1,5 +1,6 @@
 // Feature test for cost per thread: the real Wizard runs a thread on a fake agent that reports tokens and a cost. The thread header
-// shows the total, and the thread's log has an agent.usage event with the run time and tokens.
+// shows the total, and the thread's log has an agent.usage event with the run time and tokens. With a token budget below one turn, the thread is
+// paused as blocked with the budget it used, and Add budget lets the person go on.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -17,7 +18,7 @@ before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}], env: { FAKE_USAGE: "yes" } }\nevent_log: local\n`);
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}], env: { FAKE_USAGE: "yes" } }\nevent_log: local\nbudget:\n  thread_tokens: 1000\n`);
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -40,4 +41,15 @@ test("the thread header shows tokens, time and cost, and the log has agent.usage
     .flatMap((f) => readFileSync(join(repo, ".factory/wizard", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)))
     .find((e) => e.type === "agent.usage");
   assert.deepEqual(usage?.data.tokens, { input: 1000, output: 500, cached: 0, total: 1500 });
+});
+
+test("a thread over its token budget is blocked until a person adds budget", async () => {
+  await wizard.waitFor(/Blocked: Needs a person: Budget used: 1500 of 1000 tokens/);
+  assert.ok(await wizard.click("Add budget"));
+  await wizard.waitFor(/Budget raised to/);
+  const types = readdirSync(join(repo, ".factory/wizard"))
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) => readFileSync(join(repo, ".factory/wizard", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l).type));
+  assert.ok(types.includes("budget.hit"));
+  assert.ok(types.includes("budget.added"));
 });

@@ -10,12 +10,12 @@ import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
-import { Classifier, ghIn, loadClassify } from "./server/classify.ts";
+import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
-import { AgentChoices, registerChoices } from "./server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
@@ -143,7 +143,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -162,7 +162,10 @@ function start(repo: string): void {
   sessions.register();
   leads.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
-    encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
+      return safeStorage.encryptString(text).toString("base64");
+    },
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
   });
   choices.apply(config.agents);
