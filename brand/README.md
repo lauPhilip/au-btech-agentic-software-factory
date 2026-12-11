@@ -57,7 +57,7 @@ All three are on Google Fonts under the SIL Open Font License.
 
 ## Icons
 
-`icons.svg` is a sprite of 10×10 pixel icons: `doc`, `folder`, `gear`, `agent`, `plug`, `chat`, `branch`, `check`, `warn`, `save`, `play` and the window glyphs `x`, `min`, `max`.
+`icons.svg` is a sprite of 10×10 pixel icons: `doc`, `folder`, `gear`, `agent`, `plug`, `chat`, `branch`, `check`, `warn`, `save`, `play`, `table`, `chart`, `box` and the window glyphs `x`, `min`, `max`.
 
 ```html
 <svg width="20" height="20"><use href="brand/icons.svg#fds-agent"></use></svg>
