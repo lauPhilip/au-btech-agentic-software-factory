@@ -1,8 +1,14 @@
-# 0002: Add a desk zone at autonomy level 2 for Factory Desk
+---
+id: ADR-0002
+title: "Add a desk zone at autonomy level 2 for Factory Desk"
+status: superseded
+date: 2026-12-10
+decision-makers: ["@lauPhilip"]
+supersedes: []
+superseded-by: ADR-0003
+---
 
-- **Date:** 2026-12-09
-- **Status:** accepted
-- **Decided by:** @lauPhilip
+# 0002: Add a desk zone at autonomy level 2 for Factory Desk
 
 ## Context
 

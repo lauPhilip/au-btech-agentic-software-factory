@@ -21,6 +21,7 @@ before(async () => {
   const agent = (signedIn: string, extra = "", more = "") => `{ command: node, args: [${JSON.stringify(fake)}]${more}, env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
   const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`, ", model_env: ANTHROPIC_MODEL").replace("{ command", "{ local: true, command");
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
+  writeFileSync(join(repo, "package.json"), '{ "name": "demo", "private": true }\n');
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
