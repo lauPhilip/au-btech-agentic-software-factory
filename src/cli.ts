@@ -5,6 +5,7 @@
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
+import { checkWritingFiles } from "./checks/writing.js";
 import { readAutonomy } from "./checks/autonomy.js";
 import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
@@ -32,6 +33,7 @@ const checks: Record<string, Check> = {
   commits: (range) => checkCommits(readCommits(range)),
   "pr-size": (range) => checkPrSize(changedFiles(range), range),
   files: (range) => checkFiles(changedFiles(range)),
+  writing: (range) => checkWritingFiles(changedFiles(range), range),
   autonomy: () => readAutonomy(),
   connectors: () => readConnectors(),
   projects: () => readProjectChecks(),

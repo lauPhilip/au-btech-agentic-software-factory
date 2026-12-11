@@ -26,6 +26,7 @@
         }
       }
     },
+    "allow_trio": { "type": "string", "pattern": "^ADR-\\d{4}$", "description": "Decision record that accepts connectors which together read private data, read untrusted content and write outward" },
     "connectors": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9-]+$" } },
     "threads": {
       "type": "object",
