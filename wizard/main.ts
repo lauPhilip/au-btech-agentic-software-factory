@@ -10,7 +10,7 @@ import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
-import { Classifier, ghIn, loadClassify } from "./server/classify.ts";
+import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
 import { DEFAULT_NIGHT, NightShift, readLevels, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
@@ -145,7 +145,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
