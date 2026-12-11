@@ -10,7 +10,7 @@ import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
 let wizard: Wizard;
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml()}agent_timeout_minutes: 2\n` } });
+  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml()}agent_timeout_minutes: 0.1\n` } });
 });
 
 after(async () => {
@@ -93,10 +93,10 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
 });
 
-test("a quiet agent gets a note after a minute, then a timeout after two that stops its turn", { timeout: 300_000 }, async () => {
+test("a quiet agent gets a note at half the timeout, then a timeout that stops its turn", async () => {
   const { page } = wizard;
   await page.getByRole("textbox", { name: "Message the lead" }).fill("hang");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await page.getByText(/no reply for 1 min/).waitFor({ timeout: 100_000 });
-  await page.getByText("No answer from the agent in 2 minutes", { exact: false }).waitFor({ timeout: 120_000 });
+  await page.getByText(/no reply for 3 s/).waitFor();
+  await page.getByText("No answer from the agent in 6 seconds", { exact: false }).waitFor();
 });

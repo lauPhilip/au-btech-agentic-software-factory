@@ -57,6 +57,7 @@ export interface Connector {
   status: "draft" | "reviewed";
   hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
+  tags?: { private_data?: string[]; untrusted_input?: string[] };
   added: boolean;
 }
 
@@ -113,6 +114,7 @@ export interface ProjectView {
   repos: { github: string; main?: boolean; about?: string; state?: "linked" | "not linked" | "read only" }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];
+  allow_trio?: string;
 }
 
 export interface ApprovalCard {
@@ -166,6 +168,7 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   metrics?: MetricsView;
+  readiness?: ReadinessItemView[];
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -193,6 +196,13 @@ export interface DeliverState {
   running?: string;
   ask?: { env: string; question: string };
   result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
+
+export interface ReadinessItemView {
+  name: string;
+  level: "ok" | "warn" | "block";
+  detail: string;
+  fix?: string;
 }
 
 export interface MetricsView {
