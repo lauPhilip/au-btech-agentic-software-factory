@@ -27,6 +27,7 @@ import { connectorHosts, projectServers, registerProjectConnector, secretNames }
 import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
+import { Brake, stopThreads } from "./server/stop.ts";
 import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
 import { randomBytes } from "node:crypto";
@@ -143,7 +144,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)), () => brake.stopped());
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -161,6 +162,8 @@ function start(repo: string): void {
   };
   sessions.register();
   leads.register();
+  const brake = new Brake(repo, hub, () => stopThreads(sessions, approvals), log);
+  brake.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
     encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
