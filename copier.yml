@@ -1,5 +1,6 @@
 # Copier configuration: lets companies copy this template into their repository and later pull new versions with `copier update`.
-# It never copies this project's own licence, community files or specs, and keeps the adopter's README, .gitignore and dependabot.yml.
+# It copies only the factory config (rules, skills, factory/, docs, workflows). The CLI comes in with npm as a dev dependency, and Factory Wizard
+# from its installer. It never copies this project's own licence, community files, specs or tooling, and keeps the adopter's README, .gitignore and dependabot.yml.
 _min_copier_version: "9.0.0"
 
 _exclude:
@@ -19,6 +20,21 @@ _exclude:
   - "!specs/templates"
   - "!specs/templates/**"
   - "factory/decisions/0*"
+  - src
+  - test
+  - wizard
+  - bin
+  - brand
+  - package.json
+  - package-lock.json
+  - tsconfig.json
+  - eslint.config.js
+  - electron-builder.yml
+  - CHANGELOG.md
+  - .github/workflows/ci.yml
+  - .github/workflows/codeql.yml
+  - .github/workflows/scorecard.yml
+  - .github/workflows/guide.yml
   - "factory/projects/factory"
 
 _skip_if_exists:
@@ -28,7 +44,11 @@ _skip_if_exists:
 
 _message_after_copy: |
   The factory is in place. Next:
-    1. Run `npm install`, then `npm run factory -- init` to put {{ owner }} in .github/CODEOWNERS and factory/autonomy.yaml.
+    1. Install the factory CLI:
+         npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#{{ _copier_conf.vcs_ref_hash }}
+         npm pkg set scripts.factory=factory
+       Then run `npm run factory -- init` to put {{ owner }} in .github/CODEOWNERS and factory/autonomy.yaml.
+       Commit package.json and package-lock.json.
     2. Map your code zones in factory/autonomy.yaml. Zones you leave out get level {{ starting_level }}.
     3. Read docs/adoption-guide.md.
 

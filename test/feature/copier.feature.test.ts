@@ -1,10 +1,11 @@
 // Feature tests for copier.yml: copies this template with the real Copier into a temp repo that already has its own LICENSE, README and
-// .gitignore, the way an adopter does, and checks what lands and that `factory init` then fills in the answers. A new file because no existing test runs Copier. Needs uv on the PATH; CI installs it for the Linux and Windows jobs.
+// .gitignore, the way an adopter does, and checks what lands (config, not our tooling) and that `factory init` then fills in the answers. A new file because no existing test runs Copier. Needs uv on the PATH; CI installs it for the Linux and Windows jobs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { parse as parseYaml } from "yaml";
 import { join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "../..");
@@ -34,12 +35,18 @@ test("copier keeps the adopter's LICENSE, README and .gitignore, even with --ove
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
-test("copier leaves out this project's own licence, community files and specs", () => {
+test("copier leaves out this project's own licence, community files, specs and tooling, and adds the checks workflow", () => {
   const dir = adopterRepo({});
   copy(dir);
-  for (const file of ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff"]) {
-    assert.ok(!existsSync(join(dir, file)), file);
-  }
+  const ours = ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff", "CHANGELOG.md"];
+  const tooling = ["src", "test", "wizard", "bin", "brand", "package.json", "package-lock.json", "tsconfig.json", "eslint.config.js", "electron-builder.yml"];
+  const workflows = ["ci.yml", "codeql.yml", "scorecard.yml", "guide.yml"].map((w) => `.github/workflows/${w}`);
+  for (const file of [...ours, ...tooling, ...workflows]) assert.ok(!existsSync(join(dir, file)), file);
+  const checks = parseYaml(readFileSync(join(dir, ".github/workflows/factory.yml"), "utf8"));
+  const steps = checks.jobs.checks.steps;
+  assert.equal(steps.at(-1).run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
+  assert.equal(steps.at(-1).env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  for (const folder of ["rules", "skills", "factory", "docs", "integrations"]) assert.ok(existsSync(join(dir, folder)), folder);
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
 });
