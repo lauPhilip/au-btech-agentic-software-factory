@@ -50,6 +50,7 @@ test("replay picks merged pull requests with code, tests and an issue, newest fi
     ]);
     assert.equal(pickChanges(repo, 1).length, 1);
     assert.equal(changeLines(repo, changes[1].parent, changes[1].merge), 3);
+    assert.throws(() => changeLines(repo, "nope", changes[1].merge), /unknown revision/);
     assert.match(formatPlan(changes), /^#13 \(issue #9\) d: 1 code files, 1 test files, 1 lines$/m);
     assert.match(formatPlan([]), /No merged pull request/);
     assert.match(factory(repo, "replay", "--plan").out, /^#13 \(issue #9\) d:.*\n#10 \(issue #7\) a is two:/);
