@@ -1,7 +1,8 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
 // sign-out, agent hosts, the thread limit, the check commands, the repair budget and the verifier's agent. Missing keys fall back to the defaults here.
+// In a project with several repos, a thread in another repo takes that repo's own worktrees, branch prefix, checks, repair budget and verifier.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { parse } from "yaml";
 import { DEFAULT_AGENTS, readAgents, type Agents } from "./agents.ts";
 import { DEFAULT_CHECKS, readChecks, type CheckStep } from "./checks.ts";
@@ -59,4 +60,10 @@ export function readConfig(repo: string): DeskConfig {
     repairTries: readTries(raw.repair_tries),
     verifyAgent: raw.verify_agent,
   };
+}
+
+export function repoConfig(home: DeskConfig, homeRepo: string, repo: string): DeskConfig {
+  if (resolve(repo) === resolve(homeRepo)) return home;
+  const own = readConfig(repo);
+  return { ...home, worktrees: own.worktrees, branchPrefix: own.branchPrefix, checks: own.checks, repairTries: own.repairTries, verifyAgent: own.verifyAgent };
 }
