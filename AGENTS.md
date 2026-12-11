@@ -19,6 +19,7 @@ The rules live in `rules/`. Read the file that matches your task before you star
 - `rules/tests.md`: every feature needs unit tests and a feature test; extend existing tests first
 - `rules/review.md`: what a reviewer checks, and what you must provide
 - `rules/legacy.md`: extra rules for legacy code zones
+- `rules/architecture.md`: layer and dependency rules, and the check that enforces them
 
 Every rule names the check that enforces it. When a check fails, fix the cause rather than the check.
 
