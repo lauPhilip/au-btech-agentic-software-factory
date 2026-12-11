@@ -38,7 +38,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P5 | GitHub sign-in in the setup bar | `ui/app.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
 | P6 | Agent box: API key in the OS secure store, never plain text; not saved without a store | `ui/agents.ts`, `server/choices.ts`, `main.ts` | agents.test.ts: machine-local choices | agents.feature: an API key… still there after a reload |
 | P7 | Agent box: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: Agent dropdown (local: no model server, Model list) |
-| P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
+| P8 | Agent logins in the Wizard's own folder; there the repo is trusted and agents get ripgrep (no warnings at start) | `server/choices.ts`, `server/agents.ts`, `server/agent-env.ts` | wizard.test.ts: agent profiles; agent-env.test.ts | agent-home.feature; agent-tools.feature (Claude); agent-gemini.feature (real Gemini CLI) |
 | P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
