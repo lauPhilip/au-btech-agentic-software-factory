@@ -59,8 +59,10 @@ test("a night starts threads, parks questions, checks and verifies finished work
     log: (session, type) => void logged.push([session, type]),
   };
   const night = new NightShift(readNight({ enabled: true }), deps, () => now);
+  assert.equal(night.busy(), false);
   await night.tick();
   assert.deepEqual(calls, []);
+  assert.equal(night.busy(), true, "ready issues wait for tonight, so idle sign-out waits too");
   now = at(22, 1);
   await night.tick();
   await night.tick();
@@ -74,5 +76,16 @@ test("a night starts threads, parks questions, checks and verifies finished work
   now = at(6, 0);
   await night.tick();
   assert.deepEqual(calls.slice(6), ["cancel t2", "cancel t3", "sleep"]);
+  assert.equal(night.busy(), false);
   assert.deepEqual(logged.map(([, type]) => type), ["night.started", "permission.parked", "night.finished"]);
+});
+
+test("a night shift that is off, or has nothing ready, never holds idle sign-out", async () => {
+  const deps = { issues: async () => [issue(1, "bug")], events: () => [], levels: () => LEVELS, readyLabel: "factory" } as unknown as NightDeps;
+  const off = new NightShift(readNight({}), deps, () => at(18));
+  await off.tick();
+  assert.equal(off.busy(), false);
+  const nothing = new NightShift(readNight({ enabled: true }), deps, () => at(18));
+  await nothing.tick();
+  assert.equal(nothing.busy(), false);
 });
