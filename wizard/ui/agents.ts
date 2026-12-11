@@ -1,11 +1,12 @@
-// Agents view: each agent from factory/wizard.yaml with its sign-in status, Sign in buttons, an API key field, and for local agents the
-// models found in Ollama or LM Studio, with the ones too big for this machine greyed out. Picks and keys stay on this machine.
-// Sign-in methods that only read an API key from the environment are left out, since the API key field covers them. GitHub comes first,
-// because the lead and threads need it to open issues and pull requests.
+// Agent setup: the Project tab's Agent box is one dropdown of the agents in factory/wizard.yaml, each with its state, and under it the setup
+// for the picked agent only: its status, Sign in (a "Sign in with" list when it has several ways), an API key folded away, and for local agents
+// the models found in Ollama or LM Studio, with the ones too big for this machine greyed out. The pick goes to project.yaml; sign-ins, keys and
+// model picks stay on this machine. Sign-in methods that only read an API key from the environment are left out, since the key field covers them.
+// The older Agents view lists every agent and GitHub at once.
 import { html, nothing, type TemplateResult } from "lit";
 import { store } from "./app.ts";
-import { githubText, signInText } from "./state.ts";
-import type { AgentStatusView, State } from "./types.ts";
+import { agentOption, githubText, signInText } from "./state.ts";
+import type { AgentStatusView, ProjectView, State } from "./types.ts";
 
 const GB = 1024 ** 3;
 const KEY_METHOD = /api[_-]?key/i;
@@ -68,5 +69,49 @@ export function agentsView(state: State): TemplateResult {
     <ul class="list" aria-label="Agents">${githubRow(state)}${state.agents.map((a) => row(a, state))}</ul>
     <p>Some providers limit using a personal plan in other apps. An API key always works. Keys and model picks stay on this machine.</p>
     <button class="button" type="button" @click=${loadAgents}>Check again</button>
+  </div>`;
+}
+
+function signInFor(a: AgentStatusView, waiting: boolean): TemplateResult | typeof nothing {
+  if (a.local || a.state === "authenticated" || a.state === "not_required") return nothing;
+  const ways = a.methods.filter((m) => !KEY_METHOD.test(`${m.id} ${m.name}`));
+  const go = (method: string) => store.send({ type: "agents.signin", data: { name: a.name, method } });
+  if (ways.length === 1) return html`<button class="button" type="button" title=${ways[0].description} ?disabled=${waiting} @click=${() => go(ways[0].id)}>${ways[0].name}</button>`;
+  if (ways.length === 0) return nothing;
+  const chosen = (e: Event) => ((e.target as HTMLElement).parentElement?.querySelector("select") as HTMLSelectElement).value;
+  return html`<label>Sign in with
+      <select class="field" aria-label="Sign in with">${ways.map((m) => html`<option value=${m.id} title=${m.description}>${m.name}</option>`)}</select></label>
+    <button class="button" type="button" ?disabled=${waiting} @click=${(e: Event) => go(chosen(e))}>Sign in</button>`;
+}
+
+function keyFold(a: AgentStatusView, state: State): TemplateResult {
+  const saved = state.choices?.keys.includes(a.name);
+  return html`<details class="agent__key"><summary>${saved ? "API key saved" : "Use an API key instead"}</summary>
+    ${keyField(a, state)}
+    <p>Some providers limit using a personal plan in other apps. An API key always works.</p></details>`;
+}
+
+export function agentBox(project: ProjectView, state: State): TemplateResult {
+  const { agents, models } = state;
+  if (!agents) {
+    loadAgents();
+    return html`<p>${project.agent ?? "The default agent"}. Checking which agents are ready…</p>`;
+  }
+  const name = project.agent ?? agents.find((a) => a.default)?.name ?? agents[0]?.name;
+  const a = agents.find((x) => x.name === name);
+  const pick = (e: Event) => store.send({ type: "project.agent", data: { name: project.name, agent: value(e) } });
+  return html`<div class="agent">
+    <select class="field" aria-label="Agent for this project" @change=${pick}>
+      ${agents.map((x) => html`<option value=${x.name} ?selected=${x.name === name}>${agentOption(x, models)}</option>`)}
+      ${a ? nothing : html`<option value=${name ?? ""} selected>${name} · not in wizard.yaml</option>`}
+    </select>
+    ${a
+      ? html`<p class="agent__status">${state.signingIn === a.name ? "Finish signing in in the window that opened." : signInText(a, models)}</p>
+        <div class="agent__signin">${signInFor(a, state.signingIn === a.name)}</div>
+        ${a.key ? keyFold(a, state) : nothing}
+        ${a.local && a.model ? picker(a, state) : nothing}
+        <button class="button" type="button" @click=${loadAgents}>Check again</button>`
+      : nothing}
+    <p>The pick is saved in project.yaml, so commit it. Sign-ins and keys stay on this computer.</p>
   </div>`;
 }

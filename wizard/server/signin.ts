@@ -25,6 +25,7 @@ export interface AgentStatus {
   error?: string;
   key: boolean;
   model: boolean;
+  default?: boolean;
 }
 
 type Talk = (context: acp.ClientContext, init: acp.InitializeResponse) => Promise<void>;
@@ -98,8 +99,9 @@ export async function signIn(connect: Connect, profile: AgentProfile, method: Si
 export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): void {
   const send = (reply: (e: { type: string; data: unknown }) => void) => {
     const profiles = Object.entries(agents.profiles);
-    reply({ type: "agents", data: profiles.map(([name, p]): AgentStatus => ({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv })) });
-    for (const [name, p] of profiles) void probe(connect, name, p, cwd, checkSeconds * 1000).then((s) => reply({ type: "agents.one", data: s }));
+    const mark = (s: AgentStatus): AgentStatus => (s.name === agents.default ? { ...s, default: true } : s);
+    reply({ type: "agents", data: profiles.map(([name, p]): AgentStatus => mark({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv })) });
+    for (const [name, p] of profiles) void probe(connect, name, p, cwd, checkSeconds * 1000).then((s) => reply({ type: "agents.one", data: mark(s) }));
   };
   hub.on("agents.get", (_e, reply) => send(reply));
   hub.on("agents.signin", (e, reply) => {

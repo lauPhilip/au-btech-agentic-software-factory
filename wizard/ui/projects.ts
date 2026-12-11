@@ -4,8 +4,7 @@
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy } from "./factory.ts";
-import { agentsView, loadAgents } from "./agents.ts";
-import { agentReady } from "./state.ts";
+import { agentBox, agentsView, loadAgents } from "./agents.ts";
 import { storeView, type StoreState } from "./store.ts";
 import { deliverTab } from "./deliver.ts";
 import { numbersView } from "./numbers.ts";
@@ -46,21 +45,6 @@ export class ProjectList extends Light {
     this.requestUpdate();
   }
 
-  agentPicker(name: string, agent?: string): TemplateResult {
-    const { agents, models } = store.state;
-    if (!agents) {
-      loadAgents();
-      return html`<p>${agent ?? "the Wizard default"}. Checking which agents are ready…</p>`;
-    }
-    const pick = (e: Event) => store.send({ type: "project.agent", data: { name, agent: (e.target as HTMLSelectElement).value } });
-    return html`<select class="field" aria-label="Agent for this project" @change=${pick}>
-        <option value="" ?selected=${!agent}>the Wizard default</option>
-        ${agents.map((a) => html`<option value=${a.name} ?selected=${a.name === agent} ?disabled=${!agentReady(a, models) && a.name !== agent}>
-          ${a.name}${agentReady(a, models) ? "" : " (not ready, see Agents)"}</option>`)}
-      </select>
-      <p>Saved in this project's project.yaml. Commit it so others use the same agent.</p>`;
-  }
-
   show(view: (typeof VIEWS)[number]): void {
     this.view = view;
     if (view === "Agents") loadAgents();
@@ -99,7 +83,7 @@ export class ProjectList extends Light {
             <h3>Repos</h3>
             <ul>${current.repos.map((r) => html`<li>${r.github}${r.main ? " (main)" : ""}</li>`)}</ul>
             <h3>Agent</h3>
-            ${this.agentPicker(current.name, current.agent)}
+            ${agentBox(current, store.state)}
             ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked in Agents.</p>` : ""}
             <h3>Threads</h3>
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.

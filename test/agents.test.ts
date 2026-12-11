@@ -65,7 +65,7 @@ test("each agent is checked on its own, and one that never answers shows an erro
   const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
   handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
   assert.deepEqual(sent[0].type, "agents");
-  assert.deepEqual((sent[0].data as unknown as { state: string }[]).map((a) => a.state), ["checking", "checking"]);
+  assert.deepEqual((sent[0].data as unknown as { state: string; default?: boolean }[]).map((a) => [a.state, !!a.default]), [["checking", true], ["checking", false]]);
   for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [["agents.one", "claude", "authenticated", false], ["agents.one", "codex", "unknown", true]]);
 
@@ -76,6 +76,13 @@ test("each agent is checked on its own, and one that never answers shows an erro
   const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
   assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
   assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
+
+  const { agentOption } = await import("../wizard/ui/state.ts");
+  assert.deepEqual([...checking.agents!, ...done.agents!].map((a) => agentOption(a)), ["claude (default) · checking", "codex · checking", "claude (default) · signed in", "codex · can't start"]);
+  const local = { name: "local", local: true, state: "unknown", accounts: [], methods: [] };
+  assert.equal(agentOption(local), "local · no model server");
+  assert.equal(agentOption(local, { ollama: true, lmstudio: false, models: [] }), "local · ready");
+  assert.equal(agentOption({ ...local, local: false, name: "beta", state: "unauthenticated" }), "beta · not signed in");
 });
 
 test("the Agents view shows whether the GitHub CLI is installed and signed in, and signs in through gh in a console", async () => {

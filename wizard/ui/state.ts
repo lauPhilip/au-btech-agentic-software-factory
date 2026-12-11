@@ -103,6 +103,19 @@ export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolea
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
 }
 
+export function agentState(a: AgentStatusView, models?: LocalModelsView): string {
+  if (a.state === "checking") return "checking";
+  if (a.error) return "can't start";
+  if (a.local) return agentReady(a, models) ? "ready" : "no model server";
+  if (a.state === "authenticated") return "signed in";
+  if (a.state === "not_required") return "ready";
+  return a.state === "unauthenticated" ? "not signed in" : "status unknown";
+}
+
+export function agentOption(a: AgentStatusView, models?: LocalModelsView): string {
+  return `${a.name}${a.default ? " (default)" : ""} · ${agentState(a, models)}`;
+}
+
 export function addTurn(usage: Usage | undefined, data: Data): Usage {
   const tokens = (data.tokens as { total?: number } | undefined)?.total ?? 0;
   const before = usage ?? { seconds: 0, tokens: 0, turns: 0 };
