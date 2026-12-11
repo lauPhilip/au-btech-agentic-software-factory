@@ -30,6 +30,8 @@ export interface CheckRun {
   results: CheckResult[];
   output: string;
   stale?: boolean;
+  started?: string;
+  durations?: Record<string, number>;
 }
 
 export const DEFAULT_CHECKS: CheckStep[] = [{ name: "factory" }];
@@ -98,6 +100,8 @@ function pickCommand(step: CheckStep, worktree: string, base: string, scope: Sco
 
 export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full"): Promise<CheckRun> {
   const before = headOf(worktree);
+  const started = new Date().toISOString();
+  const durations: Record<string, number> = {};
   const results: CheckResult[] = [];
   let output = "";
   let ok = true;
@@ -108,7 +112,9 @@ export async function runChecks(repo: string, worktree: string, base: string, st
       results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
       continue;
     }
+    const t0 = Date.now();
     const ran = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
+    durations[step.name] = Date.now() - t0;
     output += `$ ${step.name}\n${ran.output}\n`;
     const parsed = builtIn ? parseChecks(ran.output) : [];
     ok &&= ran.ok;
@@ -117,5 +123,5 @@ export async function runChecks(repo: string, worktree: string, base: string, st
   }
   const after = headOf(worktree);
   const clean = before.clean && after.clean && before.commit === after.commit;
-  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP) };
+  return { commit: before.commit, clean, ok, scope, results, output: output.slice(-KEEP), started, durations };
 }

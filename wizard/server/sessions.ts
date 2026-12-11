@@ -10,6 +10,7 @@ import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import { saveCtrf } from "./ctrf.ts";
 import type { DeskConfig } from "./config.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
@@ -207,6 +208,7 @@ export class Sessions {
   async check(session: string | undefined, scope: Scope = "full") {
     const s = this.get(session);
     const result = await runChecks(this.repo, s.worktree, s.base, this.config.checks, scope);
+    saveCtrf(this.repo, result);
     s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
