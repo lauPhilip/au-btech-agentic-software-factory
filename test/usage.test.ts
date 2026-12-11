@@ -11,6 +11,7 @@ import { event } from "../wizard/server/log.ts";
 import { addTurn, initial, reduce, usageLabel } from "../wizard/ui/state.ts";
 import { DEFAULT_BUDGET, Guard, readBudget } from "../wizard/server/budget.ts";
 import { nextState } from "../wizard/server/states.ts";
+import { blockedReason } from "../wizard/ui/blocked.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -92,4 +93,12 @@ test("a turn that runs past the minutes is stopped and the thread shows as block
   assert.equal(guard.hit?.limit, "minutes");
   assert.equal(nextState("working", { type: "budget.hit" }), "blocked");
   assert.equal(nextState("blocked", { type: "budget.added" }), "idle");
+});
+
+test("the thread shows how much budget it used and why it is blocked", () => {
+  let state = reduce(initial, { type: "budget.hit", session: "t", data: { limit: "tokens", used: 1500, cap: 1000, grants: 1 } });
+  assert.equal(state.threads.t.gap, "Budget used: 1500 of 1000 tokens. Add more or stop the thread.");
+  assert.equal(blockedReason({ ...state.threads.t, state: "blocked" }), "Needs a person: Budget used: 1500 of 1000 tokens. Add more or stop the thread.");
+  state = reduce(state, { type: "budget.added", session: "t", data: { grants: 2, minutes: 120, tokens: 2000 } });
+  assert.equal(state.threads.t.gap, undefined);
 });
