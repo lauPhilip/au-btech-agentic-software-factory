@@ -1,5 +1,6 @@
 // Feature test for the lead's thread tools: the fake lead calls each Wizard tool through the real MCP server, as a model would, and the
 // answers and the threads column must agree. It lists and reads a thread, sends it a follow-up, reads the project context and stops the thread as done.
+// A thread started for the propose station runs on that station's agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, startThread, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
@@ -9,7 +10,7 @@ let wizard: Wizard;
 let id = "";
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml()}checks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
+  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
   await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
 });
 
@@ -47,4 +48,10 @@ test("read_context gives the project context, and stop_thread with done closes t
   assert.match(await call("read_context"), /^Tool: Demo context\. /);
   assert.match(await call("stop_thread", { id, done: true }), /^Tool: done and closed /);
   await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Tidy the readme/ }).getByText("done").waitFor();
+});
+
+test("a thread started for the propose station runs on the station's agent", async () => {
+  assert.match(await call("start_thread", { title: "Write the plan", task: "Write the plan.", station: "propose" }), /^Tool: \{"id":/);
+  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Write the plan/ }).click();
+  await wizard.page.getByRole("region", { name: "Thread" }).getByRole("heading", { name: /Write the plan · planner/ }).waitFor();
 });

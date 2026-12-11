@@ -1,6 +1,6 @@
 // Sign-out after idle time: when nobody has used the computer and no agent has run for sign_out_after_minutes, or the screen locks while no
 // agent runs (sign_out_on_lock), the Wizard closes its idle agents, deletes its own agent logins and forgets typed API keys. Running work is
-// never interrupted: the clock starts when the last agent stops. It warns two minutes before. 0 minutes turns it off.
+// never interrupted: the clock starts when the Wizard opens or the last agent stops. It warns two minutes before. 0 minutes turns it off.
 import type { Hub } from "./hub.ts";
 
 export interface Idle {
@@ -27,9 +27,11 @@ export class IdleWatch {
     private readonly busy: () => boolean,
     private readonly signOut: (reason: "idle" | "lock") => Promise<void>,
     private readonly warn: (seconds: number) => void,
+    private readonly now: () => number = Date.now,
   ) {}
 
   start(): void {
+    this.lastBusy = this.now();
     const limit = this.settings.minutes * 60;
     if (limit > 0) {
       const tick = Math.max(250, Math.min(15_000, (limit * 1000) / 4));
@@ -44,8 +46,8 @@ export class IdleWatch {
 
   async check(): Promise<void> {
     const limit = this.settings.minutes * 60;
-    if (this.busy()) this.lastBusy = Date.now();
-    const idle = Math.min(this.idle.seconds(), (Date.now() - this.lastBusy) / 1000);
+    if (this.busy()) this.lastBusy = this.now();
+    const idle = Math.min(this.idle.seconds(), (this.now() - this.lastBusy) / 1000);
     if (idle < Math.min(WARN_SECONDS, limit / 2)) {
       this.warned = false;
       this.out = false;
