@@ -4,10 +4,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { remove, Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
@@ -47,8 +47,7 @@ child.stdout.on("data", (d) => { late ||= String(d).includes("Done:"); setTimeou
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  remove(repo, home);
 });
 
 test("the Wizard never signs out while the lead works, and signs out and deletes its agent login once nobody is using it", async () => {
