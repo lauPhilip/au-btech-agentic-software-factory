@@ -1,12 +1,13 @@
 // Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
-// only when this tab first opens), and the button that opens a draft pull request once every file is committed and every check passes.
+// only when this tab first opens), the verifier's findings with a link to their file, and the button that opens a draft pull request once every file is committed and every check passes.
 import { html, nothing, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
-import type { ConversationView, FileChange } from "./types.ts";
+import type { ConversationView, FileChange, Finding } from "./types.ts";
 import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
+const TONE: Record<string, string> = { blocker: "error", major: "error", minor: "warn", info: "" };
 
 export class Review extends Light {
   static properties = { thread: { attribute: false } };
@@ -46,6 +47,13 @@ export class Review extends Light {
     this.editor = undefined;
   }
 
+  private finding(f: Finding, files: FileChange[]): TemplateResult {
+    const at = files.findIndex((c) => c.path === f.file);
+    const where = `${f.file}${f.line ? `:${f.line}` : ""}`;
+    const open = () => ((this.file = at), this.requestUpdate());
+    return html`<li class=${TONE[f.severity] ?? ""}>${f.severity} ${f.category}: ${f.message} ${at >= 0 ? html`<button class="review__where" type="button" @click=${open}>${where}</button>` : where}${f.fix ? html`<div class="review__detail">Fix: ${f.fix}</div>` : nothing}</li>`;
+  }
+
   render(): TemplateResult {
     const t = this.thread && (store.state.threads[this.thread.id] ?? this.thread);
     const files = t?.files ?? [];
@@ -66,6 +74,7 @@ export class Review extends Light {
         <ul class="list review__checks" aria-label="Checks">
           ${at}
           ${verdict}
+          ${(v?.findings ?? []).map((f) => this.finding(f, files))}
           ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
