@@ -39,6 +39,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
 | P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
 | P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
+| P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |

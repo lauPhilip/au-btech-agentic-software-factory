@@ -11,6 +11,7 @@ import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
+import { direct, pinnedPackage } from "../wizard/server/packages.ts";
 import { cpSync, existsSync } from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { addRecent, isFactoryRepo, MAX_RECENT, readRecent, startRepo } from "../wizard/server/repos.ts";
@@ -123,6 +124,25 @@ test("terminal sign-in runs the agent's login in its own console window", () => 
   assert.match(win, /cmd\.exe$/i);
   assert.deepEqual(winArgs.slice(2), ["start", '"Claude Login"', "/wait", "cmd", "/c", "npx", "-y", "agent@1", "--cli", "auth", "login"]);
   assert.deepEqual(terminalCommand(PROFILE, method, "linux"), ["x-terminal-emulator", ["-e", "npx", "-y", "agent@1", "--cli", "auth", "login"]]);
+});
+
+test("a pinned npx agent starts with node from the Wizard's folder once installed, and through npx until then", () => {
+  const dir = mkdtempSync(join(tmpdir(), "packages-"));
+  const agent = { command: "npx", args: ["-y", "@acme/agent-acp@1.2.3", "--acp"], env: { A: "1" } };
+  assert.deepEqual(pinnedPackage(agent), { spec: "@acme/agent-acp@1.2.3", name: "@acme/agent-acp", rest: ["--acp"] });
+  assert.equal(pinnedPackage({ command: "npx", args: ["-y", "agent@latest"] }), undefined);
+  assert.equal(pinnedPackage({ command: "node", args: ["agent.js"] }), undefined);
+  const later: unknown[] = [];
+  assert.equal(direct(agent, dir, (a) => later.push(a)), agent);
+  assert.deepEqual(later, [agent]);
+  const root = join(dir, "_acme_agent-acp_1.2.3", "node_modules", "@acme", "agent-acp");
+  mkdirSync(join(root, "dist"), { recursive: true });
+  writeFileSync(join(root, "dist/index.js"), "");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.2.2", bin: { "agent-acp": "dist/index.js" } }));
+  assert.equal(direct(agent, dir), agent, "another version installed is not used");
+  writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.2.3", bin: { "agent-acp": "dist/index.js" } }));
+  assert.deepEqual(direct(agent, dir), { command: "node", args: [join(root, "dist/index.js"), "--acp"], env: { A: "1" } });
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("the Wizard finds local models in Ollama and LM Studio and marks the ones too big for free memory", async () => {
