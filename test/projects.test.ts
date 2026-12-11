@@ -1,12 +1,19 @@
 // Unit tests for a project's repos: the schema takes a one-line about per repo, and each repo gets a state from where it is checked out on
-// this machine (linked, not linked, or read only when it has no factory/ folder). A new file because test/checks.test.ts is at the size limit.
+// this machine (linked, not linked, or read only when it has no factory/ folder). A thread in another repo uses that repo's own config and
+// worktrees, and a repo with no factory/ folder takes no threads. A new file because test/checks.test.ts is at the size limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkProject } from "../src/checks/projects.ts";
-import { repoStates } from "../wizard/server/projects.ts";
+import { readProject, repoStates } from "../wizard/server/projects.ts";
+import { ThreadTools } from "../wizard/server/tools.ts";
+import { primer } from "../wizard/server/lead.ts";
+import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
+import { Hub } from "../wizard/server/hub.ts";
+import * as acp from "@agentclientprotocol/sdk";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
 const project = (repos: unknown[]) => ({ version: 1, name: "shop", description: "d", repos, threads: { approval: "ask", workspace: "local" } });
@@ -35,4 +42,51 @@ test("the main repo is the one the Wizard opened, others are linked, not linked,
   ]);
   assert.deepEqual([states[0].path, states[1].path, states[1].about, states[3].path], [home, web, "Storefront.", undefined]);
   assert.equal(repoStates({ repos: [{ github: "acme/one" }] }, home, {})[0].state, "linked", "a single repo is the main one");
+});
+
+function gitRepo(files: Record<string, string>): string {
+  const dir = mkdtempSync(join(tmpdir(), "repo-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  const git = (...args: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", ...args]);
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "init", "--allow-empty");
+  return dir;
+}
+
+test("the lead names the repo, threads there use its own branch prefix, worktrees and checks, and read-only repos take none", async () => {
+  const project = ["version: 1", "name: shop", "description: Shop.", "repos:", "  - { github: acme/home, main: true }", "  - { github: acme/web, about: Storefront. }", "  - { github: acme/billing }", "  - { github: acme/api }", "threads: { approval: auto, workspace: local }", ""];
+  const home = gitRepo({ "factory/wizard.yaml": "agent: claude\n", "factory/projects/shop/project.yaml": project.join("\n") });
+  const web = gitRepo({ "factory/wizard.yaml": `branch_prefix: agents/\nworktrees: .wt\nchecks:\n  - { name: web-lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n` });
+  const billing = gitRepo({ "README.md": "# Billing\n" });
+  const quiet = acp
+    .agent({ name: "quiet" })
+    .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "q1" }))
+    .onRequest(acp.methods.agent.session.prompt, () => ({ stopReason: "end_turn" as const }));
+  const sessions = new Sessions(home, new Hub(() => ({ type: "hello" })), { ...DEFAULT_CONFIG, eventLog: "off" }, () => ({ target: quiet }));
+  const shop = readProject(home, "shop");
+  const states = () => repoStates(shop, home, { "acme/web": web, "acme/billing": billing });
+  const tools = new ThreadTools(sessions, shop, async () => true, () => [], () => false, undefined, states);
+  const start = (args: Record<string, string>) => tools.call("start_thread", { title: "Fix the footer", task: "Fix it.", ...args });
+  assert.match(await start({}), /^not started: say which repo: acme\/home, acme\/web, acme\/billing, acme\/api$/);
+  assert.match(await start({ repo: "acme/shop" }), /acme\/shop is not one of this project's repos/);
+  assert.match(await start({ repo: "acme/api" }), /not checked out on this computer/);
+  assert.match(await start({ repo: "acme/billing" }), /read only; you may read it, not change it/);
+  await assert.rejects(sessions.start("Fix billing", undefined, [], undefined, undefined, billing), /no factory\/ folder, so it is read only/);
+  const { id } = JSON.parse(await start({ repo: "ACME/web" }));
+  assert.deepEqual(JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string }) => t.repo), ["acme/web"]);
+  const [thread] = sessions.list();
+  assert.match(thread.branch, /^agents\/fix-the-footer/);
+  assert.ok(thread.worktree.startsWith(join(web, ".wt")));
+  const run = await sessions.check(id);
+  assert.deepEqual(run.results.map((r) => [r.name, r.ok]), [["web-lint", true]]);
+  await sessions.closeAll();
+  const intro = primer(shop, states());
+  assert.match(intro, /- acme\/web: linked, at .+\. Storefront\./);
+  assert.match(intro, /- acme\/billing: read only/);
+  assert.doesNotMatch(primer(shop, states().slice(0, 1)), /## Repos/);
 });
