@@ -133,7 +133,8 @@ export class ThreadTools {
     const agent = station ? readConfig(repo ?? this.sessions.repo).stations[station] : undefined;
     const id = await this.sessions.start(`${title}
 
-${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo);
+${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo).catch((err: Error) => err);
+    if (id instanceof Error) return `not started: ${id.message}`;
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });

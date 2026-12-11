@@ -33,7 +33,7 @@ model: qwen3:8b
 
 Sign in from the Wizard's Project tab: pick the agent in the Agent dropdown, press **Sign in** under it and finish in the window that opens. The Wizard keeps these logins in its own folder (`agent-homes/` in its app data, set by `home_env` in `factory/wizard.yaml`), apart from the CLIs you may also use in a terminal. So a login in a terminal does not sign in the Wizard, and signing out of the Wizard does not sign out your terminal.
 
-The Wizard checks each agent on its own. An agent that does not answer within 60 seconds shows "can't start" in the dropdown and its error when picked; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
+The Wizard checks each agent on its own. An agent that does not answer within 60 seconds shows "can't start" in the dropdown. Pick it to see its error. The first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`. A slow machine may need a higher limit.
 
 An API key works for all three and is the safest choice for company use. Type it under "Use an API key instead" in the Agent box, or set it in your environment. The Wizard keeps it in the OS secure store; with no secure store it does not save it. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
 
@@ -41,7 +41,7 @@ The setup bar at the top of the Wizard shows GitHub while `gh` is not signed in.
 
 ## Sign out after idle time
 
-The Wizard signs you out of its agents when the computer has been idle and no agent has run for 30 minutes, or when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working; the idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
+The Wizard signs you out of its agents after 30 idle minutes with no agent running. It also signs out when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working. It also waits while a [night shift](wizard.md#night-shift) runs or has ready issues for tonight. The idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
 
 ```yaml
 sign_out_after_minutes: 30   # 0 turns off the idle sign-out
