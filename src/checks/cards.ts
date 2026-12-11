@@ -1,6 +1,7 @@
 // Cards check: every skill, rule and agent profile names an owner, a status (draft, active or retired) and a review_by date that has not passed.
 // Skills keep the card under metadata in SKILL.md front matter (Agent Skills spec), rules in front matter, agents under card in factory/wizard.yaml.
 // Each skill also has evals/evals.json: a list of test prompts, each with the behaviour we expect.
+// A Copier setup copies the template rules with their cards, so an adopter starts green and changes the owner later.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
