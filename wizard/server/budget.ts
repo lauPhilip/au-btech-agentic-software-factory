@@ -1,5 +1,6 @@
 // Budget per thread for Factory Wizard: `budget:` in factory/wizard.yaml caps the agent minutes (default 60) and, if set, the tokens one thread may use.
-// When a thread reaches a cap the Wizard stops the running turn, sends no more prompts (repair tries included), logs budget.hit and asks a person.
+// When a thread reaches a cap the Wizard stops the running turn, and at the end of that turn logs budget.hit, skips the checks and sends no more
+// prompts (repair tries included) until a person decides.
 // The person adds one more budget (budget.added) or stops the thread. A cap of 0 turns that limit off.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,6 +39,7 @@ export class Guard {
   tokens = 0;
   grants = 1;
   hit?: Hit;
+  private expired = false;
   private timer?: ReturnType<typeof setTimeout>;
 
   constructor(
@@ -59,13 +61,22 @@ export class Guard {
     const u = (data ?? {}) as Usage;
     this.seconds += Number(u.seconds ?? 0);
     this.tokens += Number(u.tokens?.total ?? 0);
-    this.check();
+  }
+
+  settle(): Hit | undefined {
+    if (this.hit) return this.hit;
+    const cap = this.budget.threadMinutes * this.grants;
+    const hit = this.over() ?? (this.expired ? { limit: "minutes" as const, used: cap, cap, grants: this.grants } : undefined);
+    if (!hit) return undefined;
+    this.hit = hit;
+    this.emit("budget.hit", hit);
+    return hit;
   }
 
   async prompt(text: string): Promise<unknown> {
-    if (this.check()) return undefined;
+    if (this.settle()) return undefined;
     const left = this.budget.threadMinutes > 0 ? this.budget.threadMinutes * this.grants * 60_000 - this.seconds * 1000 : 0;
-    if (left > 0) this.timer = setTimeout(() => void this.timeUp(left), left);
+    if (left > 0) this.timer = setTimeout(() => void this.timeUp(), left);
     try {
       return await this.send(text);
     } finally {
@@ -76,24 +87,12 @@ export class Guard {
   add(): void {
     this.grants += 1;
     this.hit = undefined;
+    this.expired = false;
     this.emit("budget.added", { grants: this.grants, minutes: this.budget.threadMinutes * this.grants, tokens: this.budget.threadTokens * this.grants });
   }
 
-  private async timeUp(ms: number): Promise<void> {
-    if (!this.hit) {
-      const cap = this.budget.threadMinutes * this.grants;
-      this.hit = { limit: "minutes", used: Math.round(this.seconds / 60 + ms / 60_000) || cap, cap, grants: this.grants };
-      this.emit("budget.hit", this.hit);
-    }
+  private async timeUp(): Promise<void> {
+    this.expired = true;
     await this.stopTurn().catch(() => undefined);
-  }
-
-  private check(): boolean {
-    if (this.hit) return true;
-    const hit = this.over();
-    if (!hit) return false;
-    this.hit = hit;
-    this.emit("budget.hit", hit);
-    return true;
   }
 }

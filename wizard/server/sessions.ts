@@ -129,10 +129,10 @@ export class Sessions {
         s.turn += type === "agent.stop" ? "" : said(type, data);
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
-        if (type === "agent.usage") s.guard.usage(data);
+        if (type === "agent.usage") s.guard.usage(data); else if (type === "agent.stop") s.guard.settle();
       }
       if (type === "agent.stop" && s?.verifies) this.verdict(s);
-      else if (type === "agent.stop") {
+      else if (type === "agent.stop" && !s?.guard.hit) {
         const previous = s?.checks;
         void this.check(id, "related")
           .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))

@@ -68,6 +68,7 @@ test("a thread over its tokens gets no more prompts until a person adds budget",
   const guard = new Guard({ threadMinutes: 0, threadTokens: 1000 }, async (t) => void sent.push(t), async () => undefined, (type, data) => void seen.push([type, data]));
   await guard.prompt("first");
   guard.usage({ seconds: 5, tokens: { total: 1500 } });
+  assert.equal(guard.settle()?.limit, "tokens");
   await guard.prompt("fix the checks");
   assert.deepEqual(sent, ["first"]);
   assert.deepEqual(seen, [["budget.hit", { limit: "tokens", used: 1500, cap: 1000, grants: 1 }]]);
@@ -85,6 +86,8 @@ test("a turn that runs past the minutes is stopped and the thread shows as block
   const guard = new Guard({ threadMinutes: 0.001, threadTokens: 0 }, () => new Promise((done) => setTimeout(done, 300)), async () => void (stopped = true), (type) => void seen.push(type));
   await guard.prompt("long work");
   assert.ok(stopped);
+  assert.deepEqual(seen, []);
+  guard.settle();
   assert.deepEqual(seen, ["budget.hit"]);
   assert.equal(guard.hit?.limit, "minutes");
   assert.equal(nextState("working", { type: "budget.hit" }), "blocked");
