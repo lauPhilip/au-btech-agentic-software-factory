@@ -60,7 +60,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
 | T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts` | dash | window.feature: Terminal tab |
 | T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
-| T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | dash | dash |
+| T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR (skipped on Windows) |
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
 | T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
@@ -70,7 +70,7 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: W3, W4, P6, P7, L3, L4, L5, L7, T9. Features with no unit test: W1, T7, T9.
+Features with no feature test: W3, W4, P6, L3, L4, L5, L7. Features with no unit test: W1, T7.
 
 Most of these are already tracked under #177:
 

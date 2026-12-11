@@ -1,15 +1,17 @@
 // Unit tests for the delivery runner in src/delivery/ and the Wizard's Deliver tab: config checks, commands filled in, deploy then smoke,
 // and when a failed smoke check rolls back on its own, asks a person, or leaves things alone. Commands run through a fake exec, so nothing is deployed.
+// The step before delivery, openDraftPr, pushes the branch to origin and runs a fake `gh pr create --draft` (Linux and macOS only).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
 import { checkDelivery, fill, lowestLevel, readState } from "../src/delivery/config.ts";
 import { deliver, rollBack, type Exec } from "../src/delivery/run.ts";
 import { deliverView } from "../wizard/server/deliver.ts";
+import { openDraftPr } from "../wizard/server/review.ts";
 import { reduceDeliver } from "../wizard/ui/deliver.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -163,4 +165,26 @@ test("the Deliver tab state follows running, the rollback question and the resul
   assert.equal(s.ask, undefined);
   s = reduceDeliver(s, { type: "deliver.result", data: { env: "staging", ok: true, steps: [] } });
   assert.deepEqual([s.running, s.result?.ok, s.environments.length], [undefined, true, 1]);
+});
+
+test("openDraftPr pushes the branch, opens a draft with gh and returns its link", { skip: process.platform === "win32" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-pr-"));
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
+  mkdirSync(join(dir, "work"));
+  git(dir, "init", "-q", "--bare", "origin.git");
+  git(join(dir, "work"), "init", "-q", "-b", "wizard/demo");
+  git(join(dir, "work"), "commit", "-qm", "init", "--allow-empty");
+  git(join(dir, "work"), "remote", "add", "origin", join(dir, "origin.git"));
+  mkdirSync(join(dir, "bin"));
+  writeFileSync(join(dir, "bin/gh"), `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args"\necho "Creating pull request"\necho https://github.com/o/r/pull/7\n`);
+  chmodSync(join(dir, "bin/gh"), 0o755);
+  const path = process.env.PATH;
+  process.env.PATH = `${join(dir, "bin")}${delimiter}${path}`;
+  try {
+    assert.equal(await openDraftPr(join(dir, "work"), "wizard/demo", "Demo", "Body"), "https://github.com/o/r/pull/7");
+  } finally {
+    process.env.PATH = path;
+  }
+  assert.equal(readFileSync(join(dir, "args"), "utf8"), "pr\ncreate\n--draft\n--head\nwizard/demo\n--title\nDemo\n--body\nBody\n");
+  assert.match(git(join(dir, "origin.git"), "branch", "--list"), /wizard\/demo/);
 });
