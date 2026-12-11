@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check` (writing included), `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,6 +11,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { alertsUrl, toSignals } from "../integrations/signals/src/server.mts";
 import { issueFor, marker, pullSignals, type Issue, type Signal } from "../src/signals.ts";
+import { ease, prose, syllables } from "../src/checks/writing.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const CLI = join(ROOT, "src/cli.ts");
@@ -57,7 +58,7 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -105,6 +106,22 @@ test("factory check files covers C# and Python, and follows factory/files.yaml",
   assert.equal(factory(dir, "check", "files", "HEAD~1..HEAD").code, 0);
   writeFileSync(join(dir, "factory/files.yaml"), "languages:\n  lisp: [\".el\"]\n");
   assert.match(factory(dir, "check", "files", "HEAD~1..HEAD").err, /\[files-config\] unknown comment style "lisp"/);
+});
+
+test("factory check writing scores plain English and flags new long sentences, but not code, tables or old lines", () => {
+  assert.deepEqual(["cat", "table", "readable", "the"].map(syllables), [1, 2, 3, 1]);
+  assert.deepEqual(prose("# Title\n\nRun it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), ["Run it.", "Then stop.", "Docs help."]);
+  assert.ok(ease(["The cat sat on the mat."]) > 100 && ease(["Organisational capability reconfiguration necessitates institutionalised deliberation."]) < 0);
+  const { dir, commit } = repo();
+  const long = "This sentence has far too many words in it because it keeps going on and on about one small thing without a stop.";
+  commit(`(docs): guide${TRAILER}`, { "docs/guide.md": `# Guide\n\n${long}\n`, "docs/b.md": "Short words read well.\n" });
+  const run = factory(dir, "check", "writing", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /docs\/guide.md \[sentence-length\] 23 words, max 20/);
+  commit(`(docs): add a line${TRAILER}`, { "docs/guide.md": `# Guide\n\n${long}\n\nRead it twice.\n`, "docs/b.md": "Short words read well. Keep them.\n" });
+  assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0);
+  commit(`(docs): hard words${TRAILER}`, { "docs/b.md": "Institutionalised reconfiguration necessitates deliberation.\n", "docs/c.md": "Fine.\n" });
+  assert.match(factory(dir, "check", "writing", "HEAD~1..HEAD").err, /docs\/b.md \[reading-ease\] Flesch Reading Ease is -?\d+/);
 });
 
 test("factory check exempts a bot commit only on a PR the bot opened", () => {
