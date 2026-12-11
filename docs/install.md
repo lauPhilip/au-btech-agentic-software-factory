@@ -4,8 +4,8 @@ Factory Wizard can be installed like any Windows program, so people do not need 
 
 ## Get the setup file
 
-1. Open the latest green **CI** run on `main` in the repository's Actions tab.
-2. Download the **factory-wizard-setup** file at the bottom of the run. CI keeps it for 7 days.
+1. Open the latest green **Installer** run on `main` in the repository's Actions tab.
+2. Download the **factory-wizard-setup** file at the bottom of the run. GitHub keeps it for 7 days.
 3. Unzip it. You get `Factory-Wizard-Setup-<version>.exe`.
 
 To build it yourself on Windows: `npm ci`, then `npm run wizard:dist`. The file lands in `dist/installer/`.
@@ -36,4 +36,4 @@ The Wizard asks you to pick your factory repo: the folder made from this templat
 
 IT can pin one repo by adding `--repo C:\path\to\repo` to the shortcut's target.
 
-Then sign in to an agent in the Agents view. See [wizard.md](wizard.md) for how the Wizard works.
+Then pick and sign in to an agent in the Project tab. See [wizard.md](wizard.md) for how the Wizard works.

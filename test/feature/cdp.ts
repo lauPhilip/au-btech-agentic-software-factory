@@ -1,9 +1,10 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
-// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
+// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
+// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() retries while Windows still holds a file of a killed process.
+// The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 
 function running(group: number): boolean {
@@ -17,6 +18,10 @@ function running(group: number): boolean {
     }
   }
   return false;
+}
+
+export function remove(...dirs: string[]): void {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
 }
 
 function waitForExit(group: number): void {
@@ -60,9 +65,9 @@ export class Wizard {
     const port = await freePort();
     const binary = createRequire(import.meta.url)("electron") as unknown as string;
     const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
-    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
+    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", "-n", String(100 + Math.floor(Math.random() * 800)), ...electron]] : [electron[0], electron.slice(1)];
     const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { FACTORY_WIZARD_DATA: `${env.XDG_CONFIG_HOME}\\Factory Wizard` } : {};
-    const child = spawn(command, args, { env: { ...process.env, ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
+    const child = spawn(command, args, { env: { ...process.env, FACTORY_WIZARD_PAGE: "workbench", ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
       const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
@@ -72,7 +77,7 @@ export class Wizard {
       await new Promise((r) => (socket.onopen = r));
       return new Wizard(child, socket);
     }
-    if (process.platform === "win32") child.kill();
+    if (process.platform === "win32" || child.exitCode !== null) child.kill();
     else process.kill(-child.pid!);
     throw new Error("the Wizard did not open");
   }

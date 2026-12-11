@@ -40,7 +40,7 @@ test("copier leaves out this project's own licence, community files, specs and t
   copy(dir);
   const ours = ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff", "CHANGELOG.md"];
   const tooling = ["src", "test", "wizard", "bin", "brand", "package.json", "package-lock.json", "tsconfig.json", "eslint.config.js", "electron-builder.yml"];
-  const workflows = ["ci.yml", "codeql.yml", "scorecard.yml", "guide.yml"].map((w) => `.github/workflows/${w}`);
+  const workflows = ["ci.yml", "codeql.yml", "scorecard.yml", "guide.yml", "installer.yml"].map((w) => `.github/workflows/${w}`);
   for (const file of [...ours, ...tooling, ...workflows]) assert.ok(!existsSync(join(dir, file)), file);
   const checks = parseYaml(readFileSync(join(dir, ".github/workflows/factory.yml"), "utf8"));
   const steps = checks.jobs.checks.steps;

@@ -1,6 +1,7 @@
 // Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
+// Verify also starts Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -22,6 +23,7 @@ import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
+import { shootLater, type Capture } from "./screenshots.ts";
 import { Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -57,6 +59,7 @@ export class Sessions {
   private readonly slots: Slots;
   private readonly budget: Budget;
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
+  capture?: Capture;
 
   constructor(
     readonly repo: string,
@@ -74,17 +77,14 @@ export class Sessions {
     const text = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const safely = (work: () => unknown) => (e: DeskEvent, reply: (e: DeskEvent) => void) =>
       void Promise.resolve().then(work).catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
-    const handle = (type: string, work: (e: DeskEvent) => unknown) =>
-      this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
+    const handle = (type: string, work: (e: DeskEvent) => unknown) => this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
     handle("budget.add", (e) => this.get(e.session).guard.add());
     handle("session.close", (e) => this.close(e.session));
     handle("permission.answer", (e) => this.answer(e.session, text(e, "id"), text(e, "optionId") || undefined));
-    this.hub.on("review.get", (e, reply) =>
-      safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply),
-    );
+    this.hub.on("review.get", (e, reply) => safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply));
     handle("checks.run", (e) => this.check(e.session));
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
@@ -182,12 +182,12 @@ export class Sessions {
     if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
-  answer(session: string | undefined, requestId: string, optionId?: string): void {
+  answer(session: string | undefined, id: string, optionId?: string, by = "human"): void {
     const s = this.get(session);
-    const resolve = s.pending.get(requestId);
-    s.pending.delete(requestId);
+    const resolve = s.pending.get(id);
+    s.pending.delete(id);
     if (!resolve) return;
-    this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    this.log(s.id, "permission.answer", { id, optionId: optionId ?? null, by });
     this.track(s, "permission.answer");
     resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   }
@@ -241,9 +241,8 @@ export class Sessions {
   }
 
   async cancel(session: string | undefined): Promise<void> {
-    const s = this.get(session);
-    for (const id of [...s.pending.keys()]) this.answer(session, id);
-    await s.runner.cancel();
+    for (const id of [...this.get(session).pending.keys()]) this.answer(session, id);
+    await this.get(session).runner.cancel();
   }
 
   async close(session: string | undefined): Promise<void> {
@@ -285,6 +284,9 @@ export class Sessions {
     const id = await this.start(prompt, s.config.verifyAgent, [], undefined, s);
     this.log(s.id, "verify.started", { commit: run.commit, verifier: id });
     this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
+    const capture = this.capture, shots = s.config.screenshots;
+    if (capture && shots) shootLater({ repo: s.repo, worktrees: s.config.worktrees, config: shots, base: s.base, commit: run.commit, worktree: s.worktree, thread: s.id, capture },
+      (data) => (this.log(s.id, "verify.screenshots", data), this.hub.broadcast({ type: "verify.screenshots", session: s.id, data })));
     return id;
   }
 

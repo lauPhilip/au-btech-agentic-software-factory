@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons and the taskbar at the bottom, the three-column Workbench (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
 // a collapsed projects column as a thin strip, thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -21,9 +21,55 @@ body {
 
 .wizard {
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto 1fr auto;
   height: 100%;
-  &:has(> .setup) { grid-template-rows: auto auto 1fr; }
+  &:has(> .setup) { grid-template-rows: auto auto 1fr auto; }
+}
+
+.home {
+  min-height: 0;
+  overflow: auto;
+  padding: map.get($fds-space, 4);
+
+  &__icons { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: map.get($fds-space, 2) map.get($fds-space, 3); }
+
+  &__icon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: map.get($fds-space, 1);
+    padding: map.get($fds-space, 1) 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font: 15px $fds-font-ui;
+    span { padding: 0 6px; background: $fds-accent-ink; color: $fds-accent-glow; }
+    &:hover span, &:focus-visible span { background: $fds-accent-glow; color: $fds-accent-ink; }
+    &:focus-visible { outline: 2px dotted $fds-accent-glow; outline-offset: 2px; }
+  }
+}
+
+.taskbar {
+  @include fds-raised;
+  display: flex;
+  gap: map.get($fds-space, 1);
+  padding: map.get($fds-space, 1);
+  overflow-x: auto;
+
+  &__item {
+    @include fds-raised;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 2px 10px;
+    border: 0;
+    color: $fds-accent-ink;
+    font: 15px $fds-font-ui;
+    white-space: nowrap;
+    cursor: pointer;
+    &[aria-pressed="true"] { @include fds-sunken($fds-surface-light); font-weight: 600; }
+  }
 }
 
 .setup {
