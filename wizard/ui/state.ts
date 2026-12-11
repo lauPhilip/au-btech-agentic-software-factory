@@ -4,6 +4,7 @@ import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentcli
 import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
+import { budgetText } from "./blocked.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -189,6 +190,10 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Checks failed (${(data.failed as string[]).join(", ")}). The Wizard sent them back to the agent, try ${String(data.try)} of ${String(data.of)}.` }] }));
     case "repair.stop":
       return update(state, pool, id, (c) => ({ gap: String(data.gap), items: [...c.items, { kind: "report", text: `The Wizard stopped the repair loop: ${String(data.gap)}` }] }));
+    case "budget.hit":
+      return update(state, pool, id, (c) => ({ gap: budgetText(data), items: [...c.items, { kind: "report", text: `The Wizard paused this thread. ${budgetText(data)}` }] }));
+    case "budget.added":
+      return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Budget raised to ${String(data.minutes)} agent minutes. Send a follow-up to go on.` }] }));
     case "verify.started":
     case "verify.verdict":
       return update(state, pool, id, () => ({
@@ -223,7 +228,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "signout.warning":
       return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
     case "signout.done":
-      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Agents tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
+      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Project tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
     case "github":
       return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
     case "github.signin":

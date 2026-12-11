@@ -15,7 +15,7 @@ export function steps(state: State): Step[] {
   const project = state.projects.some((p) => p.name === state.project);
   return [
     { label: "Install what the setup bar asks for", done: tools },
-    { label: "Sign in an agent in the Agents tab", done: agent },
+    { label: "Pick and sign in to an agent in the Project tab", done: agent },
     { label: "Pick a project, or make one with New project", done: project },
     { label: "Start the lead and tell it what you want", done: false },
   ];

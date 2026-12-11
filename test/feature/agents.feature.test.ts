@@ -1,9 +1,9 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project tab's Agent box and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -12,6 +12,16 @@ const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
 let home: string;
 let wizard: Wizard;
+
+function find(dir: string, name: string): string | undefined {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.name === name && entry.isFile()) return path;
+    const found = entry.isDirectory() ? find(path, name) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -38,14 +48,6 @@ test("the lead column shows the first-run steps, ticked from what is already don
   await wizard.waitFor(/Get started/);
   const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
   assert.deepEqual(ticks, ["", "ok", "ok", ""]);
-});
-
-test("the Agents tab shows who is signed in and offers the agent's sign-in", async () => {
-  assert.ok(await wizard.click("Agents"));
-  const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
-  assert.match(text, /Log in with Fake/);
-  const badges = await wizard.eval<string[]>(`[...document.querySelectorAll("h3")].filter((h) => h.querySelector(".badge")).map((h) => h.textContent.trim())`);
-  assert.deepEqual(badges.map((b) => b.replace(/\s+/g, " ")), ["local LOCAL"]);
 });
 
 test("the Project tab's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
@@ -79,6 +81,26 @@ test("the Project tab's Agent dropdown shows each agent's state, any agent can b
   assert.doesNotMatch(claude, /Log in with Fake|beta|LOCAL/);
   assert.equal(await wizard.eval<boolean>(start), false);
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
+});
+
+test("an API key typed in the Agent box is kept in the OS secure store, never as plain text, and is still there after a reload", async () => {
+  const select = 'select[aria-label="Agent for this project"]';
+  assert.ok(await wizard.choose(select, "beta"));
+  await wizard.waitFor(/Use an API key instead/);
+  await wizard.eval(`(() => { document.querySelector(".agent__key").open = true; const i = document.querySelector(".agent__key input"); i.value = "sk-test-secret-123"; i.dispatchEvent(new Event("change")); })()`);
+  const text = await wizard.waitFor(/API key saved|no secure store for keys/);
+  const file = find(home, "agents.json");
+  assert.ok(!file || !readFileSync(file, "utf8").includes("sk-test-secret-123"), "the key is never written as plain text");
+  if (/no secure store/.test(text)) {
+    assert.ok(!file || !/"beta"/.test(readFileSync(file, "utf8")), "without a secure store the key is not saved");
+  } else {
+    assert.match(readFileSync(file!, "utf8"), /"beta"/);
+    assert.ok(await wizard.click("Reload"));
+    await new Promise((r) => setTimeout(r, 1000));
+    await wizard.waitFor(/API key saved/);
+  }
+  assert.ok(await wizard.choose(select, "claude"));
+  await wizard.waitFor(/Signed in as test@example.com/);
 });
 
 test("the lead runs on the project's agent and shows its answer", async () => {
@@ -154,7 +176,7 @@ test("the Projects tabs move with the arrow keys, and only the open tab is in th
   const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
   const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
   await press("ArrowRight");
-  assert.deepEqual(await open(), ["Agents", "-1", "0", "-1", "-1", "-1", "-1"]);
+  assert.deepEqual(await open(), ["Rules", "-1", "0", "-1", "-1", "-1"]);
   await press("End");
   assert.deepEqual((await open())[0], "Deliver");
   await press("ArrowRight");

@@ -2,10 +2,9 @@
 // for the picked agent only: its status, Sign in (a "Sign in with" list when it has several ways), an API key folded away, and for local agents
 // the models found in Ollama or LM Studio, with the ones too big for this machine greyed out. The pick goes to project.yaml; sign-ins, keys and
 // model picks stay on this machine. Sign-in methods that only read an API key from the environment are left out, since the key field covers them.
-// The older Agents view lists every agent and GitHub at once.
 import { html, nothing, type TemplateResult } from "lit";
 import { store } from "./app.ts";
-import { agentOption, githubText, signInText } from "./state.ts";
+import { agentOption, signInText } from "./state.ts";
 import type { AgentStatusView, ProjectView, State } from "./types.ts";
 
 const GB = 1024 ** 3;
@@ -39,37 +38,6 @@ function keyField(a: AgentStatusView, state: State): TemplateResult {
   };
   return html`<label>API key
     <input class="field" type="password" placeholder=${saved ? "saved; type a new one to replace it" : "paste a key, then press Enter"} @change=${save} /></label>`;
-}
-
-function row(a: AgentStatusView, state: State): TemplateResult {
-  const signIn = (method: string) => store.send({ type: "agents.signin", data: { name: a.name, method } });
-  const waiting = state.signingIn === a.name;
-  return html`<li class="card">
-    <h3>${a.name} ${a.local ? html`<span class="badge">LOCAL</span>` : nothing}</h3>
-    <p>${waiting ? "Finish signing in in the window that opened." : signInText(a, state.models)}</p>
-    ${a.local ? nothing : html`<div class="agent__signin">${a.methods.filter((m) => !KEY_METHOD.test(`${m.id} ${m.name}`)).map((m) => html`<button class="button" type="button" title=${m.description} ?disabled=${waiting} @click=${() => signIn(m.id)}>${m.name}</button>`)}</div>`}
-    ${a.key ? keyField(a, state) : nothing}
-    ${a.local && a.model ? picker(a, state) : nothing}
-  </li>`;
-}
-
-function githubRow(state: State): TemplateResult {
-  const g = state.github;
-  const waiting = state.signingIn === "github";
-  return html`<li class="card">
-    <h3>GitHub</h3>
-    <p>${waiting ? "Finish signing in in the window that opened." : githubText(g)}</p>
-    ${g?.installed && !g.signedIn ? html`<div class="agent__signin"><button class="button" type="button" ?disabled=${waiting} @click=${() => store.send({ type: "github.signin" })}>Sign in to GitHub</button></div>` : nothing}
-  </li>`;
-}
-
-export function agentsView(state: State): TemplateResult {
-  if (!state.agents) return html`<div class="document"><p>Checking your agents…</p></div>`;
-  return html`<div class="document">
-    <ul class="list" aria-label="Agents">${githubRow(state)}${state.agents.map((a) => row(a, state))}</ul>
-    <p>Some providers limit using a personal plan in other apps. An API key always works. Keys and model picks stay on this machine.</p>
-    <button class="button" type="button" @click=${loadAgents}>Check again</button>
-  </div>`;
 }
 
 function signInFor(a: AgentStatusView, waiting: boolean): TemplateResult | typeof nothing {
