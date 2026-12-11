@@ -1,6 +1,7 @@
 // Feature test for the Classify station: the real Wizard runs the lead on the fake agent, with a fake `gh` first on PATH. "Classify new
 // issues" sends the lead the station prompt; then the lead calls its Wizard tools to list and classify issues. The fake gh gets only
-// allowed labels and the comment, an issue with no done-when criteria cannot be ready, and the Wizard log has issue.classified. Linux and macOS only (sh script).
+// allowed labels and the comment, an issue with no done-when criteria cannot be ready, and the Wizard log has issue.classified. "Grill an issue" sends the grill prompt,
+// and a kill verdict labels the issue killed and closes it as not planned. Linux and macOS only (sh script).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -59,4 +60,14 @@ test("Classify new issues asks the lead, and the lead's tools label issues throu
   assert.match(gh, /issue comment 7 --body Needs more info: Which Safari version\?/);
   assert.doesNotMatch(gh, /urgent/);
   assert.match(readFileSync(join(repo, ".factory/wizard/classify.jsonl"), "utf8"), /"type":"issue.classified"/);
+
+  await page.getByRole("button", { name: "Grill an issue" }).click();
+  await page.getByText("Done: and the result as the reason. Kill only when it fits no goal or meets a kill criterion. Then tell me the verdict in one line.").waitFor();
+  await tell('call tool: grill_issue {"issue":7,"verdict":"kill","reason":"Serves no goal in the intent."}');
+  await page.getByText("Tool: issue #7: kill, labelled killed and closed as not planned").waitFor();
+  const after = readFileSync(join(bin, "gh.log"), "utf8");
+  assert.match(after, /issue comment 7 --body Grill: kill: Serves no goal in the intent\./);
+  assert.match(after, /issue edit 7 --add-label killed/);
+  assert.match(after, /issue close 7 --reason not planned/);
+  assert.match(readFileSync(join(repo, ".factory/wizard/classify.jsonl"), "utf8"), /"type":"intent.grilled"/);
 });
