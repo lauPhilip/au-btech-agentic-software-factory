@@ -1,5 +1,5 @@
 // Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules, the
-// connector store, the factory's numbers and Deliver. Picking one sets the project the lead works on.
+// connector store, the factory's numbers and Deliver. Picking one sets the project the lead works on. The Project tab also checks the repo is ready for agents.
 // The column can be collapsed to a thin strip; the choice is kept in local storage. New project opens a short form that writes factory/projects/<name>/. Tab rows move with the arrow keys.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
@@ -8,6 +8,7 @@ import { agentBox, agentsView, loadAgents } from "./agents.ts";
 import { storeView, type StoreState } from "./store.ts";
 import { deliverTab } from "./deliver.ts";
 import { numbersView } from "./numbers.ts";
+import { readinessBox } from "./readiness.ts";
 import { onTabKey } from "./tabs.ts";
 
 const VIEWS = ["Project", "Agents", "Rules", "Store", "Numbers", "Deliver"] as const;
@@ -88,6 +89,7 @@ export class ProjectList extends Light {
             <h3>Threads</h3>
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
               Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>
+            ${readinessBox(store.state.readiness, () => store.send({ type: "readiness.get" }))}
           </div>`
         : ""}`, "", true, tools);
   }
