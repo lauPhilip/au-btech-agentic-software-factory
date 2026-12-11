@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
+// | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
@@ -20,6 +20,7 @@ import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { findLessons, formatLessons } from "./metrics/lessons.js";
 import { agentPulls, approvalsFrom } from "./metrics/advice.js";
+import { formatPlan, pickChanges } from "./replay/pick.js";
 import { baseline, formatBaseline } from "./metrics/baseline.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { readIntentCheck } from "./checks/intent.js";
@@ -53,6 +54,7 @@ function usage(): never {
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
+  console.error("       factory replay --plan [--count N] [--json]");
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
@@ -242,6 +244,12 @@ if (args[0] === "metrics") {
   const approvals = args.includes("--github") ? approvalsFrom(ghApi("."), agentPulls(".").map((p) => p.pr).slice(0, 200)) : undefined;
   const metrics = computeMetrics(readLogs("."), ".", approvals);
   console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
+  process.exit(0);
+}
+if (args[0] === "replay") {
+  const count = Number(args[args.indexOf("--count") + 1]) || 10;
+  const changes = pickChanges(".", args.includes("--count") ? count : 10);
+  console.log(args.includes("--json") ? JSON.stringify(changes, null, 2) : formatPlan(changes));
   process.exit(0);
 }
 if (args[0] === "integrations") {

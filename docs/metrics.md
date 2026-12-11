@@ -66,6 +66,20 @@ npm run factory -- follow-up              # reverts and reopened issues
 npm run factory -- follow-up --no-github  # reverts only, offline
 ```
 
+## Replay on your own history
+
+Before you change the default agent or model, test it on changes your team already made.
+`factory replay` picks recent merged pull requests that changed code and tests and name an issue.
+An agent gets the code before each change and the issue text. The pull request's own tests then judge the result.
+
+```bash
+npm run factory -- replay --plan             # the 10 changes a replay would use
+npm run factory -- replay --plan --count 20  # more changes
+```
+
+Each run is scored on tests passed, size against the real change, minutes and tokens.
+For now it only plans. Running the agent on each change comes next.
+
 ## Research use
 
 These metrics describe how an organisation senses, seizes and reconfigures around agents. Adopters who take part in research share them only with consent, aggregated and anonymised, under the study's data management plan. The factory never sends metrics anywhere by itself.
