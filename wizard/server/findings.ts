@@ -74,3 +74,9 @@ export function saveSarif(repo: string, commit: string, findings: Finding[]): st
   writeFileSync(path, `${JSON.stringify(toSarif(commit, findings), null, 2)}\n`);
   return path;
 }
+
+export function verdictFindings(repo: string, commit: string, reply: string): { findings: Finding[]; counts: Record<Severity, number> } {
+  const findings = parseFindings(reply);
+  saveSarif(repo, commit, findings);
+  return { findings, counts: countFindings(findings) };
+}

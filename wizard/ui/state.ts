@@ -196,9 +196,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Budget raised to ${String(data.minutes)} agent minutes. Send a follow-up to go on.` }] }));
     case "verify.started":
     case "verify.verdict":
-      return update(state, pool, id, () => ({
-        verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict), findings: Array.isArray(data.findings) ? (data.findings as Finding[]) : undefined },
-      }));
+      return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict), findings: Array.isArray(data.findings) ? (data.findings as Finding[]) : undefined } }));
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":
