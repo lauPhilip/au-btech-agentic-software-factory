@@ -1,11 +1,11 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory decisions`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory decisions`, `factory manifest`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
 import { promisify } from "node:util";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,6 +78,10 @@ test("factory check fails with the broken rules and their commit", () => {
   const links = factory(dir, "check", "decisions");
   assert.equal(links.code, 1);
   assert.match(links.err, /0002-b\.md \[decision-link\] ADR-0001 must have status superseded/);
+  const manifest = factory(dir, "manifest");
+  assert.equal(manifest.code, 0, manifest.err);
+  assert.match(manifest.out, /10\/10 Decisions|5\/10 Decisions/);
+  assert.equal(JSON.parse(readFileSync(join(dir, ".factory/manifest.json"), "utf8")).kind, "FactoryManifest");
   const index = factory(dir, "decisions");
   assert.equal(index.code, 0, index.err);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, ".factory/decisions.json"), "utf8")).map((d: { id: string }) => d.id), ["ADR-0001", "ADR-0002"]);
@@ -201,6 +205,8 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(run.out, /✓ deliver staging at [0-9a-f]{7}/);
   const log = readFileSync(join(dir, ".factory/wizard/deliver-staging.jsonl"), "utf8");
   assert.match(log, /"type":"deploy.started".*\n.*"type":"deploy.finished".*"ok":true/);
+  const [record] = readdirSync(join(dir, ".factory/deploys"));
+  assert.match(record, /-staging-deploy-[0-9a-f]{7}\.json$/);
   assert.match(factory(dir, "deliver", "staging", "--rollback").err, /nothing to roll back to/);
   execFileSync("git", ["-C", dir, "checkout", "-q", "-b", "side"]);
   commit(`(add): side work${TRAILER}`, { "docs/a.md": "a\n", "docs/b.md": "b\n" });
