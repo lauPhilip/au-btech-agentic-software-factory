@@ -11,8 +11,10 @@ export interface Trio {
   outward: string[];
 }
 
-export function lethalTrio(connectors: Connector[]): Trio | undefined {
-  const named = (pick: (c: Connector) => string[]) => connectors.filter((c) => pick(c).length > 0).map((c) => c.name);
+type Tagged = Pick<Connector, "name" | "tags"> & { tools: Pick<Connector["tools"], "write" | "irreversible"> };
+
+export function lethalTrio(connectors: Tagged[]): Trio | undefined {
+  const named = (pick: (c: Tagged) => string[]) => connectors.filter((c) => pick(c).length > 0).map((c) => c.name);
   const trio = {
     private: named((c) => c.tags?.private_data ?? []),
     untrusted: named((c) => c.tags?.untrusted_input ?? []),
@@ -25,7 +27,7 @@ export function trioText(trio: Trio): string {
   return `reads private data (${trio.private.join(", ")}), reads untrusted content (${trio.untrusted.join(", ")}) and writes outward (${trio.outward.join(", ")})`;
 }
 
-export function checkTrio(project: { name: string; allow_trio?: string }, connectors: Connector[], decisions: string[], source: string): Violation[] {
+export function checkTrio(project: { name: string; allow_trio?: string }, connectors: Tagged[], decisions: string[], source: string): Violation[] {
   const trio = lethalTrio(connectors);
   if (!trio) return [];
   if (!project.allow_trio) return [{ sha: source, rule: "project-lethal-trio", detail: `the connectors together ${trioText(trio)}; add allow_trio with a decision record that accepts it, or drop one connector` }];
