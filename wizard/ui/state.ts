@@ -2,7 +2,7 @@
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import { reduceBrake } from "./brake.ts";
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, MetricsView, MorningView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
 import { budgetText } from "./blocked.ts";
@@ -244,6 +244,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, factory: event.data as FactoryView };
     case "metrics":
       return { ...state, metrics: event.data as MetricsView };
+    case "morning":
+      return { ...state, morning: event.data as MorningView | null };
     case "readiness":
       return { ...state, readiness: event.data as ReadinessItemView[] };
     case "select":

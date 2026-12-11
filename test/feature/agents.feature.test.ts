@@ -175,9 +175,9 @@ test("the Projects tabs move with the arrow keys, and only the open tab is in th
   const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
   const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
   await press("ArrowRight");
-  assert.deepEqual(await open(), ["Rules", "-1", "0"]);
+  assert.deepEqual(await open(), ["Rules", "-1", "0", "-1"]);
   await press("End");
-  assert.deepEqual((await open())[0], "Rules");
+  assert.deepEqual((await open())[0], "Night");
   await press("ArrowRight");
   assert.deepEqual((await open())[0], "Project");
 });

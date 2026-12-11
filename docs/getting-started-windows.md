@@ -66,6 +66,14 @@ Copier prints the exact install line, with the commit it copied from. npm adds t
 
 `factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting level. Every check should show a tick. If one fails, read its message; it names the rule.
 
+Then check the repo is ready for agents:
+
+```powershell
+npm run factory -- readiness --run
+```
+
+It runs each check in `factory/wizard.yaml` once and lists what would block an agent, with a fix for each line. A check that already fails, or a missing test command, makes every agent's work look broken, so fix those first.
+
 ## 6. Map your zones
 
 Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a level. Start low: 1 for core and legacy code, 2 or 3 for docs and tests. Then give each zone its real owner, in `factory/autonomy.yaml` and `.github/CODEOWNERS`. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
