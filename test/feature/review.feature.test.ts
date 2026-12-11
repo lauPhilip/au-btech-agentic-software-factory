@@ -4,14 +4,14 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 const AUTONOMY = "version: 1\ndefault_level: 1\nzones:\n  - name: specs\n    paths: [\"specs/**\"]\n    level: 3\n";
 let wizard: Wizard;
 
 before(async () => {
   wizard = await openWizard({ approval: "auto", copy: ["factory"], files: { "factory/autonomy.yaml": AUTONOMY } });
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {

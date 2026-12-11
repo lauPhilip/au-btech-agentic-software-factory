@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 const DOMAIN = {
   "domain/refunds/rules.md": "---\nowner: \"@expert\"\ntopic: Refunds\n---\n\n# Refunds\n",
@@ -24,7 +24,7 @@ let wizard: Wizard;
 
 before(async () => {
   wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS, "serve.mjs": SERVE, "web/index.html": "<h1>Before</h1>", ...DOMAIN } });
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {
