@@ -152,6 +152,8 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
   font: 14px $fds-font-ui;
 }
 
+[aria-current="true"] .thread-why { color: $fds-accent-glow; }
+
 :focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
 
 .entry--chat {

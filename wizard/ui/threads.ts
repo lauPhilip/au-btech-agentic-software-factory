@@ -9,7 +9,7 @@ import { agentLabel, LABELS, stateLabel, usageLabel } from "./state.ts";
 import { proposal } from "./factory.ts";
 import "./terminal.ts";
 import "./review.ts";
-import { blockedReason } from "./blocked.ts";
+import { blockedReason, BUDGET_GAP } from "./blocked.ts";
 import { onTabKey } from "./tabs.ts";
 
 export class ThreadList extends Light {
@@ -74,6 +74,7 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${busy || !open} @click=${follow}>Send</button>
                 <button class="button" type="button" ?disabled=${!busy} @click=${() => store.send({ type: "session.cancel", session: t.id })}>Stop</button>
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
+                ${t.gap?.startsWith(BUDGET_GAP) ? html`<button class="button" type="button" @click=${() => store.send({ type: "budget.add", session: t.id })}>Add budget</button>` : nothing}
               </div>`;
     return html`<section class="thread-pane" aria-label="Thread">
       <header class="thread-pane__head">

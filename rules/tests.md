@@ -19,7 +19,7 @@ Every feature needs both. A change to a feature updates both, or says in the pul
 - **Unit tests** cover its logic, in `test/*.test.ts`. Run them with `npm test`.
 - **A feature test** uses it the way a person does, and checks what the screen shows and what lands on disk.
   - Factory Wizard: `test/feature/*.test.ts` open the built app on a temp repo with Playwright (`test/feature/wizard.ts`) and click through it. Run them with `npm run test:feature`, under `xvfb-run -a` on Linux without a display.
-  - The `factory` CLI: `test/cli.test.ts` runs it as a command on a temp repo.
+  - The `factory` CLI: `test/cli*.test.ts` run it as a command on a temp repo (helpers in `test/cli-repo.ts`).
 
 Feature tests use the fake ACP agent in `test/feature/fake-agent.mjs`, never a real model or account.
 
