@@ -17,13 +17,13 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-location .factory/cache/eslint/",
     "test": "tsx --test --test-concurrency=6 test/*.test.ts",
     "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 --test-timeout=300000 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "desk": "npm run wizard --",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p wizard/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile .factory/cache/src.tsbuildinfo && tsc -p wizard/tsconfig.json --noEmit --incremental --tsBuildInfoFile .factory/cache/wizard.tsbuildinfo",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
     "wizard:build": "vite build --config wizard/vite.config.ts && esbuild wizard/main.ts --bundle --platform=node --format=esm --external:electron --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/main.js && esbuild wizard/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/wizard/preload.cjs && esbuild wizard/mcp.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/mcp.js && esbuild src/cli.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/factory.js",
     "wizard:dist": "npm run wizard:build && electron-builder --publish never"
