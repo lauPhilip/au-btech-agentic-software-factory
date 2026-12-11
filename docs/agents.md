@@ -20,7 +20,7 @@ agent: local
 
 The project's lead and all its threads use that agent. Without `agent:`, the project uses the default from `factory/wizard.yaml`. `npm run factory -- check projects` fails if the name is not in `agents`.
 
-A project can also fix the model, so everyone on it uses the same one. This is optional. Without it, each person picks a model on their own machine in the Wizard's Agents tab.
+A project can also fix the model, so everyone on it uses the same one. This is optional. Without it, each person picks a model on their own machine in the Wizard's Agent box (Project tab).
 
 ```yaml
 agent: local
@@ -31,13 +31,13 @@ model: qwen3:8b
 
 ## Commercial agents
 
-Sign in from the Wizard's Agents tab: press **Sign in** on the agent's row and finish in the window that opens. The Wizard keeps these logins in its own folder (`agent-homes/` in its app data, set by `home_env` in `factory/wizard.yaml`), apart from the CLIs you may also use in a terminal. So a login in a terminal does not sign in the Wizard, and signing out of the Wizard does not sign out your terminal.
+Sign in from the Wizard's Project tab: pick the agent in the Agent dropdown, press **Sign in** under it and finish in the window that opens. The Wizard keeps these logins in its own folder (`agent-homes/` in its app data, set by `home_env` in `factory/wizard.yaml`), apart from the CLIs you may also use in a terminal. So a login in a terminal does not sign in the Wizard, and signing out of the Wizard does not sign out your terminal.
 
-The Agents tab checks each agent on its own. An agent that does not answer within 60 seconds shows an error on its own row; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
+The Wizard checks each agent on its own. An agent that does not answer within 60 seconds shows "can't start" in the dropdown and its error when picked; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
 
-An API key works for all three and is the safest choice for company use. Type it in the Agents tab or set it in your environment. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
+An API key works for all three and is the safest choice for company use. Type it under "Use an API key instead" in the Agent box, or set it in your environment. The Wizard keeps it in the OS secure store; with no secure store it does not save it. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
 
-The GitHub row at the top of the Agents tab shows whether `gh` is signed in. Press **Sign in** there to run `gh auth login`. The Wizard does not sign GitHub out on its own.
+The setup bar at the top of the Wizard shows GitHub while `gh` is not signed in. Press **Sign in to GitHub** there to run `gh auth login`. The Wizard does not sign GitHub out on its own.
 
 ## Sign out after idle time
 

@@ -47,13 +47,13 @@ Start small, with one team and one zone, and grow on evidence. The weeks are a g
 
 | Phase | When | What you do | Move on when |
 | --- | --- | --- | --- |
-| 0. Prepare | Week 0 | Pick a pilot team of 2 to 5 people and one low-risk zone, such as docs or tests. Name the factory owner, zone owners and a domain expert. Agree which agent and model provider you may use | People and access are in place |
-| 1. Pilot | Weeks 1 to 2 | Copy the template on a branch. Everyone follows [Getting started](getting-started-windows.md). Run small tasks at level 1 in the pilot zone | 10 agent PRs merged, and the team knows the steps |
-| 2. Real work | Weeks 3 to 6 | Add one core zone at level 1. Turn repeated review comments into rules and checks. Track the metrics | The metrics are stable for 2 weeks |
+| 0. Prepare | Week 0 | Pick a pilot team of 2 to 5 people and one low-risk zone, such as docs or tests. Name the factory owner, zone owners and a domain expert. Fill in the [decision rights](decision-rights.md) and the [people and law](people-and-law.md) checklist. Record the baseline: `factory metrics --before <start date>` and the job-satisfaction survey. Agree which agent and model provider you may use | People and access are in place, the checklist is signed, the baseline is saved |
+| 1. Pilot | Weeks 1 to 2 | Copy the template on a branch. Write `factory/intent.yaml`. Everyone follows [Getting started](getting-started-windows.md). Run small tasks at level 1 in the pilot zone | 10 agent PRs merged, no revert, and the team knows the steps |
+| 2. Real work | Weeks 3 to 6 | Add one core zone at level 1. Turn repeated review comments into rules and checks. The domain expert writes the first `domain/` topic. Track the metrics | Lead time and revert rate are no worse than the baseline for 2 weeks |
 | 3. Widen | Week 7 on | Raise a zone one level when it meets the bar in [decision 0001](../factory/decisions/0001-start-at-level-1.md), with a new decision record | Each zone has the level its evidence supports |
 | 4. Connect | When needed | Add connectors to other systems, in a sandbox first, with the domain expert. See [Connectors](connectors.md) | Each connector has an owner and classified tools |
-| 5. Spread | When phase 3 works | Add the next team. Each team maps its own zones and starts at level 1 | |
+| 5. Spread | When phase 3 works | Run the job-satisfaction survey again and compare with the baseline. Add the next team. Each team maps its own zones and starts at level 1 | The survey is no worse, and the next team has its own decision rights |
 
 Stop and look again if the revert rate goes up, if reviews turn into rubber stamps, or if people work around the rules. Lower a zone's level the same way you raise it: with a decision record.
 
-[Roles](roles.md) says who decides at each step.
+[Roles](roles.md) says who decides at each step, and [Decision rights](decision-rights.md) is the sheet to fill in. For managers and domain experts there is a [one-page overview](for-business.md).

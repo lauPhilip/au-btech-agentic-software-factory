@@ -2,6 +2,7 @@
 // font), « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
+// The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
@@ -38,6 +39,31 @@ test("the header shows only the project, and « collapses the column across a re
   assert.equal(bar, 16);
   await page.getByRole("button", { name: "Show projects" }).click();
   await page.getByRole("button", { name: "Hide projects" }).waitFor();
+});
+
+test("the taskbar opens the Desktop, which survives a reload, and its icons and keys open the Workbench", async () => {
+  const { page } = wizard;
+  const taskbar = page.getByRole("navigation", { name: "Taskbar" });
+  const icons = page.getByRole("group", { name: "Pages" });
+  await taskbar.getByRole("button", { name: "Desktop" }).click();
+  await icons.waitFor();
+  assert.equal(await page.locator("wizard-lead").count(), 0);
+  assert.equal(await taskbar.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed"), "true");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
+  await icons.waitFor();
+  await icons.getByRole("button", { name: "Workbench" }).focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Help");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await page.locator("wizard-lead").waitFor();
+  assert.equal(await taskbar.getByRole("button", { name: "Workbench" }).getAttribute("aria-pressed"), "true");
+  await page.locator("body").press("Escape");
+  await icons.waitFor();
+  await page.keyboard.press("Control+1");
+  await page.locator("wizard-lead").waitFor();
+  const bottom = await taskbar.evaluate((bar) => innerHeight - bar.getBoundingClientRect().bottom);
+  assert.ok(bottom < 2);
 });
 
 test("the Terminal tab replays the commands the agent ran, with their output", async () => {
