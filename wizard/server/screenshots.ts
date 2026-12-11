@@ -131,3 +131,9 @@ export async function verifyShots(job: ShotsJob): Promise<ShotsRecord | undefine
     errors: sides.flatMap((s) => (s.error ? [s.error] : [])),
   };
 }
+
+export function shootLater(job: ShotsJob, report: (data: ShotsRecord) => void): void {
+  void verifyShots(job)
+    .catch((err: Error): ShotsRecord => ({ base: job.base, commit: job.commit, folder: "", shots: [], errors: [err.message] }))
+    .then((data) => data && report(data));
+}

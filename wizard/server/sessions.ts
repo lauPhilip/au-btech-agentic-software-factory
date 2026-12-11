@@ -20,7 +20,7 @@ import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
-import { verifyShots, type Capture } from "./screenshots.ts";
+import { shootLater, type Capture } from "./screenshots.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
@@ -285,16 +285,10 @@ export class Sessions {
     const id = await this.start(prompt, s.config.verifyAgent, [], undefined, s);
     this.log(s.id, "verify.started", { commit: run.commit, verifier: id });
     this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
-    if (this.capture && this.config.screenshots) void this.shots(s, run.commit, this.capture);
+    const capture = this.capture, shots = s.config.screenshots;
+    if (capture && shots) shootLater({ repo: s.repo, worktrees: s.config.worktrees, config: shots, base: s.base, commit: run.commit, worktree: s.worktree, thread: s.id, capture },
+      (data) => (this.log(s.id, "verify.screenshots", data), this.hub.broadcast({ type: "verify.screenshots", session: s.id, data })));
     return id;
-  }
-
-  private async shots(s: Session, commit: string, capture: Capture): Promise<void> {
-    const job = { repo: this.repo, worktrees: this.config.worktrees, config: this.config.screenshots!, base: s.base, commit, worktree: s.worktree, thread: s.id, capture };
-    const data = await verifyShots(job).catch((err: Error) => ({ base: s.base, commit, shots: [], errors: [err.message] }));
-    if (!data) return;
-    this.log(s.id, "verify.screenshots", data);
-    this.hub.broadcast({ type: "verify.screenshots", session: s.id, data });
   }
 
   private verdict(verifier: Session): void {
