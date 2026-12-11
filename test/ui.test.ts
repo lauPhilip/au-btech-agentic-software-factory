@@ -1,5 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
 // Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// And: the brand icon sprite.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -144,6 +145,14 @@ test("an open thread can be closed again, and the styles have retro scrollbars, 
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
   assert.match(css, /\.entry--chat > \.entry__text, \.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
   assert.match(readFileSync("brand/icons.svg", "utf8"), /<symbol id="fds-person" viewBox="0 0 10 10">/);
+});
+
+test("the brand sprite has every icon the brand README lists", () => {
+  const sprite = readFileSync(new URL("../brand/icons.svg", import.meta.url), "utf8");
+  const line = readFileSync(new URL("../brand/README.md", import.meta.url), "utf8").split("\n").find((l) => l.startsWith("`icons.svg`")) ?? "";
+  const names = [...line.matchAll(/`([a-z]+)`/g)].map((m) => m[1]);
+  assert.ok(names.includes("table") && names.includes("chart") && names.includes("box"));
+  for (const name of names) assert.match(sprite, new RegExp(`<symbol id="fds-${name}" `), name);
 });
 
 test("the header adds a sign-in step to an auth error and leaves other errors as they are", () => {

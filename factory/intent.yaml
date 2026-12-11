@@ -1,0 +1,41 @@
+# Company intent: what the factory is for. Every idea is grilled against this file before agents spend time on it (skills/grill).
+# owner writes it, approved_by signs it off (a business lead), review_by is the date it must be looked at again; factory check intent fails after that date.
+# goals: at most five, each with the metric that should move (see docs/metrics.md). bets: what we try now and why, linked to a goal by name.
+# principles: how we choose between options. non_goals: what we say no to, even if it is cheap. risk_appetite: low, medium or high.
+# This is the template's own intent. Adopters replace it with their company's.
+
+version: 1
+owner: "@lauPhilip"
+approved_by: "@lauPhilip"
+review_by: "2027-06-30"
+
+goals:
+  - name: Safe agent work in old code
+    metric: Revert rate
+    target: Under 5% of agent PRs per zone
+  - name: Shorter time from issue to merge
+    metric: Lead time
+    target: Half of the baseline before the factory
+  - name: Evidence for research
+    metric: Share of threads with a complete event log
+    target: All threads in research mode
+
+bets:
+  - name: Local-first factory
+    why: Checks, Verify and the night shift run inside Factory Wizard, so code and cost stay with the company.
+    goal: Safe agent work in old code
+  - name: Reuse open standards
+    why: AGENTS.md, Agent Skills, Spec Kit, ACP and MCP keep adopters free to swap tools.
+    goal: Shorter time from issue to merge
+
+principles:
+  - Reuse before building.
+  - People decide; agents propose and prove.
+  - Small changes, real evidence.
+
+non_goals:
+  - A hosted cloud service run by us.
+  - Agents that merge or deploy without a person.
+  - Our own agent framework or model.
+
+risk_appetite: low
