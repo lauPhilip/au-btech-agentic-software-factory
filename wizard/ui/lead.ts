@@ -39,6 +39,7 @@ export class LeadChat extends Light {
       },
       approval: (cardId: string, ok: boolean) => store.send({ type: "thread.approve", data: { id: cardId, ok } }),
       cards: approvals,
+      avatars: true,
     };
     const busy = lead.state === "working";
     const send = (text = this.draft) => {
