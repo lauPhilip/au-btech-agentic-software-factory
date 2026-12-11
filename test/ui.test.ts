@@ -87,6 +87,7 @@ test("the About window shows the version and only https links leave the app", ()
 
 test("the first-run steps tick from the app's own state", () => {
   assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
+  assert.ok(steps(initial).some((s) => s.label === "Pick and sign in to an agent on the Project page"));
   const ready = {
     ...initial,
     setup: [{ name: "git", ok: true, fix: "" }],
