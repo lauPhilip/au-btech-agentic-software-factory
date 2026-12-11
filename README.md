@@ -36,7 +36,7 @@ You need Node 22+ and git.
    npm install
    ```
 
-3. Open Factory Wizard on your repository, then sign in an agent in the Agents tab and ask the lead for a task:
+3. Open Factory Wizard on your repository, then pick and sign in to an agent in the Project tab and ask the lead for a task:
 
    ```bash
    npm run wizard -- --repo /path/to/your/repo
