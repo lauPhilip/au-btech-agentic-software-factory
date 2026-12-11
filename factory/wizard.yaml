@@ -65,6 +65,8 @@ checks:
     run: npm test
     related: npx tsx --test {files}
     tests: test/*.test.ts
+  - name: architecture
+    run: npm run -s architecture
   - name: factory
 repair_tries: 3
 worktrees: .factory/worktrees
