@@ -1,3 +1,10 @@
+---
+owner: "@lauPhilip"
+version: 1
+status: active
+review_by: 2027-06-11
+---
+
 # Legacy code rules
 
 Legacy zones are parts of the codebase with little test coverage, undocumented behaviour, or knowledge held by a few people. They are marked `legacy: true` in `factory/autonomy.yaml`.
