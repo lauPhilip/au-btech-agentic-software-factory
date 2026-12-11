@@ -83,6 +83,12 @@ test("each agent is checked on its own, and one that never answers shows an erro
   assert.equal(agentOption(local), "local · no model server");
   assert.equal(agentOption(local, { ollama: true, lmstudio: false, models: [] }), "local · ready");
   assert.equal(agentOption({ ...local, local: false, name: "beta", state: "unauthenticated" }), "beta · not signed in");
+
+  const { leadBlocker } = await import("../wizard/ui/state.ts");
+  const project = (agent?: string) => ({ ...done, projects: [{ name: "p", agent } as never] });
+  assert.equal(leadBlocker(project(), "p"), undefined);
+  assert.equal(leadBlocker(project("codex"), "p"), "Set up codex in the Project tab first.");
+  assert.equal(leadBlocker({ ...checking, projects: [{ name: "p", agent: "codex" } as never] }, "p"), undefined);
 });
 
 test("the Agents view shows whether the GitHub CLI is installed and signed in, and signs in through gh in a console", async () => {
