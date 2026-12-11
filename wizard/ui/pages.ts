@@ -1,7 +1,7 @@
-// Full-width pages that open from the Desktop: Rules (the autonomy map), Store (the connector store), Numbers (the factory's measures) and Deliver.
+// Full-width pages that open from the Desktop: Project (the picked project, an element from project.ts), Rules (the autonomy map), Store (the connector store), Numbers (the factory's measures) and Deliver.
 // Each page works on the project picked on the Workbench. app.ts puts the page in a window with a close button and,
 // each time a page opens, asks the main process for the data that page shows (LOADS).
-import { type TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { storeView, type StoreState } from "./store.ts";
 import { numbersView } from "./numbers.ts";
 import { deliverTab } from "./deliver.ts";
@@ -21,6 +21,7 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
   const { state, shop, setShop, send } = ctx;
   const current = state.projects.find((p) => p.name === state.project);
   if (id === "numbers") return numbersView(state.metrics, () => send({ type: "metrics.get" }), state.replay, send);
+  if (id === "project") return html`<wizard-project></wizard-project>`;
   if (id === "rules") return autonomy(state.factory);
   if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {

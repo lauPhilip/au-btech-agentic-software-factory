@@ -16,6 +16,7 @@ export interface Page {
 
 export const PAGES: Page[] = [
   { id: "workbench", name: "Workbench", icon: "chat" },
+  { id: "project", name: "Project", icon: "folder" },
   { id: "rules", name: "Rules", icon: "table" },
   { id: "store", name: "Store", icon: "plug" },
   { id: "numbers", name: "Numbers", icon: "chart" },
