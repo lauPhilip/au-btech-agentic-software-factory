@@ -92,7 +92,7 @@ Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizar
 
 In the morning, the **Night** tab shows each night thread with its issue, state, checks, verdict, cost and parked questions, and the issues it skipped.
 
-Idle sign-out logs agents out after 30 minutes, so set `sign_out_after_minutes: 0` or put an API key in the environment before you go home. The night shift needs the event log on, because it reads Classify's zones from it.
+Idle sign-out waits for the night shift: while ready issues wait for tonight, or the shift runs, the Wizard counts as busy and stays signed in. The night shift needs the event log on, because it reads Classify's zones from it.
 
 ## Settings
 
