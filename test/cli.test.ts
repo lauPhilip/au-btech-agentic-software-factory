@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory decisions`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -57,7 +57,7 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery", "decisions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -72,6 +72,15 @@ test("factory check fails with the broken rules and their commit", () => {
   const map = factory(dir, "check", "autonomy");
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
+
+  const decision = (n: string, extra = "") => `---\nid: ADR-${n}\ntitle: "T"\nstatus: accepted\ndate: 2026-12-10\ndecision-makers: ["@ada"]\n${extra}---\n# ${n}\n`;
+  commit(`(add): two decisions${TRAILER}`, { "factory/decisions/0001-a.md": decision("0001"), "factory/decisions/0002-b.md": decision("0002", "supersedes: [ADR-0001]\n") });
+  const links = factory(dir, "check", "decisions");
+  assert.equal(links.code, 1);
+  assert.match(links.err, /0002-b\.md \[decision-link\] ADR-0001 must have status superseded/);
+  const index = factory(dir, "decisions");
+  assert.equal(index.code, 0, index.err);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".factory/decisions.json"), "utf8")).map((d: { id: string }) => d.id), ["ADR-0001", "ADR-0002"]);
 });
 
 test("factory init fills in the Copier owner and level, and says when it has no answers", () => {

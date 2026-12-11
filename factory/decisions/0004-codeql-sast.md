@@ -1,8 +1,13 @@
-# 0004: Run CodeQL on every pull request
+---
+id: ADR-0004
+title: "Run CodeQL on every pull request"
+status: accepted
+date: 2026-12-10
+decision-makers: ["@lauPhilip"]
+supersedes: []
+---
 
-- **Date:** 2026-12-10
-- **Status:** accepted
-- **Decided by:** @lauPhilip
+# 0004: Run CodeQL on every pull request
 
 ## Context
 
