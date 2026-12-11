@@ -1,6 +1,8 @@
 // Connector store in the Wizard: every connector module in integrations/ as a card, with search and Draft, Reviewed or Added filters.
 // Opening a card shows what each of its tools may do, and adds it to or removes it from the current project. Drafts carry a warning. Connectors are our own code; nothing here fetches from outside.
+// When the project's connectors form the lethal trio (src/trio.ts) and project.yaml has no allow_trio, the Store warns that threads will not start.
 import { html, nothing, type TemplateResult } from "lit";
+import { lethalTrio, trioText } from "../../src/trio.ts";
 import type { Connector, FactoryView, ProjectView } from "./types.ts";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
@@ -60,7 +62,9 @@ function card(c: Connector, open: boolean, toggle: (name: string) => void, proje
 export function storeView(factory: FactoryView | undefined, state: StoreState, change: (next: StoreState) => void, project?: ProjectView, set: Toggle = () => undefined): TemplateResult {
   const list = filterConnectors(factory?.connectors ?? [], state.query, state.shelf, project?.connectors);
   const toggle = (name: string) => change({ ...state, open: state.open === name ? undefined : name });
+  const trio = project && !project.allow_trio ? lethalTrio((factory?.connectors ?? []).filter((c) => project.connectors?.includes(c.name))) : undefined;
   return html`<div class="document store">
+    ${trio ? html`<p class="warn" role="alert">Lethal trio: this project ${trioText(trio)}. Threads will not start until allow_trio in project.yaml names a decision record that accepts this.</p>` : nothing}
     <div class="store__bar">
       <input class="field" type="search" placeholder="Search connectors" aria-label="Search connectors" .value=${state.query}
         @input=${(e: Event) => change({ ...state, query: (e.target as HTMLInputElement).value })} />

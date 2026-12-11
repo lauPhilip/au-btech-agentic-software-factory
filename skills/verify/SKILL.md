@@ -1,6 +1,11 @@
 ---
 name: verify
 description: Independently check that a change does what its proposal says, using evidence from the real artifact. Use at the Verify station or before calling any task done.
+metadata:
+  owner: "@lauPhilip"
+  version: "1"
+  status: active
+  review_by: "2027-06-11"
 ---
 
 # Verify

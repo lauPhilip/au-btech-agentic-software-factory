@@ -46,15 +46,17 @@ test("checks come from wizard.yaml, and each one needs a name and a command", ()
   assert.throws(() => readChecks([{ name: "lint" }]), /needs a run command/);
 });
 
-test("a check run names its commit, runs every check, and keeps the tail of each failure", async () => {
+test("a check run names its commit, runs every check at the same time in order, and keeps the tail of each failure", async () => {
   const { dir, git } = tempRepo();
   const steps = [
-    { name: "lint", run: node("console.log('fine')") },
-    { name: "tests", run: node("console.log('1 failed'); process.exit(1)") },
+    { name: "lint", run: node("setTimeout(() => console.log('fine'), 1000)") },
+    { name: "tests", run: node("setTimeout(() => { console.log('1 failed'); process.exit(1) }, 1000)") },
     { name: "base", run: `git cat-file -t {base}` },
   ];
   const base = headOf(dir).commit;
+  const started = Date.now();
   const run = await runChecks(dir, dir, base, steps);
+  assert.ok(Date.now() - started < 1900, "two 1 s checks take about 1 s, not 2 s");
   assert.equal(run.commit, base);
   assert.equal(run.clean, true);
   assert.equal(run.ok, false);
@@ -63,7 +65,7 @@ test("a check run names its commit, runs every check, and keeps the tail of each
     { name: "tests", ok: false, details: ["1 failed"] },
     { name: "base", ok: true, details: [] },
   ]);
-  assert.match(run.output, /\$ tests\n1 failed/);
+  assert.match(run.output, /^\$ lint\nfine\n[\s\S]*\$ tests\n1 failed\n[\s\S]*\$ base\n/);
   assert.ok(isCurrent(run, dir));
 
   writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
