@@ -1,4 +1,4 @@
-// Setup check for the Wizard: finds Node, npx, git and gh on PATH and the repo's own node_modules, which the checks need.
+// Setup check for the Wizard: finds Node, npx, git and gh on PATH and the repo's own node_modules, which the checks need. A repo with no package.json needs none: its checks use the Wizard's own factory CLI.
 // The installer does not bundle these tools, so the Wizard says what is missing and where to get it. It only looks at files, it runs nothing.
 import { existsSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -29,7 +29,8 @@ export function onPath(command: string, env: NodeJS.ProcessEnv = process.env, pl
 
 export function checkSetup(repo: string, env: NodeJS.ProcessEnv = process.env, platform = process.platform): SetupItem[] {
   const tools = TOOLS.map(({ name, command, fix }) => ({ name, ok: onPath(command, env, platform), fix }));
-  const deps = { name: "Repo packages", ok: existsSync(join(repo, "node_modules", "tsx")), fix: "Run npm ci in the repo once, so the checks can run." };
+  const installed = ["tsx", "agentic-software-factory"].some((name) => existsSync(join(repo, "node_modules", name)));
+  const deps = { name: "Repo packages", ok: installed || !existsSync(join(repo, "package.json")), fix: "Run npm ci in the repo once, so the checks can run." };
   return [...tools, deps];
 }
 

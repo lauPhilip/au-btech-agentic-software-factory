@@ -101,7 +101,7 @@ export interface ProjectView {
   description: string;
   agent?: string;
   model?: string;
-  repos: { github: string; main?: boolean }[];
+  repos: { github: string; main?: boolean; about?: string; state?: "linked" | "not linked" | "read only" }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];
 }
@@ -190,4 +190,5 @@ export interface MetricsView {
   threads: number;
   measures: { name: string; value: string; detail: string }[];
   zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+  lessons?: { key: string; what: string; detail: string; threads: string[]; suggestion: string }[];
 }

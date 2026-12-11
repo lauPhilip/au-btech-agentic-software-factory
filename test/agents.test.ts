@@ -236,6 +236,8 @@ test("the setup check finds tools on PATH, with Windows extensions, and the repo
   assert.deepEqual([onPath("git", { PATH: bin }, "linux"), onPath("gh", { PATH: bin }, "linux")], [true, false]);
   assert.deepEqual([onPath("npx", { Path: bin, PATHEXT: ".EXE;.CMD" }, "win32"), onPath("npx", { PATH: bin }, "linux")], [true, false]);
   const missing = (env: NodeJS.ProcessEnv) => checkSetup(repo, env, "linux").filter((i) => !i.ok).map((i) => i.name);
+  assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI"], "a repo with no package.json uses the Wizard's own CLI");
+  writeFileSync(join(repo, "package.json"), "{}");
   assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
   mkdirSync(join(repo, "node_modules", "tsx"), { recursive: true });
   assert.deepEqual(missing({}), ["Node", "npx", "git", "GitHub CLI"]);

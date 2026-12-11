@@ -156,8 +156,8 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.deepEqual(lines.map((l) => JSON.parse(l).on_behalf_of), [undefined, "p-03"]);
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
   const dated = { ...readProject(".", "factory"), review_by: "2027-03-11" };
-  assert.match(primer(dated, "2027-03-12"), /The project context was due for review on 2027-03-11\. Ask the user once/);
-  assert.doesNotMatch(primer(dated, "2027-03-11"), /due for review/);
+  assert.match(primer(dated, [], "2027-03-12"), /The project context was due for review on 2027-03-11\. Ask the user once/);
+  assert.doesNotMatch(primer(dated, [], "2027-03-11"), /due for review/);
 });
 
 const threadAgent = (mcp: unknown[] = []) =>

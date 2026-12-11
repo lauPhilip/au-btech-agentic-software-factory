@@ -1,6 +1,7 @@
 // Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules, the
 // connector store, the factory's numbers and Deliver. Picking one sets the project the lead works on.
 // The column can be collapsed to a thin strip; the choice is kept in local storage. New project opens a short form that writes factory/projects/<name>/. Tab rows move with the arrow keys.
+// Each repo other than the main one can be linked to a folder on this machine, cloned with gh, or unlinked.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy } from "./factory.ts";
@@ -19,6 +20,12 @@ export class ProjectList extends Light {
   private shop: StoreState = { query: "", shelf: "All" };
   private adding = false;
   private draft = { name: "", description: "", github: "" };
+
+  repoActions(project: string, github: string, state: string): TemplateResult {
+    const send = (type: string) => store.send({ type, data: { project, github } });
+    const button = (label: string, type: string) => html`<button class="button" type="button" aria-label="${label} ${github}" @click=${() => send(type)}>${label}</button>`;
+    return html`<div class="entry__actions">${state === "not linked" ? [button("Link folder", "repo.link"), button("Clone", "repo.clone")] : button("Unlink", "repo.unlink")}</div>`;
+  }
 
   newProject(): TemplateResult {
     if (!this.adding) return html`<button class="button" type="button" @click=${() => ((this.adding = true), this.requestUpdate())}>New project</button>`;
@@ -81,7 +88,12 @@ export class ProjectList extends Light {
         ? html`<div class="document">
             <p>${current.description}</p>
             <h3>Repos</h3>
-            <ul>${current.repos.map((r) => html`<li>${r.github}${r.main ? " (main)" : ""}</li>`)}</ul>
+            <ul class="repos">${current.repos.map((r) => html`<li>
+              <b>${r.github}</b>${r.main ? " (main)" : ""}${r.state ? html` <span class="repos__state repos__state--${r.state.replace(" ", "-")}">${r.state}</span>` : ""}
+              ${r.about ? html`<br><span class="repos__about">${r.about}</span>` : ""}
+              ${r.state === "read only" ? html`<br><span class="repos__about">No factory/ folder, so the lead can read it but threads cannot start there.</span>` : ""}
+              ${r.main || !r.state ? "" : this.repoActions(current.name, r.github, r.state)}
+            </li>`)}</ul>
             <h3>Agent</h3>
             ${agentBox(current, store.state)}
             ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked in Agents.</p>` : ""}

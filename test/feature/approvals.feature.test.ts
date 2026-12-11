@@ -3,6 +3,7 @@
 // The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you. The open thread gets the widest column, and Ctrl = zooms.
 // A read of .env is refused with no card, for the lead and for the thread.
 // Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card.
+// The lead gate refuses the lead's own command with its rule, and Decline on a Start card starts nothing.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -63,4 +64,14 @@ test("the gate refuses a read of .env on its own, with no card", async () => {
   const text = await wizard.waitFor(/Done: Read the secret/);
   assert.match(text, /Got: no\.[\s\S]*Done: Read the secret/);
   assert.match(text, /Rule answered: The agent wants to read files: Read \.env\s+Rule: zone secrets is closed to agents/);
+});
+
+test("the lead may not run a command, and Decline on its Start card starts nothing", async () => {
+  await wizard.waitFor(/Thread "Read the secret" is now blocked\.[\s\S]*Lead · factory · claude · idle|Lead · factory · claude · idle[\s\S]*Thread "Read the secret" is now blocked\./, 120_000);
+  await wizard.tellLead("start thread: Delete the old code");
+  await wizard.waitFor(/start thread: Delete the old code\s+Rule answered: The agent wants to run a command: Run npm test\s+Rule: the lead coordinates and does not change code; start a thread for it\s+Answer: no\s+Got: no\.[\s\S]*Start a thread\? Delete the old code/, 120_000);
+  assert.ok(await wizard.click("Decline"));
+  await wizard.waitFor(/Declined[\s\S]*Thread: not started\./, 120_000);
+  const threads = await wizard.eval<string>(`document.querySelector("wizard-threads ul.list").innerText`);
+  assert.doesNotMatch(threads, /Delete the old code/);
 });

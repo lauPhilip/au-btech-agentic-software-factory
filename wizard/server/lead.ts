@@ -2,6 +2,7 @@
 // context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
 // Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
+// With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
 // After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -11,10 +12,16 @@ import { githubLine, githubStatus, type GitHubStatus } from "./github.ts";
 import { closed, forPeople, judgeLead, localOnly, once, pickOption, readGate } from "./gate.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
-import { readProject, type Project } from "./projects.ts";
+import { readProject, type Project, type RepoStatus } from "./projects.ts";
 import type { Connect, DeskConfig } from "./sessions.ts";
 
-export function primer(project: Project, today = new Date().toISOString().slice(0, 10)): string {
+function repoLines(repos: RepoStatus[]): string {
+  if (repos.length <= 1) return "";
+  const line = (r: RepoStatus) => `- ${r.github}${r.main ? " (main)" : ""}: ${r.state}${r.path && !r.main ? `, at ${r.path}` : ""}.${r.about ? ` ${r.about}` : ""}`;
+  return `\n## Repos\n\nName the repo in start_thread. Only linked repos take threads; you may read read-only ones.\n\n${repos.map(line).join("\n")}`;
+}
+
+export function primer(project: Project, repos: RepoStatus[] = [], today = new Date().toISOString().slice(0, 10)): string {
   const notes = project.notes.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n");
   return [
     `You are the lead agent for the Factory Wizard project "${project.name}": ${project.description}`,
@@ -30,6 +37,7 @@ export function primer(project: Project, today = new Date().toISOString().slice(
     "",
     project.context.trim(),
     notes ? `\n## Notes\n\n${notes}` : "",
+    repoLines(repos),
   ].join("\n");
 }
 
@@ -54,6 +62,7 @@ export class Lead {
     private readonly log: Log,
     private readonly mcpServers: acp.McpServer[] = [],
     private readonly gh: () => Promise<GitHubStatus> = () => githubStatus(),
+    private readonly repos: () => RepoStatus[] = () => [],
   ) {}
 
   async start(): Promise<void> {
@@ -80,7 +89,7 @@ export class Lead {
       const line = show ? githubLine(await this.gh()) : this.github;
       const note = line !== this.github ? `${line}\n\n` : "";
       this.github = line;
-      const full = this.primed ? `${note}${text}` : `${primer(this.project)}\n\n${note}## The user's message\n\n${text}`;
+      const full = this.primed ? `${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
       this.primed = true;
       return await this.runner.prompt(full);
     } finally {
@@ -139,7 +148,9 @@ export class Lead {
   private decide(request: acp.RequestPermissionRequest): Promise<acp.RequestPermissionOutcome> {
     this.mark(request.toolCall);
     const { map } = readGate(this.repo);
-    const verdict = closed(map, request.toolCall, this.repo) ?? localOnly(map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
+    const others = this.repos().filter((r) => r.path && !r.main);
+    const shut = others.map((r) => closed(readGate(r.path!).map, request.toolCall, r.path!)).find(Boolean);
+    const verdict = closed(map, request.toolCall, this.repo) ?? shut ?? localOnly(map, request.toolCall, this.repo, this.local) ?? judgeLead(request.toolCall);
     const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
     if (optionId) {
       this.emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });
@@ -164,6 +175,7 @@ export class Leads {
     private readonly log: Log,
     private readonly mcpServers: (project: Project) => acp.McpServer[] | Promise<acp.McpServer[]> = () => [],
     private readonly gh?: () => Promise<GitHubStatus>,
+    private readonly repos: (project: Project) => RepoStatus[] = () => [],
   ) {}
 
   register(): void {
@@ -182,7 +194,7 @@ export class Leads {
 
   async start(name: string): Promise<string> {
     const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh);
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () => this.repos(project));
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;
