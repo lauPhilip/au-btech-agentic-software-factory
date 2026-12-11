@@ -21,6 +21,7 @@ export function primer(project: Project): string {
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
+    'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
     "",
     "## Project context",

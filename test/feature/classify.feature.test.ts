@@ -1,6 +1,6 @@
 // Feature test for the Classify station: the real Wizard runs the lead on the fake agent, with a fake `gh` first on PATH. "Classify new
 // issues" sends the lead the station prompt; then the lead calls its Wizard tools to list and classify issues. The fake gh gets only
-// allowed labels and the comment, and the Wizard log has issue.classified. Linux and macOS only (sh script).
+// allowed labels and the comment, an issue with no done-when criteria cannot be ready, and the Wizard log has issue.classified. Linux and macOS only (sh script).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -52,6 +52,8 @@ test("Classify new issues asks the lead, and the lead's tools label issues throu
   await page.getByText("Tool: issue #7: needs-info, labels bug, needs-info").waitFor();
   await tell('call tool: classify_issue {"issue":7,"verdict":"ready","labels":["urgent"],"reason":"x"}');
   await page.getByText(/not in factory\/wizard\.yaml classify\.labels: urgent/).waitFor();
+  await tell('call tool: classify_issue {"issue":7,"verdict":"ready","labels":["bug"],"reason":"Clear."}');
+  await page.getByText(/issue #7 has no "Done when" criteria, so it cannot be ready/).waitFor();
   const gh = readFileSync(join(bin, "gh.log"), "utf8");
   assert.match(gh, /issue edit 7 --add-label bug,needs-info/);
   assert.match(gh, /issue comment 7 --body Needs more info: Which Safari version\?/);
