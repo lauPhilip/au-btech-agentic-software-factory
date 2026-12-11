@@ -43,7 +43,9 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
-| P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
+| P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone, and repeated mistakes | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts`, `src/metrics/lessons.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics, factory lessons |
+| P14 | Project tab: Check readiness | `ui/readiness.ts`, `server/numbers.ts`, `src/readiness.ts` | readiness.test.ts | numbers.feature: readiness box; cli.test.ts: factory readiness |
+| P15 | Night tab: morning report of the night shift | `ui/morning.ts`, `server/night.ts` | night.test.ts: morning report | night.feature: Night tab (skipped on Windows) |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
 | L2 | Chat with the lead: Markdown replies, folded steps that say commands in plain words | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/doing.ts`, `ui/markdown.ts` | properties.test.ts: folding, plain words; Markdown | agents.feature: steps fold; window.feature: Running tests; Markdown |
@@ -66,6 +68,8 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
 | T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
 | T13 | Minimize the open thread: the _ button or a click on its row | `ui/threads.ts` | ui.test.ts: an open thread can be closed again… | window.feature: Terminal tab, then Minimize |
+| T14 | Verify screenshots: before and after per page and width, console errors | `server/screenshots.ts`, `capture.ts`, `ui/review.ts` | screenshots.test.ts | verify.feature: before and after screenshots |
+| T15 | Night shift: ready issues in safe zones, parked questions, checks and Verify | `server/night.ts`, `main.ts` | night.test.ts | night.feature (skipped on Windows) |
 
 Paths are under `wizard/`.
 

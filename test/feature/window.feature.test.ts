@@ -23,7 +23,7 @@ test("the header shows only the project, and « collapses the column across a re
   const header = page.locator(".appbar");
   await header.locator(".label", { hasText: "demo" }).waitFor();
   assert.equal(await header.getByText(repo).count(), 0);
-  assert.deepEqual(await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allTextContents(), ["Reload", "About"]);
+  assert.deepEqual(await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allTextContents(), ["Stop all", "Reload", "About"]);
   await page.getByRole("button", { name: "Hide projects" }).click();
   await page.getByRole("button", { name: "Show projects" }).waitFor();
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
@@ -52,9 +52,9 @@ test("the taskbar opens the Desktop, which survives a reload, and its icons and 
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
   await icons.waitFor();
   await icons.getByRole("button", { name: "Workbench" }).focus();
-  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("End");
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Help");
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await page.locator("wizard-lead").waitFor();
   assert.equal(await taskbar.getByRole("button", { name: "Workbench" }).getAttribute("aria-pressed"), "true");

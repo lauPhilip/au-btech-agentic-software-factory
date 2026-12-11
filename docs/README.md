@@ -22,6 +22,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [Connectors](connectors.md): let agents reach your own systems
 - [Deliver and follow up](deliver.md): deploy, roll back, short-lived tokens, production alerts
 - [Standards](standards.md): which standard formats the factory writes
+- [Intent and limits](intent-and-limits.md): company intent, the grill step, budgets, the stop switch and an agent per station
 
 ## Working with agents every day
 
