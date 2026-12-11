@@ -1,6 +1,6 @@
 // Classify station in the Wizard: the lead reads open issues that have no verdict yet and judges each one; the Wizard does the writing.
 // It adds only labels from the fixed list in factory/wizard.yaml (classify), posts the lead's question when more info is needed, and
-// logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in the main checkout.
+// logs issue.classified with the verdict, labels, zones and reason. grill() hands one issue to the Grill station (grill.ts). Uses the person's own `gh` sign-in in the main checkout.
 // Each listed issue carries its "Done when" criteria and "Depends on" issues from the issue forms; with require_done_when (the default),
 // an issue without criteria cannot be ready, so the lead asks for them with needs-info (SFF-RFC-0003, agent-readable issues).
 import { execFile } from "node:child_process";
@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type { Log } from "./log.ts";
+import { grillIssue } from "./grill.ts";
 
 export const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -116,5 +117,9 @@ export class Classifier {
     if (verdict !== "ready") await this.gh(["issue", "comment", String(issue), "--body", `${verdict === "needs-info" ? "Needs more info" : "Out of scope"}: ${reason}\n\n_Classified by the lead agent in Factory Wizard._`]);
     this.log(this.session, "issue.classified", { issue, verdict, labels: added, zones, reason }, { actor: "agent" });
     return `issue #${issue}: ${verdict}, labels ${added.join(", ")}`;
+  }
+
+  grill(args: Record<string, unknown>): Promise<string> {
+    return grillIssue(this.gh, this.log, args, this.session);
   }
 }
