@@ -1,4 +1,4 @@
-// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver` and `factory signals` as a command in a temp git repo, the way CI and people
+// Feature tests for the factory CLI: runs `factory check`, `factory export-events`, `factory metrics`, `factory follow-up`, `factory deliver`, `factory signals` and `factory lessons` as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. Also unit tests for the signals logic behind `factory signals pull`. A new file because no existing test runs src/cli.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -142,6 +142,23 @@ test("factory export-events writes the CSV and OCEL files", () => {
   assert.match(run.out, /✓ \d+ events written/);
   assert.ok(existsSync(join(dir, ".factory/export/events.csv")));
   assert.ok(existsSync(join(dir, ".factory/export/events.ocel.json")));
+});
+
+test("factory lessons prints repeated mistakes as Markdown for a show-and-tell", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  const at = new Date().toISOString();
+  for (const s of ["a", "b", "c"]) {
+    const result = { name: "types", ok: false, details: [`src/${s}.ts:4:2 - error TS2322: Type 'string' is not assignable to type 'number'.`] };
+    writeFileSync(join(dir, `.factory/wizard/${s}.jsonl`), JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }));
+  }
+  const run = factory(dir, "lessons", "--days", "7");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /^# Lessons from the last 7 days/);
+  assert.match(run.out, /## Check "types" failed in 3 threads/);
+  assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
+  assert.match(run.out, /- Threads: a, b, c/);
+  assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
 });
 
 test("factory metrics reads the Wizard log and git, as text or JSON", () => {
