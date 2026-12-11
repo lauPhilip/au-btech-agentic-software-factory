@@ -36,4 +36,4 @@ The Wizard asks you to pick your factory repo: the folder made from this templat
 
 IT can pin one repo by adding `--repo C:\path\to\repo` to the shortcut's target.
 
-Then sign in to an agent in the Agents view. See [wizard.md](wizard.md) for how the Wizard works.
+Then pick and sign in to an agent in the Project tab. See [wizard.md](wizard.md) for how the Wizard works.

@@ -1,6 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
 // Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite.
+// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening and closing pages, page keys and arrow keys between icons.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -17,6 +17,7 @@ import { explain } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
+import { close, go, gridMove, pageKey, startNav } from "../wizard/ui/desktop.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -165,4 +166,28 @@ test("the Terminal tab shows only commands, each with its output and status", ()
   assert.equal(terminalText([]), "");
   const text = terminalText([tool("a", "read", "Read README.md", "# Demo"), tool("b", "execute", "npm test", "# pass 3\n\n# fail 0\n"), tool("c", "execute", "npm run lint", "", "failed")]);
   assert.equal(text, "\x1b[1m$ npm test\x1b[0m\r\n# pass 3\r\n# fail 0\r\n[completed]\r\n\r\n\x1b[1m$ npm run lint\x1b[0m\r\n[failed]\r\n");
+});
+
+test("the Wizard opens on the hash page, else the last page used, else the Desktop, and keys move between pages", () => {
+  assert.deepEqual(startNav("", null), { current: "desktop", open: [] });
+  assert.deepEqual(startNav("", "not json"), { current: "desktop", open: [] });
+  assert.deepEqual(startNav("", JSON.stringify({ current: "workbench", open: [] })), { current: "workbench", open: ["workbench"] });
+  assert.deepEqual(startNav("", JSON.stringify({ current: "gone", open: ["gone", "workbench"] })), { current: "desktop", open: ["workbench"] });
+  assert.deepEqual(startNav("#workbench", JSON.stringify({ current: "desktop", open: [] })), { current: "workbench", open: ["workbench"] });
+  const nav = go({ current: "desktop", open: [] }, "workbench");
+  assert.deepEqual(nav, { current: "workbench", open: ["workbench"] });
+  assert.deepEqual(go(nav, "workbench"), nav);
+  assert.deepEqual(go(nav, "nope"), { current: "desktop", open: ["workbench"] });
+  assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
+  assert.equal(pageKey("1", true, true), "workbench");
+  assert.equal(pageKey("9", true, false), undefined);
+  assert.equal(pageKey("Escape", false, false), "desktop");
+  assert.equal(pageKey("Escape", false, true), undefined);
+  assert.equal(pageKey("1", false, false), undefined);
+  assert.equal(gridMove(0, 8, 3, "ArrowRight"), 1);
+  assert.equal(gridMove(1, 8, 3, "ArrowDown"), 4);
+  assert.equal(gridMove(1, 8, 3, "ArrowUp"), 0);
+  assert.equal(gridMove(6, 8, 3, "ArrowDown"), 7);
+  assert.equal(gridMove(5, 8, 3, "End"), 7);
+  assert.equal(gridMove(5, 8, 3, "a"), 5);
 });
