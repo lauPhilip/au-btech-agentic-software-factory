@@ -1,9 +1,9 @@
-// Feature tests for opening Factory Wizard: the window shows the repo's projects, picking one shows its settings, and the lead
+// Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
 // starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { openWizard, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -15,10 +15,10 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the window opens on the repo and lists its projects", async () => {
+test("the window opens on the repo and lists its projects in the header", async () => {
   const { page, repo } = wizard;
   assert.equal(await page.title(), "Factory Wizard");
-  await page.getByRole("list", { name: "Projects" }).getByRole("button", { name: "demo" }).waitFor();
+  await page.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
   assert.equal(await page.locator(".appbar").getByText(repo).count(), 0);
 });
 
@@ -39,12 +39,14 @@ test("the page runs on wizard:// with no Node, only the preload bridge, and a st
   assert.deepEqual(seen, { require: "undefined", process: "undefined", bridge: ["onEvent", "send"], injected: false, violated: ["connect-src", "script-src-elem"] });
 });
 
-test("picking a project shows its description, repos and thread settings", async () => {
+test("picking a project shows its description, repos and thread settings on the Project page", async () => {
   const { page } = wizard;
-  await page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(page);
+  await openPage(page, "Project");
   await page.getByText("A demo project for feature tests.").waitFor();
   await page.getByText("example/demo (main)").waitFor();
   await page.getByText("New threads: ask me first.", { exact: false }).waitFor();
+  await openPage(page, "Workbench");
 });
 
 test("the lead starts on the fake agent and answers a message", async () => {
@@ -79,7 +81,7 @@ test("About shows the version and links, and Escape closes it", async () => {
 test("without --repo, from a folder that is not a factory repo, the window opens the last repo used", async () => {
   const last = await openWizard({ start: "recent" });
   try {
-    await last.page.getByRole("list", { name: "Projects" }).getByRole("button", { name: "demo" }).waitFor();
+    await last.page.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
   } finally {
     await last.close();
   }
