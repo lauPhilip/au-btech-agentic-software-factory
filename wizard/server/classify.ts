@@ -1,8 +1,9 @@
 // Classify station in the Wizard: the lead reads open issues that have no verdict yet and judges each one; the Wizard does the writing.
 // It adds only labels from the fixed list in factory/wizard.yaml (classify), posts the lead's question when more info is needed, and
-// logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in the main checkout.
+// logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in each checkout.
 // Each listed issue carries its "Done when" criteria and "Depends on" issues from the issue forms; with require_done_when (the default),
 // an issue without criteria cannot be ready, so the lead asks for them with needs-info (SFF-RFC-0003, agent-readable issues).
+// In a project with several repos it lists issues from every linked repo, each with that repo's own labels, and the lead names the repo for a verdict.
 import { execFile } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -116,5 +117,43 @@ export class Classifier {
     if (verdict !== "ready") await this.gh(["issue", "comment", String(issue), "--body", `${verdict === "needs-info" ? "Needs more info" : "Out of scope"}: ${reason}\n\n_Classified by the lead agent in Factory Wizard._`]);
     this.log(this.session, "issue.classified", { issue, verdict, labels: added, zones, reason }, { actor: "agent" });
     return `issue #${issue}: ${verdict}, labels ${added.join(", ")}`;
+  }
+}
+
+export interface Station {
+  newIssues(): Promise<string>;
+  classify(args: Record<string, unknown>): Promise<string>;
+}
+
+export class RepoClassifiers implements Station {
+  constructor(
+    private readonly repos: () => { github: string; path?: string; state: string }[],
+    private readonly make: (path: string, github: string) => Station,
+  ) {}
+
+  private readonly made = new Map<string, Station>();
+
+  private station(path: string, github: string): Station {
+    if (!this.made.has(path)) this.made.set(path, this.make(path, github));
+    return this.made.get(path)!;
+  }
+
+  private linked() {
+    return this.repos().filter((r) => r.state === "linked" && r.path);
+  }
+
+  async newIssues(): Promise<string> {
+    const linked = this.linked();
+    if (linked.length === 1) return this.station(linked[0].path!, linked[0].github).newIssues();
+    const lists = await Promise.all(linked.map(async (r) => ({ repo: r.github, ...JSON.parse(await this.station(r.path!, r.github).newIssues()) })));
+    return JSON.stringify({ repos: lists, note: "Name the repo in classify_issue." });
+  }
+
+  async classify(args: Record<string, unknown>): Promise<string> {
+    const linked = this.linked();
+    const name = typeof args.repo === "string" ? args.repo.toLowerCase() : undefined;
+    const repo = linked.length === 1 && !name ? linked[0] : linked.find((r) => r.github.toLowerCase() === name);
+    if (!repo) throw new Error(`classify_issue needs repo, one of ${linked.map((r) => r.github).join(", ")}`);
+    return this.station(repo.path!, repo.github).classify(args);
   }
 }
