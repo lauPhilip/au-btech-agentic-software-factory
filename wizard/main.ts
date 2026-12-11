@@ -15,12 +15,14 @@ import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
-import { AgentChoices, registerChoices } from "./server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
+import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
 import { addRecent, isFactoryRepo, startRepo } from "./server/repos.ts";
+import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { takeSecrets } from "../src/credentials.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
@@ -29,6 +31,7 @@ import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:net";
+import type { AgentCommand } from "./server/runner.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
@@ -123,7 +126,10 @@ function start(repo: string): void {
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
   let agentEnv: Record<string, string> = {};
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
-  const connect: Connect = (agent, cwd) => spawnConnect({ ...agent, env: { ...agent.env, ...agentEnv } }, cwd);
+  const packages = join(app.getPath("userData"), "agent-packages");
+  const later = (agent: AgentCommand) => void install([agent], packages);
+  const connect: Connect = (agent, cwd) => spawnConnect(direct({ ...agent, env: { ...agent.env, ...agentEnv } }, packages, later), cwd);
+  later(config.agents.profiles[config.agents.default]);
   const checkouts = new ProjectStore(join(app.getPath("userData"), "checkouts.json"));
   const states = (p: Pick<Project, "repos">) => repoStates(p, repo, checkouts.repos());
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: states({ repos }), threads, connectors }));
@@ -156,7 +162,10 @@ function start(repo: string): void {
   sessions.register();
   leads.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
-    encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
+      return safeStorage.encryptString(text).toString("base64");
+    },
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
   });
   choices.apply(config.agents);
@@ -164,10 +173,15 @@ function start(repo: string): void {
   registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
+  const folder = (title: string) => dialog.showOpenDialogSync({ title, properties: ["openDirectory", "createDirectory"] })?.[0];
+  registerCheckouts(hub, checkouts, (name) => projects().find((p) => p.name === name), {
+    checkout: (github) => folder(`Where is ${github} checked out?`),
+    parent: (github) => folder(`Clone ${github} into which folder?`),
+  });
   registerProjectConnector(hub, repo, log);
   registerModels(hub);
   registerGitHub(hub);
-  registerNumbers(hub, repo);
+  registerNumbers(hub, repo, log);
   registerSetup(hub, repo);
   registerDeliver(hub, repo, undefined, vault);
   registerNotes(hub, log);
