@@ -59,7 +59,7 @@ export class Sessions {
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
-    private readonly repo: string,
+    readonly repo: string,
     private readonly hub: Hub,
     private readonly config: DeskConfig,
     private readonly connect: Connect = spawnConnect,
@@ -182,12 +182,12 @@ export class Sessions {
     if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
-  answer(session: string | undefined, requestId: string, optionId?: string): void {
+  answer(session: string | undefined, id: string, optionId?: string, by = "human"): void {
     const s = this.get(session);
-    const resolve = s.pending.get(requestId);
-    s.pending.delete(requestId);
+    const resolve = s.pending.get(id);
+    s.pending.delete(id);
     if (!resolve) return;
-    this.log(s.id, "permission.answer", { id: requestId, optionId: optionId ?? null, by: "human" });
+    this.log(s.id, "permission.answer", { id, optionId: optionId ?? null, by });
     this.track(s, "permission.answer");
     resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   }
@@ -241,9 +241,8 @@ export class Sessions {
   }
 
   async cancel(session: string | undefined): Promise<void> {
-    const s = this.get(session);
-    for (const id of [...s.pending.keys()]) this.answer(session, id);
-    await s.runner.cancel();
+    for (const id of [...this.get(session).pending.keys()]) this.answer(session, id);
+    await this.get(session).runner.cancel();
   }
 
   async close(session: string | undefined): Promise<void> {
