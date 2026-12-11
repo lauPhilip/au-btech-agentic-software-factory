@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FactoryEvent } from "../events/history.js";
+import { latencyMeasures } from "./latency.js";
 
 export interface Measure {
   name: string;
@@ -99,6 +100,7 @@ export function computeMetrics(events: FactoryEvent[], repo = "."): Metrics {
       { name: "Proposal approval rate", value: percent(approved, decisions.length), detail: `${approved} of ${decisions.length} proposal decisions` },
       { name: "Check failure rate", value: percent(failed, checks.length), detail: `${failed} of ${checks.length} check runs failed` },
       { name: "Waiting for a person", value: minutes(states.waiting ?? 0), detail: "total time threads waited for an answer" },
+      ...latencyMeasures(events),
       { name: "Blocked", value: minutes(states.blocked ?? 0), detail: "total time threads were blocked" },
       { name: "Queued", value: minutes(states.queued ?? 0), detail: "total time threads waited for a free slot" },
       { name: "Tokens per thread", value: perThread(tokens), detail: `${tokens} tokens over ${threads} threads, when the agent reports them` },
