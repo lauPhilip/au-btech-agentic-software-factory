@@ -20,6 +20,7 @@ import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { readDeliveryCheck } from "./delivery/config.js";
+import { readIntentCheck } from "./checks/intent.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { a11yViolations, readImpact } from "./a11y.js";
@@ -40,6 +41,7 @@ const checks: Record<string, Check> = {
   delivery: () => readDeliveryCheck(),
   decisions: () => readDecisionChecks(),
   domain: () => readDomainCheck(),
+  intent: () => readIntentCheck(),
 };
 
 function usage(): never {
