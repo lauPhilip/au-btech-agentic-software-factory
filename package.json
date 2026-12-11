@@ -18,7 +18,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "tsx --test test/*.test.ts",
+    "test": "tsx --test --test-concurrency=6 test/*.test.ts",
     "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 --test-timeout=300000 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
