@@ -1,6 +1,7 @@
 // Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
+// Verify also starts Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -70,19 +71,14 @@ export class Sessions {
   register(): void {
     const text = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const safely = (work: () => unknown) => (e: DeskEvent, reply: (e: DeskEvent) => void) =>
-      void Promise.resolve()
-        .then(work)
-        .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
-    const handle = (type: string, work: (e: DeskEvent) => unknown) =>
-      this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
+      void Promise.resolve().then(work).catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
+    const handle = (type: string, work: (e: DeskEvent) => unknown) => this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
     handle("session.close", (e) => this.close(e.session));
     handle("permission.answer", (e) => this.answer(e.session, text(e, "id"), text(e, "optionId") || undefined));
-    this.hub.on("review.get", (e, reply) =>
-      safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply),
-    );
+    this.hub.on("review.get", (e, reply) => safely(() => reply({ type: "review", session: e.session, data: this.review(e.session) }))(e, reply));
     handle("checks.run", (e) => this.check(e.session));
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
