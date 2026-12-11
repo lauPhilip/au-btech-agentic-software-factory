@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { openWizard, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 const ISSUES = [{ number: 7, title: "Export breaks on Safari", body: "Steps: ...", labels: [] }, { number: 8, title: "Old", body: "", labels: [{ name: "factory" }] }];
 const unix = process.platform !== "win32";
@@ -26,7 +26,7 @@ before(async () => {
   path = process.env.PATH;
   process.env.PATH = `${join(bin, "bin")}${delimiter}${path}`;
   wizard = await openWizard();
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {

@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 const node = (code: string) => JSON.stringify(`"${process.execPath}" -e "${code}"`);
 const CHECKS = [
@@ -19,7 +19,7 @@ let wizard: Wizard;
 
 before(async () => {
   wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS } });
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {
