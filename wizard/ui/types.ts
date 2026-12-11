@@ -157,6 +157,7 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   metrics?: MetricsView;
+  morning?: MorningView | null;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -184,6 +185,13 @@ export interface DeliverState {
   running?: string;
   ask?: { env: string; question: string };
   result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
+}
+
+export interface MorningView {
+  at: string;
+  finished: boolean;
+  skipped: { issue: number; reason: string }[];
+  threads: { session: string; issue: number; state: string; checks?: { ok: boolean; commit: string }; verdict?: string; tokens: number; minutes: number; parked: string[] }[];
 }
 
 export interface MetricsView {
