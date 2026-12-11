@@ -1,8 +1,13 @@
-# 0001: Start governance and integration zones at autonomy level 1
+---
+id: ADR-0001
+title: "Start governance and integration zones at autonomy level 1"
+status: accepted
+date: 2026-12-09
+decision-makers: ["@lauPhilip"]
+supersedes: []
+---
 
-- **Date:** 2026-12-09
-- **Status:** accepted
-- **Decided by:** @lauPhilip
+# 0001: Start governance and integration zones at autonomy level 1
 
 ## Context
 

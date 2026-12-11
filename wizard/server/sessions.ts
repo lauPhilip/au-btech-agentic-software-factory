@@ -16,6 +16,7 @@ import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
+import { countFindings, parseFindings, saveSarif } from "./findings.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -290,7 +291,9 @@ export class Sessions {
   private verdict(verifier: Session): void {
     const verdict = parseVerdict(verifier.reply);
     if (!verdict || !verifier.verifies) return;
-    const data = { commit: verifier.base, verdict, verifier: verifier.id };
+    const findings = parseFindings(verifier.reply);
+    saveSarif(this.repo, verifier.base, findings);
+    const data = { commit: verifier.base, verdict, verifier: verifier.id, findings, counts: countFindings(findings) };
     const author = this.sessions.get(verifier.verifies);
     if (author) author.verdict = data;
     this.log(verifier.verifies, "verify.verdict", data);

@@ -1,6 +1,7 @@
 // Tests for the Classify station in wizard/server/classify.ts and its lead tools: new issues are the open ones with no verdict label,
 // a verdict adds only allowed labels and its verdict label, needs-info and out-of-scope post the reason, and each verdict is logged.
 // With several repos, issues come from every linked repo with that repo's labels, and a verdict goes to the repo the lead names.
+// Issues carry their done-when criteria and dependencies, and one without criteria cannot be ready.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,7 @@ import type { Sessions } from "../wizard/server/sessions.ts";
 import { readProject } from "../wizard/server/projects.ts";
 
 const ISSUES = [
-  { number: 1, title: "Login breaks", body: "x".repeat(2500), labels: [] },
+  { number: 1, title: "Login breaks", body: `### Done when\n\n- [ ] Login works again\n- A test pins it\n\n### Depends on\n\n#4, #5\n\n${"x".repeat(2500)}`, labels: [] },
   { number: 2, title: "Done already", body: "", labels: [{ name: "factory" }] },
   { number: 3, title: "Vague", body: "make it better", labels: [{ name: "bug" }] },
 ];
@@ -28,6 +29,7 @@ function fakeGh(calls: string[][]): Gh {
 test("the classify settings come from factory/wizard.yaml, with defaults", () => {
   assert.deepEqual(readClassify(undefined), DEFAULT_CLASSIFY);
   assert.deepEqual(readClassify({ labels: ["a"], verdicts: { ready: "go" } }).verdicts, { ...DEFAULT_CLASSIFY.verdicts, ready: "go" });
+  assert.equal(readClassify({ require_done_when: false }).require_done_when, false);
   assert.deepEqual(loadClassify("."), DEFAULT_CLASSIFY);
 });
 
@@ -39,6 +41,8 @@ test("new issues have no verdict label, and a verdict adds allowed labels, comme
   const listed = JSON.parse(await tools.call("list_new_issues", {}));
   assert.deepEqual(listed.issues.map((i: { number: number }) => i.number), [1, 3]);
   assert.equal(listed.issues[0].body.length, 2001);
+  assert.deepEqual([listed.issues[0].done_when, listed.issues[0].depends_on, listed.issues[1].done_when], [["Login works again", "A test pins it"], [4, 5], []]);
+  await assert.rejects(tools.call("classify_issue", { issue: 3, verdict: "ready", reason: "x" }), /no "Done when" criteria, so it cannot be ready/);
   assert.deepEqual(listed.labels, DEFAULT_CLASSIFY.labels);
 
   assert.equal(await tools.call("classify_issue", { issue: 1, verdict: "ready", labels: ["bug", "size:small"], zones: ["wizard"], reason: "Clear repro." }), "issue #1: ready, labels bug, size:small, factory");
@@ -65,13 +69,15 @@ test("with several repos, issues come from each linked repo with its labels, and
     { github: "acme/billing", path: "/billing", state: "read only" },
   ];
   const labels = (path: string) => ({ ...DEFAULT_CLASSIFY, labels: path === "/api" ? ["api"] : ["web"] });
-  const station = new RepoClassifiers(() => repos, (path) => new Classifier(fakeGh(calls[path]), labels(path), () => undefined));
+  let made = 0;
+  const station = new RepoClassifiers(() => repos, (path) => (made++, new Classifier(fakeGh(calls[path]), labels(path), () => undefined)));
   const listed = JSON.parse(await station.newIssues());
   assert.deepEqual(listed.repos.map((r: { repo: string; labels: string[] }) => [r.repo, r.labels]), [["acme/web", ["web"]], ["acme/api", ["api"]]]);
   await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x" }), /needs repo, one of acme\/web, acme\/api/);
   await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x", repo: "acme/billing" }), /needs repo/);
   assert.equal(await station.classify({ issue: 1, verdict: "ready", labels: ["api"], reason: "x", repo: "Acme/API" }), "issue #1: ready, labels api, factory");
   assert.deepEqual([calls["/web"].length, calls["/api"].at(-1)], [1, ["issue", "edit", "1", "--add-label", "api,factory"]]);
+  assert.equal(made, 2, "one classifier per repo, kept between listing and classifying");
   const one = new RepoClassifiers(() => repos.slice(0, 1), (path) => new Classifier(fakeGh(calls[path]), labels(path), () => undefined));
   assert.deepEqual(JSON.parse(await one.newIssues()).labels, ["web"]);
 });

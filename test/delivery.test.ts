@@ -1,10 +1,10 @@
 // Unit tests for the delivery runner in src/delivery/ and the Wizard's Deliver tab: config checks, commands filled in, deploy then smoke,
-// and when a failed smoke check rolls back on its own, asks a person, or leaves things alone. Commands run through a fake exec, so nothing is deployed.
+// and when a failed smoke check rolls back on its own, asks a person, or leaves things alone. Each run leaves a deploy record. Commands run through a fake exec, so nothing is deployed.
 // The step before delivery, openDraftPr, pushes the branch to origin and runs a fake `gh pr create --draft` (Linux and macOS only).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
@@ -70,6 +70,20 @@ test("a good deploy runs before, deploy and smoke, then records the commit as th
   assert.deepEqual(ran, [`echo build ${first}`, `echo deploy ${first} to staging`, "echo smoke check staging"]);
   assert.deepEqual(events, ["deploy.started", "deploy.finished"]);
   assert.equal(readState(dir).staging.current, first);
+});
+
+test("each deploy and rollback leaves a record with who, what, the acceptance behind it and the result", async () => {
+  const { dir, first, commit } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), `${JSON.stringify({ at: "2026-12-11T10:00:00Z", session: "t1", type: "acceptance", data: { what: "change", decision: "draft PR", commit: first } })}\n`);
+  await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake().exec, log: quiet });
+  const second = commit({ "README.md": "next\n" });
+  await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake().exec, log: quiet });
+  await rollBack({ repo: dir, env: "staging", by: "Bo", exec: fake().exec, log: quiet });
+  const records = readdirSync(join(dir, ".factory/deploys")).sort().map((f) => JSON.parse(readFileSync(join(dir, ".factory/deploys", f), "utf8")));
+  assert.deepEqual(records.map((r) => [r.kind, r.commit, r.by, r.ok]), [["deploy", first, "Ada", true], ["deploy", second, "Ada", true], ["rollback", second, "Bo", true]]);
+  assert.deepEqual(records[0].acceptance, { at: "2026-12-11T10:00:00Z", session: "t1", commit: first, what: "change", decision: "draft PR" });
+  assert.deepEqual([records[1].acceptance, records[1].previous, records[1].steps.map((s: { name: string }) => s.name)], [null, first, ["before", "deploy", "smoke"]]);
 });
 
 test("a failed before command stops the deploy before anything changes", async () => {

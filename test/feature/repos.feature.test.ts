@@ -43,7 +43,7 @@ function fakeGh(): string {
   const script = `import { execFileSync } from "node:child_process"; import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; import { basename, join } from "node:path";
 const [what, verb, ...rest] = process.argv.slice(2);
 appendFileSync(join(import.meta.dirname, "gh.log"), \`\${basename(process.cwd())} \${what} \${verb} \${rest.join(" ")}\\n\`);
-if (what === "issue" && verb === "list") console.log(JSON.stringify([{ number: 1, title: "Issue in " + basename(process.cwd()), body: "", labels: [] }]));
+if (what === "issue" && verb === "list") console.log(JSON.stringify([{ number: 1, title: "Issue in " + basename(process.cwd()), body: "### Done when\\n\\n- It works.", labels: [] }]));
 else if (what === "pr" && verb === "create") console.log("https://github.com/example/pr/" + (readFileSync(join(import.meta.dirname, "gh.log"), "utf8").split(" pr create ").length - 1));
 else if (what === "repo" && verb === "clone") {
   const dest = rest[1]; mkdirSync(join(dest, "factory"), { recursive: true }); writeFileSync(join(dest, "factory/wizard.yaml"), "agent: claude\\n");
