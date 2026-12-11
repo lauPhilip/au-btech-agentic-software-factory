@@ -12,6 +12,7 @@ import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
+import { todayBody } from "./welcome.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -106,7 +107,8 @@ export class WizardApp extends Light {
   }
 
   page(state: typeof store.state): TemplateResult {
-    if (this.nav.current === "desktop") return homeView((id) => this.show(id), () => void this.showAbout(true));
+    const openThread = (id?: string) => (this.show("workbench"), id && store.send({ type: "select", session: id }));
+    if (this.nav.current === "desktop") return homeView((id) => this.show(id), () => void this.showAbout(true), win("Today", todayBody(state, openThread), "home__today"));
     const id = this.nav.current;
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });

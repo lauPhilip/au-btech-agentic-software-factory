@@ -13,7 +13,7 @@ import { logLabel } from "../wizard/ui/notes.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
-import { steps } from "../wizard/ui/welcome.ts";
+import { steps, todayThreads } from "../wizard/ui/welcome.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
 import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
@@ -85,7 +85,7 @@ test("the About window shows the version and only https links leave the app", ()
   assert.equal(external("not a url"), false);
 });
 
-test("the first-run steps tick from the app's own state", () => {
+test("the first-run steps tick from the app's own state, and Today lists open threads, waiting ones first", () => {
   assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
   assert.ok(steps(initial).some((s) => s.label === "Pick and sign in to an agent on the Project page"));
   const ready = {
@@ -96,6 +96,9 @@ test("the first-run steps tick from the app's own state", () => {
     project: "invoices",
   };
   assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+  const thread = (id: string, state: string, pending: number) => ({ id, state, pending });
+  const threads = { a: thread("a", "working", 0), b: thread("b", "done", 0), c: thread("c", "waiting", 1), d: thread("d", "stopped", 0) };
+  assert.deepEqual(todayThreads({ ...initial, threads } as unknown as State).map((t) => t.id), ["c", "a"]);
 });
 
 test("arrow keys, Home and End move along a tab row and wrap around", () => {
