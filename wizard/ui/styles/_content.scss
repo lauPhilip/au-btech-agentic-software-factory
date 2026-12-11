@@ -267,3 +267,22 @@ wizard-review, wizard-terminal {
     li { padding: 2px 0; }
   }
 }
+
+.agent {
+  display: flex;
+  flex-direction: column;
+  gap: map.get($fds-space, 2);
+
+  > .button {
+    align-self: flex-start;
+  }
+}
+
+.agent__status {
+  margin: 0;
+  font: 18px $fds-font-mono;
+}
+
+.agent__key summary {
+  cursor: pointer;
+}
