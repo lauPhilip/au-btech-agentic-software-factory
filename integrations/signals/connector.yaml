@@ -19,3 +19,6 @@ tools:
   write: []
   irreversible: []
   deny: []
+tags:
+  untrusted_input:
+    - signals_list_alerts

@@ -1,6 +1,6 @@
 // Classify station in the Wizard: the lead reads open issues that have no verdict yet and judges each one; the Wizard does the writing.
 // It adds only labels from the fixed list in factory/wizard.yaml (classify), posts the lead's question when more info is needed, and
-// logs issue.classified with the verdict, labels, zones and reason. Uses the person's own `gh` sign-in in each checkout.
+// logs issue.classified with the verdict, labels, zones and reason. grill() hands one issue to the Grill station (grill.ts). Uses the person's own `gh` sign-in in each checkout.
 // Each listed issue carries its "Done when" criteria and "Depends on" issues from the issue forms; with require_done_when (the default),
 // an issue without criteria cannot be ready, so the lead asks for them with needs-info (SFF-RFC-0003, agent-readable issues).
 // In a project with several repos it lists issues from every linked repo, each with that repo's own labels, and the lead names the repo for a verdict.
@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type { Log } from "./log.ts";
+import { grillIssue } from "./grill.ts";
 
 export const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -118,11 +119,16 @@ export class Classifier {
     this.log(this.session, "issue.classified", { issue, verdict, labels: added, zones, reason }, { actor: "agent" });
     return `issue #${issue}: ${verdict}, labels ${added.join(", ")}`;
   }
+
+  grill(args: Record<string, unknown>): Promise<string> {
+    return grillIssue(this.gh, this.log, args, this.session);
+  }
 }
 
 export interface Station {
   newIssues(): Promise<string>;
   classify(args: Record<string, unknown>): Promise<string>;
+  grill(args: Record<string, unknown>): Promise<string>;
 }
 
 export class RepoClassifiers implements Station {
@@ -149,11 +155,19 @@ export class RepoClassifiers implements Station {
     return JSON.stringify({ repos: lists, note: "Name the repo in classify_issue." });
   }
 
-  async classify(args: Record<string, unknown>): Promise<string> {
+  private pick(tool: string, args: Record<string, unknown>): Station {
     const linked = this.linked();
     const name = typeof args.repo === "string" ? args.repo.toLowerCase() : undefined;
     const repo = linked.length === 1 && !name ? linked[0] : linked.find((r) => r.github.toLowerCase() === name);
-    if (!repo) throw new Error(`classify_issue needs repo, one of ${linked.map((r) => r.github).join(", ")}`);
-    return this.station(repo.path!, repo.github).classify(args);
+    if (!repo) throw new Error(`${tool} needs repo, one of ${linked.map((r) => r.github).join(", ")}`);
+    return this.station(repo.path!, repo.github);
+  }
+
+  async classify(args: Record<string, unknown>): Promise<string> {
+    return this.pick("classify_issue", args).classify(args);
+  }
+
+  async grill(args: Record<string, unknown>): Promise<string> {
+    return this.pick("grill_issue", args).grill(args);
   }
 }
