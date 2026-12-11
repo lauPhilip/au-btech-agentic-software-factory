@@ -41,7 +41,10 @@ export function nextState(state: ThreadState, event: StateEvent): ThreadState {
     case "repair.try":
       return "working";
     case "repair.stop":
+    case "budget.hit":
       return "blocked";
+    case "budget.added":
+      return state === "blocked" ? "idle" : state;
     case "pr.opened":
       return "review";
     case "error":

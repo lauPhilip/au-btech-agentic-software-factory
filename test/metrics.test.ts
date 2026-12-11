@@ -1,6 +1,6 @@
 // Tests for src/metrics/compute.ts: measures from Wizard events (proposal approvals, failed checks, time per state, tokens and time per
-// thread and per zone) and from git (reverts, rules with a check), and the Wizard's Numbers tab that shows them. Also lessons from
-// src/metrics/lessons.ts: the same mistake in several threads. A new file because
+// thread and per zone) and from git (reverts, rules with a check, autonomy advice per zone), and the Wizard's Numbers tab that shows them. Also lessons from
+// src/metrics/lessons.ts: the same mistake in several threads, and decision latency from src/metrics/latency.ts. A new file because
 // test/checks.test.ts is near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { computeMetrics, formatMetrics, revertRate, rulesWithChecks, timeInStates, zoneCosts } from "../src/metrics/compute.ts";
+import { agentPulls, approvalsFrom, autonomyAdvice } from "../src/metrics/advice.ts";
 import { findLessons, newLessons } from "../src/metrics/lessons.ts";
+import { decisionWaits, duration, handoffsPerThread, latencyMeasures, median } from "../src/metrics/latency.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { registerNumbers } from "../wizard/server/numbers.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -83,6 +85,36 @@ test("reverts and rules with checks come from the repo", () => {
   assert.equal(computeMetrics([], repo).measures[0].value, "no data");
 });
 
+test("autonomy advice counts merged agent PRs per zone, narrows after a revert, and widens only with GitHub approval", () => {
+  const repo = mkdtempSync(join(tmpdir(), "advice-"));
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  mkdirSync(join(repo, "factory"));
+  writeFileSync(join(repo, "factory/autonomy.yaml"), "version: 1\nzones:\n  - { name: docs, paths: ['**/*.md'], level: 3, gates: [ci] }\n  - { name: code, paths: ['src/**'], level: 2, gates: [ci] }\n");
+  git("add", ".");
+  git("commit", "-qm", "start");
+  const merge = (n: number, branch: string, file: string) => {
+    git("switch", "-q", "-c", branch, "main");
+    writeFileSync(join(repo, file), `${n}\n`);
+    git("add", ".");
+    git("commit", "-qm", `(add): change ${n}`);
+    git("switch", "-q", "main");
+    git("merge", "-q", "--no-ff", branch, "-m", `Merge pull request #${n} from x/${branch}`);
+    return git("rev-parse", `${branch}`);
+  };
+  for (let n = 1; n <= 20; n++) merge(n, `wizard/d${n}`, `d${n}.md`);
+  merge(21, "person/s1", "s1.md");
+  mkdirSync(join(repo, "src"));
+  const bad = merge(22, "wizard/c1", "src/a.ts");
+  git("revert", "--no-edit", bad);
+  assert.deepEqual(agentPulls(repo).map((p) => p.pr).sort((a, b) => a - b), [...Array.from({ length: 20 }, (_, i) => i + 1), 22]);
+  const local = autonomyAdvice(repo);
+  assert.deepEqual(local.map((a) => [a.zone, a.merged, a.reverted, a.approval, a.advice]), [["docs", 20, 0, "needs GitHub", "keep"], ["code", 1, 1, "needs GitHub", "narrow"]]);
+  const approvals = approvalsFrom((path) => (path.startsWith("pulls/3/") ? [{ state: "CHANGES_REQUESTED" }] : [{ state: "APPROVED" }]), agentPulls(repo).map((p) => p.pr));
+  assert.deepEqual(autonomyAdvice(repo, approvals).map((a) => [a.approval, a.advice]), [["95%", "widen"], ["100%", "narrow"]]);
+  assert.match(formatMetrics(computeMetrics([], repo, approvals)), /docs\s+level 3\s+widen\s+20 agent PRs, 0 reverted, approval 95%: .*level 4/);
+});
+
 test("the Wizard answers metrics.get with the numbers, and the UI keeps them", () => {
   const repo = mkdtempSync(join(tmpdir(), "numbers-"));
   execFileSync("git", ["-C", repo, "init", "-q"]);
@@ -126,4 +158,32 @@ test("the same mistake in 3 threads is a lesson; fewer threads, old events and p
   assert.equal(findLessons(events, { now, min: 1 }).some((l) => l.key === "verify:not verified"), true);
   const logged = ev("factory", 7, "lesson.suggested", { key: lessons[0].key });
   assert.deepEqual(newLessons(lessons, [...events, logged]), []);
+});
+
+test("decision latency splits waiting by kind of decision and counts hand-offs per thread", () => {
+  const events: FactoryEvent[] = [
+    ev("a", 0, "session.started"),
+    ev("a", 1, "permission.request", { id: "p1" }),
+    ev("a", 4, "permission.answer", { id: "p1", by: "human" }),
+    ev("a", 5, "permission.request", { id: "p2" }),
+    ev("a", 5, "permission.answer", { id: "p2", by: "gate" }),
+    ev("a", 6, "agent.stop", "end_turn"),
+    ev("a", 26, "proposal.decision", { status: "approved" }),
+    ev("a", 30, "repair.stop", { gap: "x" }),
+    ev("a", 40, "session.prompt", { prompt: "try again" }),
+    ev("b", 0, "session.started"),
+    ev("b", 2, "budget.hit", { limit: "minutes" }),
+    ev("b", 3, "budget.added", { grants: 2 }),
+    ev("wizard", 50, "factory.stopped", { reason: "r" }),
+    ev("wizard", 59, "factory.resumed", {}),
+  ];
+  const waits = Object.fromEntries(decisionWaits(events).map((w) => [w.kind, w.seconds]));
+  assert.deepEqual(waits, { permission: [180], proposal: [1200], blocked: [600, 60], stop: [540] });
+  assert.equal(handoffsPerThread(events), 2);
+  assert.equal(handoffsPerThread([]), undefined);
+  assert.equal(median([600, 60]), 330);
+  assert.deepEqual([duration(45), duration(330), duration(9000)], ["45 s", "6 min", "2.5 h"]);
+  const names = latencyMeasures(events).map((m) => `${m.name}: ${m.value}`);
+  assert.deepEqual(names, ["Wait for a permission answer: 3 min", "Wait for a proposal decision: 20 min", "Wait for a person after a block: 6 min", "Wait for Resume after a stop: 9 min", "Hand-offs per thread: 2"]);
+  assert.ok(computeMetrics(events).measures.some((m) => m.name === "Hand-offs per thread"));
 });

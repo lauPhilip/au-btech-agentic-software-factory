@@ -1,9 +1,11 @@
 // Factory metrics from local data only: the Wizard event logs in .factory/wizard/ and the git history. Each measure from docs/metrics.md
-// that needs data from GitHub is listed with no value, so people see what is missing rather than a made-up number.
+// that needs data from GitHub is listed with no value, so people see what is missing rather than a made-up number. Autonomy advice per zone is in advice.ts.
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { FactoryEvent } from "../events/history.js";
+import { latencyMeasures } from "./latency.js";
+import { autonomyAdvice, type ZoneAdvice } from "./advice.js";
 
 export interface Measure {
   name: string;
@@ -22,6 +24,7 @@ export interface Metrics {
   threads: number;
   measures: Measure[];
   zones: ZoneCost[];
+  advice: ZoneAdvice[];
 }
 
 const percent = (part: number, whole: number) => (whole === 0 ? "no data" : `${Math.round((part / whole) * 100)}%`);
@@ -81,7 +84,7 @@ export function rulesWithChecks(repo: string): Measure {
   return { name: "Rules turned into checks", value: percent(checked, rows.length), detail: `${checked} of ${rows.length} rules have an automated check` };
 }
 
-export function computeMetrics(events: FactoryEvent[], repo = "."): Metrics {
+export function computeMetrics(events: FactoryEvent[], repo = ".", approvals?: Map<number, boolean>): Metrics {
   const threads = new Set(events.filter((e) => e.type === "session.started").map((e) => e.session)).size;
   const decisions = events.filter((e) => e.type === "proposal.decision");
   const approved = decisions.filter((e) => data(e).status === "approved").length;
@@ -99,6 +102,7 @@ export function computeMetrics(events: FactoryEvent[], repo = "."): Metrics {
       { name: "Proposal approval rate", value: percent(approved, decisions.length), detail: `${approved} of ${decisions.length} proposal decisions` },
       { name: "Check failure rate", value: percent(failed, checks.length), detail: `${failed} of ${checks.length} check runs failed` },
       { name: "Waiting for a person", value: minutes(states.waiting ?? 0), detail: "total time threads waited for an answer" },
+      ...latencyMeasures(events),
       { name: "Blocked", value: minutes(states.blocked ?? 0), detail: "total time threads were blocked" },
       { name: "Queued", value: minutes(states.queued ?? 0), detail: "total time threads waited for a free slot" },
       { name: "Tokens per thread", value: perThread(tokens), detail: `${tokens} tokens over ${threads} threads, when the agent reports them` },
@@ -109,6 +113,7 @@ export function computeMetrics(events: FactoryEvent[], repo = "."): Metrics {
       github("Lead time"),
     ],
     zones: zoneCosts(events),
+    advice: autonomyAdvice(repo, approvals),
   };
 }
 
@@ -119,6 +124,10 @@ export function formatMetrics(m: Metrics): string {
   if (m.zones.length > 0) {
     lines.push("", "Cost per zone (threads that touched it)");
     for (const z of m.zones) lines.push(`${z.zone.padEnd(width)}  ${String(z.threads).padEnd(3)} threads  ${z.tokens} tokens  ${z.minutes} min`);
+  }
+  if (m.advice.length > 0) {
+    lines.push("", "Autonomy advice per zone (decision 0001)");
+    for (const a of m.advice) lines.push(`${a.zone.padEnd(width)}  level ${a.level}  ${a.advice.padEnd(6)}  ${a.merged} agent PRs, ${a.reverted} reverted, approval ${a.approval}: ${a.reason}`);
   }
   return lines.join("\n");
 }
