@@ -2,9 +2,9 @@
 
 The left column: pick a project and set up everything around it. Back to the [feature map](feature-map.md).
 
-![The Project, Agents, Rules and Store tabs](img/projects-tabs.png)
+![The Project tab with the Agent box](img/projects-tabs.png)
 
-From left to right: Project, Agents, Rules and Store.
+The tabs are Project, Rules, Store, Numbers and Deliver. Agents are set up in the Project tab; GitHub in the setup bar at the top.
 
 ## Project list (P1)
 
@@ -12,7 +12,7 @@ Code: `wizard/ui/projects.ts`, `wizard/server/projects.ts`
 
 Every folder in `factory/projects/` with a `project.yaml` is one project. Click one to make it the project the lead works on. With no projects, the list says to add one in `factory/projects/`.
 
-Below the list are four tabs.
+Below the list are the tabs.
 
 ## Project tab (P1, P2)
 
@@ -20,29 +20,29 @@ Shows what is in `project.yaml`:
 
 - the description
 - the repos, with the main one marked
-- **Agent:** a dropdown with the Wizard default and every agent from `factory/wizard.yaml`. Agents that are not ready are greyed out and say "not ready, see Agents". Your pick is written to `project.yaml`, keeping its comments, so commit it to share it.
-- **Model:** shown only when the project fixes one with `model:`. It wins over the model picked in Agents.
+- **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in` or `codex · not signed in`. Any agent can be picked; its setup shows right under it (see Agent box). Your pick is written to `project.yaml`, keeping its comments, so commit it to share it. Start lead stays off, with "Set up codex in the Project tab first.", until the agent is ready.
+- **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
 - **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
 
 ## Collapse (P3)
 
 The « button in the title bar folds the column to a thin strip, about 40px wide, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
 
-## Agents tab (P4 to P8, P12)
+## Agent box (P4 to P8, P12)
 
-Code: `wizard/ui/agents.ts`, `wizard/server/signin.ts`, `wizard/server/github.ts`, `wizard/server/choices.ts`, `wizard/server/models.ts`
+Code: `wizard/ui/agents.ts`, `wizard/server/signin.ts`, `wizard/server/choices.ts`, `wizard/server/models.ts`
 
-One card per agent, with GitHub first:
+Under the Agent dropdown you only see setup for the picked agent:
 
 | Part | What it does |
 | --- | --- |
-| GitHub card | Says whether `gh` is installed and signed in. Sign in to GitHub runs `gh auth login --web` in a console window. The lead and threads need it to open issues and pull requests. |
-| Agent card | Says whether the agent is signed in and as whom. Each agent is checked on its own with a time limit, so a stuck agent shows its own error and never blocks the others. |
-| Sign in buttons | One per sign-in method the agent offers over ACP. A terminal sign-in opens a console window; you finish there. |
-| API key | For agents that take a key. The key is encrypted with the OS secure store and saved on this machine only, never in the repo. |
+| Status | Says whether the agent is signed in and as whom. Each agent is checked on its own with a time limit, so a stuck agent shows "can't start" in the dropdown and its error here, and never blocks the others. |
+| Sign in | Shown while the agent is not signed in. One button, or a "Sign in with" list when the agent offers several ways over ACP. A terminal sign-in opens a console window; you finish there. |
+| Use an API key instead | Folded. For agents that take a key. The key is encrypted with the OS secure store and saved on this machine only, never in the repo. With no secure store (Linux without a keyring) the Wizard says so and saves nothing. |
 | Model | For local agents: the models found in Ollama or LM Studio, with their size. Models too big for the free memory are greyed out. |
-| LOCAL badge | The agent runs on a model on this machine. |
 | Check again | Asks every agent again. |
+
+GitHub is not in the box. While `gh` is installed but not signed in, the setup bar at the top says so, with **Sign in to GitHub** (runs `gh auth login --web` in a console window). The lead and threads need it to open issues and pull requests.
 
 Each agent keeps its login in the Wizard's own folder, apart from the CLI and other apps, so a login made elsewhere does not count. See [Choose an agent](../agents.md).
 

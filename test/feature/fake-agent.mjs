@@ -7,13 +7,22 @@
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding and "Verdict: verified"
-// as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". It never calls a model.
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
+// rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import * as acp from "@agentclientprotocol/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+
+function toolsLine() {
+  const rg = (process.env.PATH ?? process.env.Path ?? "").split(delimiter).some((d) => d && existsSync(join(d, process.platform === "win32" ? "rg.exe" : "rg")));
+  const file = join(process.env.CLAUDE_CONFIG_DIR ?? "", ".claude.json");
+  const projects = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")).projects ?? {}) : {};
+  const here = [process.cwd(), process.cwd().replaceAll("\\", "/")];
+  return `ripgrep ${rg ? "on PATH" : "missing"}, builtin ${process.env.USE_BUILTIN_RIPGREP ?? "unset"}, trusted ${here.some((k) => projects[k]?.hasTrustDialogAccepted) ? "yes" : "no"}`;
+}
 
 const home = process.env.FAKE_HOME;
 let sources = "all";
@@ -93,7 +102,8 @@ const app = acp
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
     const github = last.includes("github") ? ` (${text.split("\n").find((l) => l.startsWith("GitHub: ")) ?? "no GitHub line"})` : "";
-    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}`;
+    const tools = last.includes("ripgrep") ? ` (${toolsLine()})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}${tools}`;
     const verdict = text.includes("You are the Verify station") ? "\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo\nVerdict: verified" : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
