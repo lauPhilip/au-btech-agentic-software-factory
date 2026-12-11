@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run] | factory decisions. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory decisions | factory manifest. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -10,6 +10,7 @@ import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decisions.js";
+import { buildManifest } from "./manifest.js";
 import { addIntegration, newIntegration } from "./integrations.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
@@ -45,6 +46,7 @@ function usage(): never {
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
   console.error("       factory decisions");
+  console.error("       factory manifest");
   process.exit(2);
 }
 
@@ -190,6 +192,14 @@ if (args[0] === "decisions") {
   mkdirSync(".factory", { recursive: true });
   writeFileSync(".factory/decisions.json", `${JSON.stringify(index, null, 2)}\n`);
   console.log(`✓ ${index.length} decisions written to .factory/decisions.json`);
+  process.exit(0);
+}
+if (args[0] === "manifest") {
+  const manifest = buildManifest(".");
+  mkdirSync(".factory", { recursive: true });
+  writeFileSync(".factory/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
+  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[]) console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
+  console.log("✓ manifest written to .factory/manifest.json");
   process.exit(0);
 }
 if (args[0] === "metrics") {
