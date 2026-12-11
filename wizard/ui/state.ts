@@ -113,7 +113,7 @@ export function leadBlocker(state: State, project?: string): string | undefined 
   const name = state.projects.find((p) => p.name === project)?.agent ?? state.agents?.find((a) => a.default)?.name;
   const a = state.agents?.find((x) => x.name === name);
   if (!a || a.state === "checking" || agentReady(a, state.models)) return undefined;
-  return `Set up ${a.name} in the Project tab first.`;
+  return `Set up ${a.name} on the Project page first.`;
 }
 
 export function addTurn(usage: Usage | undefined, data: Data): Usage {
@@ -224,7 +224,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "signout.warning":
       return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
     case "signout.done":
-      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Project tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
+      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again on the Project page.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
     case "github":
       return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
     case "github.signin":
