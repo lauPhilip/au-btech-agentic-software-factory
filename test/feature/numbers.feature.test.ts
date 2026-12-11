@@ -1,6 +1,6 @@
-// Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
-// lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
+// Feature test for the Numbers page, opened from the Desktop: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
+// page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
+// lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
 // The Project tab's readiness box names what blocks agents in that repo: it has no tests check. A saved replay run shows under Replay,
 // and Replay 10 changes says it needs a check with a related command.
 import { after, before, test } from "node:test";
@@ -44,7 +44,8 @@ after(() => {
   remove(repo, home);
 });
 
-test("the Numbers tab shows the factory measures from the local log and git", async () => {
+test("the Numbers page shows the factory measures from the local log and git", async () => {
+  assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Numbers"));
   const page = await wizard.waitFor(/From 1 threads in this repo's local event log/);
   assert.match(page, /Check failure rate\s+100%/);
@@ -59,7 +60,7 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
 });
 
-test("the Numbers tab lists replay runs, and a replay needs a related test command", async () => {
+test("the Numbers page lists replay runs, and a replay needs a related test command", async () => {
   const page = await wizard.waitFor(/Replays your own merged changes[\s\S]*Replay 10 changes/);
   assert.match(page, /2030-01-02 09:30\s+claude \(opus\)\s+1 of 2\s+7/);
   assert.ok(await wizard.click("Replay 10 changes"));
@@ -67,6 +68,7 @@ test("the Numbers tab lists replay runs, and a replay needs a related test comma
 });
 
 test("the Project tab's readiness box says what blocks agents", async () => {
+  assert.ok(await wizard.click("Workbench"));
   assert.ok(await wizard.click("Project"));
   assert.ok(await wizard.click("Check readiness"));
   const page = await wizard.waitFor(/thing\(s\) block agents\./);

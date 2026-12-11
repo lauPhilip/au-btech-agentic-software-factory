@@ -1,8 +1,13 @@
-// Full-width pages that open from the Desktop: the Store (the connector store) so far. Each page works on the
-// project picked on the Workbench. app.ts puts the page in a window with a close button.
+// Full-width pages that open from the Desktop: Store (the connector store), Numbers (the factory's measures) and Deliver.
+// Each page works on the project picked on the Workbench. app.ts puts the page in a window with a close button and,
+// each time a page opens, asks the main process for the data that page shows (LOADS).
 import { type TemplateResult } from "lit";
 import { storeView, type StoreState } from "./store.ts";
+import { numbersView } from "./numbers.ts";
+import { deliverTab } from "./deliver.ts";
 import type { DeskEvent, State } from "./types.ts";
+
+export const LOADS: Record<string, string[]> = { numbers: ["metrics.get", "replay.list"], deliver: ["deliver.get"] };
 
 export interface PageContext {
   state: State;
@@ -14,6 +19,8 @@ export interface PageContext {
 export function pageBody(id: string, ctx: PageContext): TemplateResult | undefined {
   const { state, shop, setShop, send } = ctx;
   const current = state.projects.find((p) => p.name === state.project);
+  if (id === "numbers") return numbersView(state.metrics, () => send({ type: "metrics.get" }), state.replay, send);
+  if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {
     return storeView(state.factory, shop, setShop, current, (connector, on) =>
       send({ type: "project.connector", data: { name: current?.name, connector, on } }));
