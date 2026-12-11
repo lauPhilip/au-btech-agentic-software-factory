@@ -1,11 +1,14 @@
 // Machine-local agent choices for the Wizard: the model you picked for each agent and your API keys, saved in the Wizard's own folder on
 // this machine, never in the repo. Keys are encrypted with the OS secure store before they are written, and put into the agent's env when it starts.
+// With no secure store (e.g. Linux without a keyring) a key is not saved and the Wizard says so; it is never written as plain text.
 // Each agent with home_env keeps its login in its own folder next to this file, apart from the CLI and other apps. Signing out deletes those
 // folders and the keys; model picks stay.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Agents } from "./agents.ts";
 import type { Hub } from "./hub.ts";
+
+export const NO_STORE = "This computer has no secure store for keys, so the key was not saved. Set the agent's API key in your environment instead.";
 
 export interface Crypt {
   encrypt(text: string): string;
@@ -90,5 +93,12 @@ export function registerChoices(hub: Hub, choices: AgentChoices, agents: Agents)
   };
   hub.on("choices.get", (_e, reply) => reply({ type: "choices", data: choices.summary() }));
   hub.on("agents.model", (e, reply) => (choices.setModel(field(e.data, "name"), field(e.data, "model")), done(reply)));
-  hub.on("agents.key", (e, reply) => (choices.setKey(field(e.data, "name"), field(e.data, "key")), done(reply)));
+  hub.on("agents.key", (e, reply) => {
+    try {
+      choices.setKey(field(e.data, "name"), field(e.data, "key"));
+      done(reply);
+    } catch (err) {
+      reply({ type: "error", data: (err as Error).message });
+    }
+  });
 }
