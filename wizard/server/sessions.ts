@@ -81,9 +81,7 @@ export class Sessions {
   register(): void {
     const text = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const safely = (work: () => unknown) => (e: DeskEvent, reply: (e: DeskEvent) => void) =>
-      void Promise.resolve()
-        .then(work)
-        .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
+      void Promise.resolve().then(work).catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
     const handle = (type: string, work: (e: DeskEvent) => unknown) =>
       this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));

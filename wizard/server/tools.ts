@@ -4,6 +4,7 @@
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
 // repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
+// For the Grill station the lead grills one issue against factory/intent.yaml; the Wizard posts the result and closes killed issues (see grill.ts).
 import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions, Where } from "./sessions.ts";
 import { changeName } from "./changes.ts";
@@ -28,6 +29,7 @@ export const TOOLS: ToolDef[] = [
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "list_new_issues", description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
+  { name: "grill_issue", description: "Grill station: record your skills/grill verdict on one issue. The Wizard posts it; kill labels the issue killed and closes it as not planned.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("go, reshape or kill"), goals: list("Goals from factory/intent.yaml the issue serves"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("The grill result in two or three plain sentences; for kill, why it does not fit the intent") }, required: ["issue", "verdict", "reason"] } },
 ];
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
@@ -85,6 +87,8 @@ export class ThreadTools {
         return this.classifier ? this.classifier.newIssues() : "the Classify station is not set up";
       case "classify_issue":
         return this.classifier ? this.classifier.classify(args) : "the Classify station is not set up";
+      case "grill_issue":
+        return this.classifier ? this.classifier.grill(args) : "the Grill station is not set up";
       default:
         throw new Error(`unknown tool ${name}`);
     }
