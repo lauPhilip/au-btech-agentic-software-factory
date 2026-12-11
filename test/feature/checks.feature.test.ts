@@ -1,6 +1,6 @@
 // Feature tests for the Wizard's check runner: after a thread's turn the checks from wizard.yaml run in its worktree, the Diff and checks
 // tab shows each result and the commit they ran on, and an edit after the run makes them show as out of date. After a turn only related
-// tests run, and failed checks go back to the agent until a fix changes nothing; "Run all checks" runs the full suite. Runs the real app with the fake agent.
+// tests run, and failed checks go back to the agent until a fix changes nothing; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -60,6 +60,11 @@ test("Run all checks runs the full suite and shows each result and the commit", 
   await pane().getByRole("button", { name: "Run all checks" }).click();
   await checks().getByText("2 tests failed").waitFor();
   await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
+  const results = join(wizard.repo, ".factory/results");
+  const full = readdirSync(results).find((f) => f.endsWith("-full.json"))!;
+  const report = JSON.parse(readFileSync(join(results, full), "utf8"));
+  assert.equal(report.reportFormat, "CTRF");
+  assert.deepEqual(report.results.tests.map((t: { name: string; status: string }) => `${t.name} ${t.status}`), ["lint passed", "tests failed", "style failed"]);
 });
 
 test("an edit after the run makes the checks out of date", async () => {

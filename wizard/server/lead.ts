@@ -3,6 +3,7 @@
 // Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 // With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
+// After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
@@ -20,7 +21,7 @@ function repoLines(repos: RepoStatus[]): string {
   return `\n## Repos\n\nName the repo in start_thread. Only linked repos take threads; you may read read-only ones.\n\n${repos.map(line).join("\n")}`;
 }
 
-export function primer(project: Project, repos: RepoStatus[] = []): string {
+export function primer(project: Project, repos: RepoStatus[] = [], today = new Date().toISOString().slice(0, 10)): string {
   const notes = project.notes.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n");
   return [
     `You are the lead agent for the Factory Wizard project "${project.name}": ${project.description}`,
@@ -28,7 +29,9 @@ export function primer(project: Project, repos: RepoStatus[] = []): string {
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
+    'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
+    ...(project.review_by && project.review_by < today ? [`The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`] : []),
     "",
     "## Project context",
     "",

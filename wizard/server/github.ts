@@ -42,7 +42,7 @@ export async function githubStatus(run: Run = runGh): Promise<GitHubStatus> {
 
 export function githubLine(status: GitHubStatus): string {
   if (status.signedIn) return `GitHub: signed in${status.account ? ` as ${status.account}` : ""}. You and threads can open issues and pull requests.`;
-  const ask = "Before you plan issue or pull request work, ask the user to click Sign in to GitHub in the Agents view.";
+  const ask = "Before you plan issue or pull request work, ask the user to click Sign in to GitHub in the setup bar at the top of the Wizard.";
   return status.installed ? `GitHub: not signed in. ${ask}` : `GitHub: the GitHub CLI (gh) is not installed. ${ask}`;
 }
 

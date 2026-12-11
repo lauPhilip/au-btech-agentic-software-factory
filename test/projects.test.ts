@@ -1,6 +1,7 @@
 // Unit tests for a project's repos: the schema takes a one-line about per repo, and each repo gets a state from where it is checked out on
 // this machine (linked, not linked, or read only when it has no factory/ folder). A thread in another repo uses that repo's own config and
-// worktrees, and a repo with no factory/ folder takes no threads. A new file because test/checks.test.ts is at the size limit.
+// worktrees, a repo with no factory/ folder takes no threads, and the Project tab links, clones and unlinks checkouts. A thread started
+// for a station gets that station's agent from stations in factory/wizard.yaml. A new file because test/checks.test.ts is at the size limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -8,10 +9,13 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkProject } from "../src/checks/projects.ts";
-import { readProject, repoStates } from "../wizard/server/projects.ts";
+import { ProjectStore, readProject, repoStates } from "../wizard/server/projects.ts";
+import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
+import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
-import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
+import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
+import { readStations } from "../wizard/server/config.ts";
 import { Hub } from "../wizard/server/hub.ts";
 import * as acp from "@agentclientprotocol/sdk";
 
@@ -89,4 +93,49 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   assert.match(intro, /- acme\/web: linked, at .+\. Storefront\./);
   assert.match(intro, /- acme\/billing: read only/);
   assert.doesNotMatch(primer(shop, states().slice(0, 1)), /## Repos/);
+});
+
+test("the Project tab links a picked checkout, clones with gh into a picked folder, and unlinks", async () => {
+  const web = gitRepo({ "factory/wizard.yaml": "agent: claude\n" });
+  const parent = mkdtempSync(join(tmpdir(), "parent-"));
+  const store = new ProjectStore(join(parent, "data", "checkouts.json"));
+  const fakeClone = async (_github: string, dest: string) => void mkdirSync(join(dest, ".git"), { recursive: true });
+  const hub = new Hub(() => ({ type: "hello" }));
+  const seen: DeskEvent[] = [];
+  const client = hub.attach((e) => void seen.push(e));
+  let picked: string | undefined = web;
+  registerCheckouts(hub, store, (name) => ({ name, repos: store.repos() }), { checkout: () => picked, parent: () => parent }, fakeClone);
+  const send = async (type: string, github: string) => {
+    client.receive(JSON.stringify({ type, data: { project: "shop", github } }));
+    await new Promise((r) => setTimeout(r, 20));
+  };
+  await send("repo.link", "acme/web");
+  assert.equal(store.path("acme/web"), web);
+  await send("repo.clone", "acme/api");
+  assert.equal(store.path("acme/api"), join(parent, "api"));
+  await assert.rejects(cloneRepo(store, "acme/api", parent, fakeClone), /already exists; pick it with Link folder/);
+  await send("repo.unlink", "acme/web");
+  picked = undefined;
+  await send("repo.link", "acme/web");
+  assert.deepEqual(Object.keys(store.repos()), ["acme/api"]);
+  const updates = seen.filter((e) => e.type === "project.created").map((e) => Object.keys((e.data as { repos: object }).repos));
+  assert.deepEqual(updates, [["acme/web"], ["acme/web", "acme/api"], ["acme/api"]], "a cancelled pick sends nothing");
+  picked = parent;
+  await send("repo.link", "acme/web");
+  assert.match(String(seen.at(-1)?.data), /is not a git checkout/);
+});
+
+test("stations pick the agent for propose, implement and verify; a thread with no station keeps the project's agent", async () => {
+  assert.deepEqual(readStations({ propose: "planner", implement: 3, classify: "x" }), { propose: "planner" });
+  const repo = gitRepo({ "factory/wizard.yaml": "agent: claude\nverify_agent: old\nstations: { propose: planner, verify: checker }\n" });
+  assert.equal(readConfig(repo).verifyAgent, "checker");
+  assert.deepEqual(readConfig(repo).stations, { propose: "planner", verify: "checker" });
+  const started: unknown[][] = [];
+  const sessions = { repo, list: () => [], duplicate: async () => undefined, start: async (...args: unknown[]) => (started.push(args), `t${started.length}`) } as unknown as Sessions;
+  const project = { ...readProject(".", "factory"), agent: "claude", model: "big", threads: { approval: "auto" as const, workspace: "local" as const } };
+  const tools = new ThreadTools(sessions, project);
+  await tools.call("start_thread", { title: "Write a proposal", task: "For #1.", station: "propose" });
+  await tools.call("start_thread", { title: "Build it", task: "For #1.", station: "implement" });
+  await tools.call("start_thread", { title: "Fix a typo", task: "In the readme." });
+  assert.deepEqual(started.map((a) => [a[1], a[3]]), [["planner", undefined], ["claude", "big"], ["claude", "big"]]);
 });

@@ -13,9 +13,9 @@
 
 ## What this is
 
-A template that companies copy into their existing repositories to run coding agents with clear rules, verification gates and human accountability. It composes existing open standards (AGENTS.md, Agent Skills, MCP, Spec Kit) rather than inventing a new framework.
+A template you copy into your own repos. It lets coding agents work there with clear rules, checks and a person in charge. It is built from open standards (AGENTS.md, Agent Skills, MCP, Spec Kit), not a new framework.
 
-Every change starts with a proposal, agents open draft pull requests only, and people approve the proposal and the merge.
+Every change starts with a plan. Agents open draft pull requests only. People OK the plan and the merge.
 
 ## Start in three steps
 
@@ -36,7 +36,7 @@ You need Node 22+ and git.
    npm install
    ```
 
-3. Open Factory Wizard on your repository, then sign in an agent in the Agents tab and ask the lead for a task:
+3. Open Factory Wizard on your repository, then pick and sign in to an agent in the Project tab and ask the lead for a task:
 
    ```bash
    npm run wizard -- --repo /path/to/your/repo
@@ -44,7 +44,11 @@ You need Node 22+ and git.
 
 To copy the template into a new repository, use [uv](https://docs.astral.sh/uv/): `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory`. To run the tests and checks: `npm test` and `npm run factory -- check all main..HEAD`.
 
-See [docs/adoption-guide.md](docs/adoption-guide.md) for adopting it in an existing repository, [docs/wizard.md](docs/wizard.md) for Factory Wizard, the desktop app for running agents under the factory's rules, and [docs/install.md](docs/install.md) to install it on Windows.
+Read more:
+
+- [Adoption guide](docs/adoption-guide.md): use it in a repo you already have.
+- [Factory Wizard](docs/wizard.md): the desktop app that runs agents under the rules.
+- [Install](docs/install.md): set it up on Windows.
 
 ## Contributing
 

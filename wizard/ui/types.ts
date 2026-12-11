@@ -67,6 +67,15 @@ export interface FactoryView {
 
 export type ThreadState = "queued" | "working" | "waiting" | "review" | "blocked" | "idle" | "done" | "stopped";
 
+export interface Finding {
+  severity: string;
+  category: string;
+  file: string;
+  line?: number;
+  message: string;
+  fix?: string;
+}
+
 export interface ConversationView {
   id: string;
   title: string;
@@ -80,7 +89,7 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
-  verdict?: { commit: string; verdict?: string; verifier: string };
+  verdict?: { commit: string; verdict?: string; verifier: string; findings?: Finding[] };
   gap?: string;
   agent?: string;
   local?: boolean;
@@ -157,6 +166,7 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   metrics?: MetricsView;
+  readiness?: ReadinessItemView[];
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;
@@ -186,8 +196,17 @@ export interface DeliverState {
   result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
 }
 
+export interface ReadinessItemView {
+  name: string;
+  level: "ok" | "warn" | "block";
+  detail: string;
+  fix?: string;
+}
+
 export interface MetricsView {
   threads: number;
   measures: { name: string; value: string; detail: string }[];
   zones: { zone: string; threads: number; tokens: number; minutes: number }[];
+  advice?: { zone: string; level: number; merged: number; reverted: number; approval: string; advice: string; reason: string }[];
+  lessons?: { key: string; what: string; detail: string; threads: string[]; suggestion: string }[];
 }
