@@ -1,9 +1,13 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
-import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
+import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
+import { budgetText } from "./blocked.ts";
+import { contentText, say } from "./text.ts";
+
+export { contentText } from "./text.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -17,19 +21,6 @@ function blank(id: string): ConversationView {
 function update(state: State, pool: Pool, id: string, change: (c: ConversationView) => Partial<ConversationView>): State {
   const current = state[pool][id] ?? blank(id);
   return { ...state, [pool]: { ...state[pool], [id]: { ...current, ...change(current) } } };
-}
-
-export function contentText(content: ToolCallContent[] | null | undefined): string {
-  return (content ?? [])
-    .map((c) => (c.type === "content" && c.content.type === "text" ? c.content.text : c.type === "diff" ? `edited ${c.path}` : ""))
-    .filter(Boolean)
-    .join("\n");
-}
-
-function say(items: Item[], role: "user" | "agent" | "thought", text: string): Item[] {
-  const last = items.at(-1);
-  if (last?.kind === "message" && last.role === role && role !== "user") return [...items.slice(0, -1), { ...last, text: last.text + text }];
-  return [...items, { kind: "message", role, text }];
 }
 
 export function applyUpdate(c: ConversationView, u: SessionUpdate): Partial<ConversationView> {
@@ -189,6 +180,10 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Checks failed (${(data.failed as string[]).join(", ")}). The Wizard sent them back to the agent, try ${String(data.try)} of ${String(data.of)}.` }] }));
     case "repair.stop":
       return update(state, pool, id, (c) => ({ gap: String(data.gap), items: [...c.items, { kind: "report", text: `The Wizard stopped the repair loop: ${String(data.gap)}` }] }));
+    case "budget.hit":
+      return update(state, pool, id, (c) => ({ gap: budgetText(data), items: [...c.items, { kind: "report", text: `The Wizard paused this thread. ${budgetText(data)}` }] }));
+    case "budget.added":
+      return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Budget raised to ${String(data.minutes)} agent minutes. Send a follow-up to go on.` }] }));
     case "verify.started":
     case "verify.verdict":
       return update(state, pool, id, () => ({
@@ -223,7 +218,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "signout.warning":
       return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
     case "signout.done":
-      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Agents tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
+      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Project tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
     case "github":
       return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
     case "github.signin":
