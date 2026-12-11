@@ -1,6 +1,8 @@
 // Feature tests for the window and thread tools that had none: the header shows the project and repo, the Projects button collapses the
-// column and the choice survives a reload, the Terminal tab replays a command the agent ran, and a quiet agent gets a note, then a timeout.
+// column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Terminal tab replays a command the
+// agent ran, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
@@ -21,6 +23,15 @@ test("the header shows the project and repo, and Projects collapses the column a
   await page.getByRole("button", { name: "Show projects" }).waitFor();
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
   await page.getByRole("button", { name: "Show projects" }).waitFor();
+  assert.ok((await page.locator("wizard-projects").boundingBox())!.width < 60);
+  const bar = await page.evaluate(() => {
+    const box = Object.assign(document.createElement("div"), { style: "overflow: scroll; width: 100px; height: 100px" });
+    document.body.append(box);
+    const width = box.offsetWidth - box.clientWidth;
+    box.remove();
+    return width;
+  });
+  assert.equal(bar, 16);
   await page.getByRole("button", { name: "Show projects" }).click();
   await page.getByRole("button", { name: "Hide projects" }).waitFor();
 });
@@ -37,6 +48,13 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await pane.getByRole("tab", { name: "Terminal" }).click();
   await pane.getByText("$ npm test").waitFor();
   await pane.getByText("# pass 3").waitFor();
+  await pane.getByRole("button", { name: "Minimize thread" }).click();
+  await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
+  assert.equal(await page.locator(".desktop--thread").count(), 0);
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
+  await pane.getByRole("button", { name: "Minimize thread" }).waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
+  await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
 });
 
 test("a quiet agent gets a note after a minute, then a timeout after two that stops its turn", { timeout: 300_000 }, async () => {

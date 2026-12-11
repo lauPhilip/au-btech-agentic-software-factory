@@ -1,5 +1,6 @@
 // Threads panel: one window with every thread, its state and agent (a LOCAL badge for local models), and the open thread below
 // with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Only the lead starts threads.
+// Minimize, or a click on the open row, closes the thread again so the list and the normal layout come back.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
@@ -18,7 +19,7 @@ export class ThreadList extends Light {
     return win("Threads", html`
       <ul class="list" aria-label="Threads">
         ${list.length === 0 ? html`<li>No threads yet. Ask the lead to plan the work and it starts them.</li>` : nothing}
-        ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id })}>
+        ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id === selected ? undefined : t.id })}>
           ${t.title || t.branch || t.id.slice(0, 8)} <span class="state state--${t.state}">${LABELS[t.state]}</span>
           ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
@@ -75,7 +76,10 @@ export class ThreadView extends Light {
                 <button class="button" type="button" ?disabled=${!open} @click=${() => store.send({ type: "session.done", session: t.id })}>Done</button>
               </div>`;
     return html`<section class="thread-pane" aria-label="Thread">
-      <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t), usageLabel(t.usage)].filter(Boolean).join(" · ")}</h3>
+      <header class="thread-pane__head">
+        <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t), usageLabel(t.usage)].filter(Boolean).join(" · ")}</h3>
+        <button type="button" class="button thread-pane__min" title="Minimize thread" aria-label="Minimize thread" @click=${() => store.send({ type: "select", session: undefined })}>_</button>
+      </header>
       ${blockedReason(t) ? html`<p class="thread-pane__blocked" role="status"><strong>Blocked:</strong> ${blockedReason(t)}</p>` : nothing}
       <div class="tabs" role="tablist" @keydown=${onTabKey}>
         ${TABS.map((name) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.tab === name} tabindex=${this.tab === name ? 0 : -1} @click=${() => this.open(name, t.id)}>${name}</button>`)}

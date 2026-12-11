@@ -1,5 +1,5 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps, the About window and the log label.
+// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps, the About window and the log label.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -13,6 +13,7 @@ import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps } from "../wizard/ui/welcome.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
+import { compile } from "sass";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -134,4 +135,15 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(state.threads.s.gap, undefined);
   const couldNot = { state: "blocked" as const, checks: { ok: false, output: "Error: Cannot find module tsx", results: [{ name: "lint", ok: true, details: [] }] } };
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
+});
+
+test("an open thread can be closed again, and the styles have retro scrollbars and a thin collapsed projects strip", () => {
+  const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
+  assert.equal(open.selected, "t");
+  assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
+  const css = compile("wizard/ui/wizard.scss").css;
+  assert.match(css, /::-webkit-scrollbar \{\s*width: 16px;/);
+  assert.match(css, /::-webkit-scrollbar-thumb \{[^}]*box-shadow: inset/);
+  assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
+  assert.doesNotMatch(css, /scrollbar-(color|width)/);
 });

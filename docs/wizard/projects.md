@@ -26,7 +26,7 @@ Shows what is in `project.yaml`:
 
 ## Collapse (P3)
 
-The « button in the title bar folds the column to a thin strip, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
+The « button in the title bar folds the column to a thin strip, about 40px wide, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
 
 ## Agents tab (P4 to P8, P12)
 
@@ -74,4 +74,5 @@ When a lead or thread runs, each connector reaches the internet only through the
 
 - Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
 - Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
-- No feature test yet for collapse (P3), API keys (P6), local models (P7) or the Rules tab (P9)
+- Collapse (P3): `test/ui.test.ts` (thin strip in the styles), `test/feature/window.feature.test.ts` (strip under 60px, kept across a reload)
+- No feature test yet for API keys (P6), local models (P7) or the Rules tab (P9)

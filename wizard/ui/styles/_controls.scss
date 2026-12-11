@@ -1,4 +1,4 @@
-// Factory Wizard control styles: buttons, fields, lists, labels, badges, the start bar and status colours.
+// Factory Wizard control styles: buttons, fields, lists, labels, badges, the start bar, status colours and retro bevelled scrollbars.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -146,3 +146,39 @@
 
   &__row { display: flex; flex-direction: column; gap: 2px; }
 }
+
+@function fds-arrow($points) {
+  @return url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Cpolygon points='#{$points}' fill='%231B2A1E'/%3E%3C/svg%3E");
+}
+
+::-webkit-scrollbar { width: 16px; height: 16px; }
+
+::-webkit-scrollbar-track {
+  background-color: $fds-surface-light;
+  background-image: conic-gradient($fds-surface-face 25%, transparent 0 50%, $fds-surface-face 0 75%, transparent 0);
+  background-size: 2px 2px;
+}
+
+::-webkit-scrollbar-thumb {
+  @include fds-raised;
+  min-height: 24px;
+  &:hover { @include fds-raised($fds-accent-glow); }
+  &:active { @include fds-raised($fds-accent-moss); }
+}
+
+::-webkit-scrollbar-button:single-button {
+  @include fds-raised;
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-repeat: no-repeat;
+  background-position: center;
+  &:active { @include fds-sunken($fds-surface-face); }
+}
+
+::-webkit-scrollbar-button:single-button:vertical:decrement { background-image: fds-arrow("4,10 12,10 8,6"); }
+::-webkit-scrollbar-button:single-button:vertical:increment { background-image: fds-arrow("4,6 12,6 8,10"); }
+::-webkit-scrollbar-button:single-button:horizontal:decrement { background-image: fds-arrow("10,4 10,12 6,8"); }
+::-webkit-scrollbar-button:single-button:horizontal:increment { background-image: fds-arrow("6,4 6,12 10,8"); }
+
+::-webkit-scrollbar-corner { background: $fds-surface-face; }
