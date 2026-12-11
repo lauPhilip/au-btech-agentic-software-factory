@@ -1,3 +1,10 @@
+---
+owner: "@lauPhilip"
+version: 1
+status: active
+review_by: 2027-06-11
+---
+
 # Architecture rules
 
 Agents write code fast, and the shape of the system drifts first. A page talks straight to the database. A domain class
