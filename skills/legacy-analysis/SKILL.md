@@ -1,6 +1,11 @@
 ---
 name: legacy-analysis
 description: Understand and pin down legacy code before changing it, by writing characterisation tests and updating the zone's feature map. Use before any change in a zone marked legacy in factory/autonomy.yaml.
+metadata:
+  owner: "@lauPhilip"
+  version: "1"
+  status: active
+  review_by: "2027-06-11"
 ---
 
 # Legacy analysis

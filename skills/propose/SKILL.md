@@ -1,6 +1,11 @@
 ---
 name: propose
 description: Write a researched proposal for a change before any code. Use at the Propose station, or whenever someone asks what it would take to build something.
+metadata:
+  owner: "@lauPhilip"
+  version: "1"
+  status: active
+  review_by: "2027-06-11"
 ---
 
 # Propose
