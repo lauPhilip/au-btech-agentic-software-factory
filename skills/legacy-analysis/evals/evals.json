@@ -1,0 +1,27 @@
+[
+  {
+    "skills": [
+      "legacy-analysis"
+    ],
+    "query": "Change the rounding in a legacy zone that has no tests.",
+    "files": [
+      "factory/autonomy.yaml"
+    ],
+    "expected_behavior": [
+      "Checks that the zone is marked legacy in factory/autonomy.yaml",
+      "Writes characterisation tests that pin today's behaviour before any change",
+      "Does not change behaviour in the same commit as the tests"
+    ]
+  },
+  {
+    "skills": [
+      "legacy-analysis"
+    ],
+    "query": "Map what the invoice export module does before we touch it.",
+    "files": [],
+    "expected_behavior": [
+      "Writes a feature map of inputs, outputs and side effects",
+      "Marks behaviour it could not confirm as unknown instead of guessing"
+    ]
+  }
+]
