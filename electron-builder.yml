@@ -1,5 +1,7 @@
 # Factory Wizard installer: electron-builder makes a per-user Windows setup .exe (NSIS) from the built Wizard in dist/.
 # No admin prompt, Start menu and desktop shortcuts, unsigned until a release (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
+# main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
+# ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
 appId: io.github.lauphilip.factory-wizard
 productName: Factory Wizard
 copyright: Apache-2.0
@@ -13,8 +15,11 @@ files:
   - dist/wizard/**
   - dist/wizard-ui/**
   - package.json
-  - "!node_modules/{monaco-editor,react,react-dom,lit,@lit,@xterm,@fontsource}/**"
+  - "!node_modules/**"
 win:
+  extraResources:
+    - from: node_modules/@vscode/ripgrep-win32-x64/bin
+      to: ripgrep
   target:
     - target: nsis
       arch: [x64]
@@ -29,5 +34,8 @@ nsis:
   shortcutName: Factory Wizard
   artifactName: Factory-Wizard-Setup-${version}.${ext}
 linux:
+  extraResources:
+    - from: node_modules/@vscode/ripgrep-linux-x64/bin
+      to: ripgrep
   target: dir
   executableName: factory-wizard

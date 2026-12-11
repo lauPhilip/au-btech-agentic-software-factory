@@ -2,6 +2,7 @@
 // the issue touches is at min_level or higher, and at most max_issues a night. Nobody is at the desk, so every permission question is
 // denied and logged as permission.parked for the morning, and a thread that finishes gets all checks and then Verify. Threads stop before
 // a pull request: a person opens it in the morning. At the end time running turns are cancelled and the PC may sleep again. Off by default.
+// While the shift runs, or ready issues wait for tonight (looked up every 15 minutes), it counts as busy, so idle sign-out waits for it.
 // The morning report reads the last night back from the log: each thread's issue, state, checks, verdict, cost and parked questions.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +90,8 @@ export class NightShift {
   private readonly threads = new Set<string>();
   private readonly checked = new Set<string>();
   private wake?: () => void;
+  private waiting = 0;
+  private looked = 0;
 
   constructor(private readonly config: NightConfig, private readonly deps: NightDeps, private readonly now = () => new Date()) {}
 
@@ -96,6 +99,16 @@ export class NightShift {
     const inside = this.config.enabled && inWindow(this.now(), this.config.start, this.config.end);
     if (inside && !this.running) await this.begin();
     else if (!inside && this.running) await this.finish();
+    else if (!inside && this.config.enabled && this.now().getTime() - this.looked >= 15 * 60_000) await this.look();
+  }
+
+  busy(): boolean {
+    return this.running || this.waiting > 0;
+  }
+
+  private async look(): Promise<void> {
+    this.looked = this.now().getTime();
+    this.waiting = pickIssues(await this.deps.issues().catch(() => []), this.deps, this.config).picked.length;
   }
 
   onEvent(e: DeskEvent): void {
@@ -114,6 +127,7 @@ export class NightShift {
 
   private async begin(): Promise<void> {
     this.running = true;
+    this.waiting = 0;
     const { picked, skipped } = pickIssues(await this.deps.issues().catch(() => []), this.deps, this.config);
     this.deps.log("night", "night.started", { issues: picked.map((i) => i.number), skipped });
     this.wake = this.deps.keepAwake();

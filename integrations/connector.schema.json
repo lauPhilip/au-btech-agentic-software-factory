@@ -39,6 +39,15 @@
         "irreversible": { "$ref": "#/$defs/names" },
         "deny": { "$ref": "#/$defs/names" }
       }
+    },
+    "tags": {
+      "description": "Lethal trio tags: tools that read private data, and tools that read content from outside (mail, web, tickets)",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "private_data": { "$ref": "#/$defs/names" },
+        "untrusted_input": { "$ref": "#/$defs/names" }
+      }
     }
   },
   "$defs": {

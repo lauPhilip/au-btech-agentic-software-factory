@@ -1,0 +1,36 @@
+# Issue form for new work. "Done when" lists checks that show the work is finished; the Classify station asks for it when it is missing.
+# Field names follow docs/standards.md (SFF-RFC-0003, agent-readable issues): done when, depends on, found while working on.
+name: Task
+description: New work for a person or an agent
+labels: [feature]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong or missing, in two or three sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: One check per line that shows the work is finished, for example "the Numbers tab shows the merge approval rate".
+      placeholder: "- \n- "
+    validations:
+      required: true
+  - type: input
+    id: depends-on
+    attributes:
+      label: Depends on
+      description: Issues that must be done first, like "#12, #15". Leave empty if none.
+  - type: input
+    id: found-while
+    attributes:
+      label: Found while working on
+      description: The issue or pull request where this came up, if any.
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Links, files, screenshots, or the code zone this touches.

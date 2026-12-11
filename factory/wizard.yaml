@@ -10,6 +10,7 @@
 # agent_check_seconds: how long the Agents view waits for each agent to answer before it shows an error on that row.
 # sign_out_after_minutes: sign out of the Wizard's agent logins and forget typed keys after this much idle time with no agent running (0: off).
 # classify: the Classify station. The lead may add only these labels, plus one verdict label: ready, needs-info or out-of-scope.
+# classify.require_done_when: an issue without "Done when" criteria (see .github/ISSUE_TEMPLATE) cannot be ready; the lead asks for them.
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
 # agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
 # This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
@@ -18,6 +19,8 @@
 # on_fail: person makes a failing check go straight to a person instead of back to the agent.
 # repair_tries: how many times the agent gets its failed checks back to fix them before the thread stops as blocked (0: off).
 # verify_agent: the agent profile for the Verify station. Left out: the default agent, in a fresh session.
+# stations: an agent profile per station, e.g. { propose: claude, implement: local, verify: codex }. The lead names the station when it starts a
+# thread; a station left out uses the project's agent. stations.verify wins over verify_agent. Classify runs in the lead, so it uses the lead's agent.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
@@ -64,6 +67,8 @@ checks:
     run: npm test
     related: npx tsx --test {files}
     tests: test/*.test.ts
+  - name: architecture
+    run: npm run -s architecture
   - name: factory
 repair_tries: 3
 worktrees: .factory/worktrees
@@ -75,3 +80,4 @@ research:
 classify:
   labels: [bug, feature, docs, chore, "size:small", "size:medium", "size:large"]
   verdicts: { ready: factory, needs-info: needs-info, out-of-scope: out-of-scope }
+  require_done_when: true

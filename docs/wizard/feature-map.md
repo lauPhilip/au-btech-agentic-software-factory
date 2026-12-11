@@ -21,11 +21,11 @@ Under the window sit the parts you do not see: the zone gate, the event log, the
 
 ## Features and tests
 
-Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wizard with the fake agent: `test/feature/*.feature.test.ts` (`npm run test:feature`), plus a few end-to-end tests inside `test/connectors.test.ts` and `test/cli.test.ts`. A dash means no test.
+Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wizard with the fake agent: `test/feature/*.feature.test.ts` (`npm run test:feature`), plus a few end-to-end tests inside `test/connectors.test.ts` and `test/cli*.test.ts`. A dash means no test.
 
 | # | Feature | Code | Unit test | Feature test |
 | --- | --- | --- | --- | --- |
-| W1 | Header bar: project, error text, Reload and About | `ui/app.ts` | dash | window.feature: header shows only the project |
+| W1 | Header bar: project, error text, Reload and About | `ui/app.ts`, `ui/header.ts` | ui.test.ts: the header adds a sign-in step… | window.feature: header shows only the project |
 | W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
 | W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | app.feature: wizard://, no Node, strict CSP |
 | W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | notes.feature: local, off, research with consent |
@@ -39,10 +39,11 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
 | P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
 | P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
+| P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
-| P13 | Numbers tab: factory metrics from the local log and git | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts` | metrics.test.ts | numbers.feature; cli.test.ts: factory metrics |
+| P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
 | L2 | Chat with the lead: Markdown replies, folded steps that say commands in plain words | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/doing.ts`, `ui/markdown.ts` | properties.test.ts: folding, plain words; Markdown | agents.feature: steps fold; window.feature: Running tests; Markdown |
@@ -58,8 +59,8 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T4 | Permission cards in plain words, and the zone gate | `ui/items.ts`, `ui/approve.ts`, `server/gate.ts` | ui.test.ts: approval cards; checks.test.ts: zone gate | approvals.feature: no Always allow |
 | T5 | Quiet agent notes and turn timeout | `server/runner.ts` | wizard.test.ts: a quiet agent… | window.feature: quiet agent |
 | T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
-| T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts` | dash | window.feature: Terminal tab |
-| T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
+| T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts`, `ui/commands.ts` | ui.test.ts: the Terminal tab shows only commands… | window.feature: Terminal tab |
+| T8 | Diff and checks tab: files with zone, Monaco diff, checks, verify findings | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
 | T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR (skipped on Windows) |
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
@@ -70,13 +71,13 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: P6. Features with no unit test: W1, T7.
+Features with no feature test: P6. Every feature has a unit test.
 
 All of this is tracked under #177:
 
 - #187 agent profiles and sign-in status (P6)
 - #435, #437, #439, #442 and #444 added the feature tests for T9, L3, L5, L4, W3, W4 and L7
-- W1 and T7 still need a unit test
+- W1 and T7 got unit tests in #547
 
 ## Things found while mapping
 

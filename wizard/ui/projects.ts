@@ -1,17 +1,18 @@
-// Projects column: the projects found in the repo, with their agent, repos and thread settings, and tabs for agents, rules, the
-// connector store, the factory's numbers, the night shift's morning report and Deliver. Picking one sets the project the lead works on.
+// Projects column: the projects found in the repo, with their agent (one dropdown and its setup), repos and thread settings, and tabs for
+// rules, the connector store, the factory's numbers, the night shift's morning report and Deliver. Picking one sets the project the lead works on.
 // The column can be collapsed to a thin strip; the choice is kept in local storage. New project opens a short form that writes factory/projects/<name>/. Tab rows move with the arrow keys.
+// Each repo other than the main one can be linked to a folder on this machine, cloned with gh, or unlinked.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
 import { autonomy } from "./factory.ts";
-import { agentBox, agentsView, loadAgents } from "./agents.ts";
+import { agentBox } from "./agents.ts";
 import { storeView, type StoreState } from "./store.ts";
 import { deliverTab } from "./deliver.ts";
 import { numbersView } from "./numbers.ts";
 import { morningView } from "./morning.ts";
 import { onTabKey } from "./tabs.ts";
 
-const VIEWS = ["Project", "Agents", "Rules", "Store", "Numbers", "Night", "Deliver"] as const;
+const VIEWS = ["Project", "Rules", "Store", "Numbers", "Night", "Deliver"] as const;
 const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
@@ -20,6 +21,12 @@ export class ProjectList extends Light {
   private shop: StoreState = { query: "", shelf: "All" };
   private adding = false;
   private draft = { name: "", description: "", github: "" };
+
+  repoActions(project: string, github: string, state: string): TemplateResult {
+    const send = (type: string) => store.send({ type, data: { project, github } });
+    const button = (label: string, type: string) => html`<button class="button" type="button" aria-label="${label} ${github}" @click=${() => send(type)}>${label}</button>`;
+    return html`<div class="entry__actions">${state === "not linked" ? [button("Link folder", "repo.link"), button("Clone", "repo.clone")] : button("Unlink", "repo.unlink")}</div>`;
+  }
 
   newProject(): TemplateResult {
     if (!this.adding) return html`<button class="button" type="button" @click=${() => ((this.adding = true), this.requestUpdate())}>New project</button>`;
@@ -48,7 +55,6 @@ export class ProjectList extends Light {
 
   show(view: (typeof VIEWS)[number]): void {
     this.view = view;
-    if (view === "Agents") loadAgents();
     if (view === "Deliver") store.send({ type: "deliver.get" });
     if (view === "Numbers") store.send({ type: "metrics.get" });
     if (view === "Night") store.send({ type: "morning.get" });
@@ -72,7 +78,7 @@ export class ProjectList extends Light {
       <div class="tabs" role="tablist" @keydown=${onTabKey}>
         ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} tabindex=${this.view === v ? 0 : -1} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
-      ${this.view === "Rules" ? autonomy(store.state.factory) : this.view === "Agents" ? agentsView(store.state) : ""}
+      ${this.view === "Rules" ? autonomy(store.state.factory) : ""}
       ${this.view === "Numbers" ? numbersView(store.state.metrics, () => store.send({ type: "metrics.get" })) : ""}
       ${this.view === "Night" ? morningView(store.state.morning, () => store.send({ type: "morning.get" })) : ""}
       ${this.view === "Store"
@@ -88,10 +94,11 @@ export class ProjectList extends Light {
               <b>${r.github}</b>${r.main ? " (main)" : ""}${r.state ? html` <span class="repos__state repos__state--${r.state.replace(" ", "-")}">${r.state}</span>` : ""}
               ${r.about ? html`<br><span class="repos__about">${r.about}</span>` : ""}
               ${r.state === "read only" ? html`<br><span class="repos__about">No factory/ folder, so the lead can read it but threads cannot start there.</span>` : ""}
+              ${r.main || !r.state ? "" : this.repoActions(current.name, r.github, r.state)}
             </li>`)}</ul>
             <h3>Agent</h3>
             ${agentBox(current, store.state)}
-            ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked in Agents.</p>` : ""}
+            ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked under the agent.</p>` : ""}
             <h3>Threads</h3>
             <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
               Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>
