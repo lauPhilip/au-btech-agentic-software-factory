@@ -10,6 +10,7 @@ import { loadConnector, readConnectors } from "./checks/connectors.js";
 import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decisions.js";
+import { readDomainCheck } from "./checks/domain.js";
 import { buildManifest } from "./manifest.js";
 import { addIntegration, newIntegration } from "./integrations.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
@@ -35,6 +36,7 @@ const checks: Record<string, Check> = {
   projects: () => readProjectChecks(),
   delivery: () => readDeliveryCheck(),
   decisions: () => readDecisionChecks(),
+  domain: () => readDomainCheck(),
 };
 
 function usage(): never {
