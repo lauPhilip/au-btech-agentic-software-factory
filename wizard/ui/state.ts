@@ -5,6 +5,7 @@ import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
 import type { AgentStatusView, ConversationView, MetricsView, MorningView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
+import { reduceReplay } from "./replay.ts";
 import { budgetText } from "./blocked.ts";
 import { contentText, say } from "./text.ts";
 
@@ -206,6 +207,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
 
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;
+  if (["replay.runs", "replay.started", "replay.done"].includes(event.type)) return { ...state, replay: reduceReplay(state.replay, event) };
+  if (["deliver", "deliver.running", "deliver.ask", "deliver.answer", "deliver.result"].includes(event.type)) return { ...state, deliver: reduceDeliver(state.deliver, event) };
   switch (event.type) {
     case "socket":
       return { ...state, connected: event.data === true };
@@ -232,12 +235,6 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, models: event.data as LocalModelsView };
     case "setup":
       return { ...state, setup: event.data as SetupItemView[] };
-    case "deliver":
-    case "deliver.running":
-    case "deliver.ask":
-    case "deliver.answer":
-    case "deliver.result":
-      return { ...state, deliver: reduceDeliver(state.deliver, event) };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":

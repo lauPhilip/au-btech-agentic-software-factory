@@ -83,7 +83,7 @@ export class WizardApp extends Light {
     super.connectedCallback();
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
-    if (LOADS[this.nav.current]) store.send({ type: LOADS[this.nav.current] });
+    for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
     addEventListener("keydown", this.onKey);
   }
 
@@ -93,7 +93,7 @@ export class WizardApp extends Light {
   }
 
   show(id: string): void {
-    if (LOADS[id]) store.send({ type: LOADS[id] });
+    for (const type of LOADS[id] ?? []) store.send({ type });
     this.nav = go(this.nav, id);
     saveNav(this.nav);
     this.requestUpdate();

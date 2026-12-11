@@ -7,7 +7,7 @@ import { numbersView } from "./numbers.ts";
 import { deliverTab } from "./deliver.ts";
 import type { DeskEvent, State } from "./types.ts";
 
-export const LOADS: Record<string, string> = { numbers: "metrics.get", deliver: "deliver.get" };
+export const LOADS: Record<string, string[]> = { numbers: ["metrics.get", "replay.list"], deliver: ["deliver.get"] };
 
 export interface PageContext {
   state: State;
@@ -19,7 +19,7 @@ export interface PageContext {
 export function pageBody(id: string, ctx: PageContext): TemplateResult | undefined {
   const { state, shop, setShop, send } = ctx;
   const current = state.projects.find((p) => p.name === state.project);
-  if (id === "numbers") return numbersView(state.metrics, () => send({ type: "metrics.get" }));
+  if (id === "numbers") return numbersView(state.metrics, () => send({ type: "metrics.get" }), state.replay, send);
   if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {
     return storeView(state.factory, shop, setShop, current, (connector, on) =>
