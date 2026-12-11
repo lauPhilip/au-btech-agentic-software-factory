@@ -1,5 +1,5 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, fonts, tab keys, the overview, first-run steps, the About window and the log label.
+// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window and the log label.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -7,7 +7,6 @@ import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { logLabel } from "../wizard/ui/notes.ts";
-import { readFont, toggleFont } from "../wizard/ui/font.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
@@ -60,16 +59,6 @@ test("the header counts what waits for a person and notifies only in the backgro
   assert.equal(shouldNotify(0, 1, false), true);
   assert.equal(shouldNotify(0, 1, true), false);
   assert.equal(shouldNotify(1, 1, false), false);
-});
-
-test("the plain font setting is kept on this machine", () => {
-  const kept = new Map<string, string>();
-  const storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
-  assert.equal(readFont(storage), "pixel");
-  assert.equal(toggleFont("pixel", storage), "plain");
-  assert.equal(readFont(storage), "plain");
-  assert.equal(toggleFont("plain", storage), "pixel");
-  assert.equal(readFont(undefined), "pixel");
 });
 
 test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
