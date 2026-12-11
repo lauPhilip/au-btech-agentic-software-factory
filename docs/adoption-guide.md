@@ -43,7 +43,7 @@ Track the metrics in `docs/metrics.md`. When a zone meets the threshold in your 
 
 ## 7. Add more repos
 
-A project in Factory Wizard can span several repos, for example a web app, an API and an old billing system. Copy the factory into each repo that agents may change (step 1), so each team keeps its own zones, rules and checks. List the repos in the project's `project.yaml` with a short `about:` line, then link or clone each one in the Wizard's Project tab. A repo without the factory stays read only: the lead can read it to plan, but no thread changes it. See [Several repos](wizard/projects.md#several-repos-p14).
+A project in Factory Wizard can span several repos, for example a web app, an API and an old billing system. Copy the factory into each repo that agents may change (step 1), so each team keeps its own zones, rules and checks. List the repos in the project's `project.yaml` with a short `about:` line, then link or clone each one in the Wizard's Project tab. A repo without the factory stays read only: the lead can read it to plan, but no thread changes it. See [Several repos](wizard/projects.md#several-repos-p15).
 
 ## Rollout plan
 

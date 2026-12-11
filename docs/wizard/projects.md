@@ -19,12 +19,12 @@ Below the list are the tabs.
 Shows what is in `project.yaml`:
 
 - the description
-- the repos, with the main one marked, each with its `about` line and its state on this computer (see [Several repos](#several-repos-p14))
+- the repos, with the main one marked, each with its `about` line and its state on this computer (see [Several repos](#several-repos-p15))
 - **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in` or `codex · not signed in`. Any agent can be picked; its setup shows right under it (see Agent box). Your pick is written to `project.yaml`, keeping its comments, so commit it to share it. Start lead stays off, with "Set up codex in the Project tab first.", until the agent is ready.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
 - **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
 
-## Several repos (P14)
+## Several repos (P15)
 
 Code: `wizard/server/projects.ts`, `wizard/server/checkouts.ts`, `wizard/ui/projects.ts`
 
@@ -100,5 +100,5 @@ When a lead or thread runs, each connector reaches the internet only through the
 - Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
 - Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
 - Collapse (P3): `test/ui.test.ts` (thin strip in the styles), `test/feature/window.feature.test.ts` (strip under 60px, kept across a reload)
-- Several repos (P14): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
+- Several repos (P15): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
 - No feature test yet for API keys (P6), local models (P7) or the Rules tab (P9)

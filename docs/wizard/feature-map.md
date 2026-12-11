@@ -43,7 +43,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
-| P14 | Several repos: about line, state, Link folder, Clone, Unlink; each thread under its repo's own rules | `server/projects.ts`, `server/checkouts.ts`, `server/config.ts`, `ui/projects.ts` | projects.test.ts | repos.feature |
+| P15 | Several repos: about line, state, Link folder, Clone, Unlink; each thread under its repo's own rules | `server/projects.ts`, `server/checkouts.ts`, `server/config.ts`, `ui/projects.ts` | projects.test.ts | repos.feature |
 | P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
