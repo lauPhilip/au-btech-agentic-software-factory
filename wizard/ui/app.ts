@@ -10,6 +10,7 @@ import { githubText, Store, type Bridge } from "./state.ts";
 import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
+import { explain } from "./header.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -39,12 +40,6 @@ export class Light extends LitElement {
     super.disconnectedCallback();
     this.unsubscribe?.();
   }
-}
-
-const SIGN_IN = "Sign in first: run `claude` and type /login, or set ANTHROPIC_API_KEY. Then restart the Wizard.";
-
-export function explain(error: string): string {
-  return /auth/i.test(error) ? `${error}. ${SIGN_IN}` : error;
 }
 
 function githubLine(state: typeof store.state): TemplateResult | typeof nothing {
