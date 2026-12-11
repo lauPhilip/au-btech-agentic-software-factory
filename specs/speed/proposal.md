@@ -29,6 +29,31 @@ We split time in two. **Our time** is what the Wizard, the CLI and the tests do;
 | Model turns, `gh` calls, `npm ci`, deploy commands | varies | none | No, outside |
 | Clicks inside the app, gate, event log, store | under 100 ms | none | Already instant |
 
+## CI: push to green
+
+Lau asked (2026-12-11) for CI 200% faster, so 3x: push to green from about 24 min to about 8 min. Measured on 40 green pull request runs on 2026-12-11:
+
+| Job | Waits in queue (median) | Runs (median) |
+| --- | --- | --- |
+| checks (Linux) | 12.6 min | 48 s |
+| features (Linux) | 14.8 min | 6.7 min |
+| windows | 7.1 min | 9.6 min |
+| installer (Windows) | 10.1 min | 2.8 min |
+| Whole run, push to all green | 23.7 min (p90 35 min, best 13.7 min) | |
+
+Most of the time is **waiting for a runner**, not running. Many threads push at once. Each push asks for 4 CI jobs (2 on Windows) and 2 CodeQL jobs, about 20 runner minutes. We saw up to 20 Windows jobs at the same time, which is the cap for a free public repo. When the cap is full, every new job waits.
+
+So the fix is fewer runner minutes per push, most of all on Windows:
+
+1. Feature tests 3 at a time (#557): features job 6.7 min to 2.2 min, measured on #557.
+2. The installer gets its own workflow. It runs on every push to `main` and on pull requests that touch packaging. That frees one Windows job on about 3 of 4 pull requests.
+3. Windows skips the type check. Types do not depend on the OS, and Linux checks them already.
+4. CodeQL skips pull requests that only change Markdown, `docs/` or `specs/`.
+
+Already in place: old runs on the same branch are cancelled. Only `checks` and `windows` are required, and the branch need not be up to date, so a merge queue would add a step and save nothing.
+
+**Can it reach 3x?** Running time, yes: the slowest required job goes from about 10 min to about 4 min. Queue time depends on how many threads push at the same time, which we do not control. With about 45% fewer Windows minutes per push, the queue should shrink by more than that, because a full cap makes every job wait. We measure the same 40 runs again after the changes. Not taken: more shards (more jobs, longer queue), paid larger runners (Lau wants no paid cloud CI), and skipping Windows feature tests on pull requests (the Wizard ships on Windows).
+
 ## Existing work to reuse
 
 | Project, standard or pattern | Link | What we would reuse | Licence |
@@ -37,6 +62,7 @@ We split time in two. **Our time** is what the Wizard, the CLI and the tests do;
 | TypeScript incremental builds | https://www.typescriptlang.org/tsconfig/#incremental | `--incremental` | Apache-2.0 |
 | Vite dynamic import | https://vite.dev/guide/features#dynamic-import | lazy chunk for xterm, as Monaco does | MIT |
 | esbuild bundling | https://esbuild.github.io/api/#bundle | prebuilt CLI and main bundle | MIT |
+| GitHub Actions path filters | https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions#onpushpull_requestpull_request_targetpathspaths-ignore | `paths`, `paths-ignore` | n/a |
 | node:test concurrency | https://nodejs.org/api/test.html#running-tests-from-the-command-line | `--test-concurrency` | MIT |
 
 ## Options
