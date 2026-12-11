@@ -32,7 +32,7 @@ The command reads the Wizard event logs in `.factory/wizard/` and the git histor
 | Revert rate | revert commits (`This reverts commit`) against merged pull requests in git |
 | Rules turned into checks | rows in `rules/*.md` not enforced by review |
 
-The Numbers tab also lists **repeated mistakes**: the same failed check, or a "not verified" verdict, in 3 or more threads within 14 days, each with a suggestion (a line in `AGENTS.md` or `rules/`, a skill step, or a test). The Wizard logs each one once as `lesson.suggested`. For a team show-and-tell:
+The Numbers tab also lists **repeated mistakes**. That is the same failed check, or a "not verified" verdict, in 3 or more threads in 14 days. Each comes with a suggestion: a line in `AGENTS.md` or `rules/`, a skill step, or a test. The Wizard logs each one once as `lesson.suggested`. For a team show-and-tell:
 
 ```bash
 npm run factory -- lessons            # the last 7 days, as Markdown

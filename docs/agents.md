@@ -41,7 +41,7 @@ The setup bar at the top of the Wizard shows GitHub while `gh` is not signed in.
 
 ## Sign out after idle time
 
-The Wizard signs you out of its agents when the computer has been idle and no agent has run for 30 minutes, or when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working, or while a [night shift](wizard.md#night-shift) runs or has ready issues waiting for tonight; the idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
+The Wizard signs you out of its agents after 30 idle minutes with no agent running. It also signs out when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working. It also waits while a [night shift](wizard.md#night-shift) runs or has ready issues for tonight. The idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
 
 ```yaml
 sign_out_after_minutes: 30   # 0 turns off the idle sign-out
