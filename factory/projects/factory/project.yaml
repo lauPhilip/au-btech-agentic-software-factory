@@ -1,9 +1,11 @@
 # Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.
+# review_by: the date a person checks that context.md is still right; after it, the lead asks about it once.
 # threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself, but it still asks once the lead has run a command, fetched a page or used a connector in that turn.
 
 version: 1
 name: factory
 description: The Agentic Software Factory template itself, built with its own rules.
+review_by: 2027-03-11
 repos:
   - github: lauPhilip/au-btech-agentic-software-factory
     main: true
