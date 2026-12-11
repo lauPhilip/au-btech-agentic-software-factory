@@ -2,6 +2,7 @@
 // context, coordinates the work through the Wizard thread tools, and is never allowed to edit code or run commands itself.
 // Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
+// After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
@@ -13,7 +14,7 @@ import type { Log } from "./log.ts";
 import { readProject, type Project } from "./projects.ts";
 import type { Connect, DeskConfig } from "./sessions.ts";
 
-export function primer(project: Project): string {
+export function primer(project: Project, today = new Date().toISOString().slice(0, 10)): string {
   const notes = project.notes.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n");
   return [
     `You are the lead agent for the Factory Wizard project "${project.name}": ${project.description}`,
@@ -23,6 +24,7 @@ export function primer(project: Project): string {
     "Keep each thread to one small task, and close threads that are done.",
     'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
+    ...(project.review_by && project.review_by < today ? [`The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`] : []),
     "",
     "## Project context",
     "",
