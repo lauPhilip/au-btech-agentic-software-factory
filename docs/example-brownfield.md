@@ -26,12 +26,13 @@ uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory .
 
 On our first run, Copier asked to overwrite the shop's `README.md`, `LICENSE`, `.gitignore` and `.github/dependabot.yml`, and copied our own specs. Now it keeps those files and copies only `specs/README.md` and the templates (#357).
 
-One thing to know: the factory's own TypeScript lands in `src/`, next to the shop's code (#359).
+On that first run, the factory's own TypeScript also landed in `src/`, next to the shop's code. Now Copier copies only the factory config, and the CLI comes in as a dev dependency (#359).
 
 ## 2. Install and check
 
 ```powershell
-npm install
+npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>
+npm pkg set scripts.factory=factory
 npm run factory -- init
 npm run factory -- check all
 ```
@@ -71,12 +72,6 @@ zones:
     legacy: true
     gates: [ci, human-review]
 
-  - name: factory-tooling
-    paths: ["src/checks/**", "src/events/**", "src/cli.ts", "src/integrations.ts", "test/**", "wizard/**"]
-    level: 1
-    owner: "@eshop-owner"
-    gates: [ci, human-review]
-
   - name: governance
     paths: ["AGENTS.md", "rules/**", "factory/**", ".github/**", "infra/**", "docker-compose*.yml", "Directory.Packages.props"]
     level: 1
@@ -106,7 +101,7 @@ The rules in `rules/` were written for a TypeScript repo. For a .NET team:
 | --- | --- | --- |
 | Copier can overwrite the company's licence and readme | #357 | Fixed |
 | Copier's owner question is not used | #358 | Fixed: `factory init` |
-| Factory tooling mixes with the app's `src/` | #359 | Open |
+| Factory tooling mixes with the app's `src/` | #359 | Fixed: CLI is a dev dependency |
 | The first setup PR fails the size checks | #351 | Fixed |
 | File checks skip C# | #360 | Fixed: `factory/files.yaml` |
 

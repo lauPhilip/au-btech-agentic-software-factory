@@ -10,7 +10,7 @@ uvx copier copy gh:lauPhilip/au-btech-agentic-software-factory path/to/your-repo
 
 Run it from a folder you can write to; the target path is relative to where you are. This runs Copier through [uv](https://docs.astral.sh/uv/) without installing it. Copier asks for your organisation, the accountable owner and a starting autonomy level, then copies the factory files into your repository. Later, `uvx copier update` pulls new template versions and shows you the differences.
 
-Then run `npm install` and `npm run factory -- init`. It puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets `default_level` to your starting level.
+Copier copies only the factory's rules, settings and docs. Install the CLI as a dev dependency with the line Copier prints (`npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>`) and add the script with `npm pkg set scripts.factory=factory`. Then run `npm run factory -- init`. It puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets `default_level` to your starting level.
 
 ## 2. Map your zones
 
