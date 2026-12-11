@@ -1,17 +1,16 @@
-// Projects column: the projects found in the repo, with their agent (one dropdown and its setup), repos and thread settings, and Project, Rules
-// and Night (the night shift's morning report) tabs. Store, Numbers and Deliver are pages on the Desktop. Picking one sets the project the lead works on.
+// Projects column: the projects found in the repo, with their agent (one dropdown and its setup), repos and thread settings, and Project and
+// Night (the night shift's morning report) tabs. Rules, Store, Numbers and Deliver are pages on the Desktop. Picking one sets the project the lead works on.
 // The Project tab also checks the repo is ready for agents.
 // The column can be collapsed to a thin strip; the choice is kept in local storage. New project opens a short form that writes factory/projects/<name>/. Tab rows move with the arrow keys.
 // Each repo other than the main one can be linked to a folder on this machine, cloned with gh, or unlinked.
 import { html, type TemplateResult } from "lit";
 import { Light, store, win } from "./app.ts";
-import { autonomy } from "./factory.ts";
 import { agentBox } from "./agents.ts";
 import { morningView } from "./morning.ts";
 import { readinessBox } from "./readiness.ts";
 import { onTabKey } from "./tabs.ts";
 
-const VIEWS = ["Project", "Rules", "Night"] as const;
+const VIEWS = ["Project", "Night"] as const;
 const KEY = "wizard.projects.collapsed";
 
 export class ProjectList extends Light {
@@ -74,7 +73,6 @@ export class ProjectList extends Light {
       <div class="tabs" role="tablist" @keydown=${onTabKey}>
         ${VIEWS.map((v) => html`<button type="button" role="tab" class="tabs__tab" aria-selected=${this.view === v} tabindex=${this.view === v ? 0 : -1} @click=${() => this.show(v)}>${v}</button>`)}
       </div>
-      ${this.view === "Rules" ? autonomy(store.state.factory) : ""}
       ${this.view === "Night" ? morningView(store.state.morning, () => store.send({ type: "morning.get" })) : ""}
       ${this.view === "Project" && current
         ? html`<div class="document">
