@@ -1,5 +1,5 @@
 // Feature test for a project that fixes its model: the real Wizard runs a project with `model: test-model` on a fake agent that takes a
-// model. The Project view shows the fixed model, and the lead's agent is started with it.
+// model. The Project page shows the fixed model, and the lead's agent is started with it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -31,9 +31,10 @@ after(() => {
   remove(repo, home);
 });
 
-test("the Project view shows the fixed model and the lead's agent runs on it", async () => {
-  assert.ok(await wizard.click("Project"));
+test("the Project page shows the fixed model and the lead's agent runs on it", async () => {
+  assert.ok(await wizard.openPage("Project"));
   await wizard.waitFor(/Model: test-model, fixed by this project/);
+  assert.ok(await wizard.openPage("Workbench"));
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;

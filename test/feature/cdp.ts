@@ -1,7 +1,7 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
 // On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() retries while Windows still holds a file of a killed process.
-// The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop.
+// The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. openPage opens another page from the Desktop.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
@@ -111,6 +111,10 @@ export class Wizard {
 
   click(label: string): Promise<boolean> {
     return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${literal(label)}); b?.click(); return !!b; })()`);
+  }
+
+  async openPage(name: string): Promise<boolean> {
+    return (await this.click("Desktop")) && this.click(name);
   }
 
   clickLast(label: string): Promise<boolean> {

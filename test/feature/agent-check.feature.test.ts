@@ -1,4 +1,4 @@
-// Feature test for checking agents: the real Wizard runs with one fake agent that answers and one that never does. The Project tab's Agent
+// Feature test for checking agents: the real Wizard runs with one fake agent that answers and one that never does. The Project page's Agent
 // dropdown must show the working agent as signed in while the stuck one is still checking, then mark only the stuck one, which says why when picked.
 // The stuck limit is 30 seconds, so a slow Windows runner still sees it checking.
 import { after, before, test } from "node:test";
@@ -32,7 +32,7 @@ after(() => {
 });
 
 test("a stuck agent does not block the Agent dropdown, and it says why when picked", async () => {
-  assert.ok(await wizard.click("Project"));
+  assert.ok(await wizard.openPage("Project"));
   const options = `[...document.querySelectorAll('select[aria-label="Agent for this project"] option')].map((o) => o.textContent.trim())`;
   for (let i = 0; i < 40 && !(await wizard.eval<string[]>(options)).includes("claude (default) · signed in"); i++) await new Promise((r) => setTimeout(r, 250));
   assert.deepEqual(await wizard.eval<string[]>(options), ["claude (default) · signed in", "stuck · checking"]);
