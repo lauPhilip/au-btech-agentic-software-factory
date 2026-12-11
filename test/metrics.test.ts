@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { computeMetrics, formatMetrics, revertRate, rulesWithChecks, timeInStates, zoneCosts } from "../src/metrics/compute.ts";
-import { findLessons, newLessons } from "../src/metrics/lessons.ts";
+import { findLessons, formatLessons, newLessons } from "../src/metrics/lessons.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { registerNumbers } from "../wizard/server/numbers.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -122,6 +122,7 @@ test("the same mistake in 3 threads is a lesson; fewer threads, old events and p
   assert.deepEqual(lessons[0].threads, ["a", "b", "c"]);
   assert.equal(lessons[0].detail, "<file> error … is defined but never used no-unused-vars");
   assert.match(lessons[0].suggestion, /AGENTS\.md or rules\//);
+  assert.match(formatLessons(lessons, 14), /^# Lessons from the last 14 days\n\n## Check "lint" failed in 3 threads\n\n- Mistake: `<file> error … is defined/);
   assert.deepEqual(findLessons(events, { now: new Date(Date.parse(at(60)) + 15 * 86_400_000) }), []);
   assert.equal(findLessons(events, { now, min: 1 }).some((l) => l.key === "verify:not verified"), true);
   const logged = ev("factory", 7, "lesson.suggested", { key: lessons[0].key });
