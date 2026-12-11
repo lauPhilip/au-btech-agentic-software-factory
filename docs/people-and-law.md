@@ -21,7 +21,7 @@ decision record. Most items take a meeting, not a project.
   AI literacy for how they use them. Keep a short record of the training above and who took it.
 - [ ] **GDPR.** List what personal data agents may see: code comments, issues, test data, connector data. Have a data processing agreement
   with the model provider, or use a local model for zones with personal data (`local_only: true` in `factory/autonomy.yaml`). Decide if
-  a data protection impact assessment is needed, and keep the event log local unless people opt in to the research export.
+  you need a data protection impact assessment. Keep the event log local unless people opt in to the research export.
 - [ ] **NIS2.** If your company is an essential or important entity, the model provider and every connector are part of your supply
   chain. Record them, check their security terms, and add "an agent did something it should not" to your incident process. The Stop all
   switch and `factory/STOP` are part of that response.

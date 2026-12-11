@@ -21,7 +21,7 @@ what the template assumes; change it to fit your company, and record the result 
 | Deploy to production | Developer | Release owner | Support | Verify verdict, smoke check plan | Deploy record | |
 | End the pilot | Factory owner | Head of development | Everyone involved | Exit criteria in the [rollout plan](adoption-guide.md#rollout-plan) | Decision record | |
 
-Two rules hold whatever you fill in: an agent never decides anything final, and the person who decides can always see the evidence in one place.
+Two rules hold whatever you fill in. An agent never decides anything final. The person who decides can always see the evidence in one place.
 
 The Numbers tab shows how long each kind of decision waits for a person ("Decision latency" in [Metrics](metrics.md)). If one decision
-always waits, it may sit with the wrong person, or need a clearer rule so the agent can go on without asking.
+always waits, it may sit with the wrong person. Or it needs a clearer rule, so the agent can go on without asking.
