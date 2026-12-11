@@ -21,6 +21,7 @@
     "test": "tsx --test test/*.test.ts",
     "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 --test-timeout=300000 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
+    "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "desk": "npm run wizard --",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p wizard/tsconfig.json --noEmit",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
