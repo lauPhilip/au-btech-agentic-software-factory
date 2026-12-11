@@ -1,10 +1,11 @@
 // Numbers tab: the factory measures from the local event log and git, the same as `npm run factory -- metrics`, plus cost per zone.
 // Measures that need GitHub say so instead of showing a number. Autonomy advice per zone shows whether a zone may widen or should narrow.
-// Repeated mistakes show as lessons, each with a suggested rule, skill or test.
+// Repeated mistakes show as lessons, each with a suggested rule, skill or test. Replay runs and their button come last (replay.ts).
 import { html, type TemplateResult } from "lit";
-import type { MetricsView } from "./types.ts";
+import { replayView } from "./replay.ts";
+import type { DeskEvent, MetricsView, ReplayState } from "./types.ts";
 
-export function numbersView(m: MetricsView | undefined, refresh: () => void): TemplateResult {
+export function numbersView(m: MetricsView | undefined, refresh: () => void, replay?: ReplayState, send: (e: DeskEvent) => void = () => undefined): TemplateResult {
   if (!m) return html`<p>Reading the event log…</p>`;
   return html`<div class="document">
     <p>From ${m.threads} threads in this repo's local event log and its git history. Nothing is sent anywhere.</p>
@@ -31,5 +32,6 @@ export function numbersView(m: MetricsView | undefined, refresh: () => void): Te
           <ul aria-label="Lessons">${m.lessons.map((l) => html`<li><b>${l.what}</b> in ${l.threads.length} threads: ${l.detail}<br />${l.suggestion}</li>`)}</ul>`
       : ""}
     <button class="button" type="button" @click=${refresh}>Refresh</button>
+    ${replayView(replay, send)}
   </div>`;
 }
