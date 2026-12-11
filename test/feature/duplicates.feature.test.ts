@@ -5,10 +5,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { remove, Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
@@ -40,8 +40,7 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  remove(repo, home);
 });
 
 test("a thread on an issue with an open pull request or thread is refused and says which", { skip: process.platform === "win32" }, async () => {

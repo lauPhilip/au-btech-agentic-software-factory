@@ -26,24 +26,24 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | # | Feature | Code | Unit test | Feature test |
 | --- | --- | --- | --- | --- |
 | W1 | Header bar: project, error text, Reload and About | `ui/app.ts`, `ui/header.ts` | ui.test.ts: the header adds a sign-in step… | window.feature: header shows only the project |
-| W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
+| W2 | Setup bar: tools missing on this computer, GitHub sign-in, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar; github.feature: setup bar |
 | W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | app.feature: wizard://, no Node, strict CSP |
 | W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | notes.feature: local, off, research with consent |
 | W5 | Waiting for you: count in the header, jump to it, desktop notification | `ui/attention.ts`, `ui/app.ts` | ui.test.ts: the header counts what waits… | approvals.feature (Waiting for you: 1) |
 | W6 | Retro scrollbars: 16px, bevelled thumb and arrow buttons, vertical and horizontal | `ui/styles/_controls.scss` | ui.test.ts: an open thread can be closed… retro scrollbars | window.feature: header and Projects (16px bar) |
 | P1 | Project list and Project tab: description, repos, thread settings | `ui/projects.ts`, `server/projects.ts` | wizard.test.ts: UI folds projects… | agents.feature (opens it) |
-| P2 | Agent per project, saved in `project.yaml`, and the project's fixed model | `ui/projects.ts`, `server/projects.ts` | agents.test.ts: setting a project's agent… | agents.feature: picking an agent…; project-model.feature |
+| P2 | Agent dropdown per project with each agent's state, saved in `project.yaml`, and the project's fixed model; Start lead waits for a ready agent | `ui/agents.ts`, `ui/projects.ts`, `ui/lead.ts`, `server/projects.ts` | agents.test.ts: setting a project's agent…; each agent checked on its own (labels, lead blocker) | agents.feature: Agent dropdown…; project-model.feature |
 | P3 | Collapse the projects column to a thin strip | `ui/projects.ts`, `ui/styles/_layout.scss` | ui.test.ts: … thin collapsed projects strip | window.feature: collapse survives a reload, strip under 60px |
-| P4 | Agents tab: sign-in status and Sign in buttons | `ui/agents.ts`, `server/signin.ts` | agents.test.ts: sign-in methods; each agent checked on its own; terminal sign-in | agents.feature: Agents tab; agent-check.feature |
-| P5 | Agents tab: GitHub row | `ui/agents.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
-| P6 | Agents tab: API keys in the OS secure store | `ui/agents.ts`, `server/choices.ts` | agents.test.ts: machine-local choices | dash |
-| P7 | Agents tab: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: LOCAL badge; local agent not ready without a model server |
+| P4 | Agent box: the picked agent's sign-in status and Sign in (a list when it has several ways) | `ui/agents.ts`, `server/signin.ts` | agents.test.ts: sign-in methods; each agent checked on its own; terminal sign-in | agents.feature: Agent dropdown…; agent-check.feature |
+| P5 | GitHub sign-in in the setup bar | `ui/app.ts`, `server/github.ts` | agents.test.ts: GitHub CLI | github.feature (skipped on Windows) |
+| P6 | Agent box: API key in the OS secure store, never plain text; not saved without a store | `ui/agents.ts`, `server/choices.ts`, `main.ts` | agents.test.ts: machine-local choices | agents.feature: an API key… still there after a reload |
+| P7 | Agent box: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: Agent dropdown (local: no model server, Model list) |
 | P8 | Agent logins in the Wizard's own folder | `server/choices.ts`, `server/agents.ts` | wizard.test.ts: agent profiles | agent-home.feature |
 | P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
-| P13 | Numbers tab: factory metrics from the local log and git | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
+| P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
 | L2 | Chat with the lead: Markdown replies, folded steps that say commands in plain words | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/doing.ts`, `ui/markdown.ts` | properties.test.ts: folding, plain words; Markdown | agents.feature: steps fold; window.feature: Running tests; Markdown |
@@ -60,7 +60,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T5 | Quiet agent notes and turn timeout | `server/runner.ts` | wizard.test.ts: a quiet agent… | window.feature: quiet agent |
 | T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
 | T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts`, `ui/commands.ts` | ui.test.ts: the Terminal tab shows only commands… | window.feature: Terminal tab |
-| T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
+| T8 | Diff and checks tab: files with zone, Monaco diff, checks, verify findings | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
 | T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR (skipped on Windows) |
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
@@ -71,11 +71,11 @@ Paths are under `wizard/`.
 
 ## Gaps
 
-Features with no feature test: P6. Every feature has a unit test.
+Features with no feature test: none. Every feature has a unit test.
 
 All of this is tracked under #177:
 
-- #187 agent profiles and sign-in status (P6)
+- #187 agent profiles and sign-in status (P6 done in #503)
 - #435, #437, #439, #442 and #444 added the feature tests for T9, L3, L5, L4, W3, W4 and L7
 - W1 and T7 got unit tests in #547
 

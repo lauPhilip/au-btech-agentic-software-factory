@@ -201,17 +201,22 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
 
-test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs", async () => {
+test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs or just after it opens", async () => {
   let idle = 0;
+  let now = 0;
   let running = false;
   let lock = () => undefined as void;
   const done: string[] = [];
   const warned: number[] = [];
   const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
-  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s));
+  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s), () => now);
   watch.start();
+  idle = 1900;
+  await watch.check();
+  assert.deepEqual(done, []);
   for (const seconds of [60, 1700, 1750, 1800, 1900]) {
     idle = seconds;
+    now = seconds * 1000;
     await watch.check();
   }
   assert.deepEqual([warned, done], [[100], ["idle"]]);

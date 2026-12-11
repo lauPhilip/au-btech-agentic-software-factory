@@ -1,3 +1,10 @@
+---
+owner: "@lauPhilip"
+version: 1
+status: active
+review_by: 2027-06-11
+---
+
 # Review rules
 
 A human reviews and merges every pull request. Agents never approve or merge.
