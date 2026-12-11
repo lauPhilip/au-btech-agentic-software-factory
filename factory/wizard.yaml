@@ -19,6 +19,9 @@
 # repair_tries: how many times the agent gets its failed checks back to fix them before the thread stops as blocked (0: off).
 # verify_agent: the agent profile for the Verify station. Left out: the default agent, in a fresh session.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
+# screenshots: for UI changes, Verify starts the app with start at the base and the thread's commit, opens pages at widths, saves before and after.
+# night_shift: off unless enabled. Between start and end, threads for ready issues in zones at min_level (2 or more), up to max_issues a night.
+# Questions are denied and kept for the morning report; threads stop before a pull request. See docs/wizard.md.
 
 agent: claude
 agents:
@@ -75,3 +78,14 @@ research:
 classify:
   labels: [bug, feature, docs, chore, "size:small", "size:medium", "size:large"]
   verdicts: { ready: factory, needs-info: needs-info, out-of-scope: out-of-scope }
+# screenshots:
+#   start: npm run dev
+#   url: http://localhost:5173
+#   pages: ["/"]
+#   widths: [1280, 375]
+night_shift:
+  enabled: false
+  start: "22:00"
+  end: "06:00"
+  max_issues: 3
+  min_level: 2
