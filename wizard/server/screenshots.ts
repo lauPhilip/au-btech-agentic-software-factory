@@ -1,6 +1,7 @@
 // Screenshots for the Verify station: when a thread changes UI files, start the app at the base commit and at the thread's commit, open each
 // page from factory/wizard.yaml at each width, and save PNGs and console errors under .factory/wizard/evidence/<thread>/. The capture itself
 // is passed in (a hidden Electron window in the Wizard), so this file has no Electron code and a shared runner could pass its own.
+// sessions.ts calls shootLater when a person presses Verify.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
