@@ -6,10 +6,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { remove, Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
@@ -41,8 +41,7 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  remove(repo, home);
 });
 
 test("the Numbers tab shows the factory measures from the local log and git", async () => {

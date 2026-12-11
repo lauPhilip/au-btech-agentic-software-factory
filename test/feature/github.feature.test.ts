@@ -4,10 +4,10 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { remove, Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
@@ -34,8 +34,7 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  remove(repo, home);
 });
 
 test("the setup bar shows GitHub while it is not signed in, and the lead hears the GitHub state", { skip: process.platform === "win32" }, async () => {

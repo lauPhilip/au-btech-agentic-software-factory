@@ -58,6 +58,7 @@ export class ThreadTools {
     private readonly outside: () => boolean = () => false,
     private readonly classifier?: Classify,
     private readonly repos: () => RepoStatus[] = () => [],
+    private readonly stopped: () => string | undefined = () => undefined,
   ) {}
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -113,6 +114,8 @@ export class ThreadTools {
   }
 
   private async start(title: string, task: string, name?: string, station?: Station): Promise<string> {
+    const stop = this.stopped();
+    if (stop) return `not started: the factory is stopped, ${stop}`;
     let repo: string | undefined;
     try {
       repo = this.where(name);
