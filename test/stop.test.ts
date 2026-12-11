@@ -1,5 +1,5 @@
 // Unit tests for the stop switch: Stop all stops running turns, closes queued threads and blocks new ones until Resume; a factory/STOP file
-// stops every Wizard that sees it and only deleting it lifts the stop. Events match the event schema.
+// stops every Wizard that sees it and only deleting it lifts the stop. The header state keeps the reason while stopped. Events match the event schema.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,6 +12,7 @@ import { event, type Who } from "../wizard/server/log.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import type { Sessions } from "../wizard/server/sessions.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
 
@@ -74,4 +75,11 @@ test("stopping threads closes queued ones, stops running ones and leaves idle on
 test("the lead cannot start a thread while the factory is stopped", async () => {
   const tools = new ThreadTools({} as Sessions, readProject(".", "factory"), async () => true, () => [], () => false, undefined, () => [], () => "factory/STOP is in the repo.");
   assert.match(await tools.call("start_thread", { title: "Fix it", task: "Fix the bug" }), /^not started: the factory is stopped, factory\/STOP/);
+});
+
+test("the header shows Stop all, and while stopped a banner with the reason and Resume", () => {
+  const stopped = reduce(initial, { type: "factory.stopped", data: { reason: "factory/STOP is in the repo. Delete it to go on." } });
+  assert.equal(stopped.stopped, "factory/STOP is in the repo. Delete it to go on.");
+  assert.equal(reduce(stopped, { type: "factory.resumed", data: { reason: "" } }).stopped, undefined);
+  assert.equal(reduce(initial, { type: "factory.stopped", data: {} }).stopped, "Stopped.");
 });

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { headOf, isCurrent, type CheckRun } from "./checks.ts";
+import { examplesText, matchingExamples } from "./domain.ts";
 import type { Finding } from "./findings.ts";
 
 export const VERDICTS = ["verified", "not verified", "not verifiable"] as const;
@@ -71,6 +72,7 @@ export function verifyPrompt(repo: string, task: VerifyTask): string {
     "Proposals in this change:",
     proposals,
     "",
+    ...[examplesText(matchingExamples(repo, [task.task, ...task.proposals].join("\n")))].filter(Boolean).flatMap((t) => [t, ""]),
     steps.trim(),
     "",
     "List each problem on its own line: Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>].",

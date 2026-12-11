@@ -1,6 +1,7 @@
 // Feature test for the night shift: the real Wizard opens a repo with night_shift on for the whole day, a fake `gh` that lists two ready
 // issues, and a Classify log that puts one in a level 2 zone and one in a level 1 zone. Only the first starts as a thread; its permission
-// question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. Linux and macOS only.
+// question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. The Night tab's
+// morning report shows the thread, its parked question and the skipped issue. Linux and macOS only.
 // A new file because no feature test covers the night shift.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -59,4 +60,15 @@ test("the night shift starts only safe ready issues, parks questions, then check
   const [verify] = await until("verify.started");
   assert.equal(verify.session, parked.session);
   assert.ok(events("checks").some((e) => e.session === parked.session && e.data.scope === "full" && e.data.ok === true));
+});
+
+test("the Night tab shows the morning report", { skip: !unix }, async () => {
+  const { page } = wizard;
+  await page.getByRole("button", { name: "demo", exact: true }).click();
+  await page.getByRole("tab", { name: "Night" }).click();
+  await page.getByText("Morning report").waitFor();
+  const row = page.getByRole("table", { name: "Night threads" }).getByRole("row", { name: /#11/ });
+  await row.getByText("Run npm test").waitFor();
+  await row.getByText(/✓ pass at [0-9a-f]{7}/).waitFor();
+  await page.getByRole("list", { name: "Skipped issues" }).getByText("#12: zone billing is at level 1, below 2").waitFor();
 });
