@@ -11,10 +11,9 @@ Code: `wizard/ui/app.ts`
 | Part | What it does |
 | --- | --- |
 | Logo and FACTORY WIZARD | The brand. The bar is also the window's title bar, so you drag the window by it. On Windows and Linux the window buttons sit on the right; on a Mac the bar leaves room for the traffic lights. |
-| Project and repo | The project you picked, then the repo folder the Wizard opened with `--repo`. |
+| Project | The project you picked. |
 | Waiting for you: n | Shows how many approvals wait for you, in threads, in the lead chat and on new-thread cards. Click it to open the first thread that waits. If the count goes up while the window is in the background, a desktop notification says so (W5, `wizard/ui/attention.ts`). |
 | Error text | The last error or notice from the app, in red. If it mentions sign-in, it adds how to sign in. Sign-out warnings show here too. |
-| Projects | Hides or shows the projects column, the same as « in that column. |
 | Reload | Reloads the window. Agents and threads keep running in the main process. |
 
 ## Setup bar (W2)

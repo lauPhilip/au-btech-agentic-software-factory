@@ -17,8 +17,8 @@ after(async () => {
 test("the window opens on the repo and lists its projects", async () => {
   const { page, repo } = wizard;
   assert.equal(await page.title(), "Factory Wizard");
-  await page.getByText(repo).waitFor();
   await page.getByRole("list", { name: "Projects" }).getByRole("button", { name: "demo" }).waitFor();
+  assert.equal(await page.locator(".appbar").getByText(repo).count(), 0);
 });
 
 test("picking a project shows its description, repos and thread settings", async () => {
@@ -52,7 +52,6 @@ test("About shows the version and links, and Escape closes it", async () => {
 test("without --repo, from a folder that is not a factory repo, the window opens the last repo used", async () => {
   const last = await openWizard({ start: "recent" });
   try {
-    await last.page.getByText(last.repo).waitFor();
     await last.page.getByRole("list", { name: "Projects" }).getByRole("button", { name: "demo" }).waitFor();
   } finally {
     await last.close();

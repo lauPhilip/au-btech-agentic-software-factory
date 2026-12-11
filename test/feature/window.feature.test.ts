@@ -1,6 +1,7 @@
-// Feature tests for the window and thread tools that had none: the header shows the project and repo, the Projects button collapses the
-// column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the steps line says what a command does
-// in plain words, the Terminal tab replays the command itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
+// Feature tests for the window and thread tools that had none: the header shows only the project (no repo path, no Projects or Plain
+// font), « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the steps line says
+// what a command does in plain words, the Terminal tab replays the command itself, Minimize closes the open thread, and a quiet agent gets
+// a note, then a timeout.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
@@ -15,11 +16,14 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the header shows the project and repo, and Projects collapses the column across a reload", async () => {
+test("the header shows only the project, and « collapses the column across a reload", async () => {
   const { page, repo } = wizard;
   await page.getByRole("button", { name: "demo", exact: true }).click();
-  await page.getByText(`demo · ${repo}`).waitFor();
-  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Projects" }).click();
+  const header = page.locator(".appbar");
+  await header.locator(".label", { hasText: "demo" }).waitFor();
+  assert.equal(await header.getByText(repo).count(), 0);
+  assert.deepEqual(await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allTextContents(), ["Reload", "About"]);
+  await page.getByRole("button", { name: "Hide projects" }).click();
   await page.getByRole("button", { name: "Show projects" }).waitFor();
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
   await page.getByRole("button", { name: "Show projects" }).waitFor();

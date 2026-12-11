@@ -12,7 +12,7 @@ The window has a header bar and three columns. Each area has its own page:
 
 | Area | What you do there | Page |
 | --- | --- | --- |
-| Header and setup bar | See the project and repo, collapse the projects column, reload, see missing tools | [Window and safety](window.md) |
+| Header and setup bar | See the project, reload, see missing tools | [Window and safety](window.md) |
 | Projects column | Pick a project, its agent, sign in to agents, read the autonomy map, add connectors | [Projects column](projects.md) |
 | Lead chat | Talk to the lead agent, approve new threads, read thread reports | [Lead chat](lead.md) |
 | Threads column | Start and follow threads, answer permission requests, review the diff and checks, open a draft PR | [Threads](threads.md) |
@@ -25,7 +25,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 
 | # | Feature | Code | Unit test | Feature test |
 | --- | --- | --- | --- | --- |
-| W1 | Header bar: project, repo, error text, Projects and Reload | `ui/app.ts` | dash | window.feature: header and Projects |
+| W1 | Header bar: project, error text, Reload and About | `ui/app.ts` | dash | window.feature: header shows only the project |
 | W2 | Setup bar: tools missing on this computer, Check again | `ui/app.ts`, `server/setup.ts` | agents.test.ts: setup check | agents.feature: setup bar |
 | W3 | Safe window: own `wizard://` scheme, strict CSP, no Node in the page, IPC only | `main.ts`, `protocol.ts`, `preload.ts` | checks.test.ts: wizard serves only files…; wizard.test.ts: app finds its UI… | dash |
 | W4 | Event log: one JSON line per event, modes off, local, research | `server/log.ts` | wizard.test.ts: lead's gate… log records who decided | dash |
