@@ -68,7 +68,7 @@ When a thread finishes a step, a short report shows in the chat as a card. The l
 
 Code: `wizard/server/lead.ts`, `githubLine` in `wizard/server/github.ts`
 
-When GitHub's sign-in state changes, the lead's next message starts with one line about it. If `gh` is missing or not signed in, the lead asks you to click Sign in to GitHub in the Agents tab before it plans issue or pull request work.
+When GitHub's sign-in state changes, the lead's next message starts with one line about it. If `gh` is missing or not signed in, the lead asks you to click Sign in to GitHub in the setup bar before it plans issue or pull request work.
 
 ## Tests
 

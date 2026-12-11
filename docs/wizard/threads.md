@@ -58,7 +58,7 @@ The zone gate answers each request from `factory/autonomy.yaml` and `factory/per
 
 Paths outside the worktree and edits with no path ask you. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
 
-If the agent goes quiet, the transcript shows how long, once a minute. After `agent_timeout_minutes` the Wizard cancels the turn and says why.
+If the agent goes quiet, the transcript shows how long once a minute. With a timeout under two minutes, it shows it at half the timeout. After `agent_timeout_minutes` (decimals work, such as 0.5) the Wizard cancels the turn and says why.
 
 ## Proposal tab (T6)
 
@@ -79,7 +79,7 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 | Part | What it does |
 | --- | --- |
 | Changed files | A, M or D, the path, its zone and level, and "uncommitted" if the agent has not committed it. Click a file to diff it. |
-| Checks | `factory check all`, run in the worktree after every agent turn: ✓ or ✗ per check with details. If the checks cannot start, a plain reason, with the raw output behind Show details. |
+| Checks | The checks from `factory/wizard.yaml`, run in the worktree after every agent turn, all at the same time, so a run takes as long as the slowest check: ✓ or ✗ per check with details. Lint and type check keep a cache in `.factory/cache/`. If the checks cannot start, a plain reason, with the raw output behind Show details. |
 | Diff | Side-by-side Monaco diff against the thread's base commit. Loaded only when the tab first opens. |
 | Refresh | Reads the changes again. |
 | Run checks | Runs the checks now. |

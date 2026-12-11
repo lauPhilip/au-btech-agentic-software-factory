@@ -1,6 +1,7 @@
 // Feature test for the Numbers page, opened from the Desktop: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
 // page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
+// The Project tab's readiness box names what blocks agents in that repo: it has no tests check.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -54,4 +55,14 @@ test("the Numbers page shows the factory measures from the local log and git", a
   assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
   assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
+});
+
+test("the Project tab's readiness box says what blocks agents", async () => {
+  assert.ok(await wizard.click("Workbench"));
+  assert.ok(await wizard.click("Project"));
+  assert.ok(await wizard.click("Check readiness"));
+  const page = await wizard.waitFor(/thing\(s\) block agents\./);
+  assert.match(page, /✗ tests: no tests check, so agents cannot show a change works/);
+  assert.match(page, /Fix: add a check with run: and tests: under checks in factory\/wizard\.yaml/);
+  assert.match(page, /✓ zones: agents may work in/);
 });

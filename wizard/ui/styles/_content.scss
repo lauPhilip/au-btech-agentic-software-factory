@@ -1,4 +1,4 @@
-// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes, the About window and the first-run steps.
+// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes, Verify screenshots, the About window, the first-run steps and the readiness list.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -69,6 +69,19 @@ wizard-review, wizard-terminal {
   padding: 0;
   width: auto;
   text-decoration: underline;
+}
+
+.shots {
+  h4 { margin: map.get($fds-space, 1) 0; }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: map.get($fds-space, 1);
+
+    figure { margin: 0; }
+    img { width: 100%; border: 1px solid $fds-accent-ink; }
+  }
 }
 
 .document {
@@ -309,4 +322,13 @@ wizard-review, wizard-terminal {
   &__state--linked { color: $fds-status-ok; }
   &__state--not-linked, &__state--read-only { color: $fds-status-warn; }
   &__about { font-size: 0.9em; }
+}
+
+.readiness {
+  list-style: none;
+  padding: 0;
+
+  li { margin-bottom: map.get($fds-space, 1); }
+  &__warn b { color: $fds-status-warn; }
+  &__block b { color: $fds-status-error; }
 }

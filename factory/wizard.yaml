@@ -19,6 +19,8 @@
 # on_fail: person makes a failing check go straight to a person instead of back to the agent.
 # repair_tries: how many times the agent gets its failed checks back to fix them before the thread stops as blocked (0: off).
 # verify_agent: the agent profile for the Verify station. Left out: the default agent, in a fresh session.
+# stations: an agent profile per station, e.g. { propose: claude, implement: local, verify: codex }. The lead names the station when it starts a
+# thread; a station left out uses the project's agent. stations.verify wins over verify_agent. Classify runs in the lead, so it uses the lead's agent.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
@@ -65,6 +67,8 @@ checks:
     run: npm test
     related: npx tsx --test {files}
     tests: test/*.test.ts
+  - name: architecture
+    run: npm run -s architecture
   - name: factory
 repair_tries: 3
 worktrees: .factory/worktrees

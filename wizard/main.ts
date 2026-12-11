@@ -4,7 +4,7 @@
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
@@ -12,6 +12,8 @@ import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
 import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
+import { DEFAULT_NIGHT, NightShift, readLevels, registerMorning, type NightIssue } from "./server/night.ts";
+import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
@@ -19,6 +21,7 @@ import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
+import { electronCapture } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -155,6 +158,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
+  sessions.capture = electronCapture;
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
@@ -196,8 +200,26 @@ function start(repo: string): void {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
+  const gh = ghIn(repo);
+  const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
+    issues: async () => JSON.parse(await gh(["issue", "list", "--state", "open", "--limit", "50", "--json", "number,title,labels"])) as NightIssue[],
+    events: () => readLogs(repo),
+    levels: () => readLevels(repo),
+    readyLabel: loadClassify(repo).verdicts.ready,
+    start: (prompt) => sessions.start(prompt),
+    answer: (id, request) => sessions.answer(id, request, undefined, "night shift"),
+    check: (id) => sessions.check(id),
+    verify: (id) => sessions.verify(id),
+    cancel: (id) => sessions.cancel(id),
+    keepAwake: () => ((blocker) => () => powerSaveBlocker.stop(blocker))(powerSaveBlocker.start("prevent-app-suspension")),
+    log,
+  });
+  hub.attach((e) => night.onEvent(e));
+  registerMorning(hub, repo);
+  void night.tick();
+  setInterval(() => void night.tick(), 60_000);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();

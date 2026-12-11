@@ -1,6 +1,11 @@
 ---
 name: grill
 description: Test an idea or issue against the company intent in factory/intent.yaml before any agent time is spent on it, and give a verdict of go, reshape or kill. Use before Propose, or when someone asks whether an idea is worth building.
+metadata:
+  owner: "@lauPhilip"
+  version: "1"
+  status: active
+  review_by: "2027-06-11"
 ---
 
 # Grill
