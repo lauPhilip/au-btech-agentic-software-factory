@@ -1,10 +1,10 @@
 // Feature test for the Deliver tab: the real Wizard runs on a repo with the template's factory/delivery.yaml, whose commands only echo.
-// A person presses Deploy on main; then a smoke check that fails brings up a card, and "Roll back now" puts back the last good commit.
+// A person presses Deploy on main; then a smoke check that fails brings up a card, and "Roll back now" puts back the last good commit. Each run leaves a deploy record.
 // Last, the deploy gets a minted token and a secret the Wizard took from its own environment at start.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Wizard } from "./cdp.ts";
@@ -55,6 +55,8 @@ test("a person deploys from the Deliver tab, and a failed smoke check asks befor
   assert.ok(await wizard.click("Roll back now"));
   const done = await wizard.waitFor(/✗ staging at[\s\S]*rolled back to/);
   assert.match(done, new RegExp(`✓ rollback: echo roll back staging to ${first}`));
+  const records = readdirSync(join(repo, ".factory/deploys")).sort().map((f) => JSON.parse(readFileSync(join(repo, ".factory/deploys", f), "utf8")));
+  assert.deepEqual(records.map((r) => [r.kind, r.ok, r.rolled_back]), [["deploy", true, false], ["deploy", false, true]]);
 });
 
 test("a deploy gets a freshly minted token and the secrets the Wizard holds", async () => {

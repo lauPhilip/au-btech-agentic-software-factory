@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate, ToolCallContent } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
 
@@ -116,6 +116,13 @@ export function agentOption(a: AgentStatusView, models?: LocalModelsView): strin
   return `${a.name}${a.default ? " (default)" : ""} · ${agentState(a, models)}`;
 }
 
+export function leadBlocker(state: State, project?: string): string | undefined {
+  const name = state.projects.find((p) => p.name === project)?.agent ?? state.agents?.find((a) => a.default)?.name;
+  const a = state.agents?.find((x) => x.name === name);
+  if (!a || a.state === "checking" || agentReady(a, state.models)) return undefined;
+  return `Set up ${a.name} in the Project tab first.`;
+}
+
 export function addTurn(usage: Usage | undefined, data: Data): Usage {
   const tokens = (data.tokens as { total?: number } | undefined)?.total ?? 0;
   const before = usage ?? { seconds: 0, tokens: 0, turns: 0 };
@@ -184,7 +191,9 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, (c) => ({ gap: String(data.gap), items: [...c.items, { kind: "report", text: `The Wizard stopped the repair loop: ${String(data.gap)}` }] }));
     case "verify.started":
     case "verify.verdict":
-      return update(state, pool, id, () => ({ verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict) } }));
+      return update(state, pool, id, () => ({
+        verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict), findings: Array.isArray(data.findings) ? (data.findings as Finding[]) : undefined },
+      }));
     case "pr.opened":
       return update(state, pool, id, () => ({ prUrl: String(data.url) }));
     case "started":

@@ -108,11 +108,13 @@ test("the header says which event log mode is on, and a saved note shows on its 
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
 });
 
-test("a thread shows that verifying started, then the verdict with its commit", () => {
+test("a thread shows that verifying started, then the verdict with its commit and findings", () => {
   let state = reduce(initial, { type: "verify.started", session: "s", data: { commit: "abc1234def", verifier: "v" } });
-  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined });
-  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified" } });
+  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined, findings: undefined });
+  const finding = { severity: "major", category: "bug", file: "a.ts", line: 3, message: "Off by one" };
+  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified", findings: [finding] } });
   assert.equal(state.threads.s.verdict?.verdict, "not verified");
+  assert.deepEqual(state.threads.s.verdict?.findings, [finding]);
 });
 
 test("a repair try and a repair stop show in the transcript, and the gap says why the thread is blocked", () => {
@@ -127,7 +129,7 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars and a thin collapsed projects strip", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
@@ -135,7 +137,11 @@ test("an open thread can be closed again, and the styles have retro scrollbars a
   assert.match(css, /::-webkit-scrollbar \{\s*width: 16px;/);
   assert.match(css, /::-webkit-scrollbar-thumb \{[^}]*box-shadow: inset/);
   assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
-  assert.doesNotMatch(css, /scrollbar-(color|width)/);
+  assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
+  assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
+  assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
+  assert.match(css, /\.entry--chat > \.entry__text, \.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
+  assert.match(readFileSync("brand/icons.svg", "utf8"), /<symbol id="fds-person" viewBox="0 0 10 10">/);
 });
 
 test("the brand sprite has every icon the brand README lists", () => {

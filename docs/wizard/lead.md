@@ -18,9 +18,9 @@ Code: `wizard/ui/lead.ts`, `wizard/ui/items.ts`, `wizard/ui/steps.ts`, `wizard/u
 
 | Part | What it does |
 | --- | --- |
-| Your message | Shown as you wrote it. |
+| Your message | Shown as you wrote it, on the right with a small person icon. |
 | Step group | The agent's tool calls and thoughts in a row fold into one line: ▶ with what it does now, ✓ with the number of steps and the last one, or ✗ with how many failed. A command is said in plain words, such as "Reading verify.ts" or "Running tests" (`ui/doing.ts`); the command itself shows when you open the group or the Terminal tab. Click to see each step. |
-| Agent reply | Rendered as Markdown: headings, lists, tables, quotes, links and code blocks. Never as raw HTML. |
+| Agent reply | Shows the pixel agent icon on the left, so the pane reads like a chat. Rendered as Markdown: headings, lists, tables, quotes, links and code blocks. Never as raw HTML. Icons are 20px and text lines at most 66 characters, per `rules/writing.md`. |
 | Permission card | When the lead asks to use a tool the rules do not answer, in plain words, with the agent's options and Stop turn. See below. |
 | Message box and Send | Enter sends, Shift+Enter adds a line. Send is off while the lead works. |
 

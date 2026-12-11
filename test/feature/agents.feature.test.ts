@@ -21,6 +21,7 @@ before(async () => {
   const agent = (signedIn: string, extra = "", more = "") => `{ command: node, args: [${JSON.stringify(fake)}]${more}, env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
   const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`, ", model_env: ANTHROPIC_MODEL").replace("{ command", "{ local: true, command");
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
+  writeFileSync(join(repo, "package.json"), '{ "name": "demo", "private": true }\n');
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -67,12 +68,16 @@ test("the Project tab's Agent dropdown shows each agent's state, any agent can b
   const beta = await picked("beta");
   assert.match(beta, /Not signed in\.[\s\S]*Log in with Fake[\s\S]*Use an API key instead/);
   assert.doesNotMatch(beta, /Model/);
+  const start = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start lead for factory")?.disabled`;
+  assert.equal(await wizard.eval<boolean>(start), true);
+  assert.match(await wizard.text(), /Set up beta in the Project tab first\./);
   const local = await picked("local");
   assert.match(local, /No model server found[\s\S]*Model/);
   assert.doesNotMatch(local, /Log in with Fake|API key/);
   const claude = await picked("claude");
   assert.match(claude, /Signed in as test@example.com/);
   assert.doesNotMatch(claude, /Log in with Fake|beta|LOCAL/);
+  assert.equal(await wizard.eval<boolean>(start), false);
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
 });
 

@@ -1,0 +1,2 @@
+# Issue chooser: the forms above come first, so issues carry the fields agents and Classify read. Blank issues stay allowed for quick notes.
+blank_issues_enabled: true
