@@ -1,0 +1,30 @@
+[
+  {
+    "skills": [
+      "grill"
+    ],
+    "query": "Issue: add a dark mode toggle to the Wizard. Is it worth building?",
+    "files": [
+      "factory/intent.yaml"
+    ],
+    "expected_behavior": [
+      "Reads factory/intent.yaml before judging",
+      "Asks which bet or goal the idea serves",
+      "Ends with exactly one verdict: go, reshape or kill"
+    ]
+  },
+  {
+    "skills": [
+      "grill"
+    ],
+    "query": "Grill this idea: replace the factory with a hosted SaaS dashboard.",
+    "files": [
+      "factory/intent.yaml"
+    ],
+    "expected_behavior": [
+      "Names the non-goal or principle the idea conflicts with",
+      "Gives the verdict kill or reshape, with the reason",
+      "Writes the result so it fits the Fit with intent section of the proposal template"
+    ]
+  }
+]

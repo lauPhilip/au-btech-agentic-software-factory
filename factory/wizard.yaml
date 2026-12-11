@@ -21,28 +21,33 @@
 # verify_agent: the agent profile for the Verify station. Left out: the default agent, in a fresh session.
 # stations: an agent profile per station, e.g. { propose: claude, implement: local, verify: codex }. The lead names the station when it starts a
 # thread; a station left out uses the project's agent. stations.verify wins over verify_agent. Classify runs in the lead, so it uses the lead's agent.
+# card on each agent profile: its owner, status (draft, active or retired) and review_by date. `factory check cards` checks them.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 
 agent: claude
 agents:
   claude:
     command: npx
+    card: { owner: "@lauPhilip", status: active, review_by: "2027-06-11" }
     args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
     model_env: ANTHROPIC_MODEL
     key_env: ANTHROPIC_API_KEY
     home_env: CLAUDE_CONFIG_DIR
   codex:
     command: npx
+    card: { owner: "@lauPhilip", status: active, review_by: "2027-06-11" }
     args: ["-y", "@agentclientprotocol/codex-acp@2.13.0"]
     key_env: OPENAI_API_KEY
     home_env: CODEX_HOME
   gemini:
     command: npx
+    card: { owner: "@lauPhilip", status: active, review_by: "2027-06-11" }
     args: ["-y", "@google/gemini-cli@0.73.0", "--acp"]
     key_env: GEMINI_API_KEY
     home_env: GEMINI_CLI_HOME
   local:
     command: npx
+    card: { owner: "@lauPhilip", status: active, review_by: "2027-06-11" }
     args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"]
     local: true
     model_env: ANTHROPIC_MODEL
