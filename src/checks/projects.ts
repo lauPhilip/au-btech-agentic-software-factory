@@ -1,11 +1,14 @@
 // Project check for Factory Wizard: every factory/projects/<name>/project.yaml matches its schema, has a context.md, names its own folder, marks exactly one main repo,
 // names an agent profile that factory/wizard.yaml has, only fixes a model for an agent that takes one (model_env), and only uses connectors that
-// have a module in integrations/.
+// have a module in integrations/. Connectors that together form the lethal trio need allow_trio with a decision record (src/trio.ts).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
+import { loadConnector } from "./connectors.js";
+import { readDecisions } from "./decisions.js";
+import { checkTrio } from "../trio.js";
 
 interface Project {
   name: string;
@@ -57,12 +60,16 @@ export function readProjectChecks(dir = "factory/projects", schemaPath = "factor
   const agents = agentNames();
   const modules = connectorNames();
   const modelAgents = modelAgentNames();
+  const decisions = readDecisions().map((x) => String(x.meta?.id ?? ""));
   return readdirSync(dir, { withFileTypes: true })
     .filter((d) => d.isDirectory())
     .flatMap((d) => {
       const source = join(dir, d.name, "project.yaml");
       if (!existsSync(source)) return [{ sha: source, rule: "project-schema", detail: "missing project.yaml" }];
       const project = parse(readFileSync(source, "utf8"));
-      return checkProject(d.name, project, existsSync(join(dir, d.name, "context.md")), schema, source, agents, modules, modelAgents);
+      const own = checkProject(d.name, project, existsSync(join(dir, d.name, "context.md")), schema, source, agents, modules, modelAgents);
+      if (own.length > 0) return own;
+      const connectors = ((project.connectors ?? []) as string[]).map((c) => loadConnector(c));
+      return checkTrio(project, connectors, decisions, source);
     });
 }

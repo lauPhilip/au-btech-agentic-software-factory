@@ -132,7 +132,7 @@ test("a quiet agent gets waiting notes, then a timeout that cancels its turn wit
   const types = seen.map(([t]) => t);
   assert.ok(types.includes("agent.waiting"));
   assert.deepEqual(types.filter((t) => t !== "agent.usage").slice(-3), ["agent.timeout", "error", "agent.stop"]);
-  assert.match(String(seen.find(([t]) => t === "error")?.[1]), /No answer from the agent in 0 minutes/);
+  assert.match(String(seen.find(([t]) => t === "error")?.[1]), /No answer from the agent in 0 seconds/);
   await runner.close();
 });
 
@@ -194,7 +194,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
   const call = toolClient(path, "tok");
   try {
-    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context", "list_new_issues", "classify_issue"]);
+    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context", "list_new_issues", "classify_issue", "grill_issue"]);
     assert.match(await call("start_thread", { title: "Nope", task: "x" }), /declined/);
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);
@@ -282,6 +282,7 @@ test("the Wizard UI folds projects, the lead chat, approval cards and thread sta
   assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
   const quiet = [{ type: "agent.waiting", session: "t1", data: { seconds: 180 } }, { type: "agent.timeout", session: "t1", data: { minutes: 10 } }];
   assert.equal(stateLabel(reduce(state, quiet[0]).threads.t1), "working, no reply for 3 min");
+  assert.equal(stateLabel(reduce(state, { ...quiet[0], data: { seconds: 3 } }).threads.t1), "working, no reply for 3 s");
   const claude = { name: "claude", local: false, state: "authenticated", accounts: ["a@b.dk"], methods: [] };
   const agents = [{ type: "agents.signin", data: { name: "claude" } }, { type: "agents", data: [claude] }, { type: "models", data: { ollama: false, lmstudio: false, models: [] } }].reduce(reduce, state);
   assert.deepEqual([reduce(state, { type: "agents.signin", data: { name: "claude" } }).signingIn, agents.signingIn], ["claude", undefined]);

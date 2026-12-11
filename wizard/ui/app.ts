@@ -1,5 +1,5 @@
-// Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right)
-// above three columns (projects, lead chat, threads).
+// Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right),
+// the current page (the Desktop with an icon per page, the Workbench with its three columns: projects, lead chat, threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, names the project,
 // opens the About window, shows the event log mode and takes notes for the log.
@@ -11,6 +11,9 @@ import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { explain } from "./header.ts";
+import { pageBody } from "./pages.ts";
+import type { StoreState } from "./store.ts";
+import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -65,10 +68,51 @@ function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
 export class WizardApp extends Light {
   private about = false;
   private noting = false;
+  private nav: Nav = loadNav();
+  private shop: StoreState = { query: "", shelf: "All" };
+  private onKey = (e: KeyboardEvent): void => {
+    const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
+    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing);
+    if (id === undefined || (id === "desktop" && this.nav.current === "desktop")) return;
+    e.preventDefault();
+    this.show(id);
+  };
 
   connectedCallback(): void {
     super.connectedCallback();
     store.send({ type: "factory.get" });
+    addEventListener("keydown", this.onKey);
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    removeEventListener("keydown", this.onKey);
+  }
+
+  show(id: string): void {
+    this.nav = go(this.nav, id);
+    saveNav(this.nav);
+    this.requestUpdate();
+  }
+
+  shut(id: string): void {
+    this.nav = close(this.nav, id);
+    saveNav(this.nav);
+    this.requestUpdate();
+  }
+
+  page(state: typeof store.state): TemplateResult {
+    if (this.nav.current === "desktop") return homeView((id) => this.show(id), () => void this.showAbout(true));
+    const id = this.nav.current;
+    const name = PAGES.find((p) => p.id === id)?.name ?? id;
+    const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });
+    const shut = html`<button type="button" class="button" aria-label="Close ${name}" @click=${() => this.shut(id)}>X</button>`;
+    if (body) return html`<main class="page">${win(name, body, "", true, shut)}</main>`;
+    return html`<main class="desktop ${state.selected && state.threads[state.selected] ? "desktop--thread" : ""}">
+        <wizard-projects class="projects"></wizard-projects>
+        <wizard-lead class="lead"></wizard-lead>
+        <wizard-threads class="threads"></wizard-threads>
+      </main>`;
   }
 
   render(): TemplateResult {
@@ -81,7 +125,7 @@ export class WizardApp extends Light {
         ${state.project ? html`<span class="label">${state.project}</span>` : nothing}
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
         ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
-          @click=${() => need.thread && store.send({ type: "select", session: need.thread })}>Waiting for you: ${need.count}</button>` : nothing}
+          @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>` : nothing}
         ${noteBar(state, this.noting, () => ((this.noting = !this.noting), this.requestUpdate()),
           (text) => store.send({ type: "note.add", session: state.selected, data: { text } }))}
         <nav class="appbar__menu" aria-label="Menu">
@@ -90,11 +134,8 @@ export class WizardApp extends Light {
         </nav>
       </header>
       ${setupBar(state)}
-      <main class="desktop ${state.selected && state.threads[state.selected] ? "desktop--thread" : ""}">
-        <wizard-projects class="projects"></wizard-projects>
-        <wizard-lead class="lead"></wizard-lead>
-        <wizard-threads class="threads"></wizard-threads>
-      </main>
+      ${this.page(state)}
+      ${taskbar(this.nav, (id) => this.show(id))}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
     </div>`;
   }

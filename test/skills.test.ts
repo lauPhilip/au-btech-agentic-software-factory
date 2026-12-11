@@ -1,4 +1,5 @@
 // Unit tests for skills/: every SKILL.md starts with name and description front matter that matches its folder and stays under 300 lines,
+// carries a card (owner, version, status, review_by under metadata),
 // the README lists every skill, and the grill skill's result fits the "Fit with intent" and "Kill criteria" sections of the proposal template.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,14 +9,18 @@ import { parse } from "yaml";
 const root = new URL("../skills/", import.meta.url);
 const names = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const skill = (name: string) => readFileSync(new URL(`${name}/SKILL.md`, root), "utf8");
-const front = (text: string) => parse(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)?.[1] ?? "") as { name?: string; description?: string };
+const front = (text: string) => parse(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text)?.[1] ?? "") as { name?: string; description?: string; metadata?: Record<string, string> };
 
-test("every skill has front matter that matches its folder and stays under 300 lines", () => {
+test("every skill has front matter that matches its folder, a card, and stays under 300 lines", () => {
   for (const name of names) {
     const text = skill(name);
     assert.equal(front(text).name, name, name);
     assert.ok((front(text).description ?? "").length > 20, name);
     assert.ok(text.split(/\r?\n/).length < 300, name);
+    const card = front(text).metadata ?? {};
+    assert.match(card.owner ?? "", /^@/, name);
+    assert.ok(["draft", "active", "retired"].includes(card.status ?? ""), name);
+    assert.match(card.review_by ?? "", /^\d{4}-\d{2}-\d{2}$/, name);
   }
 });
 

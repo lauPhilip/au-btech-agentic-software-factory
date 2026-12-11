@@ -36,3 +36,12 @@ tools:
   write: []
   irreversible: []
   deny: []
+tags:
+  private_data:
+    - economic_list_customers
+    - economic_get_customer
+    - economic_list_draft_invoices
+    - economic_get_draft_invoice
+    - economic_list_booked_invoices
+    - economic_get_booked_invoice
+    - economic_list_suppliers

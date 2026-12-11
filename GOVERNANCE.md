@@ -9,11 +9,11 @@
 
 ## Decisions
 
-Routine changes are decided through pull request review. Decisions that change what agents are allowed to do, such as widening autonomy for a code zone or adding a connector, are recorded in `factory/decisions/` with the evidence behind them.
+Most changes are decided in pull request review. Some change what agents may do, such as more autonomy for a code zone or a new connector. Those go in `factory/decisions/`, with the evidence.
 
 ## Research context
 
-This template is developed as part of a PhD study at AU BTech on how organisations develop, govern and sustain agentic software development. The public repository holds the template and anonymised findings only. Data from case organisations is never committed here.
+This template is part of a PhD study at AU BTech. The study asks how companies build, run and keep agent-based software work going. This repo holds the template and anonymised findings only. Data from case companies never goes here.
 
 ## Changes to this document
 

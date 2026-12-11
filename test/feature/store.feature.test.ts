@@ -1,6 +1,7 @@
-// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests click the
-// Store tab, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
-// connector to the project with its button, which writes project.yaml and the event log and shows it under Added.
+// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests open the
+// Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
+// connector to the project with its button, which writes project.yaml and the event log and shows it under Added. The sap connector alone
+// forms the lethal trio, so adding it shows a warning until it is removed.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,7 +19,8 @@ status: reviewed
 run: { command: node, args: [integrations/sap/src/server.js] }
 hosts: [my.s4hana.example.com]
 secrets: []
-tools: { read: [sap_list_orders], write: [], irreversible: [], deny: [] }
+tools: { read: [sap_list_orders, sap_read_notes], write: [sap_post_order], irreversible: [], deny: [] }
+tags: { private_data: [sap_list_orders], untrusted_input: [sap_read_notes] }
 `;
 let repo: string;
 let home: string;
@@ -53,7 +55,8 @@ after(() => {
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-test("the Store tab shows every connector as a card with its tool counts", async () => {
+test("the Store page opens from the Desktop and shows every connector as a card with its tool counts", async () => {
+  assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Store"));
   await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
   assert.deepEqual(await names(), ["economic", "sap", "signals"]);
@@ -104,4 +107,14 @@ test("the Added shelf shows the project's connectors, and Remove takes it out ag
   for (let i = 0; i < 40 && readFileSync(file, "utf8").includes("connectors:"); i++) await settle();
   assert.doesNotMatch(readFileSync(file, "utf8"), /connectors:/);
   await wizard.waitFor(/Add to factory \(draft\)/);
+});
+
+test("a connector that completes the lethal trio shows a warning until it is removed", async () => {
+  await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("sap")).click()`);
+  assert.ok(await wizard.click("Add to factory"));
+  const text = await wizard.waitFor(/Lethal trio: this project reads private data \(sap\)/);
+  assert.match(text, /Threads will not start until allow_trio/);
+  assert.ok(await wizard.click("Remove from factory"));
+  for (let i = 0; i < 40 && (await wizard.eval<boolean>(`!!document.querySelector(".store [role=alert]")`)); i++) await settle();
+  assert.equal(await wizard.eval<boolean>(`!!document.querySelector(".store [role=alert]")`), false);
 });

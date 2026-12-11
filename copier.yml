@@ -35,6 +35,7 @@ _exclude:
   - .github/workflows/codeql.yml
   - .github/workflows/scorecard.yml
   - .github/workflows/guide.yml
+  - .github/workflows/installer.yml
   - "factory/projects/factory"
 
 _skip_if_exists:

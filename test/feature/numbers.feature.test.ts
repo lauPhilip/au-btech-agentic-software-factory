@@ -1,13 +1,14 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
 // tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
+// The Project tab's readiness box names what blocks agents in that repo: it has no tests check.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { Wizard } from "./cdp.ts";
+import { remove, Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
 let repo: string;
@@ -36,8 +37,7 @@ before(async () => {
 
 after(() => {
   wizard?.close();
-  rmSync(repo, { recursive: true, force: true });
-  rmSync(home, { recursive: true, force: true });
+  remove(repo, home);
 });
 
 test("the Numbers tab shows the factory measures from the local log and git", async () => {
@@ -53,4 +53,13 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
   assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
+});
+
+test("the Project tab's readiness box says what blocks agents", async () => {
+  assert.ok(await wizard.click("Project"));
+  assert.ok(await wizard.click("Check readiness"));
+  const page = await wizard.waitFor(/thing\(s\) block agents\./);
+  assert.match(page, /✗ tests: no tests check, so agents cannot show a change works/);
+  assert.match(page, /Fix: add a check with run: and tests: under checks in factory\/wizard\.yaml/);
+  assert.match(page, /✓ zones: agents may work in/);
 });
