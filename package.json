@@ -18,14 +18,15 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
-    "test": "tsx --test test/*.test.ts",
+    "architecture": "depcruise src wizard --config .dependency-cruiser.cjs",
+    "test": "tsx --test --test-concurrency=6 test/*.test.ts",
     "test:feature": "npm run wizard:build && tsx --test --test-concurrency=1 --test-timeout=300000 test/feature/*.test.ts",
     "factory": "tsx src/cli.ts",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "desk": "npm run wizard --",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p wizard/tsconfig.json --noEmit",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
-    "wizard:build": "vite build --config wizard/vite.config.ts && esbuild wizard/main.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/main.js && esbuild wizard/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/wizard/preload.cjs && esbuild wizard/mcp.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/mcp.js && esbuild src/cli.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/wizard/factory.js",
+    "wizard:build": "vite build --config wizard/vite.config.ts && esbuild wizard/main.ts --bundle --platform=node --format=esm --external:electron --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/main.js && esbuild wizard/preload.ts --bundle --platform=node --format=cjs --external:electron --outfile=dist/wizard/preload.cjs && esbuild wizard/mcp.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/mcp.js && esbuild src/cli.ts --bundle --platform=node --format=esm --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/wizard/factory.js",
     "wizard:dist": "npm run wizard:build && electron-builder --publish never"
   },
   "devDependencies": {
@@ -35,6 +36,8 @@
     "@types/node": "^22.0.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "axe-core": "^4.14.1",
+    "dependency-cruiser": "^18.9.1",
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
@@ -51,6 +54,7 @@
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
     "tsx": "^4.21.0",
     "yaml": "^2.9.1"

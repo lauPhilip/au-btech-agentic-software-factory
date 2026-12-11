@@ -155,6 +155,9 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   const lines = readFileSync(join(dir, ".factory/wizard/s.jsonl"), "utf8").trim().split("\n");
   assert.deepEqual(lines.map((l) => JSON.parse(l).on_behalf_of), [undefined, "p-03"]);
   assert.match(primer({ ...readProject(".", "factory"), threads: { approval: "auto", workspace: "local" } }), /you may start them yourself/);
+  const dated = { ...readProject(".", "factory"), review_by: "2027-03-11" };
+  assert.match(primer(dated, [], "2027-03-12"), /The project context was due for review on 2027-03-11\. Ask the user once/);
+  assert.doesNotMatch(primer(dated, [], "2027-03-11"), /due for review/);
 });
 
 const threadAgent = (mcp: unknown[] = []) =>
@@ -191,7 +194,7 @@ test("the lead's thread tools start, read, message and close threads over the lo
   const server = await serveTools(path, "tok", (name, args) => tools.call(name, args));
   const call = toolClient(path, "tok");
   try {
-    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context", "list_new_issues", "classify_issue"]);
+    assert.deepEqual(TOOLS.map((t) => t.name), ["start_thread", "list_threads", "read_thread", "message_thread", "stop_thread", "read_context", "list_new_issues", "classify_issue", "grill_issue"]);
     assert.match(await call("start_thread", { title: "Nope", task: "x" }), /declined/);
     const { id, branch } = JSON.parse(await call("start_thread", { title: "Add installer", task: "Use electron-builder" }));
     assert.match(branch, /^wizard\/add-installer-use-electron-builder-/);

@@ -1,23 +1,27 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
+// FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
-import { Classifier, ghIn, loadClassify } from "./server/classify.ts";
+import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
+import { DEFAULT_NIGHT, NightShift, readLevels, type NightIssue } from "./server/night.ts";
+import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
-import { AgentChoices, registerChoices } from "./server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
+import { electronCapture } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -88,7 +92,8 @@ function openWindow(hub: Hub): void {
     ipcMain.off("wizard:ready", ready);
     ipcMain.off("wizard:send", receive);
   });
-  void win.loadURL(`${SCHEME}://app/index.html`);
+  const page = process.env.FACTORY_WIZARD_PAGE;
+  void win.loadURL(`${SCHEME}://app/index.html${page ? `#${encodeURIComponent(page)}` : ""}`);
 }
 
 function main(): void {
@@ -144,7 +149,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)), () => brake.stopped());
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)), () => brake.stopped());
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -154,6 +159,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
+  sessions.capture = electronCapture;
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
@@ -165,7 +171,10 @@ function start(repo: string): void {
   const brake = new Brake(repo, hub, () => stopThreads(sessions, approvals), log);
   brake.register();
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
-    encrypt: (text) => safeStorage.encryptString(text).toString("base64"),
+    encrypt: (text) => {
+      if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
+      return safeStorage.encryptString(text).toString("base64");
+    },
     decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
   });
   choices.apply(config.agents);
@@ -194,8 +203,26 @@ function start(repo: string): void {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
+  const gh = ghIn(repo);
+  const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
+    issues: async () => JSON.parse(await gh(["issue", "list", "--state", "open", "--limit", "50", "--json", "number,title,labels"])) as NightIssue[],
+    events: () => readLogs(repo),
+    levels: () => readLevels(repo),
+    readyLabel: loadClassify(repo).verdicts.ready,
+    start: (prompt) => sessions.start(prompt),
+    answer: (id, request) => sessions.answer(id, request, undefined, "night shift"),
+    check: (id) => sessions.check(id),
+    verify: (id) => sessions.verify(id),
+    cancel: (id) => sessions.cancel(id),
+    keepAwake: () => ((blocker) => () => powerSaveBlocker.stop(blocker))(powerSaveBlocker.start("prevent-app-suspension")),
+    log,
+  });
+  hub.attach((e) => night.onEvent(e));
+  const nightTick = () => void (brake.stopped() ? undefined : night.tick());
+  nightTick();
+  setInterval(nightTick, 60_000);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();

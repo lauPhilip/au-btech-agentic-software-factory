@@ -1,18 +1,24 @@
 // Feature test for the Verify station in the Wizard: after all checks pass at the latest commit, the person presses Verify, a verifier thread
-// starts on its own worktree, and its verdict shows in Diff and checks with the commit. An edit after that makes the verdict out of date.
-// Approving a proposal then logs an acceptance record with the commit, the checks and the verdict.
+// starts on its own worktree, and its verdict and findings show in Diff and checks with the commit. An edit after that makes the verdict out of date.
+// Approving a proposal then logs an acceptance record with the commit, the checks and the verdict. A committed UI change gets real
+// screenshots from a hidden Electron window, before and after, saved as evidence and logged.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
 
+const PORT = 20000 + Math.floor(Math.random() * 20000);
 const CHECKS = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`;
+const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n`;
+const SERVE = `import { createServer } from "node:http"; import { readFileSync } from "node:fs";
+createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(${PORT});\n`;
 let wizard: Wizard;
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS } });
+  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS, "serve.mjs": SERVE, "web/index.html": "<h1>Before</h1>" } });
   await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
 });
 
@@ -24,7 +30,7 @@ const pane = () => wizard.page.getByRole("region", { name: "Thread" });
 const checks = () => pane().getByRole("list", { name: "Checks" });
 const author = () => readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => !d.startsWith("verify-"))!;
 
-test("Verify starts a verifier thread and shows its verdict with the commit", async () => {
+test("Verify starts a verifier thread and shows its verdict and findings with the commit", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: verify my work");
@@ -37,6 +43,10 @@ test("Verify starts a verifier thread and shows its verdict with the commit", as
   await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
   await pane().getByRole("button", { name: "Verify", exact: true }).click();
   await checks().getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
+  await checks().getByText("minor docs: The title could be clearer.", { exact: false }).waitFor();
+  await checks().getByText("Fix: name the demo").waitFor();
+  const sarif = readdirSync(join(wizard.repo, ".factory/results")).find((f) => f.endsWith("-verify.sarif.json"))!;
+  assert.equal(JSON.parse(readFileSync(join(wizard.repo, ".factory/results", sarif), "utf8")).runs[0].results[0].ruleId, "docs");
   await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify my work/ }).waitFor();
   assert.equal(readdirSync(join(wizard.repo, ".factory/worktrees")).filter((d) => d.startsWith("verify-")).length, 1);
 });
@@ -60,4 +70,24 @@ test("approving a proposal records who accepted which commit, with the checks an
   assert.equal(event.actor, "human");
   assert.deepEqual([event.data.what, event.data.decision, event.data.verdict.verdict, event.data.verdict.current], ["proposal", "approved", "verified", false]);
   assert.equal(event.data.checks.commit, event.data.commit);
+});
+
+test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
+  const tree = join(wizard.repo, ".factory/worktrees", author());
+  writeFileSync(join(tree, "web/index.html"), "<h1>After</h1><script>console.error('broken button')</script>");
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ui change"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
+  await pane().getByRole("button", { name: "Verify", exact: true }).click();
+  const log = join(wizard.repo, ".factory/wizard");
+  const shots = () => readdirSync(log).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(log, f), "utf8").split("\n").filter((l) => l.includes('"type":"verify.screenshots"')));
+  for (let i = 0; i < 480 && shots().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  const event = JSON.parse(shots()[0]);
+  assert.deepEqual(event.data.errors, []);
+  assert.deepEqual(event.data.shots.map((s: { side: string; width: number }) => `${s.side} ${s.width}`), ["before 800", "before 375", "after 800", "after 375"]);
+  for (const s of event.data.shots) assert.equal(readFileSync(s.path).subarray(1, 4).toString(), "PNG");
+  assert.deepEqual(event.data.shots[0].console, []);
+  assert.match(event.data.shots[2].console.join("\n"), /error: broken button/);
 });

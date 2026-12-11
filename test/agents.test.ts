@@ -6,7 +6,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
-import { AgentChoices } from "../wizard/server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
@@ -167,7 +167,7 @@ test("the Wizard finds local models in Ollama and LM Studio and marks the ones t
   assert.deepEqual([onlyOllama.lmstudio, onlyOllama.models.length], [false, 2]);
 });
 
-test("machine-local choices set the model and an encrypted API key in the agent's env, and can be cleared", () => {
+test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", () => {
   const file = join(mkdtempSync(join(tmpdir(), "choices-")), "agents.json");
   const reverse = (t: string) => [...t].reverse().join("");
   const choices = new AgentChoices(file, { encrypt: reverse, decrypt: reverse });
@@ -191,19 +191,32 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
+
+  const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
+  const locked = new AgentChoices(file, { encrypt: () => { throw new Error(NO_STORE); }, decrypt: reverse });
+  registerChoices({ on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn) } as never, locked, agents);
+  const replies: { type: string; data: unknown }[] = [];
+  handlers["agents.key"]({ data: { name: "codex", key: "sk-456" } }, (e) => replies.push(e));
+  assert.deepEqual(replies, [{ type: "error", data: NO_STORE }]);
+  assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
 
-test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs", async () => {
+test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs or just after it opens", async () => {
   let idle = 0;
+  let now = 0;
   let running = false;
   let lock = () => undefined as void;
   const done: string[] = [];
   const warned: number[] = [];
   const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
-  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s));
+  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s), () => now);
   watch.start();
+  idle = 1900;
+  await watch.check();
+  assert.deepEqual(done, []);
   for (const seconds of [60, 1700, 1750, 1800, 1900]) {
     idle = seconds;
+    now = seconds * 1000;
     await watch.check();
   }
   assert.deepEqual([warned, done], [[100], ["idle"]]);

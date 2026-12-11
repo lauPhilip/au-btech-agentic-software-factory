@@ -53,12 +53,12 @@ after(() => {
 });
 
 test("the Wizard's agent ignores a login made elsewhere and uses one in the Wizard's own folder", async () => {
-  assert.ok(await wizard.click("Agents"));
-  await wizard.waitFor(/Not signed in/);
+  assert.ok(await wizard.click("Project"));
+  await wizard.waitFor(/Not signed in\./);
   const own = find(home, "agent-homes");
   assert.ok(own, "the Wizard made an agent-homes folder in its app data");
   writeFileSync(join(own!, "claude", "login.json"), "{}");
-  assert.ok(await wizard.clickLast("Check again"));
+  assert.ok(await wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".agent button")].find((x) => x.textContent.trim() === "Check again"); b?.click(); return !!b; })()`));
   await wizard.waitFor(/Signed in as test@example.com/);
 });
 
