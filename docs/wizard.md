@@ -65,8 +65,8 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 2. **Related tests first.** After a turn, a check with a `related:` command runs only the tests that import a changed file. Changes to package or config files run everything. **Run all checks** and **Open draft PR** always run the full suite.
 3. **Repair loop.** When checks fail, the Wizard sends the failing output back to the agent, up to `repair_tries` times (default 3). It stops early and asks a person when a check could not run, when a governance check (autonomy, connectors, projects) or a check with `on_fail: person` fails, or when a fix changed nothing. The thread then says "Needs a person:" and why.
 4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's. The verifier writes each problem as a `Finding:` line with severity, category, file and line. The Diff and checks tab lists them, and a click opens the file. They are saved as SARIF in `.factory/results/<commit>-verify.sarif.json`.
-5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit, opens each page at each width (default 1280 and 375) in a hidden window, and shows before and after side by side in Diff and checks, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`.
-6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event: who, what, which commit, and the checks and verdict it was based on.
+5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit. It opens each page at each width (default 1280 and 375) in a hidden window. Diff and checks shows before and after side by side, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`.
+6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event. It records who, what, which commit, and the checks and verdict behind it.
 
 ## Night shift
 
@@ -83,16 +83,17 @@ night_shift:
 
 Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizard:
 
-- takes open issues that Classify marked ready, and only those whose zones are all at `min_level` or higher; it skips the rest and says why
+- takes open issues that Classify marked ready, when all their zones are at `min_level` or higher
+- skips the other issues and says why
 - starts one thread per issue, up to `max_issues` and within `max_threads`
 - denies every permission question and keeps it for the morning, since nobody is there to answer
 - runs all checks when a thread finishes, then Verify
 - stops before a pull request: opening it is your step in the morning
 - cancels running turns at the end time and keeps the PC awake until then
 
-In the morning, the **Night** tab shows each night thread with its issue, state, checks, verdict, cost and parked questions, and the issues it skipped.
+In the morning, the **Night** tab shows each night thread with its issue, state, checks, verdict, cost and parked questions. It also lists the issues it skipped.
 
-Idle sign-out waits for the night shift: while ready issues wait for tonight, or the shift runs, the Wizard counts as busy and stays signed in. The night shift needs the event log on, because it reads Classify's zones from it.
+Idle sign-out waits for the night shift. While ready issues wait for tonight, or the shift runs, the Wizard stays signed in. The night shift needs the event log on, because it reads Classify's zones from it.
 
 ## Settings
 
@@ -107,7 +108,7 @@ Idle sign-out waits for the night shift: while ready issues wait for tonight, or
 - `checks`, `repair_tries`, `verify_agent` and `screenshots` for the [verify loop](#verify-loop)
 - `night_shift` for the [night shift](#night-shift)
 
-Before agents work in a repo, check it is ready: **Check readiness** in the Project tab, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent, such as no tests check, a tool missing from this computer, a check that already fails, or secret files in git.
+Before agents work in a repo, check it is ready: **Check readiness** in the Project tab, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent. Examples are no tests check, a missing tool, a check that already fails, or secret files in git.
 
 ## Event log
 
