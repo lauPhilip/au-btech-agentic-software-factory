@@ -16,6 +16,7 @@ import { registerNumbers } from "./server/numbers.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { AgentChoices, registerChoices } from "./server/choices.ts";
+import { direct, install } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
@@ -29,6 +30,7 @@ import { serveTools, socketPath } from "./server/bridge.ts";
 import { REPORTED, threadReport, ThreadTools } from "./server/tools.ts";
 import { randomBytes } from "node:crypto";
 import type { Server } from "node:net";
+import type { AgentCommand } from "./server/runner.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
@@ -123,7 +125,10 @@ function start(repo: string): void {
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
   let agentEnv: Record<string, string> = {};
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
-  const connect: Connect = (agent, cwd) => spawnConnect({ ...agent, env: { ...agent.env, ...agentEnv } }, cwd);
+  const packages = join(app.getPath("userData"), "agent-packages");
+  const later = (agent: AgentCommand) => void install([agent], packages);
+  const connect: Connect = (agent, cwd) => spawnConnect(direct({ ...agent, env: { ...agent.env, ...agentEnv } }, packages, later), cwd);
+  later(config.agents.profiles[config.agents.default]);
   const checkouts = new ProjectStore(join(app.getPath("userData"), "checkouts.json"));
   const projects = () =>
     readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: repoStates({ repos }, repo, checkouts.repos()), threads, connectors }));
