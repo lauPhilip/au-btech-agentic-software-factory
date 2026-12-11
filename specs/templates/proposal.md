@@ -9,6 +9,14 @@
 
 What is wrong or missing, in two or three sentences. Link the issue.
 
+## Fit with intent
+
+Paste the result of the [grill skill](../../skills/grill/SKILL.md): verdict, bet and goal, what this says no to, closest non-goal and cheapest test. Leave this out only if the repo has no `factory/intent.yaml`.
+
+## Kill criteria
+
+What result, by when, makes us stop this work. A number and a date, such as "fewer than 3 teams use it by 2027-03-01".
+
 ## Existing work to reuse
 
 | Project, standard or pattern | Link | What we would reuse | Licence |

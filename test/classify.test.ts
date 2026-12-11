@@ -1,11 +1,12 @@
 // Tests for the Classify station in wizard/server/classify.ts and its lead tools: new issues are the open ones with no verdict label,
 // a verdict adds only allowed labels and its verdict label, needs-info and out-of-scope post the reason, and each verdict is logged.
+// With several repos, issues come from every linked repo with that repo's labels, and a verdict goes to the repo the lead names.
 // Issues carry their done-when criteria and dependencies, and one without criteria cannot be ready. grill_issue posts the grill result and closes killed issues.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { Classifier, DEFAULT_CLASSIFY, loadClassify, readClassify, type Gh } from "../wizard/server/classify.ts";
+import { Classifier, DEFAULT_CLASSIFY, loadClassify, readClassify, RepoClassifiers, type Gh } from "../wizard/server/classify.ts";
 import { event } from "../wizard/server/log.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import type { Sessions } from "../wizard/server/sessions.ts";
@@ -77,4 +78,27 @@ test("grill_issue posts go and reshape results, and a kill labels the issue kill
   await assert.rejects(tools.call("grill_issue", { issue: 1, verdict: "maybe", reason: "x" }), /verdict is one of go, reshape, kill/);
   await assert.rejects(tools.call("grill_issue", { issue: 1, verdict: "go" }), /needs a reason/);
   assert.equal(await new ThreadTools({} as Sessions, readProject(".", "factory")).call("grill_issue", {}), "the Grill station is not set up");
+});
+
+test("with several repos, issues come from each linked repo with its labels, and the verdict goes to the named repo", async () => {
+  const calls: Record<string, string[][]> = { "/web": [], "/api": [] };
+  const repos = [
+    { github: "acme/web", path: "/web", state: "linked" },
+    { github: "acme/api", path: "/api", state: "linked" },
+    { github: "acme/billing", path: "/billing", state: "read only" },
+  ];
+  const labels = (path: string) => ({ ...DEFAULT_CLASSIFY, labels: path === "/api" ? ["api"] : ["web"] });
+  let made = 0;
+  const station = new RepoClassifiers(() => repos, (path) => (made++, new Classifier(fakeGh(calls[path]), labels(path), () => undefined)));
+  const listed = JSON.parse(await station.newIssues());
+  assert.deepEqual(listed.repos.map((r: { repo: string; labels: string[] }) => [r.repo, r.labels]), [["acme/web", ["web"]], ["acme/api", ["api"]]]);
+  await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x" }), /needs repo, one of acme\/web, acme\/api/);
+  await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x", repo: "acme/billing" }), /needs repo/);
+  assert.equal(await station.classify({ issue: 1, verdict: "ready", labels: ["api"], reason: "x", repo: "Acme/API" }), "issue #1: ready, labels api, factory");
+  assert.deepEqual([calls["/web"].length, calls["/api"].at(-1)], [1, ["issue", "edit", "1", "--add-label", "api,factory"]]);
+  await assert.rejects(station.grill({ issue: 1, verdict: "go", reason: "x" }), /grill_issue needs repo/);
+  assert.equal(await station.grill({ issue: 1, verdict: "go", reason: "x", repo: "acme/web" }), "issue #1: go, result posted");
+  assert.equal(made, 2, "one classifier per repo, kept between listing and classifying");
+  const one = new RepoClassifiers(() => repos.slice(0, 1), (path) => new Classifier(fakeGh(calls[path]), labels(path), () => undefined));
+  assert.deepEqual(JSON.parse(await one.newIssues()).labels, ["web"]);
 });
