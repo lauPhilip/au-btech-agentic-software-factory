@@ -1,7 +1,7 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, MetricsView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
 import { budgetText } from "./blocked.ts";
@@ -241,6 +241,8 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, factory: event.data as FactoryView };
     case "metrics":
       return { ...state, metrics: event.data as MetricsView };
+    case "readiness":
+      return { ...state, readiness: event.data as ReadinessItemView[] };
     case "select":
       return { ...state, selected: event.session };
     case "project":
