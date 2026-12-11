@@ -1,5 +1,5 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, and the measures that need GitHub.
+// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -42,4 +42,5 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Rules turned into checks\s+\d+%/);
   assert.match(page, /Lead time\s+needs GitHub/);
   assert.match(page, /docs\s+1\s+9000\s+4 min/);
+  assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
 });
