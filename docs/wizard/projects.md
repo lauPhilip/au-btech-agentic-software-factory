@@ -19,10 +19,35 @@ Below the list are four tabs.
 Shows what is in `project.yaml`:
 
 - the description
-- the repos, with the main one marked
+- the repos, with the main one marked, each with its `about` line and its state on this computer (see [Several repos](#several-repos-p14))
 - **Agent:** a dropdown with the Wizard default and every agent from `factory/wizard.yaml`. Agents that are not ready are greyed out and say "not ready, see Agents". Your pick is written to `project.yaml`, keeping its comments, so commit it to share it.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked in Agents.
 - **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
+
+## Several repos (P14)
+
+Code: `wizard/server/projects.ts`, `wizard/server/checkouts.ts`, `wizard/ui/projects.ts`
+
+A project can list several repos. It lives in one of them, the main repo, which is the one the Wizard opens. Give each repo a one-line `about:` so the lead knows what it is:
+
+```yaml
+repos:
+  - { github: acme/shop-platform, main: true, about: Home repo. Project context and shared docs. }
+  - { github: acme/web, about: Storefront, TypeScript. }
+  - { github: acme/billing, about: Billing on COBOL. }
+```
+
+Each repo shows a state:
+
+| State | Means | Buttons |
+| --- | --- | --- |
+| linked | Checked out on this computer, with a `factory/` folder. Threads can work there. | Unlink |
+| not linked | The Wizard does not know where it is checked out. | Link folder, Clone |
+| read only | Checked out, but no `factory/` folder. The lead may read it; threads can't start there until the factory is adopted in it. | Unlink |
+
+**Link folder** asks for the folder of a git checkout. **Clone** asks for a parent folder and runs `gh repo clone`. **Unlink** forgets the path; it deletes nothing. Paths stay in the Wizard's own data folder on this computer, never in the repo.
+
+Each repo keeps its own rules. A thread in a repo uses that repo's `factory/autonomy.yaml`, its checks, repair budget, verifier and branch prefix from its `factory/wizard.yaml`, and puts its worktree under that repo's `.factory/worktrees/`. Agents, allowed hosts, the thread limit, sign-out and the event log come from the main repo.
 
 ## Collapse (P3)
 
@@ -75,4 +100,5 @@ When a lead or thread runs, each connector reaches the internet only through the
 - Unit: `test/wizard.test.ts` (UI folds projects), `test/agents.test.ts` (sign-in, GitHub, local models, choices, project agent, sign-out), `test/checks.test.ts` (reads the factory), `test/connectors.test.ts` (store filter, proxy)
 - Feature: `test/feature/agents.feature.test.ts`, `project-model.feature.test.ts`, `agent-signout.feature.test.ts`, `agent-check.feature.test.ts`, `agent-home.feature.test.ts`, `github.feature.test.ts`, `store.feature.test.ts`
 - Collapse (P3): `test/ui.test.ts` (thin strip in the styles), `test/feature/window.feature.test.ts` (strip under 60px, kept across a reload)
+- Several repos (P14): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
 - No feature test yet for API keys (P6), local models (P7) or the Rules tab (P9)
