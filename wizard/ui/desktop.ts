@@ -88,7 +88,7 @@ function onIconKey(e: KeyboardEvent): void {
   buttons[next].focus();
 }
 
-export function homeView(open: (id: string) => void, help: () => void): TemplateResult {
+export function homeView(open: (id: string) => void, help: () => void, today: TemplateResult): TemplateResult {
   const button = (name: string, glyph: string, click: () => void) =>
     html`<button type="button" class="home__icon" @click=${click}>${icon(glyph, 32)}<span>${name}</span></button>`;
   return html`<main class="home" aria-label="Desktop">
@@ -96,6 +96,7 @@ export function homeView(open: (id: string) => void, help: () => void): Template
       ${PAGES.map((p) => button(p.name, p.icon, () => open(p.id)))}
       ${button("Help", "doc", help)}
     </div>
+    ${today}
   </main>`;
 }
 
