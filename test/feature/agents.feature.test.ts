@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// one not, and one local. The tests click through the Agent box in the projects column (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -49,8 +49,7 @@ test("the lead column shows the first-run steps, ticked from what is already don
   assert.deepEqual(ticks, ["", "ok", "ok", ""]);
 });
 
-test("the Project tab's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
-  assert.ok(await wizard.click("Project"));
+test("the projects column's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
   const select = 'select[aria-label="Agent for this project"]';
   const options = `[...document.querySelectorAll('${select} option')].map((o) => o.textContent.trim())`;
   for (let i = 0; i < 80 && (await wizard.eval<string[]>(options)).some((o) => /checking/.test(o)); i++) await new Promise((r) => setTimeout(r, 250));
@@ -154,7 +153,8 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });
 
-test("New project writes factory/projects/<name>/ and selects the new project", async () => {
+test("New project on the Project page writes factory/projects/<name>/ and selects the new project", async () => {
+  assert.ok(await wizard.openPage("Project"));
   assert.ok(await wizard.click("New project"));
   await wizard.eval(`(() => {
     const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
@@ -168,16 +168,4 @@ test("New project writes factory/projects/<name>/ and selects the new project", 
   const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
   assert.match(yaml, /^name: invoices$/m);
   assert.match(yaml, /github: acme\/invoices/);
-});
-
-test("the Projects tabs move with the arrow keys, and only the open tab is in the Tab order", async () => {
-  assert.ok(await wizard.click("Project"));
-  const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
-  const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
-  await press("ArrowRight");
-  assert.deepEqual(await open(), ["Night", "-1", "0"]);
-  await press("End");
-  assert.deepEqual((await open())[0], "Night");
-  await press("ArrowRight");
-  assert.deepEqual((await open())[0], "Project");
 });
