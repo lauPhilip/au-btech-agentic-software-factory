@@ -1,8 +1,13 @@
-# 0003: Factory Desk becomes Factory Wizard, a desktop app on Electron + Lit, with a wizard zone
+---
+id: ADR-0003
+title: "Factory Desk becomes Factory Wizard, a desktop app on Electron + Lit, with a wizard zone"
+status: accepted
+date: 2026-12-10
+decision-makers: ["@lauPhilip"]
+supersedes: [ADR-0002]
+---
 
-- **Date:** 2026-12-10
-- **Status:** accepted
-- **Decided by:** @lauPhilip
+# 0003: Factory Desk becomes Factory Wizard, a desktop app on Electron + Lit, with a wizard zone
 
 ## Context
 

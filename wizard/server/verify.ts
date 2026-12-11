@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { headOf, isCurrent, type CheckRun } from "./checks.ts";
+import type { Finding } from "./findings.ts";
 
 export const VERDICTS = ["verified", "not verified", "not verifiable"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -22,6 +23,8 @@ export interface VerdictRecord {
   commit: string;
   verdict: Verdict;
   verifier: string;
+  findings?: Finding[];
+  counts?: Record<string, number>;
 }
 
 export function acceptance(what: "proposal" | "change", worktree: string, decision: string, checks?: CheckRun, verdict?: VerdictRecord, extra: object = {}) {
@@ -70,6 +73,7 @@ export function verifyPrompt(repo: string, task: VerifyTask): string {
     "",
     steps.trim(),
     "",
+    "List each problem on its own line: Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>].",
     "End your answer with one line: Verdict: verified, Verdict: not verified or Verdict: not verifiable.",
   ].join("\n");
 }

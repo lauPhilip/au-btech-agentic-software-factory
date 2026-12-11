@@ -11,8 +11,8 @@ import { welcome } from "./welcome.ts";
 
 export const CLASSIFY = [
   "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
-  "small and in scope; needs-info when you need an answer first, with your question as the reason; out-of-scope otherwise. Add labels",
-  "from the list and the zones the work would touch. Do not start threads for them yet.",
+  "small, in scope and has done_when criteria; needs-info when you need an answer or criteria first, with your question as the reason;",
+  "out-of-scope otherwise. Add labels from the list and the zones the work would touch. Do not start threads for them yet.",
   "Then tell me what you classified, in a short list.",
 ].join("\n");
 

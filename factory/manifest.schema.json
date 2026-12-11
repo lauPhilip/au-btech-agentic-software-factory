@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/lauPhilip/au-btech-agentic-software-factory/factory/manifest.schema.json",
+  "title": "Factory manifest, written by `factory manifest` to .factory/manifest.json (shape after SFF-RFC-0002)",
+  "type": "object",
+  "required": ["schema", "kind", "name", "version", "commit", "generated_at", "owners", "stations", "agents", "zones", "checks", "connectors", "environments", "conformance"],
+  "properties": {
+    "schema": { "const": 1 },
+    "kind": { "const": "FactoryManifest" },
+    "name": { "type": "string" },
+    "version": { "type": "string" },
+    "commit": { "type": ["string", "null"] },
+    "generated_at": { "type": "string" },
+    "owners": { "type": "array", "items": { "type": "string" } },
+    "stations": { "type": "array", "items": { "type": "string" } },
+    "default_agent": { "type": "string" },
+    "agents": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name", "command", "local"], "properties": { "name": { "type": "string" }, "command": { "type": "string" }, "local": { "type": "boolean" } } }
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "level", "gates"],
+        "properties": { "name": { "type": "string" }, "level": { "type": "integer", "minimum": 0, "maximum": 5 }, "owner": { "type": ["string", "null"] }, "gates": { "type": "array", "items": { "type": "string" } }, "legacy": { "type": "boolean" } }
+      }
+    },
+    "checks": { "type": "array", "items": { "type": "string" } },
+    "connectors": {
+      "type": "array",
+      "items": { "type": "object", "required": ["name", "tools"], "properties": { "name": { "type": "string" }, "environment": { "type": "string" }, "tools": { "type": "object", "additionalProperties": { "type": "integer" } } } }
+    },
+    "environments": { "type": "array", "items": { "type": "string" } },
+    "conformance": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rfc", "area", "score", "reason"],
+        "properties": { "rfc": { "type": "string", "pattern": "^SFF-RFC-\\d{4}$" }, "area": { "type": "string" }, "score": { "type": "integer", "minimum": 0, "maximum": 10 }, "reason": { "type": "string" } }
+      }
+    }
+  }
+}
