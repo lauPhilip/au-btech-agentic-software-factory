@@ -1,4 +1,4 @@
-// Links a project's repos to checkouts on this machine from the Project tab: pick a folder that is a git checkout, clone the repo with
+// Links a project's repos to checkouts on this machine from the Project page: pick a folder that is a git checkout, clone the repo with
 // `gh repo clone` into a folder the person picks, or unlink it. Paths stay in the Wizard's own data folder, never in the repo.
 // After each change the project goes out again with fresh repo states, so the tab and the lead see them.
 import { execFile } from "node:child_process";
