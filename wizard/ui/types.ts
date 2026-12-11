@@ -167,6 +167,7 @@ export interface State {
   deliver?: DeliverState;
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
+  stopped?: string;
 }
 
 export interface EnvironmentView {
