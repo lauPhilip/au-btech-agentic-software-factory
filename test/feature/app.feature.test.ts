@@ -1,5 +1,5 @@
 // Feature tests for opening Factory Wizard: the window shows the repo's projects, picking one shows its settings, and the lead
-// starts on the project's agent and answers in the chat. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
+// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -55,6 +55,15 @@ test("the lead starts on the fake agent and answers a message", async () => {
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Done: hello there").waitFor();
   await page.getByText(/Lead · .*claude/).waitFor();
+  const chat = page.locator("wizard-lead");
+  const reply = chat.locator(".entry--agent", { hasText: "Done: hello there" });
+  const mine = chat.locator(".entry--user", { hasText: "hello there" });
+  await reply.getByRole("img", { name: "Lead" }).waitFor();
+  await mine.getByRole("img", { name: "You" }).waitFor();
+  const icon = (await reply.getByRole("img", { name: "Lead" }).boundingBox())!;
+  assert.deepEqual([icon.width, icon.height], [20, 20]);
+  assert.ok((await mine.getByRole("img", { name: "You" }).boundingBox())!.x > (await mine.locator(".entry__said").boundingBox())!.x);
+  assert.equal(await page.locator("wizard-threads .avatar").count(), 0);
 });
 
 test("About shows the version and links, and Escape closes it", async () => {

@@ -53,11 +53,11 @@ All three are on Google Fonts under the SIL Open Font License.
 .field { @include fds.fds-sunken; font-family: fds.$fds-font-ui; }
 ```
 
-`tokens/tokens.json` holds the same values for tools that don't read SCSS. The SCSS also writes every colour as a CSS custom property on `:root` (for example `--fds-accent-factory`).
+`tokens/tokens.json` holds the same values for tools that don't read SCSS, in the [W3C Design Tokens format](https://www.designtokens.org/tr/drafts/format/) (DTCG 2025.10), so design tools such as Figma plugins and Style Dictionary can read it. `test/tokens.test.ts` checks that both files agree. The SCSS also writes every colour as a CSS custom property on `:root` (for example `--fds-accent-factory`).
 
 ## Icons
 
-`icons.svg` is a sprite of 10×10 pixel icons: `doc`, `folder`, `gear`, `agent`, `plug`, `chat`, `branch`, `check`, `warn`, `save`, `play` and the window glyphs `x`, `min`, `max`.
+`icons.svg` is a sprite of 10×10 pixel icons: `doc`, `folder`, `gear`, `agent`, `person`, `plug`, `chat`, `branch`, `check`, `warn`, `save`, `play` and the window glyphs `x`, `min`, `max`.
 
 ```html
 <svg width="20" height="20"><use href="brand/icons.svg#fds-agent"></use></svg>

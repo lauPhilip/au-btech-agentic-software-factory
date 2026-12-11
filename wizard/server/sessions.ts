@@ -12,6 +12,7 @@ import type { DeskEvent, Hub } from "./hub.ts";
 import { readGate, threadGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
@@ -23,17 +24,14 @@ import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
+import { Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
 const TRANSCRIPT = 4000;
 
-export interface Where {
-  repo?: string;
-  name?: string;
-  change?: string;
-}
+export type Where = { repo?: string; name?: string; change?: string };
 
 interface Session {
   id: string;
@@ -51,6 +49,7 @@ interface Session {
   turn: string;
   reply: string;
   runner: AgentRunner;
+  guard: Guard;
   checks?: CheckRun;
   tries: number;
   verifies?: string;
@@ -63,6 +62,7 @@ export class Sessions {
   private readonly sessions = new Map<string, Session>();
   private readonly log: Log;
   private readonly slots: Slots;
+  private readonly budget: Budget;
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
 
   constructor(
@@ -76,6 +76,7 @@ export class Sessions {
     const write = openLog(repo, config.eventLog, config.research);
     this.log = (id, type, data, who) => write(id, type, data, inRepo(this.sessions.get(id), who));
     this.slots = new Slots(readMax(config.maxThreads));
+    this.budget = readBudget(repo);
   }
 
   register(): void {
@@ -89,6 +90,7 @@ export class Sessions {
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
     handle("session.cancel", (e) => this.cancel(e.session));
+    handle("budget.add", (e) => this.get(e.session).guard.add());
     handle("session.close", (e) => this.close(e.session));
     handle("permission.answer", (e) => this.answer(e.session, text(e, "id"), text(e, "optionId") || undefined));
     this.hub.on("review.get", (e, reply) =>
@@ -101,19 +103,15 @@ export class Sessions {
     handle("verify.start", (e) => this.verify(e.session));
   }
 
-  transcript(session: string | undefined): string {
-    return this.get(session).transcript;
-  }
+  transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list(): { id: string; repo: string; change?: string; branch: string; worktree: string; state: ThreadState }[] {
-    return [...this.sessions.values()].map(({ id, repo, change, branch, worktree, state }) => ({ id, repo, change, branch, worktree, state }));
-  }
+  list = (): { id: string; repo: string; change?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, change, branch, worktree, state }) => ({ id, repo, change, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
     this.track(s, "session.prompt");
     s.tries = 0;
-    await s.runner.prompt(text);
+    await s.guard.prompt(text);
   }
 
   async done(session: string | undefined): Promise<void> {
@@ -142,9 +140,10 @@ export class Sessions {
         s.turn += type === "agent.stop" ? "" : said(type, data);
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
+        if (type === "agent.usage") s.guard.usage(data); else if (type === "agent.stop") s.guard.settle();
       }
       if (type === "agent.stop" && s?.verifies) this.verdict(s);
-      else if (type === "agent.stop") {
+      else if (type === "agent.stop" && !s?.guard.hit) {
         const previous = s?.checks;
         void this.check(id, "related")
           .then((run) => (data === "end_turn" ? this.repair(id, run, previous) : undefined))
@@ -155,7 +154,8 @@ export class Sessions {
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, pending, tries: 0, verifies: verifies?.id };
+    const guard = new Guard(this.budget, (text) => runner.prompt(text), () => runner.cancel(), emit);
+    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -165,7 +165,7 @@ export class Sessions {
       s.stop = stop;
       await runner.start(target, mcpServers);
       emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
-      void runner.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
+      void guard.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
     });
     if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
     else {
@@ -223,12 +223,13 @@ export class Sessions {
     this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
     this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
     const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
-    await s.runner.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
+    await s.guard.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
 
   async check(session: string | undefined, scope: Scope = "full") {
     const s = this.get(session);
     const result = await runChecks(s.repo, s.worktree, s.base, s.config.checks, scope);
+    saveCtrf(s.repo, result);
     s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
@@ -273,9 +274,7 @@ export class Sessions {
     this.hub.broadcast({ type: "session.closed", session: s.id });
   }
 
-  async closeAll(): Promise<void> {
-    await Promise.all([...this.sessions.keys()].map((id) => this.close(id)));
-  }
+  closeAll = async (): Promise<void> => void (await Promise.all([...this.sessions.keys()].map((id) => this.close(id))));
 
   async verify(session: string | undefined): Promise<string> {
     const s = this.get(session);
@@ -311,7 +310,7 @@ export class Sessions {
     this.log(id, type, step.data);
     this.hub.broadcast({ type, session: id, data: step.data });
     this.track(s, type);
-    if (step.kind === "try") await s.runner.prompt(step.prompt);
+    if (step.kind === "try") await s.guard.prompt(step.prompt);
   }
 
   private track(s: Session, type: string, data?: unknown): void {
