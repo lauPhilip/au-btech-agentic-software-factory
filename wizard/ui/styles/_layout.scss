@@ -139,10 +139,11 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   gap: map.get($fds-space, 2);
 
-  .field { flex: 1; min-width: 120px; }
-  .button { width: auto; flex: none; }
+  .field { flex: 1 1 160px; min-width: 120px; }
+  .button { width: auto; flex: none; white-space: nowrap; }
 }
 
 .thread-why {
@@ -152,7 +153,3 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 }
 
 :focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
-
-.font-plain body, .font-plain .field, .font-plain .button, .font-plain .list, .font-plain .entry, .font-plain .tabs__tab, .font-plain .appbar__item {
-  font-family: "Segoe UI", system-ui, sans-serif;
-}

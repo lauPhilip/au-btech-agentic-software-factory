@@ -126,7 +126,7 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars and a thin collapsed projects strip", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons and no plain font", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
@@ -134,5 +134,6 @@ test("an open thread can be closed again, and the styles have retro scrollbars a
   assert.match(css, /::-webkit-scrollbar \{\s*width: 16px;/);
   assert.match(css, /::-webkit-scrollbar-thumb \{[^}]*box-shadow: inset/);
   assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
-  assert.doesNotMatch(css, /scrollbar-(color|width)/);
+  assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
+  assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
 });
