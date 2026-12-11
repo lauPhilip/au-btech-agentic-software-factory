@@ -74,5 +74,5 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   await wizard.waitFor(/Signed out of your agents after 1 min of no use/, 90_000);
   assert.ok(!existsSync(login));
   assert.ok(await wizard.openPage("Project"));
-  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again in the Project tab/);
+  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again on the Project page/);
 });

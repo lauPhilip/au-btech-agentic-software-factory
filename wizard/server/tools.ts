@@ -108,7 +108,7 @@ export class ThreadTools {
     if (!name) throw new Error(`say which repo: ${repos.map((r) => r.github).join(", ")}`);
     const repo = repos.find((r) => r.github.toLowerCase() === name.toLowerCase());
     if (!repo) throw new Error(`${name} is not one of this project's repos`);
-    if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it in the Project tab`);
+    if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it on the Project page`);
     if (repo.state === "read only") throw new Error(`${repo.github} has no factory/ folder, so it is read only; you may read it, not change it`);
     return repo.path;
   }

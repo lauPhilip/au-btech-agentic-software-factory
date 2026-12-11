@@ -70,7 +70,7 @@ test("the projects column's Agent dropdown shows each agent's state, any agent c
   assert.doesNotMatch(beta, /Model/);
   const start = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start lead for factory")?.disabled`;
   assert.equal(await wizard.eval<boolean>(start), true);
-  assert.match(await wizard.text(), /Set up beta in the Project tab first\./);
+  assert.match(await wizard.text(), /Set up beta on the Project page first\./);
   const local = await picked("local");
   assert.match(local, /No model server found[\s\S]*Model/);
   assert.doesNotMatch(local, /Log in with Fake|API key/);
