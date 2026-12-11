@@ -1,5 +1,6 @@
 // Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
 // only when this tab first opens), and the button that opens a draft pull request once every file is committed and every check passes.
+// Verify screenshots show before and after, side by side per page and width, with the page's console errors.
 import { html, nothing, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
@@ -7,6 +8,17 @@ import type { ConversationView, FileChange } from "./types.ts";
 import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
+
+function shotsView(s: ConversationView["shots"]): TemplateResult | typeof nothing {
+  if (!s) return nothing;
+  const pairs = s.shots.filter((x) => x.side === "after").map((after) => ({ after, before: s.shots.find((b) => b.side === "before" && b.page === after.page && b.width === after.width) }));
+  const img = (x: { side: string; page: string; width: number; src: string } | undefined, side: string) => (x ? html`<figure><img src=${x.src} alt=${`${side} ${x.page} at ${x.width}px`} /><figcaption>${side}</figcaption></figure>` : html`<figure><figcaption>no ${side} shot</figcaption></figure>`);
+  return html`<li class=${s.errors.length > 0 ? "warn" : ""}><details class="shots"><summary>Screenshots at ${s.commit.slice(0, 7)} (${s.shots.length})</summary>
+    ${s.errors.map((e) => html`<div class="review__detail">${e}</div>`)}
+    ${pairs.map((p) => html`<h4>${p.after.page} at ${p.after.width}px</h4><div class="shots__pair">${img(p.before, "before")}${img(p.after, "after")}</div>
+      ${p.after.console.map((line) => html`<div class="review__detail">${line}</div>`)}`)}
+  </details></li>`;
+}
 
 export class Review extends Light {
   static properties = { thread: { attribute: false } };
@@ -66,6 +78,7 @@ export class Review extends Light {
         <ul class="list review__checks" aria-label="Checks">
           ${at}
           ${verdict}
+          ${shotsView(t?.shots)}
           ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}
         </ul>
