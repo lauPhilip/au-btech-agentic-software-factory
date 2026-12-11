@@ -1,5 +1,6 @@
 // The picked project's details: its description, repos (each one other than the main one can be linked to a folder, cloned with gh or unlinked),
 // its agent (one dropdown and its setup), thread settings and the readiness box. Shown on the Project page and, for now, in the projects column.
+// New project opens a short form that writes factory/projects/<name>/.
 // It is an element, not a function, so pages.ts can show it without importing app.ts.
 import { html, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
@@ -13,10 +14,32 @@ function repoActions(project: string, github: string, state: string): TemplateRe
 }
 
 export class ProjectDetails extends Light {
+  private adding = false;
+  private draft = { name: "", description: "", github: "" };
+
+  newProject(): TemplateResult {
+    if (!this.adding) return html`<button class="button" type="button" @click=${() => ((this.adding = true), this.requestUpdate())}>New project</button>`;
+    const field = (key: keyof typeof this.draft, label: string, hint: string) => html`<label class="form__row">${label}
+      <input class="field" aria-label=${label} placeholder=${hint} .value=${this.draft[key]} @input=${(e: Event) => (this.draft[key] = (e.target as HTMLInputElement).value)} /></label>`;
+    const create = () => {
+      store.send({ type: "project.create", data: { ...this.draft, name: this.draft.name.trim().toLowerCase() } });
+      this.adding = false;
+      this.draft = { name: "", description: "", github: "" };
+      this.requestUpdate();
+    };
+    return html`<form class="form" aria-label="New project" @submit=${(e: Event) => (e.preventDefault(), create())}>
+      ${field("name", "Project name", "invoices")}
+      ${field("description", "What it is for", "Invoice app for the finance team")}
+      ${field("github", "GitHub repo", "owner/name")}
+      <div class="entry__actions"><button class="button" type="submit">Create</button>
+        <button class="button" type="button" @click=${() => ((this.adding = false), this.requestUpdate())}>Cancel</button></div>
+    </form>`;
+  }
+
   render(): TemplateResult {
     const current = store.state.projects.find((p) => p.name === store.state.project);
-    if (!current) return html`<p>Pick a project on the Workbench.</p>`;
-    return html`<div class="document">
+    if (!current) return html`${this.newProject()}<p>Pick a project in the header.</p>`;
+    return html`${this.newProject()}<div class="document">
       <p>${current.description}</p>
       <h3>Repos</h3>
       <ul class="repos">${current.repos.map((r) => html`<li>
