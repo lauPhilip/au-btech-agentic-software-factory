@@ -33,5 +33,6 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 - `npm test`: unit tests for the checks and Factory Wizard
 - `npm run test:feature`: feature tests that open Factory Wizard with a fake agent
 - `npm run lint` and `npm run typecheck`
+- `npm run bench`: times agent start, checks, the CLI and the Wizard, for before and after numbers in a speed PR
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
 - `npm run wizard -- --repo <path>`: Factory Wizard, the desktop app people use to run and review agents (see `docs/wizard.md`)
