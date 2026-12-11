@@ -107,6 +107,8 @@
     &:hover, &:focus-visible { @include fds-raised; }
   }
 
+  &__stop { @include fds-raised($fds-accent-glow); color: $fds-status-error; font-weight: 600; }
+
   &__waiting {
     @include fds-raised($fds-accent-glow);
     border: 0;

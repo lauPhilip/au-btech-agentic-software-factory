@@ -58,6 +58,7 @@ export class ThreadTools {
     private readonly outside: () => boolean = () => false,
     private readonly classifier?: Classify,
     private readonly repos: () => RepoStatus[] = () => [],
+    private readonly stopped: () => string | undefined = () => undefined,
   ) {}
 
   async call(name: string, args: Record<string, unknown>): Promise<string> {
@@ -113,6 +114,8 @@ export class ThreadTools {
   }
 
   private async start(title: string, task: string, name?: string, station?: Station): Promise<string> {
+    const stop = this.stopped();
+    if (stop) return `not started: the factory is stopped, ${stop}`;
     let repo: string | undefined;
     try {
       repo = this.where(name);
@@ -130,7 +133,8 @@ export class ThreadTools {
     const agent = station ? readConfig(repo ?? this.sessions.repo).stations[station] : undefined;
     const id = await this.sessions.start(`${title}
 
-${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo);
+${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo).catch((err: Error) => err);
+    if (id instanceof Error) return `not started: ${id.message}`;
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });

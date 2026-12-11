@@ -1,7 +1,8 @@
 // Feature test for the Verify station in the Wizard: after all checks pass at the latest commit, the person presses Verify, a verifier thread
 // starts on its own worktree, and its verdict and findings show in Diff and checks with the commit. An edit after that makes the verdict out of date.
 // Approving a proposal then logs an acceptance record with the commit, the checks and the verdict. A committed UI change gets real
-// screenshots from a hidden Electron window, before and after, saved as evidence and logged.
+// screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
+// names refunds, so the verifier gets the domain examples from domain/refunds and reports each one.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +11,10 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
 
+const DOMAIN = {
+  "domain/refunds/rules.md": "---\nowner: \"@expert\"\ntopic: Refunds\n---\n\n# Refunds\n",
+  "domain/refunds/examples.md": "| Case | Input | Expected | Kind |\n| --- | --- | --- | --- |\n| other account | Refund to another account | Refused | never |\n",
+};
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const CHECKS = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`;
 const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n`;
@@ -18,7 +23,7 @@ createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(${PORT});\
 let wizard: Wizard;
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS, "serve.mjs": SERVE, "web/index.html": "<h1>Before</h1>" } });
+  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS, "serve.mjs": SERVE, "web/index.html": "<h1>Before</h1>", ...DOMAIN } });
   await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
 });
 
@@ -33,11 +38,11 @@ const author = () => readdirSync(join(wizard.repo, ".factory/worktrees")).find((
 test("Verify starts a verifier thread and shows its verdict and findings with the commit", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Start lead for demo" }).click();
-  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: verify my work");
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: verify the refunds work");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Thread: started.").waitFor();
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^verify my work/ }).click();
-  await pane().getByText("Done: verify my work", { exact: true }).waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^verify the refunds work/ }).click();
+  await pane().getByText("Done: verify the refunds work", { exact: true }).waitFor();
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await pane().getByRole("button", { name: "Run all checks" }).click();
   await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
@@ -47,8 +52,13 @@ test("Verify starts a verifier thread and shows its verdict and findings with th
   await checks().getByText("Fix: name the demo").waitFor();
   const sarif = readdirSync(join(wizard.repo, ".factory/results")).find((f) => f.endsWith("-verify.sarif.json"))!;
   assert.equal(JSON.parse(readFileSync(join(wizard.repo, ".factory/results", sarif), "utf8")).runs[0].results[0].ruleId, "docs");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify my work/ }).waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify the refunds work/ }).waitFor();
   assert.equal(readdirSync(join(wizard.repo, ".factory/worktrees")).filter((d) => d.startsWith("verify-")).length, 1);
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify the refunds work/ }).click();
+  await pane().getByRole("tab", { name: "Agent" }).click();
+  await pane().getByText("Example: refunds/other account: met in the fake run", { exact: false }).waitFor();
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^verify the refunds work/ }).click();
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
 });
 
 test("an edit after the verdict makes it out of date", async () => {
@@ -90,4 +100,8 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   for (const s of event.data.shots) assert.equal(readFileSync(s.path).subarray(1, 4).toString(), "PNG");
   assert.deepEqual(event.data.shots[0].console, []);
   assert.match(event.data.shots[2].console.join("\n"), /error: broken button/);
+  await checks().getByText(/^Screenshots at [0-9a-f]{7} \(4\)$/).click();
+  await checks().getByRole("img", { name: "after / at 375px" }).waitFor();
+  assert.equal(await checks().getByRole("img").count(), 4);
+  assert.equal(await checks().getByText("error: broken button").count(), 2);
 });

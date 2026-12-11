@@ -1,6 +1,6 @@
 // Unit tests for Verify screenshots (wizard/server/screenshots.ts): the config and its defaults, which changes count as UI, and a full run
 // that starts a tiny app at the base commit and at the thread's commit with a fake capture. A new file because test/verify.test.ts is near
-// the 300-line limit.
+// the 300-line limit. Also the data URLs the UI gets, and the thread state that keeps them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -8,7 +8,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readShots, touchesUi, verifyShots, type Capture } from "../wizard/server/screenshots.ts";
+import { readShots, touchesUi, verifyShots, withImages, type Capture } from "../wizard/server/screenshots.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 const SERVE = `import { createServer } from "node:http"; import { readFileSync } from "node:fs";
 createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(Number(process.argv[2]));\n`;
@@ -66,6 +67,10 @@ test("a UI change gets before and after shots at each width with console lines; 
   assert.equal(readFileSync(join(record.folder, "after-orders-375.png"), "utf8"), "<p>After</p>");
   assert.deepEqual(record.shots.at(-1)!.console, ["error: boom"]);
   assert.ok(!existsSync(join(repo, ".factory/worktrees", `shots-${base.slice(0, 7)}-thread`)));
+  const ui = withImages(record);
+  assert.equal(ui.shots[0].src, `data:image/png;base64,${Buffer.from("<p>Before</p>").toString("base64")}`);
+  const state = reduce({ ...initial, threads: { "thread-1": { id: "thread-1", items: [] } as never } }, { type: "verify.screenshots", session: "thread-1", data: ui });
+  assert.equal(state.threads["thread-1"].shots?.shots.length, 8);
 });
 
 test("an app that never answers is reported as an error, not a hang", async () => {

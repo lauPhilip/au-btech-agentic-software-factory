@@ -91,6 +91,7 @@ export interface ConversationView {
   checks?: Checks;
   prUrl?: string;
   verdict?: { commit: string; verdict?: string; verifier: string; findings?: Finding[] };
+  shots?: { commit: string; errors: string[]; shots: { side: string; page: string; width: number; src: string; console: string[] }[] };
   gap?: string;
   agent?: string;
   local?: boolean;
@@ -180,6 +181,7 @@ export interface State {
   deliver?: DeliverState;
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
+  stopped?: string;
 }
 
 export interface EnvironmentView {

@@ -1,3 +1,10 @@
+---
+owner: "@lauPhilip"
+version: 1
+status: active
+review_by: 2027-06-11
+---
+
 # Writing rules
 
 Plain English, short and clear. These rules cover docs, issues, pull requests and the text people see in Factory Wizard.
