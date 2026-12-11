@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact]. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -18,6 +18,7 @@ import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
+import { findLessons, formatLessons } from "./metrics/lessons.js";
 import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { readIntentCheck } from "./checks/intent.js";
@@ -53,6 +54,7 @@ function usage(): never {
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
+  console.error("       factory lessons [--days N]");
   console.error("       factory decisions");
   console.error("       factory manifest");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
@@ -194,6 +196,11 @@ if (args[0] === "init") {
     process.exit(1);
   }
   console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
+  process.exit(0);
+}
+if (args[0] === "lessons") {
+  const days = Number(args[args.indexOf("--days") + 1]) || 7;
+  console.log(formatLessons(findLessons(readLogs("."), { days }), days));
   process.exit(0);
 }
 if (args[0] === "a11y") {
