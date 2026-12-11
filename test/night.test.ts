@@ -1,10 +1,11 @@
 // Unit tests for the night shift (wizard/server/night.ts): its config, the time window over midnight, which ready issues it may take,
 // and a whole night with fake deps: threads start, permission questions are parked, a finished thread gets checks and Verify, and at
-// the end turns are cancelled and the PC may sleep. A new file because no existing test covers the night shift.
+// the end turns are cancelled and the PC may sleep. Also the morning report read back from the log. A new file because no existing test
+// covers the night shift.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FactoryEvent } from "../src/events/history.ts";
-import { inWindow, NightShift, nightPrompt, pickIssues, readNight, type NightDeps } from "../wizard/server/night.ts";
+import { inWindow, morningReport, NightShift, nightPrompt, pickIssues, readNight, type NightDeps } from "../wizard/server/night.ts";
 
 const at = (h: number, m = 0) => new Date(2030, 0, 1, h, m);
 const classified = (issue: number, zones: string[], verdict = "ready"): FactoryEvent =>
@@ -75,4 +76,22 @@ test("a night starts threads, parks questions, checks and verifies finished work
   await night.tick();
   assert.deepEqual(calls.slice(6), ["cancel t2", "cancel t3", "sleep"]);
   assert.deepEqual(logged.map(([, type]) => type), ["night.started", "permission.parked", "night.finished"]);
+});
+
+test("the morning report reads the last night back from the log", () => {
+  const ev = (session: string, minute: number, type: string, data: unknown): FactoryEvent => ({ schema: 1, at: new Date(Date.UTC(2030, 0, 1, 22, minute)).toISOString(), session, type, actor: "wizard", data });
+  assert.equal(morningReport([]), undefined);
+  const report = morningReport([
+    ev("night", 0, "night.started", { issues: [1], skipped: [{ issue: 2, reason: "zone billing is at level 1, below 2" }] }),
+    ev("t1", 1, "session.started", { prompt: nightPrompt(issue(1)) }),
+    ev("day", 1, "session.started", { prompt: "Work on issue #9: by hand" }),
+    ev("t1", 2, "permission.parked", { id: "p", title: "Run npm test" }),
+    ev("t1", 3, "agent.usage", { seconds: 120, tokens: { total: 5000 } }),
+    ev("t1", 4, "checks", { ok: true, commit: "abcdef1234" }),
+    ev("t1", 5, "verify.verdict", { verdict: "verified" }),
+    ev("t1", 6, "thread.state", { state: "idle" }),
+  ])!;
+  assert.equal(report.finished, false);
+  assert.deepEqual(report.skipped, [{ issue: 2, reason: "zone billing is at level 1, below 2" }]);
+  assert.deepEqual(report.threads, [{ session: "t1", issue: 1, state: "idle", checks: { ok: true, commit: "abcdef1234" }, verdict: "verified", tokens: 5000, minutes: 2, parked: ["Run npm test"] }]);
 });

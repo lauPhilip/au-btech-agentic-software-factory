@@ -2,11 +2,13 @@
 // the issue touches is at min_level or higher, and at most max_issues a night. Nobody is at the desk, so every permission question is
 // denied and logged as permission.parked for the morning, and a thread that finishes gets all checks and then Verify. Threads stop before
 // a pull request: a person opens it in the morning. At the end time running turns are cancelled and the PC may sleep again. Off by default.
+// The morning report reads the last night back from the log: each thread's issue, state, checks, verdict, cost and parked questions.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import type { FactoryEvent } from "../../src/events/history.ts";
-import type { DeskEvent } from "./hub.ts";
+import { readLogs } from "../../src/events/export.ts";
+import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 
 export interface NightConfig {
@@ -133,4 +135,53 @@ export class NightShift {
     this.deps.log("night", "night.finished", { threads });
     this.wake?.();
   }
+}
+
+export interface MorningThread {
+  session: string;
+  issue: number;
+  state: string;
+  checks?: { ok: boolean; commit: string };
+  verdict?: string;
+  tokens: number;
+  minutes: number;
+  parked: string[];
+}
+
+export interface MorningReport {
+  at: string;
+  finished: boolean;
+  skipped: { issue: number; reason: string }[];
+  threads: MorningThread[];
+}
+
+const NIGHT_PROMPT = /^Work on issue #(\d+):[\s\S]*night shift run/;
+
+export function morningReport(events: FactoryEvent[]): MorningReport | undefined {
+  const sorted = [...events].sort((a, b) => a.at.localeCompare(b.at));
+  const start = sorted.filter((e) => e.type === "night.started").at(-1);
+  if (!start) return undefined;
+  const night = sorted.slice(sorted.indexOf(start));
+  const data = (e: FactoryEvent) => (e.data ?? {}) as Record<string, unknown>;
+  const threads = night.filter((e) => e.type === "session.started" && NIGHT_PROMPT.test(String(data(e).prompt))).map((e): MorningThread => {
+    const mine = night.filter((x) => x.session === e.session);
+    const last = (type: string) => mine.filter((x) => x.type === type).at(-1);
+    const usage = mine.filter((x) => x.type === "agent.usage");
+    const checks = last("checks");
+    return {
+      session: e.session,
+      issue: Number(NIGHT_PROMPT.exec(String(data(e).prompt))![1]),
+      state: String(data(last("thread.state") ?? e).state ?? "working"),
+      checks: checks ? { ok: data(checks).ok === true, commit: String(data(checks).commit ?? "") } : undefined,
+      verdict: last("verify.verdict") ? String(data(last("verify.verdict")!).verdict) : undefined,
+      tokens: usage.reduce((sum, x) => sum + Number((data(x).tokens as { total?: number } | undefined)?.total ?? 0), 0),
+      minutes: Math.round(usage.reduce((sum, x) => sum + Number(data(x).seconds ?? 0), 0) / 60),
+      parked: mine.filter((x) => x.type === "permission.parked").map((x) => String(data(x).title)),
+    };
+  });
+  return { at: start.at, finished: night.some((e) => e.type === "night.finished"), skipped: (data(start).skipped ?? []) as MorningReport["skipped"], threads };
+}
+
+export function registerMorning(hub: Hub, repo: string): void {
+  hub.on("morning.get", (_e, reply) => reply({ type: "morning", data: morningReport(readLogs(repo)) ?? null }));
 }
