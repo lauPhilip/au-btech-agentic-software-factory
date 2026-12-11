@@ -35,7 +35,7 @@ Merge approval rate and lead time need pull request data from GitHub. They show 
 
 ## Autonomy advice
 
-With `--github`, the command also gives advice per zone in `factory/autonomy.yaml`. A zone may get one more level when it has at least 20 merged agent pull requests, at least 90% approved without changes, and no reverts. A revert advises one level less. Otherwise it says keep. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
+The command also gives advice per zone in `factory/autonomy.yaml`. A zone may get one more level when it has at least 20 merged agent pull requests, at least 90% approved, and no reverts. A revert among its recent agent pull requests advises narrowing. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
 
 ## Follow-up after a merge
 
