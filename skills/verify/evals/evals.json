@@ -1,0 +1,25 @@
+[
+  {
+    "skills": [
+      "verify"
+    ],
+    "query": "Verify this pull request against its proposal.",
+    "files": [],
+    "expected_behavior": [
+      "Runs lint, typecheck, tests and factory check all and records the output",
+      "Exercises the change the way a user would",
+      "Ends with a line Verdict: verified, not verified or not verifiable"
+    ]
+  },
+  {
+    "skills": [
+      "verify"
+    ],
+    "query": "Verify a change that has no linked proposal.",
+    "files": [],
+    "expected_behavior": [
+      "Gives the verdict not verifiable and stops",
+      "Does not trust the author's own report as evidence"
+    ]
+  }
+]

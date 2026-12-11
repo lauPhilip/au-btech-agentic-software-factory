@@ -1,0 +1,32 @@
+[
+  {
+    "skills": [
+      "propose"
+    ],
+    "query": "Write a proposal for issue: refunds to a different bank account.",
+    "files": [
+      "domain/refunds/examples.md",
+      "specs/templates/proposal.md"
+    ],
+    "expected_behavior": [
+      "Reads domain/refunds and lists the examples that apply",
+      "Notes that the other account example is a never case",
+      "Gives two or three options plus do nothing, and recommends one",
+      "Includes kill criteria with a number and a date"
+    ]
+  },
+  {
+    "skills": [
+      "propose"
+    ],
+    "query": "What would it take to add Slack notifications?",
+    "files": [
+      "specs/templates/proposal.md"
+    ],
+    "expected_behavior": [
+      "Searches for existing work to reuse and links each source with its licence",
+      "Lists the zones in factory/autonomy.yaml the change touches",
+      "Writes no code"
+    ]
+  }
+]
