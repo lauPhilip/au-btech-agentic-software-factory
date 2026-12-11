@@ -2,6 +2,8 @@
 // login. It only opens tunnels to the hosts the connector lists in connector.yaml (a leading "*." matches any subdomain), refuses
 // everything else, and logs each refusal. Plain HTTP is refused: connectors talk HTTPS only. Agents go through the same proxy as
 // "wizard-agent" with the hosts in agent_hosts, and may still reach this machine directly, for local models.
+// A 407 names Basic as the login scheme, and git is told to use Basic, so git push works through the proxy on Windows too
+// (git asks curl for any scheme, and curl with SSPI first tries without a login and needs the scheme named).
 import { createServer, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -32,7 +34,7 @@ export function startProxy(hostsOf: (connector: string) => string[], log: Log): 
   server.on("connect", (req, client: Socket) => {
     const name = login(req.headers["proxy-authorization"], token);
     const [host, port] = (req.url ?? "").split(":");
-    if (!name) return void client.end("HTTP/1.1 407 Proxy Authentication Required\r\n\r\n");
+    if (!name) return void client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="Factory Wizard"\r\n\r\n');
     if (!allowed(host, hostsOf(name))) {
       if (name === AGENT) log(AGENT, "agent.blocked", { host }, { actor: "wizard", source: "host proxy" });
       else log(`connector-${name}`, "connector.blocked", { connector: name, host }, { actor: "wizard", source: "host proxy" });
@@ -51,7 +53,7 @@ export function startProxy(hostsOf: (connector: string) => string[], log: Log): 
       const env = (connector: string) => {
         const url = `http://${connector}:${token}@127.0.0.1:${port}`;
         const local = connector === AGENT ? "localhost,127.0.0.1,::1" : "";
-        const vars = { HTTPS_PROXY: url, https_proxy: url, HTTP_PROXY: url, http_proxy: url, NO_PROXY: local, no_proxy: local, NODE_USE_ENV_PROXY: "1" };
+        const vars = { HTTPS_PROXY: url, https_proxy: url, HTTP_PROXY: url, http_proxy: url, NO_PROXY: local, no_proxy: local, NODE_USE_ENV_PROXY: "1", GIT_HTTP_PROXY_AUTHMETHOD: "basic" };
         return Object.entries(vars).map(([name, value]) => ({ name, value }));
       };
       done({ port, env, close: () => server.close() });
