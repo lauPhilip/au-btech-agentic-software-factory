@@ -4,8 +4,8 @@ Factory Wizard can be installed like any Windows program, so people do not need 
 
 ## Get the setup file
 
-1. Open the latest green **CI** run on `main` in the repository's Actions tab.
-2. Download the **factory-wizard-setup** file at the bottom of the run. CI keeps it for 7 days.
+1. Open the latest green **Installer** run on `main` in the repository's Actions tab.
+2. Download the **factory-wizard-setup** file at the bottom of the run. GitHub keeps it for 7 days.
 3. Unzip it. You get `Factory-Wizard-Setup-<version>.exe`.
 
 To build it yourself on Windows: `npm ci`, then `npm run wizard:dist`. The file lands in `dist/installer/`.
