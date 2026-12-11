@@ -1,5 +1,6 @@
 // Feature test for the Numbers tab: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
-// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub.
+// tab shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
+// lint rule, so the tab shows it as a repeated mistake and logs lesson.suggested once.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -22,6 +23,9 @@ before(async () => {
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
   const line = (type: string, data: unknown, zone?: string) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", ...(zone ? { zone } : {}), data });
   writeFileSync(join(repo, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("permission.auto", {}, "docs"), line("agent.usage", { seconds: 240, tokens: { total: 9000 } }), line("checks", { ok: false })].join("\n"));
+  const now = new Date().toISOString();
+  const lint = (n: number) => JSON.stringify({ schema: 1, at: now, session: `l${n}`, type: "checks", actor: "gate", data: { ok: false, results: [{ name: "lint", ok: false, details: [`src/f${n}.ts:${n}:1  error  'v${n}' is defined but never used  no-unused-vars`] }] } });
+  for (const n of [1, 2, 3]) writeFileSync(join(repo, `.factory/wizard/l${n}.jsonl`), lint(n));
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -43,4 +47,6 @@ test("the Numbers tab shows the factory measures from the local log and git", as
   assert.match(page, /Lead time\s+needs GitHub/);
   assert.match(page, /docs\s+1\s+9000\s+4 min/);
   assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
+  assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
+  assert.match(page, /Add a line to AGENTS\.md or rules\//);
 });
