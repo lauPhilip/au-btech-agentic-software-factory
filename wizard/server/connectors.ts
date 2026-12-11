@@ -3,12 +3,15 @@
 // Adding or removing one from the Store is a person's action and goes in the event log. With a host proxy, each connector gets proxy
 // settings so it can only reach its own hosts. Secrets come from the Wizard's vault, or are minted fresh when connector.yaml names a mint
 // command; secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment agents inherit.
+// trioBlock refuses a thread when the project's connectors form the lethal trio without allow_trio naming a decision record (src/trio.ts).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument } from "yaml";
 import { loadConnector, type Connector } from "../../src/checks/connectors.ts";
 import { resolveSecrets } from "../../src/credentials.ts";
 import { toolPolicy, type Permissions } from "../../src/integrations.ts";
+import { readDecisions } from "../../src/checks/decisions.ts";
+import { checkTrio } from "../../src/trio.ts";
 import type { Project } from "./projects.ts";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
@@ -30,6 +33,14 @@ export function projectServers(repo: string, project: Pick<Project, "connectors"
       const secrets = Object.entries(mintedOrEmpty(c, env, repo)).map(([n, value]) => ({ name: n, value }));
       return { name: c.name, command: c.run.command, args: c.run.args, env: [...secrets, ...(proxy?.env(c.name) ?? [])] };
     });
+}
+
+export function trioBlock(repo: string, project: Pick<Project, "name" | "connectors"> & { allow_trio?: string }): string | undefined {
+  const root = join(repo, "integrations");
+  const connectors = (project.connectors ?? []).filter((n) => existsSync(join(root, n, "connector.yaml"))).map((n) => loadConnector(n, root));
+  const decisions = readDecisions(join(repo, "factory/decisions")).map((d) => String(d.meta?.id ?? ""));
+  const found = checkTrio(project, connectors, decisions, "")[0];
+  return found && `lethal trio: ${found.detail}`;
 }
 
 function mintedOrEmpty(c: Connector, vault: NodeJS.ProcessEnv, repo: string): Record<string, string> {
