@@ -1,5 +1,5 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
-// sign-out, agent hosts, the thread limit, the check commands, the repair budget and the verifier's agent. Missing keys fall back to the defaults here.
+// sign-out, agent hosts, the thread limit, the check commands, the repair budget, the verifier's agent and Verify screenshots. Missing keys fall back to the defaults here.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -8,6 +8,7 @@ import { DEFAULT_CHECKS, readChecks, type CheckStep } from "./checks.ts";
 import { logMode, type LogMode, type Research } from "./log.ts";
 import { readMax } from "./capacity.ts";
 import { readTries } from "./repair.ts";
+import { readShots, type ShotsConfig } from "./screenshots.ts";
 
 export interface DeskConfig {
   agents: Agents;
@@ -23,6 +24,7 @@ export interface DeskConfig {
   checks: CheckStep[];
   repairTries?: number;
   verifyAgent?: string;
+  screenshots?: ShotsConfig;
 }
 
 export const DEFAULT_CONFIG: DeskConfig = {
@@ -58,5 +60,6 @@ export function readConfig(repo: string): DeskConfig {
     checks: readChecks(raw.checks),
     repairTries: readTries(raw.repair_tries),
     verifyAgent: raw.verify_agent,
+    screenshots: readShots(raw.screenshots),
   };
 }
