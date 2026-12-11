@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory follow-up | factory metrics [--json] [--github] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
+// | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
@@ -18,6 +18,7 @@ import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { agentPulls, approvalsFrom } from "./metrics/advice.js";
+import { baseline, formatBaseline } from "./metrics/baseline.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
@@ -45,7 +46,7 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
-  console.error("       factory metrics [--json] [--github]");
+  console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
@@ -211,6 +212,12 @@ if (args[0] === "manifest") {
   writeFileSync(".factory/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
   for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[]) console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
   console.log("✓ manifest written to .factory/manifest.json");
+  process.exit(0);
+}
+if (args[0] === "metrics" && args.includes("--before")) {
+  const days = args.includes("--days") ? Number(args[args.indexOf("--days") + 1]) : 90;
+  const b = baseline(".", args[args.indexOf("--before") + 1] ?? "", days);
+  console.log(args.includes("--json") ? JSON.stringify(b, null, 2) : formatBaseline(b));
   process.exit(0);
 }
 if (args[0] === "metrics") {

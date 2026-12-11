@@ -33,6 +33,25 @@ The command reads the Wizard event logs in `.factory/wizard/` and the git histor
 
 Merge approval rate and lead time need pull request data from GitHub. They show "needs GitHub" until the command reads it. Tokens show only when the agent reports them; local models still report agent time. A cost in money shows only when the agent sends one. The factory never guesses prices.
 
+## Baseline from before the factory
+
+A pilot needs to know whether the factory changed anything. `--before` compares the git history before the date the factory was adopted
+with the time since. It needs no event log and no GitHub calls, so it also works on a team's history from before the template existed.
+
+```bash
+npm run factory -- metrics --before 2026-09-01             # 90 days before, and since
+npm run factory -- metrics --before 2026-09-01 --days 180  # a longer baseline
+```
+
+| Measure | From |
+| --- | --- |
+| Pull requests merged, and per week | merge commits ("Merge pull request #N") and squash commits ending in "(#N)" |
+| Median lead time | a change's first commit to its merge |
+| Median size | lines added plus removed |
+| Reverts and revert rate | commits that say "This reverts commit" |
+
+Pick the date before the first factory change, and keep it in the pilot's decision record so later comparisons use the same one.
+
 ## Follow-up after a merge
 
 Revert rate and reopened issues come from `factory follow-up`. It reads reverts from git (`This reverts commit <sha>`) and finds the original PR and its strictest zone. With the GitHub CLI signed in, it also reads reopened issues and the PR that closed them before. Rollbacks from `factory deliver` are logged as `deploy.rolled_back`. All of these go into `factory export-events`.
