@@ -1,5 +1,5 @@
 // Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
-// thread state badges and the approval and report cards in the lead chat.
+// a collapsed projects column as a thin strip, thread state badges and the approval and report cards in the lead chat.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -45,7 +45,7 @@ body {
 }
 
 .projects { grid-area: projects; width: 22vw; min-width: 200px; max-width: 320px; }
-.projects--collapsed { width: auto; }
+.projects--collapsed { width: auto; min-width: 0; }
 .lead { grid-area: lead; }
 .threads { grid-area: threads; }
 
@@ -60,7 +60,9 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   gap: map.get($fds-space, 2);
   min-height: 0;
 
-  &__title { margin: 0; font: 600 15px $fds-font-ui; }
+  &__head { display: flex; align-items: center; gap: map.get($fds-space, 2); }
+  &__title { flex: 1; margin: 0; font: 600 15px $fds-font-ui; }
+  &__min { flex: none; min-height: 0; padding: 0 8px; font: 600 15px $fds-font-mono; line-height: 1.2; }
   &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
@@ -99,7 +101,8 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 
   &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
 
-  &--strip &__title { flex-direction: column; height: auto; padding: 6px 0; }
+  &--strip &__title { flex-direction: column; height: auto; padding: 6px 2px; }
+  &--strip &__body { display: none; }
   &--strip h2 { writing-mode: vertical-rl; }
 
   &__body {
