@@ -15,6 +15,7 @@ export interface Project {
   description: string;
   agent?: string;
   model?: string;
+  review_by?: string;
   repos: ProjectRepo[];
   connectors?: string[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
