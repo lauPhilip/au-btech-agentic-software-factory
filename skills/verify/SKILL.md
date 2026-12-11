@@ -16,6 +16,8 @@ Verification means proving a change works by checking the real thing, not by tru
     3. `npm run factory -- check all origin/main..HEAD`
 3. Exercise the change the way a user would: run the CLI command, open the page, call the endpoint. Capture the output.
 4. Compare what you observed with each point of the proposal.
+   If the prompt lists domain examples, report each one on its own line: `Example: <topic>/<case>: met|not met|not touched <evidence>`.
+   A `never` example that the change makes possible is a blocker finding.
 5. List each problem on its own line, so the Wizard can show it next to the code and save it as SARIF:
    `Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]`
 6. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence. End with the line `Verdict: <verdict>`.
