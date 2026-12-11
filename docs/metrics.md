@@ -30,6 +30,13 @@ The command reads the Wizard event logs in `.factory/wizard/` and the git histor
 | Revert rate | revert commits (`This reverts commit`) against merged pull requests in git |
 | Rules turned into checks | rows in `rules/*.md` not enforced by review |
 
+The Numbers tab also lists **repeated mistakes**: the same failed check, or a "not verified" verdict, in 3 or more threads within 14 days, each with a suggestion (a line in `AGENTS.md` or `rules/`, a skill step, or a test). The Wizard logs each one once as `lesson.suggested`. For a team show-and-tell:
+
+```bash
+npm run factory -- lessons            # the last 7 days, as Markdown
+npm run factory -- lessons --days 14
+```
+
 Merge approval rate and lead time need pull request data from GitHub. They show "needs GitHub" until the command reads it. Tokens show only when the agent reports them; local models still report agent time. A cost in money shows only when the agent sends one. The factory never guesses prices.
 
 ## Follow-up after a merge
