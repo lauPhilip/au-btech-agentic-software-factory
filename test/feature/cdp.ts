@@ -1,5 +1,5 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
-// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI.
+// Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
 // On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
@@ -60,7 +60,7 @@ export class Wizard {
     const port = await freePort();
     const binary = createRequire(import.meta.url)("electron") as unknown as string;
     const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
-    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", ...electron]] : [electron[0], electron.slice(1)];
+    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", "-n", String(100 + Math.floor(Math.random() * 800)), ...electron]] : [electron[0], electron.slice(1)];
     const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { FACTORY_WIZARD_DATA: `${env.XDG_CONFIG_HOME}\\Factory Wizard` } : {};
     const child = spawn(command, args, { env: { ...process.env, ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
     for (let i = 0; i < 300; i++) {
@@ -72,7 +72,7 @@ export class Wizard {
       await new Promise((r) => (socket.onopen = r));
       return new Wizard(child, socket);
     }
-    if (process.platform === "win32") child.kill();
+    if (process.platform === "win32" || child.exitCode !== null) child.kill();
     else process.kill(-child.pid!);
     throw new Error("the Wizard did not open");
   }
