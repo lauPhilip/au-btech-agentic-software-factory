@@ -33,7 +33,7 @@ model: qwen3:8b
 
 Sign in from the Wizard's Project tab: pick the agent in the Agent dropdown, press **Sign in** under it and finish in the window that opens. The Wizard keeps these logins in its own folder (`agent-homes/` in its app data, set by `home_env` in `factory/wizard.yaml`), apart from the CLIs you may also use in a terminal. So a login in a terminal does not sign in the Wizard, and signing out of the Wizard does not sign out your terminal.
 
-The Wizard checks each agent on its own. An agent that does not answer within 60 seconds shows "can't start" in the dropdown and its error when picked; the first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`.
+The Wizard checks each agent on its own. An agent that does not answer within 60 seconds shows "can't start" in the dropdown. Pick it to see its error. The first run can be slow while `npx` downloads it, so press Check again. Change the limit with `agent_check_seconds` in `factory/wizard.yaml`. A slow machine may need a higher limit.
 
 An API key works for all three and is the safest choice for company use. Type it under "Use an API key instead" in the Agent box, or set it in your environment. The Wizard keeps it in the OS secure store; with no secure store it does not save it. Some providers limit how a personal plan may be used through other apps, so check their terms before you rely on one.
 
