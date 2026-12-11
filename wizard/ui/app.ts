@@ -11,7 +11,7 @@ import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { explain } from "./header.ts";
-import { pageBody } from "./pages.ts";
+import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
 
@@ -81,6 +81,7 @@ export class WizardApp extends Light {
   connectedCallback(): void {
     super.connectedCallback();
     store.send({ type: "factory.get" });
+    if (LOADS[this.nav.current]) store.send({ type: LOADS[this.nav.current] });
     addEventListener("keydown", this.onKey);
   }
 
@@ -90,6 +91,7 @@ export class WizardApp extends Light {
   }
 
   show(id: string): void {
+    if (LOADS[id]) store.send({ type: LOADS[id] });
     this.nav = go(this.nav, id);
     saveNav(this.nav);
     this.requestUpdate();
