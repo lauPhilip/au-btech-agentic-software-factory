@@ -8,6 +8,9 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [Stations](../factory/stations.md): how work moves from idea to merge
 - [Metrics](metrics.md): what to measure before you give agents more room
 - [Rollout plan](adoption-guide.md#rollout-plan): from one pilot team to the whole company
+- [For business people](for-business.md): the factory on one page
+- [Decision rights](decision-rights.md): who proposes, decides and is told, as a sheet to fill in
+- [People and law](people-and-law.md): works council, job satisfaction, GDPR, NIS2 and the AI Act before a pilot
 
 ## Setting up the factory
 
