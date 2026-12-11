@@ -1,3 +1,10 @@
+---
+owner: "@lauPhilip"
+version: 1
+status: active
+review_by: 2027-06-11
+---
+
 # Commit and pull request rules
 
 | Rule | Enforced by |

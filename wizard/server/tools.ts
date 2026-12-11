@@ -6,11 +6,13 @@
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
 // start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
 // For the Grill station the lead grills one issue against factory/intent.yaml; the Wizard posts the result and closes killed issues (see grill.ts).
+// A project whose connectors form the lethal trio without a decision record that accepts it starts no threads (see connectors.ts).
 import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station as Classify } from "./classify.ts";
 import { readConfig, type Station } from "./config.ts";
+import { trioBlock } from "./connectors.ts";
 
 export interface ToolDef {
   name: string;
@@ -123,6 +125,8 @@ export class ThreadTools {
     const max = this.project.threads.max_parallel ?? Infinity;
     const open = this.sessions.list().length;
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
+    const trio = trioBlock(this.sessions.repo, this.project);
+    if (trio) return `not started: ${trio}`;
     const dup = await this.sessions.duplicate(`${title}\n\n${task}`);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";

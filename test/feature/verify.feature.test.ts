@@ -1,7 +1,7 @@
 // Feature test for the Verify station in the Wizard: after all checks pass at the latest commit, the person presses Verify, a verifier thread
 // starts on its own worktree, and its verdict and findings show in Diff and checks with the commit. An edit after that makes the verdict out of date.
 // Approving a proposal then logs an acceptance record with the commit, the checks and the verdict. A committed UI change gets real
-// screenshots from a hidden Electron window, before and after, saved as evidence and logged.
+// screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -90,4 +90,8 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   for (const s of event.data.shots) assert.equal(readFileSync(s.path).subarray(1, 4).toString(), "PNG");
   assert.deepEqual(event.data.shots[0].console, []);
   assert.match(event.data.shots[2].console.join("\n"), /error: broken button/);
+  await checks().getByText(/^Screenshots at [0-9a-f]{7} \(4\)$/).click();
+  await checks().getByRole("img", { name: "after / at 375px" }).waitFor();
+  assert.equal(await checks().getByRole("img").count(), 4);
+  assert.equal(await checks().getByText("error: broken button").count(), 2);
 });

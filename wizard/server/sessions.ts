@@ -23,7 +23,7 @@ import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
-import { shootLater, type Capture } from "./screenshots.ts";
+import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -286,7 +286,7 @@ export class Sessions {
     this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
     const capture = this.capture, shots = s.config.screenshots;
     if (capture && shots) shootLater({ repo: s.repo, worktrees: s.config.worktrees, config: shots, base: s.base, commit: run.commit, worktree: s.worktree, thread: s.id, capture },
-      (data) => (this.log(s.id, "verify.screenshots", data), this.hub.broadcast({ type: "verify.screenshots", session: s.id, data })));
+      (data) => (this.log(s.id, "verify.screenshots", data), this.hub.broadcast({ type: "verify.screenshots", session: s.id, data: withImages(data) })));
     return id;
   }
 
