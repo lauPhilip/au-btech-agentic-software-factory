@@ -131,14 +131,21 @@ export class RepoClassifiers implements Station {
     private readonly make: (path: string, github: string) => Station,
   ) {}
 
+  private readonly made = new Map<string, Station>();
+
+  private station(path: string, github: string): Station {
+    if (!this.made.has(path)) this.made.set(path, this.make(path, github));
+    return this.made.get(path)!;
+  }
+
   private linked() {
     return this.repos().filter((r) => r.state === "linked" && r.path);
   }
 
   async newIssues(): Promise<string> {
     const linked = this.linked();
-    if (linked.length === 1) return this.make(linked[0].path!, linked[0].github).newIssues();
-    const lists = await Promise.all(linked.map(async (r) => ({ repo: r.github, ...JSON.parse(await this.make(r.path!, r.github).newIssues()) })));
+    if (linked.length === 1) return this.station(linked[0].path!, linked[0].github).newIssues();
+    const lists = await Promise.all(linked.map(async (r) => ({ repo: r.github, ...JSON.parse(await this.station(r.path!, r.github).newIssues()) })));
     return JSON.stringify({ repos: lists, note: "Name the repo in classify_issue." });
   }
 
@@ -147,6 +154,6 @@ export class RepoClassifiers implements Station {
     const name = typeof args.repo === "string" ? args.repo.toLowerCase() : undefined;
     const repo = linked.length === 1 && !name ? linked[0] : linked.find((r) => r.github.toLowerCase() === name);
     if (!repo) throw new Error(`classify_issue needs repo, one of ${linked.map((r) => r.github).join(", ")}`);
-    return this.make(repo.path!, repo.github).classify(args);
+    return this.station(repo.path!, repo.github).classify(args);
   }
 }

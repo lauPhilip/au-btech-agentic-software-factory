@@ -69,13 +69,15 @@ test("with several repos, issues come from each linked repo with its labels, and
     { github: "acme/billing", path: "/billing", state: "read only" },
   ];
   const labels = (path: string) => ({ ...DEFAULT_CLASSIFY, labels: path === "/api" ? ["api"] : ["web"] });
-  const station = new RepoClassifiers(() => repos, (path) => new Classifier(fakeGh(calls[path]), labels(path), () => undefined));
+  let made = 0;
+  const station = new RepoClassifiers(() => repos, (path) => (made++, new Classifier(fakeGh(calls[path]), labels(path), () => undefined)));
   const listed = JSON.parse(await station.newIssues());
   assert.deepEqual(listed.repos.map((r: { repo: string; labels: string[] }) => [r.repo, r.labels]), [["acme/web", ["web"]], ["acme/api", ["api"]]]);
   await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x" }), /needs repo, one of acme\/web, acme\/api/);
   await assert.rejects(station.classify({ issue: 1, verdict: "ready", reason: "x", repo: "acme/billing" }), /needs repo/);
   assert.equal(await station.classify({ issue: 1, verdict: "ready", labels: ["api"], reason: "x", repo: "Acme/API" }), "issue #1: ready, labels api, factory");
   assert.deepEqual([calls["/web"].length, calls["/api"].at(-1)], [1, ["issue", "edit", "1", "--add-label", "api,factory"]]);
+  assert.equal(made, 2, "one classifier per repo, kept between listing and classifying");
   const one = new RepoClassifiers(() => repos.slice(0, 1), (path) => new Classifier(fakeGh(calls[path]), labels(path), () => undefined));
   assert.deepEqual(JSON.parse(await one.newIssues()).labels, ["web"]);
 });
