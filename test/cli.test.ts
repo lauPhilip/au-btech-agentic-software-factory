@@ -1,17 +1,18 @@
-// Feature tests for `factory check`, `factory init` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
+// Feature tests for `factory check` (writing included), `factory init` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. More CLI tests are in cli-run.test.ts and cli-signals.test.ts, so the three files run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory, factoryAs, repo, ROOT, TRAILER } from "./cli-repo.ts";
+import { ease, prose, syllables } from "../src/checks/writing.ts";
 
 test("factory check all passes a commit that follows every rule", () => {
   const { dir, commit } = repo();
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "autonomy", "connectors", "projects", "delivery", "decisions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -100,4 +101,20 @@ test("factory shows usage and exits 2 for an unknown command", () => {
   const run = factory(dir, "check", "nope");
   assert.equal(run.code, 2);
   assert.match(run.err, /Usage: factory check </);
+});
+
+test("factory check writing scores plain English and flags new long sentences, but not code, tables or old lines", () => {
+  assert.deepEqual(["cat", "table", "readable", "the"].map(syllables), [1, 2, 3, 1]);
+  assert.deepEqual(prose("# Title\n\n<!-- a\nlong note -->Run it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), ["Run it.", "Then stop.", "Docs help."]);
+  assert.ok(ease(["The cat sat on the mat."]) > 100 && ease(["Organisational capability reconfiguration necessitates institutionalised deliberation."]) < 0);
+  const { dir, commit } = repo();
+  const long = "This sentence has far too many words in it because it keeps going on and on about one small thing without a stop.";
+  commit(`(docs): guide${TRAILER}`, { "docs/guide.md": `# Guide\n\n${long}\n`, "docs/b.md": "Short words read well.\n" });
+  const run = factory(dir, "check", "writing", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /docs\/guide.md \[sentence-length\] 23 words, max 20/);
+  commit(`(docs): add a line${TRAILER}`, { "docs/guide.md": `# Guide\n\n${long}\n\nRead it twice.\n`, "docs/b.md": "Short words read well. Keep them.\n" });
+  assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0);
+  commit(`(docs): hard words${TRAILER}`, { "docs/b.md": "Institutionalised reconfiguration necessitates deliberation.\n", "docs/c.md": "Fine.\n" });
+  assert.match(factory(dir, "check", "writing", "HEAD~1..HEAD").err, /docs\/b.md \[reading-ease\] Flesch Reading Ease is -?\d+/);
 });
