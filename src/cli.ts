@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run]. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory a11y <axe.json> [--min impact]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -17,9 +17,10 @@ import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
+import { a11yViolations, readImpact } from "./a11y.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 type Check = (range: string) => Violation[];
 
@@ -42,6 +43,7 @@ function usage(): never {
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
+  console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
 }
 
@@ -181,6 +183,12 @@ if (args[0] === "init") {
   }
   console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
   process.exit(0);
+}
+if (args[0] === "a11y") {
+  if (!args[1] || !existsSync(args[1])) usage();
+  const at = args.indexOf("--min");
+  report("a11y", a11yViolations(JSON.parse(readFileSync(args[1], "utf8")), readImpact(at > 0 ? args[at + 1] : undefined)));
+  process.exit(process.exitCode ?? 0);
 }
 if (args[0] === "metrics") {
   const metrics = computeMetrics(readLogs("."), ".");
