@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project tab's Agent box and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and a plain font switch. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project tab's Agent box and the lead chat (with its folded steps and Markdown), and check what lands on disk. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -21,6 +21,7 @@ before(async () => {
   const agent = (signedIn: string, extra = "", more = "") => `{ command: node, args: [${JSON.stringify(fake)}]${more}, env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
   const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`, ", model_env: ANTHROPIC_MODEL").replace("{ command", "{ local: true, command");
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
+  writeFileSync(join(repo, "package.json"), '{ "name": "demo", "private": true }\n');
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
@@ -120,14 +121,11 @@ test("the setup bar says the repo needs npm ci, and Check again clears it once i
   assert.doesNotMatch(await wizard.text(), /Repo packages/);
 });
 
-test("basic accessibility: main heading, keyboard-reachable transcript, readable inactive titles, plain font", async () => {
+test("basic accessibility: main heading, keyboard-reachable transcript, readable inactive titles, pixel font", async () => {
   assert.equal(await wizard.eval<string>(`document.querySelector("h1")?.textContent.trim()`), "FACTORY WIZARD");
   assert.equal(await wizard.eval<string | null>(`document.querySelector(".transcript")?.getAttribute("tabindex")`), "0");
   const inactive = await wizard.eval<string | null>(`(() => { const h = document.querySelector(".window--inactive h2"); return h ? getComputedStyle(h).color : null; })()`);
   if (inactive) assert.equal(inactive, "rgb(27, 42, 30)");
-  assert.ok(await wizard.click("Plain font"));
-  assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Segoe UI/);
-  assert.ok(await wizard.click("Plain font"));
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });
 

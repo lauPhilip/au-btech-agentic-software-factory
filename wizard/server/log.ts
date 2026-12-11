@@ -1,6 +1,6 @@
 // Event log for the Wizard: one JSON line per event in .factory/wizard/<session>.jsonl, in the shape of factory/events.schema.json. It never leaves the machine.
 // Gate and config decisions carry the rule, zone and level that decided them. Modes: off, local (default) and research, which adds the participant code once they consent.
-// The window shows which mode is on, and a person can add a note to the log to mark a moment for later.
+// The window shows which mode is on, and a person can add a note to the log to mark a moment for later. Events from a thread in another repo carry that repo.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Verdict } from "./gate.ts";
@@ -37,6 +37,10 @@ export function gateWho(type: string, data: unknown): Who {
 
 export function event(session: string, type: string, data: unknown, who: Who = {}) {
   return { schema: 1, at: new Date().toISOString(), session, type, actor: ACTORS[type] ?? "wizard", ...gateWho(type, data), ...who, data };
+}
+
+export function inRepo(thread: { name: string; repo: string } | undefined, who?: Who): Who | undefined {
+  return thread && thread.name !== thread.repo ? { repo: thread.name, ...who } : who;
 }
 
 export function logMode(raw: unknown): LogMode {

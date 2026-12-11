@@ -16,8 +16,9 @@ import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
+import { countFindings, parseFindings, saveSarif } from "./findings.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { openLog, type Log } from "./log.ts";
+import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
@@ -73,10 +74,7 @@ export class Sessions {
     private readonly comment: Comment = ghComment,
   ) {
     const write = openLog(repo, config.eventLog, config.research);
-    this.log = (id, type, data, who) => {
-      const s = this.sessions.get(id);
-      write(id, type, data, s && s.name !== s.repo ? { repo: s.name, ...who } : who);
-    };
+    this.log = (id, type, data, who) => write(id, type, data, inRepo(this.sessions.get(id), who));
     this.slots = new Slots(readMax(config.maxThreads));
   }
 
@@ -294,7 +292,9 @@ export class Sessions {
   private verdict(verifier: Session): void {
     const verdict = parseVerdict(verifier.reply);
     if (!verdict || !verifier.verifies) return;
-    const data = { commit: verifier.base, verdict, verifier: verifier.id };
+    const findings = parseFindings(verifier.reply);
+    saveSarif(this.repo, verifier.base, findings);
+    const data = { commit: verifier.base, verdict, verifier: verifier.id, findings, counts: countFindings(findings) };
     const author = this.sessions.get(verifier.verifies);
     if (author) author.verdict = data;
     this.log(verifier.verifies, "verify.verdict", data);
