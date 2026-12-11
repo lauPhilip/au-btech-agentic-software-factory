@@ -1,5 +1,5 @@
 // The picked project's details: its description, repos (each one other than the main one can be linked to a folder, cloned with gh or unlinked),
-// its agent (one dropdown and its setup), thread settings and the readiness box. Shown on the Project page and, for now, in the projects column.
+// its agent (one dropdown and its setup), thread settings and the readiness box. Shown on the Project page.
 // New project opens a short form that writes factory/projects/<name>/.
 // It is an element, not a function, so pages.ts can show it without importing app.ts.
 import { html, type TemplateResult } from "lit";
