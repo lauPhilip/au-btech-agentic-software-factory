@@ -1,8 +1,7 @@
 # Architecture rules
 
-Agents write code fast, and the first thing to drift is the shape of the system: a page that talks straight to the database, a domain
-class that imports a web framework, two modules that import each other. Write the layer rules down as a check, so the check catches
-the drift, not the reviewer.
+Agents write code fast, and the shape of the system drifts first. A page talks straight to the database. A domain class
+imports a web framework. Two modules import each other. Write the layer rules down as a check, so the check catches the drift.
 
 | Rule | Enforced by |
 | --- | --- |

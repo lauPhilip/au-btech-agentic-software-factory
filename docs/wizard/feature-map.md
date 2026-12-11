@@ -43,7 +43,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P9 | Rules tab: the autonomy map | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules tab |
 | P10 | Store tab: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
-| P13 | Numbers tab: factory metrics from the local log and git | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
+| P13 | Numbers tab: factory metrics from the local log and git, autonomy advice per zone | `ui/numbers.ts`, `server/numbers.ts`, `src/metrics/compute.ts`, `src/metrics/advice.ts` | metrics.test.ts | numbers.feature; cli-run.test.ts: factory metrics |
 | P12 | Sign out of agents after idle time or a screen lock, never while one runs | `server/signout.ts`, `ui/state.ts` | agents.test.ts: warns, then signs out… | agent-signout.feature |
 | L1 | Start the lead for a project, with its context | `ui/lead.ts`, `server/lead.ts` | wizard.test.ts: lead starts with the project context | agents.feature: lead runs on the project's agent |
 | L2 | Chat with the lead: Markdown replies, folded steps that say commands in plain words | `ui/lead.ts`, `ui/items.ts`, `ui/steps.ts`, `ui/doing.ts`, `ui/markdown.ts` | properties.test.ts: folding, plain words; Markdown | agents.feature: steps fold; window.feature: Running tests; Markdown |
@@ -60,7 +60,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T5 | Quiet agent notes and turn timeout | `server/runner.ts` | wizard.test.ts: a quiet agent… | window.feature: quiet agent |
 | T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
 | T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts`, `ui/commands.ts` | ui.test.ts: the Terminal tab shows only commands… | window.feature: Terminal tab |
-| T8 | Diff and checks tab: files with zone, Monaco diff, checks | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
+| T8 | Diff and checks tab: files with zone, Monaco diff, checks, verify findings | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and level |
 | T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR (skipped on Windows) |
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |

@@ -20,6 +20,7 @@ The rules live in `rules/`. Read the file that matches your task before you star
 - `rules/review.md`: what a reviewer checks, and what you must provide
 - `rules/legacy.md`: extra rules for legacy code zones
 - `rules/architecture.md`: layer and dependency rules, and the check that enforces them
+- `rules/writing.md`: plain English for docs and UI text; the readability score, sentence length, line length and contrast
 
 Every rule names the check that enforces it. When a check fails, fix the cause rather than the check.
 
