@@ -71,7 +71,7 @@ test("the event export never keeps a person's name or the event content", () => 
   );
 });
 
-test("folding a transcript keeps every item in order and never puts two step groups side by side", () => {
+test("folding a transcript keeps every item in order, never puts two step groups side by side, and says commands in plain words", () => {
   const tool = (n: number, status: string) => ({ kind: "tool" as const, id: `t${n}`, title: `Read file ${n}`, status, output: "", paths: [] });
   const entry = fc.oneof(
     fc.nat(9).map((n) => tool(n, "completed")),
@@ -90,6 +90,17 @@ test("folding a transcript keeps every item in order and never puts two step gro
   assert.equal(summary([tool(1, "completed"), tool(2, "completed")]), "✓ 2 steps · last: Read file 2");
   assert.equal(summary([tool(1, "failed")]), "✗ 1 step, 1 failed · last: Read file 1");
   assert.equal(summary([{ kind: "message", role: "thought", text: "hm" }]), "✓ Thought it through");
+  const run = (title: string) => summary([{ ...tool(1, "completed"), tool: "execute", title }]).split("last: ")[1];
+  assert.deepEqual(
+    [
+      'grep -n "detach" wizard/server/verify.ts | head -3; grep -n "Run checks" wizard/ui/review.ts | head',
+      "sed -n 75,95p docs/wizard/threads.md", "git push -u origin HEAD 2>&1 | tail -3", "cd wizard && npm test", "gh pr create --draft",
+      "npm run factory -- check all main..HEAD", "rg verify", "ls wizard/server", "make-coffee --now",
+    ].map(run),
+    ["Searching verify.ts", "Reading threads.md", "Pushing the branch", "Running tests", "Opening the pull request", "Running the factory checks",
+      "Searching the code", "Looking through server", "Running a command"],
+  );
+  fc.assert(fc.property(fc.string(), (title) => assert.match(run(title), /^(Reading|Searching|Looking|Changing|Running|Pushing|Committing|Getting|Switching|Combining|Using|Opening|Checking|Asking|Building|Installing)\b[^|;]*$/)));
 });
 
 test("Markdown: any text inside a fence stays one code block, a longer outer fence keeps inner fences, and inline marks split cleanly", () => {

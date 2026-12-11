@@ -1,6 +1,6 @@
 // Feature tests for the window and thread tools that had none: the header shows the project and repo, the Projects button collapses the
-// column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Terminal tab replays a command the
-// agent ran, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
+// column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the steps line says what a command does
+// in plain words, the Terminal tab replays the command itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openWizard, wizardYaml, type Wizard } from "./wizard.ts";
@@ -45,6 +45,7 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
   const pane = page.getByRole("region", { name: "Thread" });
   await pane.getByText("Done: run tests").waitFor();
+  await pane.getByText("✓ 1 step · last: Running tests").waitFor();
   await pane.getByRole("tab", { name: "Terminal" }).click();
   await pane.getByText("$ npm test").waitFor();
   await pane.getByText("# pass 3").waitFor();
