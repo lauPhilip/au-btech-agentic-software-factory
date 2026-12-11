@@ -3,11 +3,11 @@
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and, when the prompt says "settings",
 // the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
-// the Wizard MCP server, as a lead would, and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
+// the Wizard MCP server, as a lead would ("start thread in <owner/name>: <task>" names the repo, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets "Verdict: verified"
-// as its last line. It never calls a model.
+// as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". It never calls a model.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -81,16 +81,19 @@ const app = acp
         await tools.close();
       }
     };
-    if (last.startsWith("start thread: ")) {
-      const task = last.slice("start thread: ".length);
-      const result = await callWizard("start_thread", { title: task, task });
-      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}. ` } });
+    const start = /^start thread(?: in (\S+))?: (.*)$/.exec(last);
+    if (start) {
+      const [, repo, task] = start;
+      const result = await callWizard("start_thread", repo ? { title: task, task, repo } : { title: task, task });
+      const why = repo && result.startsWith("not") ? ` (${result})` : "";
+      await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}${why}. ` } });
     }
     const call = /^call tool: (\S+) (.*)$/.exec(last);
     if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
-    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}`;
+    const github = last.includes("github") ? ` (${text.split("\n").find((l) => l.startsWith("GitHub: ")) ?? "no GitHub line"})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}`;
     const verdict = text.includes("You are the Verify station") ? "\n\nVerdict: verified" : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });

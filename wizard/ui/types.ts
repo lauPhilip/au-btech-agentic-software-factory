@@ -101,7 +101,7 @@ export interface ProjectView {
   description: string;
   agent?: string;
   model?: string;
-  repos: { github: string; main?: boolean }[];
+  repos: { github: string; main?: boolean; about?: string; state?: "linked" | "not linked" | "read only" }[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   connectors?: string[];
 }

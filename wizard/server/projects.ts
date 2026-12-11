@@ -1,13 +1,23 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
 // the UI (keeping the file's comments), creates a new project from the UI, and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// Each project repo has a state: linked (checked out here, with a factory/ folder), not linked (no checkout known), or read only (no factory/ folder, so threads cannot start there).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse, parseDocument } from "yaml";
 import type { Hub } from "./hub.ts";
+import { isFactoryRepo } from "./repos.ts";
 
 export interface ProjectRepo {
   github: string;
   main?: boolean;
+  about?: string;
+}
+
+export type RepoState = "linked" | "not linked" | "read only";
+
+export interface RepoStatus extends ProjectRepo {
+  state: RepoState;
+  path?: string;
 }
 
 export interface Project {
@@ -107,6 +117,15 @@ export function registerProjectCreate(hub: Hub, repo: string): void {
 
 export function mainRepo(project: Project): ProjectRepo {
   return project.repos.find((r) => r.main) ?? project.repos[0];
+}
+
+export function repoStates(project: Pick<Project, "repos">, home: string, paths: Record<string, string>): RepoStatus[] {
+  const main = mainRepo(project as Project);
+  return project.repos.map((r) => {
+    const path = r === main ? home : paths[r.github];
+    if (!path || !existsSync(path)) return { ...r, state: "not linked" };
+    return { ...r, path, state: isFactoryRepo(path) ? "linked" : "read only" };
+  });
 }
 
 interface Settings {
