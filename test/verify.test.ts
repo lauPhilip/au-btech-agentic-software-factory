@@ -13,6 +13,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { factoryCommand, headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS, type CheckRun } from "../wizard/server/checks.ts";
 import { classify, nextStep, readTries } from "../wizard/server/repair.ts";
 import { parseVerdict } from "../wizard/server/verify.ts";
+import { parseFindings, toSarif } from "../wizard/server/findings.ts";
 import { changedFiles, globToRegExp, needsAll, relatedTests } from "../wizard/server/related.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.ts";
@@ -231,6 +232,18 @@ test("the verdict is the last verdict line of the verifier's answer", () => {
   assert.equal(parseVerdict("I could not decide."), undefined);
 });
 
+test("findings are the Finding lines of the verifier's answer, and convert to SARIF", () => {
+  const found = parseFindings("Notes.\n- Finding: blocker security src/a.ts:12 Token is logged. Fix: drop the log line\nFinding: info docs README.md Typo in the title\nFinding: huge bug x.ts nope");
+  assert.deepEqual(found.map((f) => [f.severity, f.category, f.file, f.line, f.message, f.fix]), [
+    ["blocker", "security", "src/a.ts", 12, "Token is logged.", "drop the log line"],
+    ["info", "docs", "README.md", undefined, "Typo in the title", undefined],
+  ]);
+  assert.equal(found[0].id, parseFindings("Finding: major security src/a.ts:30 Token is logged.")[0].id, "the id ignores severity and line, so a moved finding keeps it");
+  const result = (toSarif("abc", found) as { runs: { results: Record<string, unknown>[] }[] }).runs[0].results;
+  assert.deepEqual(result.map((r) => r.level), ["error", "note"]);
+  assert.deepEqual(result[0].locations, [{ physicalLocation: { artifactLocation: { uri: "src/a.ts" }, region: { startLine: 12 } } }]);
+});
+
 test("a verifier thread checks the commit in its own worktree without the author's transcript, and its verdict lands on the author's thread", async () => {
   const { dir } = tempRepo();
   const prompts: { cwd: string; text: string }[] = [];
@@ -243,7 +256,7 @@ test("a verifier thread checks the commit in its own worktree without the author
       .onRequest(acp.methods.agent.session.prompt, async ({ params, client }) => {
         const text = params.prompt.map((p) => (p.type === "text" ? p.text : "")).join("");
         prompts.push({ cwd, text });
-        const answer = text.includes("You are the Verify station") ? "Ran the tests.\nVerdict: not verified" : "my secret reasoning";
+        const answer = text.includes("You are the Verify station") ? "Ran the tests.\nFinding: major bug a.ts:1 The greeting is empty. Fix: say hello\nVerdict: not verified" : "my secret reasoning";
         await client.notify(acp.methods.client.session.update, { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: answer } } });
         return { stopReason: "end_turn" as const };
       });
@@ -259,7 +272,11 @@ test("a verifier thread checks the commit in its own worktree without the author
   const verifier = await sessions.verify(author);
   for (let i = 0; i < 300 && !events.some((e) => e.type === "verify.verdict"); i++) await new Promise((r) => setTimeout(r, 10));
   const verdict = events.find((e) => e.type === "verify.verdict");
-  assert.deepEqual([verdict?.session, verdict?.data], [author, { commit: run.commit, verdict: "not verified", verifier }]);
+  const { findings, counts, ...rest } = verdict?.data as { findings: { file: string; line: number; fix: string }[]; counts: Record<string, number> };
+  assert.deepEqual([verdict?.session, rest], [author, { commit: run.commit, verdict: "not verified", verifier }]);
+  assert.deepEqual([findings[0].file, findings[0].line, findings[0].fix, counts.major], ["a.ts", 1, "say hello", 1]);
+  const sarif = JSON.parse(readFileSync(join(dir, `.factory/results/${run.commit}-verify.sarif.json`), "utf8"));
+  assert.equal(sarif.runs[0].results[0].level, "error");
   const asked = prompts.find((p) => p.text.includes("You are the Verify station"))!;
   assert.match(asked.text, /^Verify [0-9a-f]{7}: Change the greeting\n[\s\S]*Check commit [0-9a-f]{40}[\s\S]*The task was: Change the greeting[\s\S]*Verdict: verified, Verdict: not verified/);
   assert.doesNotMatch(asked.text, /secret reasoning/);
@@ -280,5 +297,5 @@ test("a verifier thread checks the commit in its own worktree without the author
   assert.equal(accepted.actor, "human");
   assert.deepEqual([accepted.data.what, accepted.data.decision, accepted.data.path, accepted.data.commit, accepted.data.clean], ["proposal", "approved", "specs/greet/proposal.md", run.commit, false]);
   assert.deepEqual(accepted.data.checks, { commit: run.commit, ok: true, scope: "full", current: false });
-  assert.deepEqual(accepted.data.verdict, { commit: run.commit, verdict: "not verified", verifier, current: false });
+  assert.deepEqual([accepted.data.verdict.verdict, accepted.data.verdict.current, accepted.data.verdict.findings.length], ["not verified", false, 1]);
 });
