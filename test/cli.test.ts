@@ -1,7 +1,8 @@
-// Feature tests for `factory check` (writing included), `factory init` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
+// Feature tests for `factory check` (writing included), `factory init`, `factory readiness` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. More CLI tests are in cli-run.test.ts and cli-signals.test.ts, so the three files run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory, factoryAs, repo, ROOT, TRAILER } from "./cli-repo.ts";
@@ -101,6 +102,23 @@ test("factory shows usage and exits 2 for an unknown command", () => {
   const run = factory(dir, "check", "nope");
   assert.equal(run.code, 2);
   assert.match(run.err, /Usage: factory check </);
+});
+
+test("factory readiness lists blockers, runs checks with --run, and exits 1 until the repo is ready", () => {
+  const { dir, commit } = repo();
+  commit(`(add): checks${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(1)\"\n    tests: test/*.js\n", ".env": "KEY=1\n" });
+  const first = factory(dir, "readiness", "--run");
+  assert.equal(first.code, 1);
+  assert.match(first.out, /✗ check tests: fails before any agent change/);
+  assert.match(first.out, /✗ secrets: secret files in git: \.env/);
+  assert.match(first.out, /2 thing\(s\) block agents\./);
+
+  execFileSync("git", ["-C", dir, "rm", "-q", "--cached", ".env"]);
+  commit(`(fix): passing tests${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(0)\"\n    tests: test/*.js\n", ".gitignore": ".factory/\n.env\n" });
+  const json = JSON.parse(factory(dir, "readiness", "--run", "--json").out) as { name: string; level: string }[];
+  assert.equal(json.find((i) => i.name === "check tests")?.level, "ok");
+  assert.equal(json.find((i) => i.name === "secrets")?.level, "ok");
+  assert.equal(json.filter((i) => i.level === "block").length, 0);
 });
 
 test("factory check writing scores plain English and flags new long sentences, but not code, tables or old lines", () => {

@@ -1,4 +1,4 @@
-// Feature tests for `factory export-events`, `factory metrics`, `factory integrations new`, `factory follow-up` and `factory deliver`: runs the
+// Feature tests for `factory export-events`, `factory metrics`, `factory integrations new`, `factory follow-up`, `factory deliver` and `factory lessons`: runs the
 // CLI as a command in a temp git repo and checks the output, the files it writes and exit codes. Split from cli.test.ts so they run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -74,4 +74,21 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(side.err, /not on main; only merged work is deployed/);
   writeFileSync(join(dir, "factory/delivery.yaml"), "version: 1\nenvironments: []\n");
   assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
+});
+
+test("factory lessons prints repeated mistakes as Markdown for a show-and-tell", () => {
+  const { dir } = repo();
+  mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
+  const at = new Date().toISOString();
+  for (const s of ["a", "b", "c"]) {
+    const result = { name: "types", ok: false, details: [`src/${s}.ts:4:2 - error TS2322: Type 'string' is not assignable to type 'number'.`] };
+    writeFileSync(join(dir, `.factory/wizard/${s}.jsonl`), JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }));
+  }
+  const run = factory(dir, "lessons", "--days", "7");
+  assert.equal(run.code, 0, run.err);
+  assert.match(run.out, /^# Lessons from the last 7 days/);
+  assert.match(run.out, /## Check "types" failed in 3 threads/);
+  assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
+  assert.match(run.out, /- Threads: a, b, c/);
+  assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
 });
