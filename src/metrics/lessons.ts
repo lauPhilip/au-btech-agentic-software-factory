@@ -1,6 +1,7 @@
 // Lessons from repeated mistakes: finds the same failed check, or a "not verified" verdict, in several Wizard threads within a time window,
 // and suggests turning it into a rule, skill or test so agents get it right the first time. Details are normalised (numbers, quoted names
-// and file positions removed) so the same mistake in different files counts once per thread. Local data only.
+// and file positions removed) so the same mistake in different files counts once per thread. Local data only. formatLessons writes them
+// as Markdown for a team show-and-tell.
 import type { FactoryEvent } from "../events/history.js";
 
 export interface Lesson {
@@ -64,4 +65,11 @@ export function findLessons(events: FactoryEvent[], options: LessonOptions = {})
 export function newLessons(lessons: Lesson[], events: FactoryEvent[]): Lesson[] {
   const known = new Set(events.filter((e) => e.type === "lesson.suggested").map((e) => (e.data as { key?: string } | undefined)?.key));
   return lessons.filter((l) => !known.has(l.key));
+}
+
+export function formatLessons(lessons: Lesson[], days: number): string {
+  const lines = [`# Lessons from the last ${days} days`, ""];
+  if (lessons.length === 0) lines.push("No mistake repeated in 3 or more threads. Nothing to share this time.");
+  for (const l of lessons) lines.push(`## ${l.what} in ${l.threads.length} threads`, "", `- Mistake: \`${l.detail}\``, `- Threads: ${l.threads.join(", ")}`, `- Suggestion: ${l.suggestion}`, "");
+  return lines.join("\n").trimEnd();
 }
