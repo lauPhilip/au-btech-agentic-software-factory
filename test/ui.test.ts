@@ -13,6 +13,7 @@ import { about } from "../wizard/ui/about.ts";
 import { steps } from "../wizard/ui/welcome.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
 import { compile } from "sass";
+import { readFileSync } from "node:fs";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -128,7 +129,7 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons and no plain font", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
@@ -138,4 +139,7 @@ test("an open thread can be closed again, and the styles have retro scrollbars, 
   assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
   assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
   assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
+  assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
+  assert.match(css, /\.entry--chat > \.entry__text, \.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
+  assert.match(readFileSync("brand/icons.svg", "utf8"), /<symbol id="fds-person" viewBox="0 0 10 10">/);
 });
