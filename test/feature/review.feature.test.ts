@@ -1,5 +1,5 @@
 // Feature tests for the Rules tab (level names and what agents may do) and for reviewing a thread: the lead starts a thread that writes a proposal, the person sees the changed
-// file with its zone and level, approves the proposal with a note, and marks the thread done, which the lead hears in a report.
+// file with its zone and level, sees the rule checks that the Wizard's own factory CLI ran (the repo has no package.json), approves the proposal with a note, and marks the thread done, which the lead hears in a report.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ const AUTONOMY = "version: 1\ndefault_level: 1\nzones:\n  - name: specs\n    pat
 let wizard: Wizard;
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/autonomy.yaml": AUTONOMY } });
+  wizard = await openWizard({ approval: "auto", copy: ["factory"], files: { "factory/autonomy.yaml": AUTONOMY } });
   await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
 });
 
@@ -42,6 +42,10 @@ test("a thread's changed files show with their zone, level and commit state", as
   await files.getByText("specs/demo-change/proposal.md").waitFor();
   await files.getByText("specs:3").waitFor();
   await files.getByText("uncommitted").waitFor();
+  const checks = pane.getByRole("list", { name: "Checks" });
+  await checks.getByText("✓ factory-cli").waitFor();
+  await checks.getByText("This repo has no factory CLI installed, so the Wizard's own copy ran.").waitFor();
+  await checks.getByText(/^✓ pr-size/).waitFor();
 });
 
 test("approving the proposal writes the status in the worktree and tells the agent", async () => {
