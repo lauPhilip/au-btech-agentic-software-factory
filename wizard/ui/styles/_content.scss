@@ -64,6 +64,13 @@ wizard-review, wizard-terminal {
   }
 }
 
+.list li button.review__where {
+  display: inline;
+  padding: 0;
+  width: auto;
+  text-decoration: underline;
+}
+
 .document {
   @include fds-sunken;
   flex: 1;
