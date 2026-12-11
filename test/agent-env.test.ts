@@ -1,0 +1,39 @@
+// Unit tests for the agent env: the Wizard's own ripgrep first on PATH with USE_BUILTIN_RIPGREP=0, and the agent's folder recorded as trusted
+// in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import { spawnAgent } from "../wizard/server/runner.ts";
+import { agentEnv, ripgrepDir, trustFolder, trustKeys } from "../wizard/server/agent-env.ts";
+
+test("an agent starts with the shipped ripgrep first on PATH and its folder trusted in its own Claude login folder", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
+  const config = join(dir, "claude-home");
+  const script = "const e = process.env; require('fs').writeFileSync('env.txt', [e.USE_BUILTIN_RIPGREP, (e.PATH ?? e.Path).split(require('path').delimiter)[0]].join(' '))";
+  const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { CLAUDE_CONFIG_DIR: config, USE_BUILTIN_RIPGREP: "" } }, dir);
+  await new Promise((done) => child.on("exit", done));
+  assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), `0 ${ripgrepDir()}`);
+  assert.ok(existsSync(join(ripgrepDir()!, process.platform === "win32" ? "rg.exe" : "rg")), "the Wizard ships ripgrep for this platform");
+  const saved = JSON.parse(readFileSync(join(config, ".claude.json"), "utf8")) as { projects: Record<string, { hasTrustDialogAccepted?: boolean }> };
+  assert.equal(saved.projects[dir].hasTrustDialogAccepted, true);
+});
+
+test("trust is added once, keeps the rest of .claude.json, and uses Claude Code's forward-slash key on Windows; the installed app finds its own ripgrep", () => {
+  const config = mkdtempSync(join(tmpdir(), "claude-home-"));
+  writeFileSync(join(config, ".claude.json"), JSON.stringify({ oauthAccount: { email: "a@b.dk" }, projects: { "/repo": { allowedTools: ["x"] } } }));
+  assert.equal(trustFolder(config, "/repo", "linux"), true);
+  assert.equal(trustFolder(config, "/repo", "linux"), false);
+  assert.deepEqual(JSON.parse(readFileSync(join(config, ".claude.json"), "utf8")), { oauthAccount: { email: "a@b.dk" }, projects: { "/repo": { allowedTools: ["x"], hasTrustDialogAccepted: true } } });
+  writeFileSync(join(config, ".claude.json"), "{ not json");
+  assert.equal(trustFolder(config, "/repo", "linux"), false);
+  assert.deepEqual(trustKeys("C:\\Users\\lau\\repo", "win32"), ["C:/Users/lau/repo", "C:\\Users\\lau\\repo"]);
+  assert.equal(agentEnv({}, undefined, { Path: "C:\\Windows" }, "D:\\rg").Path, `D:\\rg${delimiter}C:\\Windows`);
+  assert.equal(agentEnv({ USE_BUILTIN_RIPGREP: "1" }, undefined, {}, "D:\\rg").USE_BUILTIN_RIPGREP, "1");
+  assert.equal(agentEnv({}, undefined, { PATH: "/bin" }, null).USE_BUILTIN_RIPGREP, undefined);
+  const resources = mkdtempSync(join(tmpdir(), "resources-"));
+  mkdirSync(join(resources, "ripgrep"));
+  writeFileSync(join(resources, "ripgrep", "rg.exe"), "");
+  assert.equal(ripgrepDir("win32", "x64", resources), join(resources, "ripgrep"));
+});
