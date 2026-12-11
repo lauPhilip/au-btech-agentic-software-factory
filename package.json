@@ -9,8 +9,12 @@
     "node": ">=22"
   },
   "bin": {
-    "factory": "dist/cli.js"
+    "factory": "bin/factory.mjs"
   },
+  "files": [
+    "bin/",
+    "src/"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "lint": "eslint .",
@@ -24,30 +28,30 @@
     "wizard:dist": "npm run wizard:build && electron-builder --publish never"
   },
   "devDependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
     "@types/node": "^22.0.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.0.0",
     "fast-check": "^4.11.0",
+    "lit": "^3.3.3",
+    "monaco-editor": "^0.58.0",
     "playwright-core": "^1.65.2",
     "sass": "^1.109.0",
-    "tsx": "^4.21.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.2"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
-    "@fontsource/pixelify-sans": "^5.3.1",
-    "@fontsource/press-start-2p": "^5.3.1",
-    "@fontsource/vt323": "^5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@xterm/addon-fit": "^0.11.0",
-    "@xterm/xterm": "^6.0.0",
     "ajv": "^8.20.0",
-    "lit": "^3.3.3",
-    "monaco-editor": "^0.58.0",
+    "tsx": "^4.21.0",
     "yaml": "^2.9.1"
   },
   "allowScripts": {

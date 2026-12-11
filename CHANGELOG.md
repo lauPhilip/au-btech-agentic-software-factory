@@ -11,3 +11,4 @@ Not released yet. Highlights so far:
 - Event log on this computer by default, with an opt-in research mode and export (`factory export-events`).
 - UX audit fixes (#284): plain approval cards, why a thread is blocked, "Waiting for you" count and notices, zoom keys, plain font, keyboard tabs, plain level names, an About window and this changelog.
 - Docs for adopters (#105): adoption guide, Wizard guide and research notes.
+- The factory CLI installs as a dev dependency straight from git (`npm i -D github:lauPhilip/au-btech-agentic-software-factory#<ref>`), with no build step and no Electron (#430).
