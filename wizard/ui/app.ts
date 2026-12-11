@@ -1,7 +1,7 @@
 // Factory Wizard app shell: one header bar (it is also the window title bar, with the window buttons on the right),
 // the current page (the Desktop with an icon per page, the Workbench with its three columns: projects, lead chat, threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
-// The header also says when approvals wait for you, names the project,
+// The header also says when approvals wait for you, picks the project (header.ts),
 // opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts).
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
@@ -11,7 +11,7 @@ import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
-import { explain } from "./header.ts";
+import { explain, projectPicker } from "./header.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -126,7 +126,7 @@ export class WizardApp extends Light {
     return html`<div class="wizard">
       <header class="appbar ${mac ? "appbar--mac" : ""}">
         <h1 class="appbar__brand"><img src=${logo} width="36" height="36" alt="" />FACTORY WIZARD</h1>
-        ${state.project ? html`<span class="label">${state.project}</span>` : nothing}
+        ${projectPicker(state, (name) => store.apply({ type: "project", data: { name } }))}
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
         ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
           @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>` : nothing}

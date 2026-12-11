@@ -1,4 +1,4 @@
-// Feature tests for the window and thread tools that had none: the header shows only the project (no repo path, no Projects or Plain
+// Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
 // font) and the Project page shows it, « collapses the column to a thin strip and the choice survives a reload, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
@@ -17,11 +17,11 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the header shows only the project, and « collapses the column across a reload", async () => {
+test("the header picks the project, and « collapses the column across a reload", async () => {
   const { page, repo } = wizard;
-  await page.getByRole("button", { name: "demo", exact: true }).click();
   const header = page.locator(".appbar");
-  await header.locator(".label", { hasText: "demo" }).waitFor();
+  await header.getByRole("combobox", { name: "Project" }).selectOption("demo");
+  await page.getByRole("list", { name: "Projects" }).locator('button[aria-current="true"]', { hasText: "demo" }).waitFor();
   assert.equal(await header.getByText(repo).count(), 0);
   assert.deepEqual(await page.getByRole("navigation", { name: "Menu" }).getByRole("button").allTextContents(), ["Stop all", "Reload", "About"]);
   await page.getByRole("button", { name: "Hide projects" }).click();
