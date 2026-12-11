@@ -125,8 +125,8 @@ function start(repo: string): void {
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
   const connect: Connect = (agent, cwd) => spawnConnect({ ...agent, env: { ...agent.env, ...agentEnv } }, cwd);
   const checkouts = new ProjectStore(join(app.getPath("userData"), "checkouts.json"));
-  const projects = () =>
-    readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: repoStates({ repos }, repo, checkouts.repos()), threads, connectors }));
+  const states = (p: Pick<Project, "repos">) => repoStates(p, repo, checkouts.repos());
+  const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: states({ repos }), threads, connectors }));
   const status = logStatus(repo, config.eventLog, config.research);
   const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo), log: status } }));
   const sessions: Sessions = new Sessions(repo, hub, config, connect);
@@ -137,7 +137,7 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log));
+    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new Classifier(ghIn(repo), loadClassify(repo), log), () => states(readProject(repo, project.name)));
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -145,7 +145,7 @@ function start(repo: string): void {
     const wizard = { name: "wizard", command: process.execPath, args, env: Object.entries(env).map(([name, value]) => ({ name, value })) };
     return [wizard, ...projectServers(repo, project, vault, hosts)];
   };
-  const leads = new Leads(repo, hub, config, connect, log, toolServer);
+  const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
