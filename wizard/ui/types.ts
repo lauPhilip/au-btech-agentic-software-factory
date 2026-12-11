@@ -67,6 +67,15 @@ export interface FactoryView {
 
 export type ThreadState = "queued" | "working" | "waiting" | "review" | "blocked" | "idle" | "done" | "stopped";
 
+export interface Finding {
+  severity: string;
+  category: string;
+  file: string;
+  line?: number;
+  message: string;
+  fix?: string;
+}
+
 export interface ConversationView {
   id: string;
   title: string;
@@ -80,7 +89,7 @@ export interface ConversationView {
   proposals?: Proposal[];
   checks?: Checks;
   prUrl?: string;
-  verdict?: { commit: string; verdict?: string; verifier: string };
+  verdict?: { commit: string; verdict?: string; verifier: string; findings?: Finding[] };
   gap?: string;
   agent?: string;
   local?: boolean;

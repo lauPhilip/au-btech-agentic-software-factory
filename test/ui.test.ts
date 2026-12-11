@@ -107,11 +107,13 @@ test("the header says which event log mode is on, and a saved note shows on its 
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
 });
 
-test("a thread shows that verifying started, then the verdict with its commit", () => {
+test("a thread shows that verifying started, then the verdict with its commit and findings", () => {
   let state = reduce(initial, { type: "verify.started", session: "s", data: { commit: "abc1234def", verifier: "v" } });
-  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined });
-  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified" } });
+  assert.deepEqual(state.threads.s.verdict, { commit: "abc1234def", verifier: "v", verdict: undefined, findings: undefined });
+  const finding = { severity: "major", category: "bug", file: "a.ts", line: 3, message: "Off by one" };
+  state = reduce(state, { type: "verify.verdict", session: "s", data: { commit: "abc1234def", verifier: "v", verdict: "not verified", findings: [finding] } });
   assert.equal(state.threads.s.verdict?.verdict, "not verified");
+  assert.deepEqual(state.threads.s.verdict?.findings, [finding]);
 });
 
 test("a repair try and a repair stop show in the transcript, and the gap says why the thread is blocked", () => {
