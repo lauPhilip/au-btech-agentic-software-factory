@@ -11,6 +11,7 @@ import type { DeskEvent, Hub } from "./hub.ts";
 import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
@@ -214,6 +215,7 @@ export class Sessions {
   async check(session: string | undefined, scope: Scope = "full") {
     const s = this.get(session);
     const result = await runChecks(s.repo, s.worktree, s.base, s.config.checks, scope);
+    saveCtrf(s.repo, result);
     s.checks = result;
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });

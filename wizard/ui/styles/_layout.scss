@@ -1,5 +1,5 @@
 // Factory Wizard layout: page reset, the header bar above the three-column desktop (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
-// a collapsed projects column as a thin strip, thread state badges and the approval and report cards in the lead chat.
+// a collapsed projects column as a thin strip, thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -155,3 +155,16 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
 [aria-current="true"] .thread-why { color: $fds-accent-glow; }
 
 :focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
+
+.entry--chat {
+  display: flex;
+  align-items: flex-start;
+  gap: map.get($fds-space, 2);
+  white-space: normal;
+
+  &.entry--user { justify-content: flex-end; }
+  > .entry__text, > .entry__said { max-width: 66ch; }
+  > .entry__said { white-space: pre-wrap; }
+}
+
+.avatar { flex: none; width: 20px; height: 20px; margin-top: 1px; image-rendering: pixelated; }
