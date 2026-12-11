@@ -4,6 +4,7 @@ Reusable procedures for agents, in the open [Agent Skills](https://agentskills.i
 
 | Skill | Station | What it does |
 | --- | --- | --- |
+| [grill](grill/SKILL.md) | Before 2 | Tests an idea against `factory/intent.yaml`: go, reshape or kill |
 | [propose](propose/SKILL.md) | 2, Propose | Researches reuse options and writes a proposal |
 | [verify](verify/SKILL.md) | 5, Verify | Checks a change against its proposal with real evidence |
 | [legacy-analysis](legacy-analysis/SKILL.md) | 3 and 4 in legacy zones | Characterisation tests and feature maps before changes |

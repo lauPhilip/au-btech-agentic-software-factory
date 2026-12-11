@@ -35,6 +35,7 @@
     "@types/node": "^22.0.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "axe-core": "^4.14.1",
     "electron": "^42.11.18",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
@@ -51,6 +52,7 @@
   "dependencies": {
     "@agentclientprotocol/sdk": "^2.13.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
     "tsx": "^4.21.0",
     "yaml": "^2.9.1"
