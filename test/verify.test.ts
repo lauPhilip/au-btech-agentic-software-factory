@@ -10,7 +10,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as acp from "@agentclientprotocol/sdk";
-import { headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS, type CheckRun } from "../wizard/server/checks.ts";
+import { factoryCommand, headOf, isCurrent, readChecks, runChecks, DEFAULT_CHECKS, type CheckRun } from "../wizard/server/checks.ts";
 import { classify, nextStep, readTries } from "../wizard/server/repair.ts";
 import { parseVerdict } from "../wizard/server/verify.ts";
 import { changedFiles, globToRegExp, needsAll, relatedTests } from "../wizard/server/related.ts";
@@ -74,6 +74,29 @@ test("a check run names its commit, runs every check, and keeps the tail of each
   const missing = await runChecks(dir, dir, base, [{ name: "gone", run: "no-such-command-here" }]);
   assert.equal(missing.ok, false);
   assert.equal(missing.results[0].details.length > 0, true);
+});
+
+test("the factory check uses the template's own CLI, else the repo's installed one, else the Wizard's copy, and says when it is the copy", async () => {
+  const { dir } = tempRepo();
+  const bundled = join(dir, "bundled.mjs");
+  assert.equal(factoryCommand(dir, "b", bundled), undefined);
+  const none = await runChecks(dir, dir, "b", DEFAULT_CHECKS, "full", bundled);
+  assert.deepEqual([none.ok, none.results], [false, []]);
+  assert.match(none.output, /Cannot find module agentic-software-factory: run npm ci/);
+  writeFileSync(bundled, "console.log('✓ commits: no violations')\n");
+  assert.equal(factoryCommand(dir, "b", bundled)?.bundled, true);
+  const copy = await runChecks(dir, dir, headOf(dir).commit, DEFAULT_CHECKS, "full", bundled);
+  assert.deepEqual(copy.results.map((r) => [r.name, r.ok]), [["factory-cli", true], ["commits", true]]);
+  writeFileSync(join(dir, "package.json"), "{}");
+  assert.equal(factoryCommand(dir, "b", bundled), undefined, "a Node repo must install its own CLI");
+  mkdirSync(join(dir, "node_modules/agentic-software-factory/bin"), { recursive: true });
+  writeFileSync(join(dir, "node_modules/agentic-software-factory/bin/factory.mjs"), "");
+  assert.match(factoryCommand(dir, "b", bundled)!.command, /agentic-software-factory/);
+  mkdirSync(join(dir, "node_modules/tsx/dist"), { recursive: true });
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "node_modules/tsx/dist/cli.mjs"), "");
+  writeFileSync(join(dir, "src/cli.ts"), "");
+  assert.match(factoryCommand(dir, "b", bundled)!.command, /cli\.ts"/);
 });
 
 test("a thread marks old checks out of date and refuses a draft PR with uncommitted work", async () => {

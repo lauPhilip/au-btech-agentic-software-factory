@@ -81,7 +81,11 @@ export class ProjectList extends Light {
         ? html`<div class="document">
             <p>${current.description}</p>
             <h3>Repos</h3>
-            <ul>${current.repos.map((r) => html`<li>${r.github}${r.main ? " (main)" : ""}</li>`)}</ul>
+            <ul class="repos">${current.repos.map((r) => html`<li>
+              <b>${r.github}</b>${r.main ? " (main)" : ""}${r.state ? html` <span class="repos__state repos__state--${r.state.replace(" ", "-")}">${r.state}</span>` : ""}
+              ${r.about ? html`<br><span class="repos__about">${r.about}</span>` : ""}
+              ${r.state === "read only" ? html`<br><span class="repos__about">No factory/ folder, so the lead can read it but threads cannot start there.</span>` : ""}
+            </li>`)}</ul>
             <h3>Agent</h3>
             ${agentBox(current, store.state)}
             ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked in Agents.</p>` : ""}
