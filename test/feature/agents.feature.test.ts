@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it.
+// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -170,3 +170,14 @@ test("New project writes factory/projects/<name>/ and selects the new project", 
   assert.match(yaml, /github: acme\/invoices/);
 });
 
+test("the Projects tabs move with the arrow keys, and only the open tab is in the Tab order", async () => {
+  assert.ok(await wizard.click("Project"));
+  const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
+  const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
+  await press("ArrowRight");
+  assert.deepEqual(await open(), ["Rules", "-1", "0"]);
+  await press("End");
+  assert.deepEqual((await open())[0], "Rules");
+  await press("ArrowRight");
+  assert.deepEqual((await open())[0], "Project");
+});

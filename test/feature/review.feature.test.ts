@@ -1,4 +1,4 @@
-// Feature tests for the Rules page, opened from the Desktop (level names and what agents may do) and for reviewing a thread: the lead starts a thread that writes a proposal, the person sees the changed
+// Feature tests for the Rules tab (level names and what agents may do) and for reviewing a thread: the lead starts a thread that writes a proposal, the person sees the changed
 // file with its zone and level, sees the rule checks that the Wizard's own factory CLI ran (the repo has no package.json), approves the proposal with a note, and marks the thread done, which the lead hears in a report.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,17 +18,14 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the Rules page shows each zone of the autonomy map with its level", async () => {
+test("the Rules tab shows each zone of the autonomy map with its level", async () => {
   const { page } = wizard;
-  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
-  await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Rules" }).click();
+  await page.getByRole("tab", { name: "Rules" }).click();
   await page.getByText("Default level 1.", { exact: false }).waitFor();
   await page.getByRole("row", { name: /specs/ }).getByLabel("level 3 of 5").waitFor();
   await page.getByText("That is intern.", { exact: false }).waitFor();
   await page.getByRole("columnheader", { name: "Agents may" }).waitFor();
   await page.getByRole("row", { name: /specs/ }).getByText("3 developer").waitFor();
-  await page.getByRole("button", { name: "Close Rules" }).click();
-  await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Workbench" }).click();
 });
 
 test("a thread's changed files show with their zone, level and commit state", async () => {
