@@ -4,10 +4,12 @@
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
 // repo that is checked out here and has a factory/ folder takes threads.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
+// start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
 import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions } from "./sessions.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Classifier } from "./classify.ts";
+import { readConfig, type Station } from "./config.ts";
 
 export interface ToolDef {
   name: string;
@@ -19,7 +21,7 @@ const str = (description: string) => ({ type: "string", description });
 const list = (description: string) => ({ type: "array", description, items: { type: "string" } });
 
 export const TOOLS: ToolDef[] = [
-  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several") }, required: ["title", "task"] } },
+  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"), station: str("propose to write a proposal, implement to build an approved one; picks that station's agent") }, required: ["title", "task"] } },
   { name: "list_threads", description: "List the project's threads with their branch and state.", inputSchema: { type: "object", properties: {}, required: [] } },
   { name: "read_thread", description: "Read a thread's state and the latest things its agent said.", inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] } },
   { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
@@ -62,7 +64,7 @@ export class ThreadTools {
     };
     switch (name) {
       case "start_thread":
-        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined);
+        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined, args.station === "propose" || args.station === "implement" ? args.station : undefined);
       case "list_threads": {
         const names = new Map(this.repos().map((r) => [r.path, r.github]));
         return JSON.stringify(this.sessions.list().map(({ id, repo, branch, state }) => ({ id, repo: names.get(repo) ?? repo, branch, state })));
@@ -104,7 +106,7 @@ export class ThreadTools {
     return repo.path;
   }
 
-  private async start(title: string, task: string, name?: string): Promise<string> {
+  private async start(title: string, task: string, name?: string, station?: Station): Promise<string> {
     let repo: string | undefined;
     try {
       repo = this.where(name);
@@ -117,9 +119,10 @@ export class ThreadTools {
     const dup = await this.sessions.duplicate(`${title}\n\n${task}`);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
+    const agent = station ? readConfig(repo ?? this.sessions.repo).stations[station] : undefined;
     const id = await this.sessions.start(`${title}
 
-${task}`, this.project.agent, this.servers(), this.project.model, undefined, repo);
+${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, repo);
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });
