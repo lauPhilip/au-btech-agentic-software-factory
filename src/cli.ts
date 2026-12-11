@@ -17,6 +17,7 @@ import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { readDeliveryCheck } from "./delivery/config.js";
+import { readIntentCheck } from "./checks/intent.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { createInterface } from "node:readline/promises";
@@ -34,6 +35,7 @@ const checks: Record<string, Check> = {
   projects: () => readProjectChecks(),
   delivery: () => readDeliveryCheck(),
   decisions: () => readDecisionChecks(),
+  intent: () => readIntentCheck(),
 };
 
 function usage(): never {
