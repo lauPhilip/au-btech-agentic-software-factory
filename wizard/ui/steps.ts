@@ -1,6 +1,7 @@
 // Folds the agent's work steps (tool calls and reasoning) into one group per run, shown as a single line that says what the agent is
-// doing; the person can open it to see every step. Plain functions, no Lit, so the tests can run them in Node.
+// doing (in plain words, not the command, see doing.ts); the person can open it to see every step. Plain functions, no Lit, so the tests can run them in Node.
 import type { Item } from "./types.ts";
+import { doing } from "./doing.ts";
 
 export type Step = Extract<Item, { kind: "tool" }> | (Extract<Item, { kind: "message" }> & { role: "thought" });
 export type Row = Item | { kind: "steps"; steps: Step[] };
@@ -22,6 +23,7 @@ export function fold(items: Item[]): Row[] {
 
 function words(s: Step): string {
   if (s.kind === "message") return "Thinking";
+  if (s.tool === "execute") return doing(s.title);
   return s.paths.length > 0 && !s.title.includes(s.paths[0]) ? `${s.title} ${s.paths[0]}` : s.title;
 }
 
