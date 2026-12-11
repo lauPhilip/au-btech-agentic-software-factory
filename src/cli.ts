@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
-// | factory follow-up | factory metrics [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
+// | factory follow-up | factory metrics [--json] [--github] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory lessons [--days N]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
@@ -17,6 +17,7 @@ import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
 import { findLessons, formatLessons } from "./metrics/lessons.js";
+import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
@@ -42,7 +43,7 @@ function usage(): never {
   console.error("       factory integrations add|verify|new <name> [template]");
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
-  console.error("       factory metrics [--json]");
+  console.error("       factory metrics [--json] [--github]");
   console.error("       factory init");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
@@ -210,7 +211,8 @@ if (args[0] === "manifest") {
   process.exit(0);
 }
 if (args[0] === "metrics") {
-  const metrics = computeMetrics(readLogs("."), ".");
+  const approvals = args.includes("--github") ? approvalsFrom(ghApi("."), agentPulls(".").map((p) => p.pr).slice(0, 200)) : undefined;
+  const metrics = computeMetrics(readLogs("."), ".", approvals);
   console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);
 }
