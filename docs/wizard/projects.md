@@ -19,7 +19,7 @@ Below the list are the tabs.
 Shows what is in `project.yaml`:
 
 - the description
-- the repos, with the main one marked, each with its `about` line and its state on this computer (see [Several repos](#several-repos-p15))
+- the repos, with the main one marked. Each shows its `about` line and its state here (see [Several repos](#several-repos-p15))
 - **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in` or `codex · not signed in`. Any agent can be picked; its setup shows right under it (see Agent box). Your pick is written to `project.yaml`, keeping its comments, so commit it to share it. Start lead stays off, with "Set up codex in the Project tab first.", until the agent is ready.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
 - **Threads:** whether new threads ask you first (`approval: ask`) or the lead decides (`auto`), where they run, and the most that may be open at once
@@ -47,7 +47,7 @@ Each repo shows a state:
 
 **Link folder** asks for the folder of a git checkout. **Clone** asks for a parent folder and runs `gh repo clone`. **Unlink** forgets the path; it deletes nothing. Paths stay in the Wizard's own data folder on this computer, never in the repo.
 
-Each repo keeps its own rules. A thread in a repo uses that repo's `factory/autonomy.yaml`, its checks, repair budget, verifier and branch prefix from its `factory/wizard.yaml`, and puts its worktree under that repo's `.factory/worktrees/`. Agents, allowed hosts, the thread limit, sign-out and the event log come from the main repo.
+Each repo keeps its own rules. A thread in a repo uses that repo's `factory/autonomy.yaml`. It takes the checks, repair budget, verifier and branch prefix from that repo's `factory/wizard.yaml`. Its worktree goes under that repo's `.factory/worktrees/`. Agents, allowed hosts, the thread limit, sign-out and the event log come from the main repo.
 
 ## Collapse (P3)
 

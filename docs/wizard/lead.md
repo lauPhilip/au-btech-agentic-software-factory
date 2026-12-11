@@ -74,11 +74,11 @@ When GitHub's sign-in state changes, the lead's next message starts with one lin
 
 Code: `wizard/server/tools.ts`, `wizard/server/lead.ts`, `wizard/server/changes.ts`
 
-When the project has several repos, the lead's first message lists them with their state, path and `about` line. It names the repo in each `start_thread`. If the repo is not in the project, not checked out here, or read only, the thread does not start and the lead is told why in one line. The lead may read every linked repo, but never a zone that is closed (level 0) in that repo's own autonomy map.
+When the project has several repos, the lead's first message lists them with their state, path and `about` line. It names the repo in each `start_thread`. Some repos take no threads: one not in the project, not checked out here, or read only. Then the thread does not start, and the lead is told why. The lead may read every linked repo. It never reads a zone that is closed (level 0) in that repo's autonomy map.
 
-Work that spans repos is one thread per repo with the same `change` name, like `new-checkout`. When such a thread opens its draft PR, the body gets a **Linked change** section listing the other parts. The Wizard also comments the new PR's link on the parts that already have one, so every PR links every other. Merge the parts in order, dependency first, when all are green. Duplicate checks only look within one repo.
+Work that spans repos is one thread per repo with the same `change` name, like `new-checkout`. When such a thread opens its draft PR, the body gets a **Linked change** section listing the other parts. The Wizard also comments the new PR's link on the parts that have a PR. So every PR links every other. Merge the parts in order, dependency first, when all are green. Duplicate checks only look within one repo.
 
-The Classify station lists new issues from every linked repo, each with that repo's own labels, and the lead names the repo in `classify_issue`.
+The Classify station lists new issues from every linked repo, each with that repo's labels. The lead names the repo in `classify_issue`.
 
 ## Tests
 
