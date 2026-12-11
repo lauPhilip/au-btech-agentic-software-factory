@@ -1,5 +1,5 @@
 // Feature test for the Verify station in the Wizard: after all checks pass at the latest commit, the person presses Verify, a verifier thread
-// starts on its own worktree, and its verdict shows in Diff and checks with the commit. An edit after that makes the verdict out of date.
+// starts on its own worktree, and its verdict and findings show in Diff and checks with the commit. An edit after that makes the verdict out of date.
 // Approving a proposal then logs an acceptance record with the commit, the checks and the verdict.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
@@ -24,7 +24,7 @@ const pane = () => wizard.page.getByRole("region", { name: "Thread" });
 const checks = () => pane().getByRole("list", { name: "Checks" });
 const author = () => readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => !d.startsWith("verify-"))!;
 
-test("Verify starts a verifier thread and shows its verdict with the commit", async () => {
+test("Verify starts a verifier thread and shows its verdict and findings with the commit", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: verify my work");
@@ -37,6 +37,10 @@ test("Verify starts a verifier thread and shows its verdict with the commit", as
   await checks().getByText(/^At commit [0-9a-f]{7}$/).waitFor();
   await pane().getByRole("button", { name: "Verify", exact: true }).click();
   await checks().getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
+  await checks().getByText("minor docs: The title could be clearer.", { exact: false }).waitFor();
+  await checks().getByText("Fix: name the demo").waitFor();
+  const sarif = readdirSync(join(wizard.repo, ".factory/results")).find((f) => f.endsWith("-verify.sarif.json"))!;
+  assert.equal(JSON.parse(readFileSync(join(wizard.repo, ".factory/results", sarif), "utf8")).runs[0].results[0].ruleId, "docs");
   await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Verify [0-9a-f]{7}: verify my work/ }).waitFor();
   assert.equal(readdirSync(join(wizard.repo, ".factory/worktrees")).filter((d) => d.startsWith("verify-")).length, 1);
 });

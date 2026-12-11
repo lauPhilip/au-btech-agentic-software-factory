@@ -1,0 +1,35 @@
+# Issue form for a bug. "Done when" is usually "the steps no longer fail" plus a test that pins it; Classify asks for it when missing.
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat
+      placeholder: "1. \n2. "
+  - type: textarea
+    id: done-when
+    attributes:
+      label: Done when
+      description: One check per line that shows the bug is fixed.
+      value: "- The steps above no longer fail\n- A test covers it"
+    validations:
+      required: true
+  - type: input
+    id: depends-on
+    attributes:
+      label: Depends on
+      description: Issues that must be done first, like "#12". Leave empty if none.
+  - type: input
+    id: found-while
+    attributes:
+      label: Found while working on
+      description: The issue or pull request where this came up, if any.
