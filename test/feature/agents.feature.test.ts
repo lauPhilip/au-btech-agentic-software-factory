@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local (LOCAL badge). The tests click through the Agents tab, the Project tab's Agent box and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -48,14 +48,6 @@ test("the lead column shows the first-run steps, ticked from what is already don
   await wizard.waitFor(/Get started/);
   const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
   assert.deepEqual(ticks, ["", "ok", "ok", ""]);
-});
-
-test("the Agents tab shows who is signed in and offers the agent's sign-in", async () => {
-  assert.ok(await wizard.click("Agents"));
-  const text = await wizard.waitFor(/Signed in as test@example.com[\s\S]*Not signed in/);
-  assert.match(text, /Log in with Fake/);
-  const badges = await wizard.eval<string[]>(`[...document.querySelectorAll("h3")].filter((h) => h.querySelector(".badge")).map((h) => h.textContent.trim())`);
-  assert.deepEqual(badges.map((b) => b.replace(/\s+/g, " ")), ["local LOCAL"]);
 });
 
 test("the Project tab's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
@@ -184,7 +176,7 @@ test("the Projects tabs move with the arrow keys, and only the open tab is in th
   const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
   const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
   await press("ArrowRight");
-  assert.deepEqual(await open(), ["Agents", "-1", "0", "-1", "-1", "-1", "-1"]);
+  assert.deepEqual(await open(), ["Rules", "-1", "0", "-1", "-1", "-1"]);
   await press("End");
   assert.deepEqual((await open())[0], "Deliver");
   await press("ArrowRight");
