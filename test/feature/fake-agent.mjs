@@ -7,7 +7,7 @@
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets "Verdict: verified"
-// as its last line. It never calls a model.
+// as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". It never calls a model.
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -90,7 +90,8 @@ const app = acp
     if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
-    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}`;
+    const github = last.includes("github") ? ` (${text.split("\n").find((l) => l.startsWith("GitHub: ")) ?? "no GitHub line"})` : "";
+    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}`;
     const verdict = text.includes("You are the Verify station") ? "\n\nVerdict: verified" : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
