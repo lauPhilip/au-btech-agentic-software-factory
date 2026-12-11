@@ -10,6 +10,7 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 | Rework | Follow-up commits after the first review, per PR | Hidden review cost |
 | Revert rate | Agent PRs reverted within 30 days ÷ agent PRs merged, per zone | Escaped defects, and whether a zone's level should change |
 | Lead time | Issue labelled `factory` to PR merged | Whether the factory helps |
+| Decision latency | Median wait for each kind of human decision: a permission answer, a proposal decision, a person after a block (repair stop or budget pause), Resume after a stop. Plus hand-offs per thread: answers, decisions, follow-ups and budget raises | Where work waits for people, not for agents; the organisation's own speed |
 | Rules turned into checks | Rules in `rules/` with an automated check ÷ all rules | How much is enforced by structure |
 
 ## Compute them
