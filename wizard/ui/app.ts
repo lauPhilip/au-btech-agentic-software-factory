@@ -108,7 +108,7 @@ export class WizardApp extends Light {
 
   page(state: typeof store.state): TemplateResult {
     const openThread = (id?: string) => (this.show("workbench"), id && store.send({ type: "select", session: id }));
-    if (this.nav.current === "desktop") return homeView((id) => this.show(id), () => void this.showAbout(true), win("Today", todayBody(state, openThread), "home__today"));
+    if (this.nav.current === "desktop") return homeView((id) => this.show(id), win("Today", todayBody(state, openThread), "home__today"));
     const id = this.nav.current;
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });

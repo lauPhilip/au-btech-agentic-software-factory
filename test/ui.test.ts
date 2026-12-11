@@ -14,6 +14,7 @@ import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
+import { logText } from "../wizard/ui/settings.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
 import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
@@ -98,6 +99,8 @@ test("the first-run steps tick from the app's own state, and Today lists open th
   assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
   const thread = (id: string, state: string, pending: number) => ({ id, state, pending });
   const threads = { a: thread("a", "working", 0), b: thread("b", "done", 0), c: thread("c", "waiting", 1), d: thread("d", "stopped", 0) };
+  assert.match(logText({ mode: "research", participant: "p7" }), /participant p7/);
+  assert.match(logText(undefined), /^Off\./);
   assert.deepEqual(todayThreads({ ...initial, threads } as unknown as State).map((t) => t.id), ["c", "a"]);
 });
 
@@ -190,7 +193,7 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
   assert.equal(pageKey("1", true, true), "workbench");
   assert.equal(pageKey("2", true, false), "project");
-  assert.equal(pageKey("9", true, false), undefined);
+  assert.equal(pageKey("9", true, false), "help");
   assert.equal(pageKey("Escape", false, false), "desktop");
   assert.equal(pageKey("Escape", false, true), undefined);
   assert.equal(pageKey("1", false, false), undefined);

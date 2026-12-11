@@ -1,11 +1,11 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font), the Workbench has only the lead and threads columns, the Project page shows the project, scrollbars use the retro 16px style, the Classify
+// font), the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode and the keys, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -37,6 +37,11 @@ test("the header picks the project, the Workbench has the lead and threads, and 
   const project = page.locator("main.page");
   await project.getByRole("heading", { name: "Repos" }).waitFor();
   await project.getByRole("combobox", { name: "Agent for this project" }).waitFor();
+  await openPage(page, "Settings");
+  await page.locator("main.page").getByText("On this computer only. Nothing is sent anywhere.", { exact: false }).waitFor();
+  await openPage(page, "Help");
+  await page.locator("main.page").getByText(/Factory Wizard \d+\.\d+/).waitFor();
+  await page.locator("main.page").getByText("go back to the Desktop").waitFor();
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
 });
 
