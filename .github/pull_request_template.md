@@ -10,7 +10,7 @@ Paste test output, screenshots or links to CI runs that show the change works.
 
 ## Zones and autonomy
 
-| Zone | Autonomy level | CODEOWNER approval needed |
+| Zone | Autonomy mode | CODEOWNER approval needed |
 | --- | --- | --- |
 |  |  |  |
 

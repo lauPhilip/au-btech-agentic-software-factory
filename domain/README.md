@@ -3,7 +3,7 @@
 What the business knows and the code does not say: the rules, good examples, exceptions and the cases that must never happen.
 Agents read these files before they propose or change code, and the Verify station checks a change against the examples.
 
-The domain expert who owns a topic writes it. The `domain` zone in `factory/autonomy.yaml` is at level 1, so agents may suggest
+The domain expert who owns a topic writes it. The `domain` zone in `factory/autonomy.yaml` is manual, so agents may suggest
 changes here but a person approves them, and `CODEOWNERS` asks the owner to review.
 
 ## One folder per topic
