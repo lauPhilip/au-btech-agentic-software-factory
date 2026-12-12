@@ -1,5 +1,5 @@
 // Feature test for the night shift: the real Wizard opens a repo with night_shift on for the whole day, a fake `gh` that lists two ready
-// issues, and a Classify log that puts one in a level 2 zone and one in a level 1 zone. Only the first starts as a thread; its permission
+// issues, and a Classify log that puts one in an auto zone and one in a manual zone. Only the first starts as a thread; its permission
 // question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. The Night page's
 // morning report shows the thread, its parked question and the skipped issue. Linux and macOS only.
 // A new file because no feature test covers the night shift.
@@ -12,7 +12,7 @@ import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wi
 
 const unix = process.platform !== "win32";
 const ISSUES = [{ number: 11, title: "Fix the docs typo", labels: [{ name: "factory" }] }, { number: 12, title: "Change billing", labels: [{ name: "factory" }] }];
-const ZONES = "version: 1\ndefault_level: 1\nzones:\n  - { name: docs, paths: [\"**/*.md\"], level: 2, owner: \"@ada\", gates: [ci] }\n  - { name: billing, paths: [\"billing/**\"], level: 1, owner: \"@ada\", gates: [ci] }\n";
+const ZONES = "version: 1\ndefault_mode: manual\nzones:\n  - { name: docs, paths: [\"**/*.md\"], mode: auto, owner: \"@ada\", gates: [ci] }\n  - { name: billing, paths: [\"billing/**\"], mode: manual, owner: \"@ada\", gates: [ci] }\n";
 const line = (issue: number, zones: string[]) => JSON.stringify({ schema: 1, at: new Date().toISOString(), session: "classify", type: "issue.classified", actor: "agent", data: { issue, verdict: "ready", zones } });
 const CONFIG = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\nnight_shift:\n  enabled: true\n  start: "00:00"\n  end: "23:59"\n`;
 let wizard: Wizard;
@@ -51,7 +51,7 @@ async function until(type: string): Promise<{ session: string; data: Record<stri
 test("the night shift starts only safe ready issues, parks questions, then checks and verifies", { skip: !unix }, async () => {
   const [started] = await until("night.started");
   assert.deepEqual(started.data.issues, [11]);
-  assert.deepEqual(started.data.skipped, [{ issue: 12, reason: "zone billing is at level 1, below 2" }]);
+  assert.deepEqual(started.data.skipped, [{ issue: 12, reason: "zone billing is manual, not auto" }]);
   await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^Work on issue #11: Fix the docs typo/ }).waitFor();
   const [parked] = await until("permission.parked");
   assert.equal(parked.data.title, "Run npm test");
@@ -70,5 +70,5 @@ test("the Night page shows the morning report", { skip: !unix }, async () => {
   const row = page.getByRole("table", { name: "Night threads" }).getByRole("row", { name: /#11/ });
   await row.getByText("Run npm test").waitFor();
   await row.getByText(/✓ pass at [0-9a-f]{7}/).waitFor();
-  await page.getByRole("list", { name: "Skipped issues" }).getByText("#12: zone billing is at level 1, below 2").waitFor();
+  await page.getByRole("list", { name: "Skipped issues" }).getByText("#12: zone billing is manual, not auto").waitFor();
 });
