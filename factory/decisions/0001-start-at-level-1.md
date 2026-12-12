@@ -10,6 +10,8 @@ supersedes: []
 
 # 0001: Start governance and integration zones at autonomy level 1
 
+Superseded by ADR-0005. Zones now use two modes: manual and auto.
+
 ## Context
 
 The template is new and has no history of agent work to judge from. Governance files and connectors decide what agents are allowed to do, so mistakes there widen access for every later change.
