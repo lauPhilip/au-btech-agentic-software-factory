@@ -25,7 +25,8 @@ test("the manifest of this repository matches its schema and names its parts", (
   const validate = new Ajv2020({ allErrors: true }).compile(schema);
   assert.ok(validate(manifest), JSON.stringify(validate.errors));
   assert.deepEqual(manifest.stations, STATIONS);
-  assert.ok((manifest.zones as { name: string }[]).some((z) => z.name === "governance"));
+  const zones = manifest.zones as { name: string; mode: string }[];
+  assert.deepEqual(["governance", "docs", "secrets"].map((n) => zones.find((z) => z.name === n)?.mode), ["manual", "auto", "closed"]);
   assert.ok((manifest.agents as { name: string; local: boolean }[]).some((a) => a.name === "local" && a.local));
   assert.ok((manifest.connectors as { name: string; tools: Record<string, number> }[]).some((c) => c.name === "economic" && c.tools.read > 0));
   assert.equal((manifest.conformance as unknown[]).length, 10);
