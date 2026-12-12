@@ -6,7 +6,7 @@ Instructions for any coding agent working in this repository. This file follows 
 
 1. **Propose.** Every change starts with a proposal in `specs/<change>/proposal.md`, using `specs/templates/proposal.md`. Search for existing projects, standards or patterns to reuse, and link them. Give two or three options and a recommendation. Stop and wait for a human to approve it.
 2. **Specify and plan.** After approval, write the spec, plan and tasks next to the proposal.
-3. **Implement.** Work in small commits on a branch. Respect the autonomy level of each code zone in `factory/autonomy.yaml`.
+3. **Implement.** Work in small commits on a branch. Respect the autonomy mode (manual or auto) of each code zone in `factory/autonomy.yaml`.
 4. **Verify.** Run the checks yourself and attach evidence (command output, screenshots, diffs) to the pull request. "It compiles" is not evidence.
 5. **Hand over.** Open a draft pull request. Never merge, never mark your own work as approved, and never push to `main`.
 

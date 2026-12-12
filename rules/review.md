@@ -13,7 +13,7 @@ A human reviews and merges every pull request. Agents never approve or merge.
 
 - a link to the approved proposal
 - evidence that the change works: test output, screenshots or recordings
-- the autonomy level of each zone the change touches
+- the autonomy mode of each zone the change touches
 - any new connector tool or permission the change needs
 
 ## The reviewer checks
