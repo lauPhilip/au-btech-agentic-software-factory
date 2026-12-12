@@ -144,8 +144,8 @@ test("the lead's gate allows reads and thread tools, refuses code changes and as
   assert.equal(judgeLead(call("move")).verdict, "deny");
   assert.equal(judgeLead(call("fetch")).verdict, "ask");
   assert.deepEqual([event("s", "permission.auto", judgeLead(call("execute"))).actor, event("s", "permission.auto", { rule: "permissions", reason: "deny list" }).actor], ["gate", "config"]);
-  const asked = event("s", "permission.request", { id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "r", zone: "governance", level: 1 } });
-  assert.deepEqual([asked.actor, asked.source, asked.zone, asked.level], ["gate", "autonomy: r", "governance", 1]);
+  const asked = event("s", "permission.request", { id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "r", zone: "governance", level: 1, mode: "manual" } });
+  assert.deepEqual([asked.actor, asked.source, asked.zone, asked.mode, "level" in asked], ["gate", "autonomy: r", "governance", "manual", false]);
   assert.deepEqual([true, false, "off", "research", "nonsense"].map(logMode), ["local", "off", "off", "research", "local"]);
   const dir = mkdtempSync(join(tmpdir(), "log-"));
   const study = { participant: "p-03", study: "https://example.org/study" };
