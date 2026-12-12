@@ -1,5 +1,5 @@
 // Numbers tab: the factory measures from the local event log and git, the same as `npm run factory -- metrics`, plus cost per zone.
-// Measures that need GitHub say so instead of showing a number. Autonomy advice per zone shows whether a zone may widen or should narrow.
+// Measures that need GitHub say so instead of showing a number. Autonomy advice per zone shows whether a manual zone may switch to auto, or an auto zone should go back.
 // Repeated mistakes show as lessons, each with a suggested rule, skill or test. Replay runs and their button come last (replay.ts).
 import { html, type TemplateResult } from "lit";
 import { replayView } from "./replay.ts";
@@ -21,10 +21,10 @@ export function numbersView(m: MetricsView | undefined, refresh: () => void, rep
       : ""}
     ${(m.advice ?? []).length > 0
       ? html`<h3>Autonomy advice</h3>
-          <p>From decision 0001: widen a zone after 20 merged agent PRs with 90% approval and no revert. This only advises; record a decision to change a level.</p>
+          <p>From decision ADR-0005: a manual zone may switch to auto after 20 merged agent PRs with 90% approval and no revert. A revert sends an auto zone back to manual. This only advises; record a decision to change a mode.</p>
           <table aria-label="Autonomy advice">
-            <thead><tr><th>Zone</th><th>Level</th><th>Advice</th><th>Agent PRs</th><th>Reverted</th><th>Approval</th><th>Why</th></tr></thead>
-            <tbody>${m.advice!.map((a) => html`<tr><td>${a.zone}</td><td>${a.level}</td><td><b class=${a.advice === "narrow" ? "error" : a.advice === "widen" ? "ok" : ""}>${a.advice}</b></td><td>${a.merged}</td><td>${a.reverted}</td><td>${a.approval}</td><td>${a.reason}</td></tr>`)}</tbody>
+            <thead><tr><th>Zone</th><th>Mode</th><th>Advice</th><th>Agent PRs</th><th>Reverted</th><th>Approval</th><th>Why</th></tr></thead>
+            <tbody>${m.advice!.map((a) => html`<tr><td>${a.zone}</td><td>${a.mode}</td><td><b class=${a.advice === "back to manual" ? "error" : a.advice === "switch to auto" ? "ok" : ""}>${a.advice}</b></td><td>${a.merged}</td><td>${a.reverted}</td><td>${a.approval}</td><td>${a.reason}</td></tr>`)}</tbody>
           </table>`
       : ""}
     ${m.lessons && m.lessons.length > 0
