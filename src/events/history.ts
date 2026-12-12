@@ -15,6 +15,7 @@ export interface FactoryEvent {
   zone?: string;
   mode?: "manual" | "auto" | "closed";
   level?: number;
+  repo?: string;
   data?: unknown;
 }
 

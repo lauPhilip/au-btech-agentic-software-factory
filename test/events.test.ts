@@ -38,16 +38,18 @@ test("autonomy changes and decision records come from git and export as CSV and 
   assert.ok([...history, ...decisions].every((e) => valid(e)), JSON.stringify(valid.errors));
 
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
-  const line = { schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type: "permission.auto", actor: "gate", zone: "docs", level: 3, data: { verdict: "allow" } };
+  const line = { schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type: "permission.auto", actor: "gate", zone: "docs", level: 3, repo: "acme/web", data: { verdict: "allow" } };
+  assert.ok(valid(line), JSON.stringify(valid.errors));
   writeFileSync(join(repo, ".factory/wizard/t1.jsonl"), `${JSON.stringify(line)}\n${JSON.stringify({ type: "old" })}\n`);
   assert.equal(exportEvents(repo), 5);
   const csv = readFileSync(join(repo, ".factory/export/events.csv"), "utf8").trim().split("\n");
-  assert.equal(csv[0], "at,session,type,actor,source,zone,mode,on_behalf_of,outcome");
+  assert.equal(csv[0], "at,session,type,actor,source,zone,mode,on_behalf_of,outcome,repo");
   assert.ok(!csv.join("\n").includes("Ada Lovelace"));
-  assert.match(csv[5], /permission\.auto,gate,,docs,auto,,allow$/);
+  assert.match(csv[5], /permission\.auto,gate,,docs,auto,,allow,acme\/web$/);
   const ocel = JSON.parse(readFileSync(join(repo, ".factory/export/events.ocel.json"), "utf8"));
   assert.equal(ocel.events.length, 5);
   assert.ok(ocel.objects.some((o: { id: string }) => o.id === "zone:docs"));
+  assert.deepEqual(ocel.events[4].relationships.map((r: { objectId: string }) => r.objectId), ["session:t1", "zone:docs", "repo:acme/web"]);
 });
 
 function prRepo() {

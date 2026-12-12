@@ -5,7 +5,7 @@ import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { action, allowed, why } from "../wizard/ui/approve.ts";
+import { action, allowed, modeOf, why } from "../wizard/ui/approve.ts";
 import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -25,8 +25,10 @@ import { close, go, gridMove, pageKey, startNav } from "../wizard/ui/desktop.ts"
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
   assert.equal(action(undefined), "use a tool");
-  assert.equal(why({ rule: "autonomy", reason: "execute needs level 3, zone is at 2", zone: "tooling", level: 2 }, "execute"),
-    "The tooling zone is at level 2 (junior). Agents there may not run a command on their own.");
+  assert.equal(why({ rule: "autonomy", reason: "execute needs a person, zone tooling is manual", zone: "tooling", mode: "manual" }, "execute"),
+    "The tooling zone is manual. Agents there ask before they run a command.");
+  assert.equal(why({ rule: "autonomy", reason: "edit needs level 2, zone is at 1", zone: "governance", level: 1 }, "edit"), "The governance zone is manual. Agents there ask before they change files.");
+  assert.equal(why({ rule: "autonomy", reason: "git push is a sensitive command" }, "execute"), "git push is on the sensitive commands list, so it always needs a person.");
   assert.equal(why({ rule: "autonomy", reason: "path outside the worktree" }, "edit"), "It touches files outside this thread's own folder.");
   assert.equal(why({ rule: "permissions", reason: "irreversible connector tool" }, "other"), "This connector action cannot be undone.");
   assert.equal(why({ rule: "lead", reason: "tool kind other asks for the lead" }, "other"), "The lead needs your OK for this.");
@@ -35,14 +37,14 @@ test("approval cards explain the gate's verdict in plain words", () => {
 
 test("a permission request becomes a card with the plain ask and the rule detail", () => {
   const state = reduce(initial, { type: "permission.request", session: "s", data: {
-    id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "edit needs level 2, zone is at 1", zone: "governance", level: 1 },
+    id: "p", verdict: { verdict: "ask", rule: "autonomy", reason: "edit needs a person, zone governance is manual", zone: "governance", mode: "manual" },
     toolCall: { toolCallId: "t", title: "Edit rules/code.md", kind: "edit" }, options: [],
   } });
   const card = state.threads.s.items.find((i) => i.kind === "permission");
   assert.ok(card && card.kind === "permission");
   assert.equal(card.ask, "The agent wants to change files");
-  assert.match(card.why, /governance zone is at level 1 \(intern\)/);
-  assert.equal(card.reason, "edit needs level 2, zone is at 1");
+  assert.match(card.why, /governance zone is manual/);
+  assert.equal(card.reason, "edit needs a person, zone governance is manual");
 });
 
 test("a blocked thread says why in one line", () => {
@@ -109,8 +111,9 @@ test("arrow keys, Home and End move along a tab row and wrap around", () => {
   assert.equal(nextTab(1, 4, "a"), undefined);
 });
 
-test("the Rules tab says what agents may do at each level", () => {
-  assert.deepEqual([allowed(0), allowed(1), allowed(2), allowed(3), allowed(5)], ["nothing on their own", "read", "read, edit", "read, edit, run commands", "read, edit, run commands"]);
+test("the Rules tab says what agents may do in each mode, and reads an old level as a mode", () => {
+  assert.deepEqual([allowed("manual"), allowed("auto"), allowed("closed")], ["read; ask before each edit or command", "read, edit and run commands; ask on sensitive things", "nothing; they never see these files"]);
+  assert.deepEqual([modeOf({ level: 0 }), modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["closed", "manual", "auto", "auto", "closed"]);
 });
 
 test("the header says which event log mode is on, and a saved note shows on its thread", () => {

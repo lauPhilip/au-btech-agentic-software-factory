@@ -15,7 +15,7 @@ export interface FileChange {
   path: string;
   status: "added" | "modified" | "deleted";
   zone: string;
-  level: number;
+  mode: string;
   committed: boolean;
   oldText: string;
   newText: string;
@@ -42,12 +42,12 @@ export function changes(worktree: string, base: string, map: AutonomyMap): FileC
   const entries = [...against.map((l) => l.split("\t") as [string, string]), ...untracked.map((p) => ["A", p] as [string, string])];
   return entries.map(([code, path]) => {
     const status = code === "A" ? "added" : code === "D" ? "deleted" : "modified";
-    const { zone, level } = zoneFor(map, path);
+    const { zone, mode } = zoneFor(map, path);
     return {
       path,
       status,
       zone,
-      level,
+      mode,
       committed: !uncommitted.has(path),
       oldText: status === "added" ? "" : git(worktree, ["show", `${base}:${path}`]).slice(0, MAX_BYTES),
       newText: status === "deleted" ? "" : readText(join(worktree, path)),

@@ -1,11 +1,12 @@
-// Autonomy advice per zone, from decision 0001: a zone may widen one level after 20 merged agent pull requests in it, with a merge approval
-// rate of at least 90% and no revert; a revert among its recent agent pull requests says it should narrow. Pull requests and reverts come
+// Autonomy advice per zone, from decision ADR-0005: a manual zone may switch to auto after 20 merged agent pull requests in it, with a merge
+// approval rate of at least 90% and no revert; a revert among an auto zone's recent agent pull requests says it should go back to manual. Pull requests and reverts come
 // from git; approval (merged without requested changes) only from GitHub, when asked. It only advises: a person records the decision.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { parse } from "yaml";
 import { revertHistory, type Gh } from "../events/followup.js";
+import { modeOf, type AutonomyZone, type Mode } from "../autonomy.js";
 
 export const MIN_PRS = 20;
 export const MIN_APPROVAL = 0.9;
@@ -13,18 +14,12 @@ const AGENT = /claude|copilot|codex|gemini|\[bot\]/i;
 
 export interface ZoneAdvice {
   zone: string;
-  level: number;
+  mode: Mode | "closed";
   merged: number;
   reverted: number;
   approval: string;
-  advice: "widen" | "keep" | "narrow";
+  advice: "switch to auto" | "keep" | "back to manual";
   reason: string;
-}
-
-interface Zone {
-  name: string;
-  paths: string[];
-  level: number;
 }
 
 const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -48,7 +43,7 @@ export function approvalsFrom(gh: Gh, pulls: number[]): Map<number, boolean> {
 export function autonomyAdvice(repo = ".", approvals?: Map<number, boolean>): ZoneAdvice[] {
   const path = join(repo, "factory/autonomy.yaml");
   if (!existsSync(path)) return [];
-  const map = parse(readFileSync(path, "utf8")) as { zones?: Zone[] };
+  const map = parse(readFileSync(path, "utf8")) as { zones?: AutonomyZone[] };
   const wizard = existsSync(join(repo, "factory/wizard.yaml")) ? (parse(readFileSync(join(repo, "factory/wizard.yaml"), "utf8")) ?? {}) : {};
   const pulls = agentPulls(repo, String(wizard.branch_prefix ?? "wizard/"));
   const reverted = new Set(revertHistory(repo).map((e) => Number((e.data as { pr?: number }).pr)).filter(Boolean));
@@ -59,12 +54,14 @@ export function autonomyAdvice(repo = ".", approvals?: Map<number, boolean>): Zo
     const known = approvals ? recent.filter((p) => approvals.has(p.pr)) : [];
     const rate = known.length === 0 ? undefined : known.filter((p) => approvals!.get(p.pr)).length / known.length;
     const approval = rate === undefined ? "needs GitHub" : `${Math.round(rate * 100)}%`;
-    const base = { zone: z.name, level: z.level, merged: mine.length, reverted: reverts, approval };
-    if (reverts > 0) return { ...base, advice: "narrow" as const, reason: `${reverts} of its last ${recent.length} agent PRs were reverted` };
-    if (z.level >= 5) return { ...base, advice: "keep" as const, reason: "already at the top level" };
+    const mode = z.closed || z.level === 0 ? ("closed" as const) : modeOf(z);
+    const base = { zone: z.name, mode, merged: mine.length, reverted: reverts, approval };
+    if (mode === "closed") return { ...base, advice: "keep" as const, reason: "closed to agents" };
+    if (reverts > 0) return { ...base, advice: mode === "auto" ? ("back to manual" as const) : ("keep" as const), reason: `${reverts} of its last ${recent.length} agent PRs were reverted` };
+    if (mode === "auto") return { ...base, advice: "keep" as const, reason: "already auto, no revert" };
     if (mine.length < MIN_PRS) return { ...base, advice: "keep" as const, reason: `${mine.length} of ${MIN_PRS} merged agent PRs so far` };
     if (rate === undefined) return { ...base, advice: "keep" as const, reason: "enough PRs; run factory metrics --github for the approval rate" };
     if (rate < MIN_APPROVAL) return { ...base, advice: "keep" as const, reason: `approval ${approval} is below ${MIN_APPROVAL * 100}%` };
-    return { ...base, advice: "widen" as const, reason: `${MIN_PRS}+ agent PRs, approval ${approval}, no revert: record a decision to go to level ${z.level + 1}` };
+    return { ...base, advice: "switch to auto" as const, reason: `${MIN_PRS}+ agent PRs, approval ${approval}, no revert: record a decision to switch to auto` };
   });
 }

@@ -11,13 +11,12 @@ const at = (h: number, m = 0) => new Date(2030, 0, 1, h, m);
 const classified = (issue: number, zones: string[], verdict = "ready"): FactoryEvent =>
   ({ schema: 1, at: "2030-01-01T10:00:00Z", session: "classify", type: "issue.classified", actor: "agent", data: { issue, verdict, zones } });
 const issue = (number: number, label = "factory") => ({ number, title: `Issue ${number}`, labels: [{ name: label }] });
-const LEVELS = { docs: 3, app: 2, billing: 1 };
+const MODES = { docs: "auto", app: "auto", billing: "manual" } as const;
 
-test("the night shift is off by default, needs real times, and never goes below level 2", () => {
-  assert.deepEqual(readNight(undefined), { enabled: false, start: "22:00", end: "06:00", maxIssues: 3, minLevel: 2 });
+test("the night shift is off by default and needs real times", () => {
+  assert.deepEqual(readNight(undefined), { enabled: false, start: "22:00", end: "06:00", maxIssues: 3 });
   assert.throws(() => readNight({ enabled: true, start: "10pm" }), /times like 22:00/);
-  assert.equal(readNight({ min_level: 1 }).minLevel, 2);
-  assert.equal(readNight({ enabled: true, max_issues: 5, min_level: 3 }).maxIssues, 5);
+  assert.equal(readNight({ enabled: true, max_issues: 5 }).maxIssues, 5);
 });
 
 test("the window can run past midnight", () => {
@@ -28,13 +27,13 @@ test("the window can run past midnight", () => {
   assert.ok(inWindow(at(1), "00:00", "23:59"));
 });
 
-test("only ready issues whose zones are all at the minimum level, up to the nightly limit", () => {
+test("only ready issues whose zones are all auto, up to the nightly limit", () => {
   const events = [classified(1, ["docs"]), classified(2, ["app", "billing"]), classified(3, []), classified(4, ["app"]), classified(5, ["docs"]), classified(6, ["app"], "needs-info")];
-  const deps = { events: () => events, levels: () => LEVELS, readyLabel: "factory" };
+  const deps = { events: () => events, modes: () => MODES, readyLabel: "factory" };
   const { picked, skipped } = pickIssues([issue(1), issue(2), issue(3), issue(4), issue(5), issue(6), issue(7, "bug")], deps, readNight({ max_issues: 2 }));
   assert.deepEqual(picked.map((i) => i.number), [1, 4]);
   assert.deepEqual(skipped, [
-    { issue: 2, reason: "zone billing is at level 1, below 2" },
+    { issue: 2, reason: "zone billing is manual, not auto" },
     { issue: 3, reason: "Classify named no zones" },
     { issue: 5, reason: "limit of 2 a night" },
     { issue: 6, reason: "Classify named no zones" },
@@ -49,7 +48,7 @@ test("a night starts threads, parks questions, checks and verifies finished work
   const deps: NightDeps = {
     issues: async () => [issue(1), issue(4)],
     events: () => [classified(1, ["docs"]), classified(4, ["app"])],
-    levels: () => LEVELS,
+    modes: () => MODES,
     readyLabel: "factory",
     start: async (prompt) => (calls.push(`start ${prompt.split("\n")[0]}`), `t${calls.length}`),
     answer: (s, r) => void calls.push(`answer ${s} ${r}`),
@@ -85,7 +84,7 @@ test("the morning report reads the last night back from the log", () => {
   const ev = (session: string, minute: number, type: string, data: unknown): FactoryEvent => ({ schema: 1, at: new Date(Date.UTC(2030, 0, 1, 22, minute)).toISOString(), session, type, actor: "wizard", data });
   assert.equal(morningReport([]), undefined);
   const report = morningReport([
-    ev("night", 0, "night.started", { issues: [1], skipped: [{ issue: 2, reason: "zone billing is at level 1, below 2" }] }),
+    ev("night", 0, "night.started", { issues: [1], skipped: [{ issue: 2, reason: "zone billing is manual, not auto" }] }),
     ev("t1", 1, "session.started", { prompt: nightPrompt(issue(1)) }),
     ev("day", 1, "session.started", { prompt: "Work on issue #9: by hand" }),
     ev("t1", 2, "permission.parked", { id: "p", title: "Run npm test" }),
@@ -95,12 +94,12 @@ test("the morning report reads the last night back from the log", () => {
     ev("t1", 6, "thread.state", { state: "idle" }),
   ])!;
   assert.equal(report.finished, false);
-  assert.deepEqual(report.skipped, [{ issue: 2, reason: "zone billing is at level 1, below 2" }]);
+  assert.deepEqual(report.skipped, [{ issue: 2, reason: "zone billing is manual, not auto" }]);
   assert.deepEqual(report.threads, [{ session: "t1", issue: 1, state: "idle", checks: { ok: true, commit: "abcdef1234" }, verdict: "verified", tokens: 5000, minutes: 2, parked: ["Run npm test"] }]);
 });
 
 test("a night shift that is off, or has nothing ready, never holds idle sign-out", async () => {
-  const deps = { issues: async () => [issue(1, "bug")], events: () => [], levels: () => LEVELS, readyLabel: "factory" } as unknown as NightDeps;
+  const deps = { issues: async () => [issue(1, "bug")], events: () => [], modes: () => MODES, readyLabel: "factory" } as unknown as NightDeps;
   const off = new NightShift(readNight({}), deps, () => at(18));
   await off.tick();
   assert.equal(off.busy(), false);

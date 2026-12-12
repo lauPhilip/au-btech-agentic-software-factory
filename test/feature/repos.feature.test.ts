@@ -2,14 +2,15 @@
 // machine. The checkouts file is written into the app's data folder after start, then the window reloads, as when a person links a repo.
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
-// issues from every linked repo and labels the one in the repo the lead names (not on Windows, where the Wizard runs gh without a shell).
+// issues from every linked repo and labels the one in the repo the lead names. Two threads with one change name open pull requests that link
+// each other, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { openPage, openWizard, pickProject, tellLead, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
 
 const PROJECT = [
   "version: 1",
@@ -25,20 +26,29 @@ const PROJECT = [
   "  workspace: local",
   "",
 ].join("\n");
+const OK = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`;
+const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, encoding: "utf8" });
 let wizard: Wizard;
 let web: string;
 let bin: string;
 
+function withOrigin(repo: string): void {
+  const origin = mkdtempSync(join(tmpdir(), "wizard-origin-"));
+  git(origin, "init", "-q", "--bare");
+  git(repo, "remote", "add", "origin", origin);
+}
+
 function fakeGh(): string {
   const bin = mkdtempSync(join(tmpdir(), "wizard-gh-"));
-  const script = `import { execFileSync } from "node:child_process"; import { appendFileSync, mkdirSync, writeFileSync } from "node:fs"; import { basename, join } from "node:path";
+  const script = `import { execFileSync } from "node:child_process"; import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"; import { basename, join } from "node:path";
 const [what, verb, ...rest] = process.argv.slice(2);
 appendFileSync(join(import.meta.dirname, "gh.log"), \`\${basename(process.cwd())} \${what} \${verb} \${rest.join(" ")}\\n\`);
 if (what === "issue" && verb === "list") console.log(JSON.stringify([{ number: 1, title: "Issue in " + basename(process.cwd()), body: "### Done when\\n\\n- It works.", labels: [] }]));
+else if (what === "pr" && verb === "create") console.log("https://github.com/example/pr/" + (readFileSync(join(import.meta.dirname, "gh.log"), "utf8").split(" pr create ").length - 1));
 else if (what === "repo" && verb === "clone") {
   const dest = rest[1]; mkdirSync(join(dest, "factory"), { recursive: true }); writeFileSync(join(dest, "factory/wizard.yaml"), "agent: claude\\n");
   execFileSync("git", ["init", "-q"], { cwd: dest });
-} else if (what !== "label" && !(what === "issue" && verb === "edit")) process.exit(1);`;
+} else if (what !== "label" && !(what === "issue" && verb === "edit") && !(what === "pr" && verb === "comment")) process.exit(1);`;
   writeFileSync(join(bin, "gh.mjs"), script);
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec node "$(dirname "$0")/gh.mjs" "$@"\n`);
   chmodSync(join(bin, "gh"), 0o755);
@@ -49,13 +59,15 @@ else if (what === "repo" && verb === "clone") {
 before(async () => {
   bin = fakeGh();
   process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
-  wizard = await openWizard({ files: { "factory/projects/demo/project.yaml": PROJECT } });
+  wizard = await openWizard({ files: { "factory/projects/demo/project.yaml": PROJECT, "factory/wizard.yaml": wizardYaml() + OK } });
+  withOrigin(wizard.repo);
   web = mkdtempSync(join(tmpdir(), "wizard-web-"));
   mkdirSync(join(web, "factory"));
-  writeFileSync(join(web, "factory/wizard.yaml"), "branch_prefix: web/\n");
+  writeFileSync(join(web, "factory/wizard.yaml"), `branch_prefix: web/\n${OK}`);
   execFileSync("git", ["init", "-q"], { cwd: web });
   execFileSync("git", ["add", "."], { cwd: web });
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"], { cwd: web });
+  withOrigin(web);
   const billing = mkdtempSync(join(tmpdir(), "wizard-billing-"));
   const data = await wizard.app.evaluate(({ app }) => app.getPath("userData"));
   mkdirSync(data, { recursive: true });
@@ -124,4 +136,41 @@ test("the Classify station lists issues from every linked repo and labels the is
   await page.getByText("Tool: issue #1: ready, labels bug, factory").waitFor();
   const edits = readFileSync(join(bin, "gh.log"), "utf8").split("\n").filter((l) => l.includes("issue edit"));
   assert.deepEqual(edits, [`${name(web)} issue edit 1 --add-label bug,factory`]);
+});
+
+async function openPr(task: string, repo: string): Promise<void> {
+  const { page } = wizard;
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: new RegExp(task) }).click();
+  const pane = page.getByRole("region", { name: "Thread" });
+  await pane.getByRole("tab", { name: "Agent" }).click();
+  await pane.getByText(`Done: ${task}`).first().waitFor();
+  const trees = join(repo, ".factory/worktrees");
+  const tree = join(trees, readdirSync(trees).find((t) => t.includes(task.split(" ").at(-1)!))!);
+  writeFileSync(join(tree, "checkout.md"), "Checkout\n");
+  git(tree, "add", ".");
+  git(tree, "commit", "-qm", "(add): checkout");
+  await pane.getByRole("tab", { name: "Diff and checks" }).click();
+  await pane.getByRole("button", { name: "Refresh", exact: true }).click();
+  await pane.getByRole("button", { name: "Run all checks" }).click();
+  await pane.getByText("Ready for a draft PR").waitFor();
+  await pane.getByRole("button", { name: "Open draft PR" }).click();
+  await pane.getByText("Draft PR opened").waitFor();
+}
+
+test("two threads with one change name open pull requests that link each other", { skip: process.platform === "win32" }, async () => {
+  const { page, repo } = wizard;
+  await tellLead(page, "start thread in example/web as checkout: add the checkout button");
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /checkout button/ }).waitFor();
+  await tellLead(page, "start thread in example/demo as checkout: add the checkout api");
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /checkout api/ }).waitFor();
+  await openPr("add the checkout button", web);
+  await openPr("add the checkout api", repo);
+  const log = readFileSync(join(bin, "gh.log"), "utf8");
+  const creates = log.split(/^(?=\S+ pr create)/m).filter((l) => l.includes(" pr create "));
+  assert.equal(creates.length, 2);
+  assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/pr\/1/);
+  const events = readdirSync(join(repo, ".factory/wizard")).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(repo, ".factory/wizard", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+  const opened = events.filter((e) => e.type === "pr.opened").map((e) => e.repo);
+  assert.deepEqual(opened.sort(), ["example/demo", "example/web"]);
+  assert.match(log, /pr comment https:\/\/github.com\/example\/pr\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/pr\/2\./);
 });

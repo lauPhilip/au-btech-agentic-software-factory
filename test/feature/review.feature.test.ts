@@ -1,12 +1,12 @@
-// Feature tests for the Rules page, opened from the Desktop (level names and what agents may do) and for reviewing a thread: the lead starts a thread that writes a proposal, the person sees the changed
-// file with its zone and level, sees the rule checks that the Wizard's own factory CLI ran (the repo has no package.json), approves the proposal with a note, and marks the thread done, which the lead hears in a report.
+// Feature tests for the Rules page, opened from the Desktop (each zone's mode, what agents may do, and the sensitive commands) and for reviewing a thread: the lead starts a thread that writes a proposal, the person sees the changed
+// file with its zone and mode, sees the rule checks that the Wizard's own factory CLI ran (the repo has no package.json), approves the proposal with a note, and marks the thread done, which the lead hears in a report.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { openWizard, pickProject, type Wizard } from "./wizard.ts";
 
-const AUTONOMY = "version: 1\ndefault_level: 1\nzones:\n  - name: specs\n    paths: [\"specs/**\"]\n    level: 3\n";
+const AUTONOMY = "version: 1\ndefault_mode: manual\nsensitive_commands: [\"git push\"]\nzones:\n  - name: specs\n    paths: [\"specs/**\"]\n    mode: auto\n";
 let wizard: Wizard;
 
 before(async () => {
@@ -18,19 +18,19 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the Rules page shows each zone of the autonomy map with its level", async () => {
+test("the Rules page shows each zone of the autonomy map with its mode", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Desktop" }).click();
   await page.getByRole("button", { name: "Rules", exact: true }).click();
-  await page.getByText("Default level 1.", { exact: false }).waitFor();
-  await page.getByRole("row", { name: /specs/ }).getByLabel("level 3 of 5").waitFor();
-  await page.getByText("That is intern.", { exact: false }).waitFor();
+  await page.getByText("Files in no zone are manual.", { exact: false }).waitFor();
   await page.getByRole("columnheader", { name: "Agents may" }).waitFor();
-  await page.getByRole("row", { name: /specs/ }).getByText("3 developer").waitFor();
+  await page.getByRole("row", { name: /specs/ }).getByText("auto", { exact: true }).waitFor();
+  await page.getByRole("row", { name: /specs/ }).getByText("read, edit and run commands; ask on sensitive things").waitFor();
+  await page.getByText("Sensitive commands always ask, in every zone:", { exact: false }).waitFor();
   await page.getByRole("button", { name: "Workbench", exact: true }).click();
 });
 
-test("a thread's changed files show with their zone, level and commit state", async () => {
+test("a thread's changed files show with their zone, mode and commit state", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: write a proposal");
@@ -42,7 +42,7 @@ test("a thread's changed files show with their zone, level and commit state", as
   await pane.getByRole("tab", { name: "Diff and checks" }).click();
   const files = pane.getByRole("list", { name: "Changed files" });
   await files.getByText("specs/demo-change/proposal.md").waitFor();
-  await files.getByText("specs:3").waitFor();
+  await files.getByText("specs: auto").waitFor();
   await files.getByText("uncommitted").waitFor();
   const checks = pane.getByRole("list", { name: "Checks" });
   await checks.getByText("✓ factory-cli").waitFor();
