@@ -110,7 +110,7 @@ The last night shift's morning report. It lists each night thread with its issue
 
 Code: `wizard/ui/rules.ts`, `wizard/server/factory.ts`
 
-The autonomy map from `factory/autonomy.yaml`. It shows the default level, then each zone with its paths and level. Legacy zones are marked. It is read-only, so change the file in a pull request.
+The autonomy map from `factory/autonomy.yaml`. It shows the default mode, then each zone with its paths and mode, and the sensitive commands. Legacy and closed zones are marked. It is read-only, so change the file in a pull request.
 
 ## Store page (P10, P11)
 

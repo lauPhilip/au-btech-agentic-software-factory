@@ -41,7 +41,7 @@ Code: `wizard/ui/threads.ts`, `wizard/ui/items.ts`, `wizard/server/gate.ts`, `wi
 | Blocked line | For a blocked thread, why in one plain line, such as "Checks could not run: the repo needs npm ci once." or which checks fail. |
 | Plan | The agent's plan, if it sends one: … pending, ▶ in progress, ✓ done, ✗ failed. |
 | Transcript | The task, folded step groups and replies, as in the [lead chat](lead.md). |
-| Needs your OK | A request the rules did not answer, in plain words: what the agent wants ("The agent wants to run a command"), why it needs you ("The tooling zone is at level 2 (junior)…"), the rule behind it, and the agent's options plus Stop turn. "Always allow" is never offered, so the gate sees every later call. |
+| Needs your OK | A request the rules did not answer, in plain words: what the agent wants ("The agent wants to run a command"), why it needs you ("The tooling zone is manual. Agents there ask before they…"), the rule behind it, and the agent's options plus Stop turn. "Always allow" is never offered, so the gate sees every later call. |
 | Rule answered | A request the rules answered for you, with the reason. |
 | Follow up and Send | Another message to the agent. Off while it works or waits. |
 | Stop | Cancels the current turn. |
@@ -49,14 +49,13 @@ Code: `wizard/ui/threads.ts`, `wizard/ui/items.ts`, `wizard/server/gate.ts`, `wi
 
 The zone gate answers each request from `factory/autonomy.yaml` and `factory/permissions.json`. The strictest zone wins.
 
-| Tool kind | Allowed from level |
-| --- | --- |
-| read, search, think | 1 |
-| edit, delete, move | 2 |
-| execute, fetch | 3 |
-| anything else | always asks |
+| Tool kind | manual zone | auto zone |
+| --- | --- | --- |
+| read, search, think | on its own | on its own |
+| edit, delete, move, execute | asks | on its own, unless sensitive |
+| fetch, anything else | asks | asks |
 
-Paths outside the worktree and edits with no path ask you. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
+Sensitive calls ask you even in an auto zone: paths outside the worktree, edits with no path, and commands on `sensitive_commands`. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
 
 If the agent goes quiet, the transcript shows how long once a minute. With a timeout under two minutes, it shows it at half the timeout. After `agent_timeout_minutes` (decimals work, such as 0.5) the Wizard cancels the turn and says why.
 
@@ -78,7 +77,7 @@ Code: `wizard/ui/review.ts`, `wizard/ui/diff.ts`, `wizard/server/review.ts`
 
 | Part | What it does |
 | --- | --- |
-| Changed files | A, M or D, the path, its zone and level, and "uncommitted" if the agent has not committed it. Click a file to diff it. |
+| Changed files | A, M or D, the path, its zone and mode, and "uncommitted" if the agent has not committed it. Click a file to diff it. |
 | Checks | The checks from `factory/wizard.yaml`, run in the worktree after every agent turn, all at the same time, so a run takes as long as the slowest check: ✓ or ✗ per check with details. Lint and type check keep a cache in `.factory/cache/`. If the checks cannot start, a plain reason, with the raw output behind Show details. |
 | Diff | Side-by-side Monaco diff against the thread's base commit. Loaded only when the tab first opens. |
 | Refresh | Reads the changes again. |
