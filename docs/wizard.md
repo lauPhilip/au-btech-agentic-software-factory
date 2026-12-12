@@ -46,17 +46,16 @@ Open a thread to see these tabs:
 
 - **Agent:** what the agent says and does, and its requests. The rules answer each request from `factory/autonomy.yaml`:
 
-  | Tool kind | Allowed from level |
-  | --- | --- |
-  | read, search, think | 1 |
-  | edit, delete, move | 2 |
-  | execute, fetch | 3 |
-  | anything else | always asks |
+  | Tool kind | manual zone | auto zone |
+  | --- | --- | --- |
+  | read, search, think | on its own | on its own |
+  | edit, delete, move, execute | asks | on its own, unless sensitive |
+  | fetch, anything else | asks | asks |
 
-  The strictest zone wins. Paths outside the worktree, edits without a path and irreversible connector tools always ask you. Tools on a deny list are refused.
+  The strictest zone wins, so one file in a manual zone makes the call ask. Sensitive calls always ask you. These are paths outside the worktree, edits without a path, irreversible connector tools and commands on `sensitive_commands`. Tools on a deny list are refused.
 - **Proposal:** approve or reject the agent's `specs/<change>/proposal.md`, with an optional note.
 - **Terminal:** the commands the agent ran, read-only.
-- **Diff and checks:** changed files with their zone and level, a side-by-side diff, the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
+- **Diff and checks:** changed files with their zone and mode, and a side-by-side diff. It also shows the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
 
 ## Verify loop
 
@@ -79,12 +78,11 @@ night_shift:
   start: "22:00"
   end: "06:00"
   max_issues: 3   # per night
-  min_level: 2    # never lower than 2
 ```
 
 Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizard:
 
-- takes open issues that Classify marked ready, when all their zones are at `min_level` or higher
+- takes open issues that Classify marked ready, when all their zones are auto
 - skips the other issues and says why
 - starts one thread per issue, up to `max_issues` and within `max_threads`
 - denies every permission question and keeps it for the morning, since nobody is there to answer
@@ -121,7 +119,7 @@ Before agents work in a repo, check it is ready: **Check readiness** on the Proj
 | `local` (default) | Writes every event to `.factory/wizard/<session>.jsonl` for your own review |
 | `research` | Same, plus your participant code, after you say yes on first start |
 
-Each line follows `factory/events.schema.json`. It says what happened and who decided: `human`, `agent`, `gate` (the autonomy map), `config` (`factory/permissions.json`) or `wizard`. Gate decisions also carry the rule, zone and level.
+Each line follows `factory/events.schema.json`. It says what happened and who decided: `human`, `agent`, `gate` (the autonomy map), `config` (`factory/permissions.json`) or `wizard`. Gate decisions also carry the rule, zone and mode.
 
 The folder is git-ignored and nothing is sent anywhere. To take part in a study, see [Research use](research.md).
 

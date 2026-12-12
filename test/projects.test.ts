@@ -1,6 +1,7 @@
 // Unit tests for a project's repos: the schema takes a one-line about per repo, and each repo gets a state from where it is checked out on
 // this machine (linked, not linked, or read only when it has no factory/ folder). A thread in another repo uses that repo's own config and
-// worktrees, a repo with no factory/ folder takes no threads, and the Project tab links, clones and unlinks checkouts. A thread started
+// worktrees, a repo with no factory/ folder takes no threads, and the Project tab links, clones and unlinks checkouts. Threads with one change
+// name are parts of a change across repos whose pull requests link each other, and duplicate checks stay within one repo. A thread started
 // for a station gets that station's agent from stations in factory/wizard.yaml. A new file because test/checks.test.ts is at the size limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,6 +12,7 @@ import { join } from "node:path";
 import { checkProject } from "../src/checks/projects.ts";
 import { ProjectStore, readProject, repoStates } from "../wizard/server/projects.ts";
 import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
+import { changeName, changeSection, tellParts } from "../wizard/server/changes.ts";
 import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
@@ -80,9 +82,10 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   assert.match(await start({ repo: "acme/shop" }), /acme\/shop is not one of this project's repos/);
   assert.match(await start({ repo: "acme/api" }), /not checked out on this computer/);
   assert.match(await start({ repo: "acme/billing" }), /read only; you may read it, not change it/);
-  await assert.rejects(sessions.start("Fix billing", undefined, [], undefined, undefined, billing), /no factory\/ folder, so it is read only/);
-  const { id } = JSON.parse(await start({ repo: "ACME/web" }));
-  assert.deepEqual(JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string }) => t.repo), ["acme/web"]);
+  await assert.rejects(sessions.start("Fix billing", undefined, [], undefined, undefined, { repo: billing }), /no factory\/ folder, so it is read only/);
+  assert.match(await start({ repo: "acme/web", change: "New Checkout!" }), /not started: a change name uses small letters/);
+  const { id } = JSON.parse(await start({ repo: "ACME/web", change: "footer" }));
+  assert.deepEqual(JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string; change: string }) => [t.repo, t.change]), [["acme/web", "footer"]]);
   const [thread] = sessions.list();
   assert.match(thread.branch, /^agents\/fix-the-footer/);
   assert.ok(thread.worktree.startsWith(join(web, ".wt")));
@@ -123,6 +126,20 @@ test("the Project tab links a picked checkout, clones with gh into a picked fold
   picked = parent;
   await send("repo.link", "acme/web");
   assert.match(String(seen.at(-1)?.data), /is not a git checkout/);
+});
+
+test("parts of a linked change list each other, and a new pull request is commented on the parts that have one", async () => {
+  assert.deepEqual([changeName(undefined), changeName(" Footer-2 ")], [undefined, "footer-2"]);
+  assert.throws(() => changeName("a".repeat(41)), /at most 40/);
+  const parts = [{ repo: "acme/web", branch: "wizard/a", url: "https://github.com/acme/web/pull/3" }, { repo: "acme/api", branch: "wizard/b" }];
+  const body = changeSection("footer", parts);
+  assert.match(body, /^## Linked change: footer\n/);
+  assert.match(body, /- acme\/web: https:\/\/github.com\/acme\/web\/pull\/3\n- acme\/api: branch wizard\/b, no pull request yet$/);
+  assert.match(changeSection("footer", []), /No other parts yet/);
+  const comments: [string, string][] = [];
+  const told = await tellParts("footer", "acme/home", "https://github.com/acme/home/pull/9", parts, async (url, text) => void comments.push([url, text]));
+  assert.deepEqual(told, ["https://github.com/acme/web/pull/3"]);
+  assert.match(comments[0][1], /^Linked change footer: the part in acme\/home is https:\/\/github.com\/acme\/home\/pull\/9\./);
 });
 
 test("stations pick the agent for propose, implement and verify; a thread with no station keeps the project's agent", async () => {

@@ -25,7 +25,7 @@ environments:
 
 - `{sha}` is the commit to deploy, `{previous}` the last commit that deployed well, `{env}` the environment name.
 - Only commits on `branch` are deployed. `before` commands must pass first.
-- `smoke` is a quick check after the deploy. When it fails, `on_smoke_fail: ask` lets a person decide. `auto` rolls back at once, but only if every zone the change touched is level 3 or higher in `factory/autonomy.yaml`.
+- `smoke` is a quick check after the deploy. When it fails, `on_smoke_fail: ask` lets a person decide. `auto` rolls back at once, but only if every zone the change touched is auto in `factory/autonomy.yaml`.
 - `secrets` lists names, never values. `factory check delivery` validates the file.
 
 ## Deploy

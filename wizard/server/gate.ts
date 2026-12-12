@@ -6,10 +6,13 @@
 // People never get "Always allow": the agent would stop asking and later calls would skip the gate, so an always-answer goes to the agent as a one-time answer.
 // A closed zone (closed: true, or level 0) is shut to agents: any call that names a file there is refused, so secrets stay out of every prompt.
 // Zones marked local_only refuse any agent that is not on a local model; calls that name no file then ask a person.
+// threadGate is what a thread uses: allowed calls go ahead, the rest wait for a person's answer in the thread.
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, relative } from "node:path";
 import { parse } from "yaml";
+import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
+import type { Decide } from "./runner.ts";
 
 export type Mode = "manual" | "auto";
 
@@ -150,4 +153,21 @@ export function once(options: acp.PermissionOption[], outcome: acp.RequestPermis
   const picked = options.find((o) => o.optionId === outcome.optionId);
   const single = options.find((o) => o.kind === "allow_once");
   return picked?.kind === "allow_always" && single ? { outcome: "selected", optionId: single.optionId } : outcome;
+}
+
+export function threadGate(repo: string, worktree: string, pending: Map<string, (o: acp.RequestPermissionOutcome) => void>, emit: (type: string, data: unknown) => void, local: boolean): Decide {
+  const { map, tools } = readGate(repo);
+  return async (request) => {
+    const verdict = judge(map, tools, request.toolCall, worktree, local);
+    const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
+    if (optionId) {
+      emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });
+      return { outcome: "selected", optionId };
+    }
+    return new Promise((resolve) => {
+      const id = randomUUID();
+      pending.set(id, (outcome) => resolve(once(request.options, outcome)));
+      emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
+    });
+  };
 }

@@ -25,6 +25,6 @@ test("the packed CLI holds only bin/ and src/, installs without Electron, and ru
   for (const heavy of ["electron", "monaco-editor", "lit", "vite"]) assert.ok(!modules.includes(heavy), heavy);
 
   assert.match(run("npx", ["factory", "check", "autonomy"], app), /✓ autonomy: no violations/);
-  writeFileSync(join(app, ".copier-answers.yml"), "owner: '@acme'\nstarting_level: 2\n");
+  writeFileSync(join(app, ".copier-answers.yml"), "owner: '@acme'\nstarting_mode: auto\n");
   assert.match(run("npx", ["factory", "init"], app), /✓ init: updated factory\/autonomy.yaml/);
 });

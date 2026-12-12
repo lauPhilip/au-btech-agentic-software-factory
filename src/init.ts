@@ -1,12 +1,12 @@
 // `factory init`: fills in the Copier answers after an adopter copies the template. Sets the owner in .github/CODEOWNERS and on every zone in
-// factory/autonomy.yaml, and default_level to the starting level. Copier can't template these two files, because this repo runs on them as they are.
+// factory/autonomy.yaml, and default_mode to the starting mode. Copier can't template these two files, because this repo runs on them as they are.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
 
 export interface Answers {
   owner: string;
-  level: number;
+  mode: "manual" | "auto";
 }
 
 export function readAnswers(dir: string): Answers | string {
@@ -14,9 +14,9 @@ export function readAnswers(dir: string): Answers | string {
   if (!existsSync(path)) return "no .copier-answers.yml here; copy the template with Copier first";
   const answers = parse(readFileSync(path, "utf8")) ?? {};
   if (typeof answers.owner !== "string" || !answers.owner.startsWith("@")) return "owner in .copier-answers.yml must start with @";
-  const level = Number(answers.starting_level ?? 1);
-  if (!Number.isInteger(level) || level < 0 || level > 5) return "starting_level in .copier-answers.yml must be 0 to 5";
-  return { owner: answers.owner, level };
+  const mode = answers.starting_mode ?? "manual";
+  if (mode !== "manual" && mode !== "auto") return "starting_mode in .copier-answers.yml must be manual or auto";
+  return { owner: answers.owner, mode };
 }
 
 function keepEol(text: string, change: (lf: string) => string): string {
@@ -37,7 +37,8 @@ export function setAutonomy(text: string, answers: Answers): string {
 
 function setAutonomyLf(text: string, answers: Answers): string {
   const doc = parseDocument(text);
-  doc.set("default_level", answers.level);
+  doc.set("default_mode", answers.mode);
+  doc.delete("default_level");
   const zones = doc.get("zones");
   if (zones instanceof YAMLSeq) {
     for (const zone of zones.items) if (zone instanceof YAMLMap) zone.set("owner", answers.owner);

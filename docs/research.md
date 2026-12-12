@@ -7,7 +7,7 @@ The factory can record how work is split between people and agents, for a case s
 | Source | Events | Where |
 | --- | --- | --- |
 | Factory Wizard | Prompts, tool calls, permission and proposal decisions, checks, thread states | `.factory/wizard/<session>.jsonl` on the developer's machine |
-| Git history | Autonomy level changes per zone, new decision records | The repository |
+| Git history | Autonomy mode changes per zone, new decision records | The repository |
 | GitHub | The PR metrics in [metrics.md](metrics.md) | The repository's pull requests |
 
 Every event says who decided: a person, the agent, the zone gate or the config. See `factory/events.schema.json`.
@@ -31,7 +31,7 @@ Every event says who decided: a person, the agent, the zone gate or the config. 
    npm run factory -- export-events
    ```
 
-   This writes `.factory/export/events.csv` and `events.ocel.json` (OCEL 2.0, for process mining). Names become `person-1`, `person-2`. Prompts, file content and paths are left out. Add `--content` only if the participant agrees to share them.
+   This writes `.factory/export/events.csv` and `events.ocel.json` (OCEL 2.0, for process mining). Names become `person-1`, `person-2`. Prompts, file content and paths are left out. Add `--content` only if the participant agrees to share them. In a project with several repos, each thread event has a `repo` column. So you can compare repos in one organisation.
 5. The participant reads the files and sends them to the researcher. Nothing is sent by the factory.
 
 To stop, set `event_log: local` or `off`, or delete `.factory/wizard/consent.json`.

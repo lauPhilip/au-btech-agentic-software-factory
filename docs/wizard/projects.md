@@ -43,11 +43,40 @@ Every folder in `factory/projects/` with a `project.yaml` is one project. Pick o
 The Project page shows what is in `project.yaml`:
 
 - the description
-- the repos, with the main one marked
+- the repos, with the main one marked. Each shows its `about` line and its state here (see [Several repos](#several-repos-p16))
 - **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in`. Any agent can be picked, and its setup shows under it. Your pick is written to `project.yaml`, so commit it to share it. Start lead stays off until the agent is ready.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
 - **Threads:** whether new threads ask you first or the lead decides, where they run, and how many may be open
 - **Check readiness:** what in this repo would block an agent (P14)
+
+## Several repos (P16)
+
+Code: `wizard/server/projects.ts`, `wizard/server/checkouts.ts`, `wizard/ui/projects.ts`
+
+A project can list several repos. It lives in one of them, the main repo, which is the one the Wizard opens. Give each repo a one-line `about:` so the lead knows what it is:
+
+```yaml
+repos:
+  - { github: acme/shop-platform, main: true, about: Home repo. Project context and shared docs. }
+  - { github: acme/web, about: Storefront, TypeScript. }
+  - { github: acme/billing, about: Billing on COBOL. }
+```
+
+Each repo shows a state:
+
+| State | Means | Buttons |
+| --- | --- | --- |
+| linked | Checked out on this computer, with a `factory/` folder. Threads can work there. | Unlink |
+| not linked | The Wizard does not know where it is checked out. | Link folder, Clone |
+| read only | Checked out, but no `factory/` folder. The lead may read it; threads can't start there until the factory is adopted in it. | Unlink |
+
+**Link folder** asks for the folder of a git checkout. **Clone** asks for a parent folder and runs `gh repo clone`. **Unlink** forgets the path; it deletes nothing. Paths stay in the Wizard's own data folder on this computer, never in the repo.
+
+Each repo keeps its own rules. A thread in a repo uses that repo's `factory/autonomy.yaml`. It takes the checks, repair budget, verifier and branch prefix from that repo's `factory/wizard.yaml`. Its worktree goes under that repo's `.factory/worktrees/`. Agents, allowed hosts, the thread limit, sign-out and the event log come from the main repo.
+
+## Collapse (P3)
+
+The « button in the title bar folds the column to a thin strip, about 40px wide, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
 
 **New project** opens a short form that writes `factory/projects/<name>/`.
 
@@ -81,7 +110,7 @@ The last night shift's morning report. It lists each night thread with its issue
 
 Code: `wizard/ui/rules.ts`, `wizard/server/factory.ts`
 
-The autonomy map from `factory/autonomy.yaml`. It shows the default level, then each zone with its paths and level. Legacy zones are marked. It is read-only, so change the file in a pull request.
+The autonomy map from `factory/autonomy.yaml`. It shows the default mode, then each zone with its paths and mode, and the sensitive commands. Legacy and closed zones are marked. It is read-only, so change the file in a pull request.
 
 ## Store page (P10, P11)
 
@@ -122,4 +151,5 @@ Help shows the version, the licence, links to the docs and the changelog, and th
 - Feature: `approvals.feature` sees a waiting card in Today and opens it. `review.feature` opens the Rules page.
 - Feature: `agents`, `project-model`, `agent-signout`, `agent-check`, `agent-home`, `github` and `store`.
 - Feature: `numbers`, `deliver` and `night`.
+- Several repos (P16): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
 - No feature test yet for API keys (P6) or local models (P7)

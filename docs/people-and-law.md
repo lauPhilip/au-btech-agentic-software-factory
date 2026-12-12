@@ -13,7 +13,7 @@ decision record. Most items take a meeting, not a project.
 - [ ] **No one is measured as a person.** Agree in writing that factory metrics describe the process, not individuals. The research
   export uses participant codes, never names (see [Research use](research.md)).
 - [ ] **Training.** Everyone who runs agents follows [Getting started](getting-started-windows.md) and reads [Roles](roles.md) before the pilot.
-- [ ] **A way to say no.** People can stop an agent, kill an idea and lower a zone's level without asking permission first.
+- [ ] **A way to say no.** People can stop an agent, kill an idea and switch a zone back to manual without asking permission first.
 
 ## Law (EU)
 
