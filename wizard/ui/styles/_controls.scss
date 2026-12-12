@@ -89,7 +89,9 @@
 
   &--mac { padding-left: 80px; }
 
-  button, .label { -webkit-app-region: no-drag; }
+  button, select, .label { -webkit-app-region: no-drag; }
+
+  &__project { width: auto; min-width: 140px; }
 
   &__menu {
     display: flex;
@@ -106,6 +108,8 @@
 
     &:hover, &:focus-visible { @include fds-raised; }
   }
+
+  &__stop { @include fds-raised($fds-accent-glow); color: $fds-status-error; font-weight: 600; }
 
   &__waiting {
     @include fds-raised($fds-accent-glow);

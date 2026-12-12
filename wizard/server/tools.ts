@@ -109,7 +109,7 @@ export class ThreadTools {
     if (!name) throw new Error(`say which repo: ${repos.map((r) => r.github).join(", ")}`);
     const repo = repos.find((r) => r.github.toLowerCase() === name.toLowerCase());
     if (!repo) throw new Error(`${name} is not one of this project's repos`);
-    if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it in the Project tab`);
+    if (repo.state === "not linked") throw new Error(`${repo.github} is not checked out on this computer; ask the user to link it on the Project page`);
     if (repo.state === "read only") throw new Error(`${repo.github} has no factory/ folder, so it is read only; you may read it, not change it`);
     return { repo: repo.path, name: repo.github };
   }
@@ -134,7 +134,8 @@ export class ThreadTools {
     const agent = station ? readConfig(where.repo ?? this.sessions.repo).stations[station] : undefined;
     const id = await this.sessions.start(`${title}
 
-${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, where);
+${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, where).catch((err: Error) => err);
+    if (id instanceof Error) return `not started: ${id.message}`;
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
     return JSON.stringify({ id, branch: thread?.branch, state: thread?.state });

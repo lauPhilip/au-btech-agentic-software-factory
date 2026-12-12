@@ -13,7 +13,7 @@
       "enum": [
         "session.started", "thread.queued", "thread.dequeued", "thread.state", "agent.update", "agent.usage", "agent.stop", "agent.waiting", "agent.timeout", "error",
         "permission.request", "permission.auto", "permission.answer", "proposal.decision", "note.added", "acceptance",
-        "checks", "repair.try", "repair.stop", "budget.hit", "budget.added", "factory.stopped", "factory.resumed", "verify.started", "verify.verdict", "verify.screenshots", "lesson.suggested", "night.started", "night.finished", "night.skipped", "permission.parked", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
+        "checks", "repair.try", "repair.stop", "budget.hit", "budget.added", "factory.stopped", "factory.resumed", "verify.started", "verify.verdict", "verify.screenshots", "lesson.suggested", "replay.finished", "night.started", "night.finished", "night.skipped", "permission.parked", "pr.opened", "lead.started", "lead.prompt", "lead.report", "lead.closed",
         "issue.classified", "intent.grilled", "autonomy.changed", "decision.recorded", "connector.added", "connector.removed", "connector.blocked", "agent.blocked",
         "change.reverted", "issue.reopened",
         "deploy.started", "deploy.finished", "deploy.rolled_back",

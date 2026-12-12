@@ -1,5 +1,6 @@
 // About window: the Wizard's version and licence, links to the docs and to report a bug, and a short note on the research event log.
 // Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key.
+// helpBody shows the same on the Help page, with the keys that move between pages.
 import { html, type TemplateResult } from "lit";
 import pkg from "../../package.json" with { type: "json" };
 
@@ -23,6 +24,17 @@ export function about(): About {
     ],
     research: "The Wizard keeps a log of what agents and people do, on this computer only. It is shared for research only if you turn on research mode and agree.",
   };
+}
+
+export function helpBody(keys: TemplateResult): TemplateResult {
+  const info = about();
+  return html`<div class="document">
+    <p><strong>Factory Wizard ${info.version}</strong>. Licence: ${info.licence}. Made at AU BTech Herning, Aarhus University.</p>
+    <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
+    <h3>Keys</h3>
+    ${keys}
+    <p class="about__note">${info.research}</p>
+  </div>`;
 }
 
 export function aboutWindow(close: () => unknown): TemplateResult {

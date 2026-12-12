@@ -1,8 +1,10 @@
-// First-run welcome in the lead column: four steps from a fresh install to the first task, each ticked from the app's own state,
-// so a newcomer sees what is left without reading the docs first.
-import { html, type TemplateResult } from "lit";
+// Today window on the Desktop: what waits for you, with a button that opens it on the Workbench, the open threads with their state (the ones
+// that wait first), and until the first lead starts the Get started steps: four steps from a fresh install to the first task, each ticked
+// from the app's own state, so a newcomer sees what is left without reading the docs first.
+import { html, nothing, type TemplateResult } from "lit";
 import { agentReady } from "./state.ts";
-import type { State } from "./types.ts";
+import { waiting } from "./attention.ts";
+import type { ConversationView, State } from "./types.ts";
 
 export interface Step {
   label: string;
@@ -15,7 +17,7 @@ export function steps(state: State): Step[] {
   const project = state.projects.some((p) => p.name === state.project);
   return [
     { label: "Install what the setup bar asks for", done: tools },
-    { label: "Pick and sign in to an agent in the Project tab", done: agent },
+    { label: "Pick and sign in to an agent on the Project page", done: agent },
     { label: "Pick a project, or make one with New project", done: project },
     { label: "Start the lead and tell it what you want", done: false },
   ];
@@ -29,4 +31,25 @@ export function welcome(state: State): TemplateResult {
     </ol>
     <p>The lead plans the work and starts a thread for each task. You approve what the rules don't allow, and you review every change.</p>
   </section>`;
+}
+
+export function todayThreads(state: State): ConversationView[] {
+  return Object.values(state.threads)
+    .filter((t) => t.state !== "done" && t.state !== "stopped")
+    .sort((a, b) => Number(b.pending > 0) - Number(a.pending > 0));
+}
+
+export function todayBody(state: State, open: (thread?: string) => void): TemplateResult {
+  const need = waiting(state);
+  const threads = todayThreads(state);
+  return html`<div class="today">
+    ${need.count > 0
+      ? html`<p class="today__need"><b>${need.count} waiting for you.</b> ${need.text}. <button class="button" type="button" @click=${() => open(need.thread)}>Open it</button></p>`
+      : html`<p>Nothing waits for you.</p>`}
+    <h3>Open threads</h3>
+    ${threads.length === 0 ? html`<p>No open threads.</p>` : html`<ul class="list" aria-label="Open threads">
+      ${threads.map((t) => html`<li><button type="button" @click=${() => open(t.id)}>${t.title || t.branch}</button> <span class="badge">${t.state}</span></li>`)}
+    </ul>`}
+    ${Object.keys(state.leads).length === 0 ? welcome(state) : nothing}
+  </div>`;
 }

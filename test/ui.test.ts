@@ -1,6 +1,8 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and thin collapsed projects strip in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// Also: closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening and closing pages, page keys and arrow keys between icons.
+import { nothing } from "lit";
+import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, why } from "../wizard/ui/approve.ts";
@@ -11,9 +13,10 @@ import { logLabel } from "../wizard/ui/notes.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
-import { steps } from "../wizard/ui/welcome.ts";
+import { steps, todayThreads } from "../wizard/ui/welcome.ts";
+import { logText } from "../wizard/ui/settings.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
-import { explain } from "../wizard/ui/header.ts";
+import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
@@ -83,8 +86,9 @@ test("the About window shows the version and only https links leave the app", ()
   assert.equal(external("not a url"), false);
 });
 
-test("the first-run steps tick from the app's own state", () => {
+test("the first-run steps tick from the app's own state, and Today lists open threads, waiting ones first", () => {
   assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
+  assert.ok(steps(initial).some((s) => s.label === "Pick and sign in to an agent on the Project page"));
   const ready = {
     ...initial,
     setup: [{ name: "git", ok: true, fix: "" }],
@@ -93,6 +97,11 @@ test("the first-run steps tick from the app's own state", () => {
     project: "invoices",
   };
   assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+  const thread = (id: string, state: string, pending: number) => ({ id, state, pending });
+  const threads = { a: thread("a", "working", 0), b: thread("b", "done", 0), c: thread("c", "waiting", 1), d: thread("d", "stopped", 0) };
+  assert.match(logText({ mode: "research", participant: "p7" }), /participant p7/);
+  assert.match(logText(undefined), /^Off\./);
+  assert.deepEqual(todayThreads({ ...initial, threads } as unknown as State).map((t) => t.id), ["c", "a"]);
 });
 
 test("arrow keys, Home and End move along a tab row and wrap around", () => {
@@ -133,14 +142,15 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars, a thin collapsed projects strip, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a two-column Workbench, wrapping composer buttons, no plain font, and 20px chat icons with readable line length", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
   const css = compile("wizard/ui/wizard.scss").css;
   assert.match(css, /::-webkit-scrollbar \{\s*width: 16px;/);
   assert.match(css, /::-webkit-scrollbar-thumb \{[^}]*box-shadow: inset/);
-  assert.match(css, /\.projects--collapsed \{\s*width: auto;\s*min-width: 0;/);
+  assert.match(css, /grid-template-areas: "lead threads";/);
+  assert.doesNotMatch(css, /wizard-projects|projects--collapsed/);
   assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
   assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
@@ -156,9 +166,11 @@ test("the brand sprite has every icon the brand README lists", () => {
   for (const name of names) assert.match(sprite, new RegExp(`<symbol id="fds-${name}" `), name);
 });
 
-test("the header adds a sign-in step to an auth error and leaves other errors as they are", () => {
+test("the header adds a sign-in step to an auth error, and shows a project picker only when there are projects", () => {
   assert.equal(explain("agent exited"), "agent exited");
   assert.equal(explain("Authentication required"), "Authentication required. Sign in first: run `claude` and type /login, or set ANTHROPIC_API_KEY. Then restart the Wizard.");
+  assert.equal(projectPicker({ projects: [] } as unknown as State, () => undefined), nothing);
+  assert.notEqual(projectPicker({ projects: [{ name: "demo" }], project: "demo" } as unknown as State, () => undefined), nothing);
 });
 
 test("the Terminal tab shows only commands, each with its output and status", () => {
@@ -180,7 +192,8 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.deepEqual(go(nav, "nope"), { current: "desktop", open: ["workbench"] });
   assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
   assert.equal(pageKey("1", true, true), "workbench");
-  assert.equal(pageKey("9", true, false), undefined);
+  assert.equal(pageKey("2", true, false), "project");
+  assert.equal(pageKey("9", true, false), "help");
   assert.equal(pageKey("Escape", false, false), "desktop");
   assert.equal(pageKey("Escape", false, true), undefined);
   assert.equal(pageKey("1", false, false), undefined);

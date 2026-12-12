@@ -2,13 +2,18 @@
 // When a thread reaches a cap the Wizard stops the running turn, and at the end of that turn logs budget.hit, skips the checks and sends no more
 // prompts (repair tries included) until a person decides.
 // The person adds one more budget (budget.added) or stops the thread. A cap of 0 turns that limit off.
+// budget.day_minutes caps the agent minutes of all threads on this install per day, counted from agent.usage in the local event log.
+// When today's minutes are used up, no new thread starts (the night shift included) until tomorrow. It is off unless set.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { readLogs } from "../../src/events/export.ts";
+import type { FactoryEvent } from "../../src/events/history.ts";
 
 export interface Budget {
   threadMinutes: number;
   threadTokens: number;
+  dayMinutes: number;
 }
 
 export interface Hit {
@@ -18,7 +23,7 @@ export interface Hit {
   grants: number;
 }
 
-export const DEFAULT_BUDGET: Budget = { threadMinutes: 60, threadTokens: 0 };
+export const DEFAULT_BUDGET: Budget = { threadMinutes: 60, threadTokens: 0, dayMinutes: 0 };
 
 const cap = (raw: unknown, fallback: number) => {
   const n = Number(raw ?? fallback);
@@ -28,7 +33,25 @@ const cap = (raw: unknown, fallback: number) => {
 export function readBudget(repo: string): Budget {
   const path = join(repo, "factory/wizard.yaml");
   const raw = existsSync(path) ? (parse(readFileSync(path, "utf8"))?.budget ?? {}) : {};
-  return { threadMinutes: cap(raw.thread_minutes, DEFAULT_BUDGET.threadMinutes), threadTokens: cap(raw.thread_tokens, DEFAULT_BUDGET.threadTokens) };
+  return {
+    threadMinutes: cap(raw.thread_minutes, DEFAULT_BUDGET.threadMinutes),
+    threadTokens: cap(raw.thread_tokens, DEFAULT_BUDGET.threadTokens),
+    dayMinutes: cap(raw.day_minutes, DEFAULT_BUDGET.dayMinutes),
+  };
+}
+
+const day = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+
+export function minutesToday(events: FactoryEvent[], now = new Date()): number {
+  const today = day(now);
+  const seconds = events.filter((e) => e.type === "agent.usage" && day(new Date(e.at)) === today).reduce((sum, e) => sum + Number((e.data as Usage | undefined)?.seconds ?? 0), 0);
+  return Math.round(seconds / 6) / 10;
+}
+
+export function dayGate(repo: string, budget: Budget, now = new Date()): void {
+  if (budget.dayMinutes <= 0) return;
+  const used = minutesToday(readLogs(repo), now);
+  if (used >= budget.dayMinutes) throw new Error(`today's budget of ${budget.dayMinutes} agent minutes is used up (${used} used); new threads start again tomorrow`);
 }
 
 type Usage = { seconds?: number; tokens?: { total?: number } };

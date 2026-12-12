@@ -1,4 +1,4 @@
-// Feature test for a project with several repos: the real Wizard shows each repo in the Project tab with its about line and its state on this
+// Feature test for a project with several repos: the real Wizard shows each repo on the Project page with its about line and its state on this
 // machine. The checkouts file is written into the app's data folder after start, then the window reloads, as when a person links a repo.
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
@@ -10,7 +10,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFile
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { openWizard, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
 
 const PROJECT = [
   "version: 1",
@@ -73,14 +73,15 @@ before(async () => {
   mkdirSync(data, { recursive: true });
   writeFileSync(join(data, "checkouts.json"), JSON.stringify({ repos: { "example/web": web, "example/billing": billing } }));
   await wizard.page.reload();
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {
   await wizard?.close();
 });
 
-test("the Project tab lists each repo with its about line and its state on this machine", async () => {
+test("the Project page lists each repo with its about line and its state on this machine", async () => {
+  await openPage(wizard.page, "Project");
   const repos = wizard.page.locator("ul.repos");
   const row = (name: string) => repos.locator("li", { hasText: name });
   await row("example/demo").getByText("linked", { exact: true }).waitFor();
@@ -90,6 +91,7 @@ test("the Project tab lists each repo with its about line and its state on this 
   await row("example/billing").getByText("read only", { exact: true }).waitFor();
   await row("example/billing").getByText("threads cannot start there", { exact: false }).waitFor();
   await row("example/api").getByText("not linked", { exact: true }).waitFor();
+  await openPage(wizard.page, "Workbench");
 });
 
 test("the lead starts a thread in a linked repo, and a read-only repo takes none", async () => {
@@ -106,6 +108,7 @@ test("the lead starts a thread in a linked repo, and a read-only repo takes none
 
 test("Link folder, Clone and Unlink set where a repo is checked out", async () => {
   const { app, page } = wizard;
+  await openPage(page, "Project");
   const rows = page.locator("ul.repos");
   const api = mkdtempSync(join(tmpdir(), "wizard-api-"));
   mkdirSync(join(api, "factory"));
@@ -120,6 +123,7 @@ test("Link folder, Clone and Unlink set where a repo is checked out", async () =
   await page.getByRole("button", { name: "Clone example/api" }).click();
   await rows.locator("li", { hasText: "example/api" }).getByText("linked", { exact: true }).waitFor();
   assert.deepEqual(readdirSync(join(parent, "api")).sort(), [".git", "factory"]);
+  await openPage(page, "Workbench");
 });
 
 test("the Classify station lists issues from every linked repo and labels the issue in the named repo", { skip: process.platform === "win32" }, async () => {
