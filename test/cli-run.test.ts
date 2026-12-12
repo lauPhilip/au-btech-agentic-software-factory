@@ -50,7 +50,7 @@ test("factory follow-up lists reverts with their zone, and the export counts the
   execFileSync("git", ["-C", dir, "-c", "user.name=Ada", "-c", "user.email=ada@example.org", "revert", "--no-edit", "HEAD"]);
   const run = factory(dir, "follow-up", "--no-github");
   assert.equal(run.code, 0, run.err);
-  assert.match(run.out, /↩ commit [0-9a-f]{7} reverts [0-9a-f]{7} \(zone tooling, level 2\)/);
+  assert.match(run.out, /↩ commit [0-9a-f]{7} reverts [0-9a-f]{7} \(zone tooling, auto\)/);
   assert.match(run.out, /✓ 1 revert\(s\); skipped GitHub/);
   assert.equal(factory(dir, "export-events").code, 0);
   assert.match(readFileSync(join(dir, ".factory/export/events.csv"), "utf8"), /change\.reverted,human/);
