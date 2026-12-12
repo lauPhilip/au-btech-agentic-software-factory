@@ -18,7 +18,7 @@ export interface FileChange {
   path: string;
   status: "added" | "modified" | "deleted";
   zone: string;
-  level: number;
+  mode: string;
   committed: boolean;
   oldText: string;
   newText: string;
@@ -43,7 +43,9 @@ export interface Proposal {
 export interface Zone {
   name: string;
   paths: string[];
-  level: number;
+  mode?: string;
+  closed?: boolean;
+  level?: number;
   owner: string;
   legacy?: boolean;
   gates: string[];
@@ -62,7 +64,7 @@ export interface Connector {
 }
 
 export interface FactoryView {
-  autonomy: { default_level: number; zones: Zone[] } | null;
+  autonomy: { default_mode?: string; default_level?: number; sensitive_commands?: string[]; zones: Zone[] } | null;
   connectors: Connector[];
 }
 

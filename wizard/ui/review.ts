@@ -1,4 +1,4 @@
-// Diff and checks for a thread: changed files with their zone and level, the factory check results, a side-by-side diff (Monaco, loaded
+// Diff and checks for a thread: changed files with their zone and mode, the factory check results, a side-by-side diff (Monaco, loaded
 // only when this tab first opens), the verifier's findings with a link to their file, and the button that opens a draft pull request once every file is committed and every check passes.
 // Verify screenshots show before and after, side by side per page and width, with the page's console errors.
 import { html, nothing, type TemplateResult } from "lit";
@@ -81,7 +81,7 @@ export class Review extends Light {
         <ul class="list review__files" aria-label="Changed files">
           ${files.length === 0 ? html`<li>No changes yet</li>` : nothing}
           ${files.map((f, i) => html`<li><button type="button" aria-current=${i === this.file} @click=${() => ((this.file = i), this.requestUpdate())}>
-            ${LETTER[f.status]} ${f.path} <span class="badge">${f.zone}:${f.level}</span>${f.committed ? nothing : html`<span class="warn"> uncommitted</span>`}</button></li>`)}
+            ${LETTER[f.status]} ${f.path} <span class="badge">${f.zone}: ${f.mode}</span>${f.committed ? nothing : html`<span class="warn"> uncommitted</span>`}</button></li>`)}
         </ul>
         <ul class="list review__checks" aria-label="Checks">
           ${at}
