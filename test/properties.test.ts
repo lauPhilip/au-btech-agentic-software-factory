@@ -123,19 +123,21 @@ const codeowners = readFileSync(new URL("../.github/CODEOWNERS", import.meta.url
 
 test("factory init gives every CODEOWNERS rule and every zone the new owner, and keeps comments and paths", () => {
   fc.assert(
-    fc.property(owner, fc.integer({ min: 0, max: 5 }), (who, level) => {
-      const map = parseYaml(setAutonomy(autonomy, { owner: who, level }));
-      assert.equal(map.default_level, level);
+    fc.property(owner, fc.constantFrom("manual" as const, "auto" as const), (who, mode) => {
+      const map = parseYaml(setAutonomy(autonomy, { owner: who, mode }));
+      assert.equal(map.default_mode, mode);
+      assert.equal(map.default_level, undefined);
       assert.deepEqual(map.zones.map((z: { owner: string }) => z.owner), map.zones.map(() => who));
       assert.deepEqual(map.zones.map((z: { paths: string[] }) => z.paths), parseYaml(autonomy).zones.map((z: { paths: string[] }) => z.paths));
       const rules = setCodeowners(codeowners, who).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
       assert.ok(rules.length > 0 && rules.every((l) => l.endsWith(` ${who}`)));
     }),
   );
-  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", level: 1 }), autonomy);
+  const noLevel = (text: string) => text.replace(/^default_level: 1\r?\n/m, "");
+  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", mode: "manual" }), noLevel(autonomy));
   assert.equal(setCodeowners(codeowners, "@lauPhilip"), codeowners);
   const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
-  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", level: 1 }), crlf(autonomy));
+  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", mode: "manual" }), noLevel(crlf(autonomy)));
   assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
 });
 

@@ -54,7 +54,7 @@ jobs:
         working-directory: your-repo
         run: |
           python -m uv tool run copier copy --vcs-ref HEAD --defaults `
-            --data organisation=Acme --data owner=@acme-owner --data starting_level=1 `
+            --data organisation=Acme --data owner=@acme-owner --data starting_mode=manual `
             "$env:GITHUB_WORKSPACE/template" .
           if (-not (Test-Path factory/autonomy.yaml)) { throw "Copier did not copy factory/autonomy.yaml" }
 
