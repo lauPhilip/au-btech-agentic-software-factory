@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Project tab's Agent box (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project writes a project and selects it. The Projects tabs move with the arrow keys.
+// one not, and one local. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -43,14 +43,15 @@ after(() => {
   remove(repo, home);
 });
 
-test("the lead column shows the first-run steps, ticked from what is already done", async () => {
+test("the Desktop's Today window shows the first-run steps, ticked from what is already done", async () => {
+  assert.ok(await wizard.click("Desktop"));
   await wizard.waitFor(/Get started/);
   const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
   assert.deepEqual(ticks, ["", "ok", "ok", ""]);
 });
 
-test("the Project tab's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
-  assert.ok(await wizard.click("Project"));
+test("the Project page's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {
+  assert.ok(await wizard.openPage("Project"));
   const select = 'select[aria-label="Agent for this project"]';
   const options = `[...document.querySelectorAll('${select} option')].map((o) => o.textContent.trim())`;
   for (let i = 0; i < 80 && (await wizard.eval<string[]>(options)).some((o) => /checking/.test(o)); i++) await new Promise((r) => setTimeout(r, 250));
@@ -70,15 +71,19 @@ test("the Project tab's Agent dropdown shows each agent's state, any agent can b
   assert.match(beta, /Not signed in\.[\s\S]*Log in with Fake[\s\S]*Use an API key instead/);
   assert.doesNotMatch(beta, /Model/);
   const start = `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Start lead for factory")?.disabled`;
+  assert.ok(await wizard.openPage("Workbench"));
   assert.equal(await wizard.eval<boolean>(start), true);
-  assert.match(await wizard.text(), /Set up beta in the Project tab first\./);
+  assert.match(await wizard.text(), /Set up beta on the Project page first\./);
+  assert.ok(await wizard.openPage("Project"));
   const local = await picked("local");
   assert.match(local, /No model server found[\s\S]*Model/);
   assert.doesNotMatch(local, /Log in with Fake|API key/);
   const claude = await picked("claude");
   assert.match(claude, /Signed in as test@example.com/);
   assert.doesNotMatch(claude, /Log in with Fake|beta|LOCAL/);
+  assert.ok(await wizard.openPage("Workbench"));
   assert.equal(await wizard.eval<boolean>(start), false);
+  assert.ok(await wizard.openPage("Project"));
   assert.match(readFileSync(file, "utf8"), /^# Factory Wizard project/);
 });
 
@@ -103,6 +108,7 @@ test("an API key typed in the Agent box is kept in the OS secure store, never as
 });
 
 test("the lead runs on the project's agent and shows its answer", async () => {
+  assert.ok(await wizard.openPage("Workbench"));
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
@@ -154,7 +160,8 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });
 
-test("New project writes factory/projects/<name>/ and selects the new project", async () => {
+test("New project on the Project page writes factory/projects/<name>/ and selects the new project", async () => {
+  assert.ok(await wizard.openPage("Project"));
   assert.ok(await wizard.click("New project"));
   await wizard.eval(`(() => {
     const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
@@ -168,16 +175,4 @@ test("New project writes factory/projects/<name>/ and selects the new project", 
   const yaml = readFileSync(join(repo, "factory/projects/invoices/project.yaml"), "utf8");
   assert.match(yaml, /^name: invoices$/m);
   assert.match(yaml, /github: acme\/invoices/);
-});
-
-test("the Projects tabs move with the arrow keys, and only the open tab is in the Tab order", async () => {
-  assert.ok(await wizard.click("Project"));
-  const press = (key: string) => wizard.eval(`(() => { const t = document.querySelector('wizard-projects [role="tab"][aria-selected="true"]'); t.focus(); t.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true })); })()`);
-  const open = () => wizard.eval<string[]>(`[document.activeElement.textContent.trim(), ...[...document.querySelectorAll('wizard-projects [role="tab"]')].map((t) => t.getAttribute("tabindex"))]`);
-  await press("ArrowRight");
-  assert.deepEqual(await open(), ["Rules", "-1", "0", "-1", "-1"]);
-  await press("End");
-  assert.deepEqual((await open())[0], "Deliver");
-  await press("ArrowRight");
-  assert.deepEqual((await open())[0], "Project");
 });

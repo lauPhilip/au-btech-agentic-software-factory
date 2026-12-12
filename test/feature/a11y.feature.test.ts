@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { a11yViolations } from "../../src/a11y.ts";
-import { openWizard, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 let wizard: Wizard;
@@ -27,7 +27,7 @@ async function axe(view: string): Promise<string[]> {
 test("the start screen, a project with its lead, and a thread's checks have no serious accessibility problems", async () => {
   const { page } = wizard;
   assert.deepEqual(await axe("start"), []);
-  await page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(page);
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: look around");
   await page.getByRole("button", { name: "Send", exact: true }).click();

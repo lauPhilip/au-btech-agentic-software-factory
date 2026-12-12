@@ -5,6 +5,6 @@ import "@fontsource/vt323/latin-400.css";
 import "@fontsource/press-start-2p/latin-400.css";
 import "./wizard.scss";
 import "./app.ts";
-import "./projects.ts";
+import "./project.ts";
 import "./lead.ts";
 import "./threads.ts";

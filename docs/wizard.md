@@ -33,9 +33,10 @@ On npm 11 and later, `allowScripts` in `package.json` approves the install scrip
 
 For every feature, how each part of the window works and which tests cover it, see the [feature map](wizard/feature-map.md).
 
-The window has three columns.
+The Wizard opens on the Desktop, with an icon per page and a Today window. Pick the project in the header.
 
-1. **Projects:** pick a project from `factory/projects/`. The Rules tab shows the autonomy map, and the Store tab lists the connectors, so you can add them to the project. See [Connectors](connectors.md). The Numbers tab shows the factory's measures from the local event log and git, the same as `npm run factory -- metrics`. See [Metrics](metrics.md).
+1. **Pages:** the Project page shows the picked project, its agent and its repos. The Rules page shows the autonomy map. The Store page lists the connectors, so you can add them to the project. See [Connectors](connectors.md). The Numbers page shows the factory's measures, the same as `npm run factory -- metrics`. See [Metrics](metrics.md).
+   The Night page shows the last night shift's morning report. The Workbench holds the lead and the threads.
 2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report. **Classify new issues** asks the lead to run the Classify station: it reads open GitHub issues with no verdict yet and gives each one a verdict (ready, needs-info or out-of-scope), labels and zones. The Wizard writes the labels with your `gh` sign-in, only from `classify.labels`, and posts the lead's question on needs-info issues.
 3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads, so each one uses the project's agent, connectors and approval setting. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. Only `max_threads` threads run at once (default 3); more wait as queued and start, oldest first, when one closes. The thread header shows what the thread cost so far: tokens (when the agent reports them), agent time, and money only when the agent sends a cost. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
 
@@ -65,7 +66,35 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 2. **Related tests first.** After a turn, a check with a `related:` command runs only the tests that import a changed file. Changes to package or config files run everything. **Run all checks** and **Open draft PR** always run the full suite.
 3. **Repair loop.** When checks fail, the Wizard sends the failing output back to the agent, up to `repair_tries` times (default 3). It stops early and asks a person when a check could not run, when a governance check (autonomy, connectors, projects) or a check with `on_fail: person` fails, or when a fix changed nothing. The thread then says "Needs a person:" and why.
 4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's. The verifier writes each problem as a `Finding:` line with severity, category, file and line. The Diff and checks tab lists them, and a click opens the file. They are saved as SARIF in `.factory/results/<commit>-verify.sarif.json`.
-5. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event: who, what, which commit, and the checks and verdict it was based on.
+5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit. It opens each page at each width (default 1280 and 375) in a hidden window. Diff and checks shows before and after side by side, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`.
+6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event. It records who, what, which commit, and the checks and verdict behind it.
+
+## Night shift
+
+People shape the work by day; agents work the ready queue at night. It is off by default. Turn it on in `factory/wizard.yaml`:
+
+```yaml
+night_shift:
+  enabled: true
+  start: "22:00"
+  end: "06:00"
+  max_issues: 3   # per night
+  min_level: 2    # never lower than 2
+```
+
+Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizard:
+
+- takes open issues that Classify marked ready, when all their zones are at `min_level` or higher
+- skips the other issues and says why
+- starts one thread per issue, up to `max_issues` and within `max_threads`
+- denies every permission question and keeps it for the morning, since nobody is there to answer
+- runs all checks when a thread finishes, then Verify
+- stops before a pull request: opening it is your step in the morning
+- cancels running turns at the end time and keeps the PC awake until then
+
+In the morning, the **Night** page shows each night thread with its issue, state, checks, verdict, cost and parked questions. It also lists the issues it skipped.
+
+Idle sign-out waits for the night shift. While ready issues wait for tonight, or the shift runs, the Wizard stays signed in. The night shift needs the event log on, because it reads Classify's zones from it.
 
 ## Settings
 
@@ -77,7 +106,10 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 - the event log
 - `max_threads`: how many threads run at once on this install. Use 1 for a slow local model
 - `classify`: the labels the lead may add in the Classify station, and the verdict labels
-- `checks`, `repair_tries` and `verify_agent` for the [verify loop](#verify-loop)
+- `checks`, `repair_tries`, `verify_agent` and `screenshots` for the [verify loop](#verify-loop)
+- `night_shift` for the [night shift](#night-shift)
+
+Before agents work in a repo, check it is ready: **Check readiness** on the Project page, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent. Examples are no tests check, a missing tool, a check that already fails, or secret files in git.
 
 ## Event log
 

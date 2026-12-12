@@ -88,7 +88,7 @@ test("each agent is checked on its own, and one that never answers shows an erro
   const { leadBlocker } = await import("../wizard/ui/state.ts");
   const project = (agent?: string) => ({ ...done, projects: [{ name: "p", agent } as never] });
   assert.equal(leadBlocker(project(), "p"), undefined);
-  assert.equal(leadBlocker(project("codex"), "p"), "Set up codex in the Project tab first.");
+  assert.equal(leadBlocker(project("codex"), "p"), "Set up codex on the Project page first.");
   assert.equal(leadBlocker({ ...checking, projects: [{ name: "p", agent: "codex" } as never] }, "p"), undefined);
 });
 

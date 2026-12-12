@@ -25,6 +25,11 @@ What result, by when, makes us stop this work. A number and a date, such as "few
 
 Search before you design. Building from scratch needs a reason.
 
+## Domain examples
+
+The topics in `domain/` this touches and the examples that apply, such as `refunds/other account (never)`.
+Write "none" if no topic fits. The Verify station checks the change against these examples.
+
 ## Options
 
 1. **<option>:** what it is, cost, risk

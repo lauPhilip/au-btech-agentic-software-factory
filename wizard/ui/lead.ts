@@ -1,5 +1,5 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
-// and starts the lead for the selected project, once its agent is set up. Before a lead runs it shows the first-run steps. "Classify new issues" asks the lead
+// and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
 // to run the Classify station with its Wizard tools. "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -7,7 +7,6 @@ import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
 import { agentLabel, leadBlocker, stateLabel } from "./state.ts";
 import { loadAgents } from "./agents.ts";
-import { welcome } from "./welcome.ts";
 
 export const CLASSIFY = [
   "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
@@ -36,7 +35,7 @@ export class LeadChat extends Light {
       const start = () => store.send({ type: "lead.start", data: { project } });
       if (!store.state.agents) loadAgents();
       const blocker = leadBlocker(store.state, project);
-      return win("Lead", html`${welcome(store.state)}
+      return win("Lead", html`
         <button class="button" type="button" ?disabled=${!connected || !project || !!blocker} @click=${start}>Start lead for ${project ?? "a project"}</button>
         ${blocker ? html`<p class="lead__blocker">${blocker}</p>` : ""}`, "", false);
     }

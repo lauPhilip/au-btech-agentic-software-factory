@@ -16,7 +16,14 @@ export interface Page {
 
 export const PAGES: Page[] = [
   { id: "workbench", name: "Workbench", icon: "chat" },
+  { id: "project", name: "Project", icon: "folder" },
+  { id: "night", name: "Night", icon: "play" },
+  { id: "rules", name: "Rules", icon: "table" },
   { id: "store", name: "Store", icon: "plug" },
+  { id: "numbers", name: "Numbers", icon: "chart" },
+  { id: "deliver", name: "Deliver", icon: "box" },
+  { id: "settings", name: "Settings", icon: "gear" },
+  { id: "help", name: "Help", icon: "doc" },
 ];
 
 export interface Nav {
@@ -83,14 +90,14 @@ function onIconKey(e: KeyboardEvent): void {
   buttons[next].focus();
 }
 
-export function homeView(open: (id: string) => void, help: () => void): TemplateResult {
+export function homeView(open: (id: string) => void, today: TemplateResult): TemplateResult {
   const button = (name: string, glyph: string, click: () => void) =>
     html`<button type="button" class="home__icon" @click=${click}>${icon(glyph, 32)}<span>${name}</span></button>`;
   return html`<main class="home" aria-label="Desktop">
     <div class="home__icons" role="group" aria-label="Pages" @keydown=${onIconKey}>
       ${PAGES.map((p) => button(p.name, p.icon, () => open(p.id)))}
-      ${button("Help", "doc", help)}
     </div>
+    ${today}
   </main>`;
 }
 

@@ -23,6 +23,7 @@ import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { formatPlan, pickChanges } from "./replay/pick.js";
 import { baseline, formatBaseline } from "./metrics/baseline.js";
 import { readDeliveryCheck } from "./delivery/config.js";
+import { readCardsCheck } from "./checks/cards.js";
 import { readIntentCheck } from "./checks/intent.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
@@ -46,6 +47,7 @@ const checks: Record<string, Check> = {
   decisions: () => readDecisionChecks(),
   domain: () => readDomainCheck(),
   intent: () => readIntentCheck(),
+  cards: () => readCardsCheck(),
 };
 
 function usage(): never {
