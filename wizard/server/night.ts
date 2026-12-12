@@ -1,5 +1,5 @@
 // Night shift for the Wizard: between start and end time it starts threads for issues Classify marked ready, but only when every zone
-// the issue touches is at min_level or higher, and at most max_issues a night. Nobody is at the desk, so every permission question is
+// the issue touches is in auto mode (ADR-0005), and at most max_issues a night. Nobody is at the desk, so every permission question is
 // denied and logged as permission.parked for the morning, and a thread that finishes gets all checks and then Verify. Threads stop before
 // a pull request: a person opens it in the morning. At the end time running turns are cancelled and the PC may sleep again. Off by default.
 // While the shift runs, or ready issues wait for tonight (looked up every 15 minutes), it counts as busy, so idle sign-out waits for it.
@@ -11,13 +11,13 @@ import type { FactoryEvent } from "../../src/events/history.ts";
 import { readLogs } from "../../src/events/export.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
+import { modeOf, type Mode, type Zone } from "./gate.ts";
 
 export interface NightConfig {
   enabled: boolean;
   start: string;
   end: string;
   maxIssues: number;
-  minLevel: number;
 }
 
 export interface NightIssue {
@@ -29,7 +29,7 @@ export interface NightIssue {
 export interface NightDeps {
   issues(): Promise<NightIssue[]>;
   events(): FactoryEvent[];
-  levels(): Record<string, number>;
+  modes(): Record<string, Mode>;
   readyLabel: string;
   start(prompt: string): Promise<string>;
   answer(session: string, request: string): void;
@@ -40,14 +40,14 @@ export interface NightDeps {
   log: Log;
 }
 
-export const DEFAULT_NIGHT: NightConfig = { enabled: false, start: "22:00", end: "06:00", maxIssues: 3, minLevel: 2 };
+export const DEFAULT_NIGHT: NightConfig = { enabled: false, start: "22:00", end: "06:00", maxIssues: 3 };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function readNight(raw: unknown): NightConfig {
   const r = (raw ?? {}) as Record<string, unknown>;
   const night = { ...DEFAULT_NIGHT, enabled: r.enabled === true, ...(r.start ? { start: String(r.start) } : {}), ...(r.end ? { end: String(r.end) } : {}) };
   if (!TIME.test(night.start) || !TIME.test(night.end)) throw new Error("night_shift start and end in factory/wizard.yaml are times like 22:00");
-  return { ...night, maxIssues: Number(r.max_issues ?? DEFAULT_NIGHT.maxIssues), minLevel: Math.max(2, Number(r.min_level ?? DEFAULT_NIGHT.minLevel)) };
+  return { ...night, maxIssues: Number(r.max_issues ?? DEFAULT_NIGHT.maxIssues) };
 }
 
 export function inWindow(now: Date, start: string, end: string): boolean {
@@ -56,25 +56,25 @@ export function inWindow(now: Date, start: string, end: string): boolean {
   return minute(start) <= minute(end) ? m >= minute(start) && m < minute(end) : m >= minute(start) || m < minute(end);
 }
 
-export function readLevels(repo: string): Record<string, number> {
+export function readModes(repo: string): Record<string, Mode> {
   const path = join(repo, "factory/autonomy.yaml");
   const zones = existsSync(path) ? ((parse(readFileSync(path, "utf8")) ?? {}).zones ?? []) : [];
-  return Object.fromEntries((zones as { name: string; level: number }[]).map((z) => [z.name, z.level]));
+  return Object.fromEntries((zones as Zone[]).map((z) => [z.name, modeOf(z)]));
 }
 
-export function pickIssues(issues: NightIssue[], deps: Pick<NightDeps, "events" | "levels" | "readyLabel">, config: NightConfig) {
+export function pickIssues(issues: NightIssue[], deps: Pick<NightDeps, "events" | "modes" | "readyLabel">, config: NightConfig) {
   const zones = new Map<number, string[]>();
   for (const e of deps.events().filter((x) => x.type === "issue.classified")) {
     const d = e.data as { issue: number; verdict: string; zones?: string[] };
     if (d.verdict === "ready") zones.set(d.issue, d.zones ?? []);
   }
-  const levels = deps.levels();
+  const modes = deps.modes();
   const picked: NightIssue[] = [];
   const skipped: { issue: number; reason: string }[] = [];
   for (const issue of issues.filter((i) => i.labels.some((l) => l.name === deps.readyLabel))) {
     const touched = zones.get(issue.number) ?? [];
-    const low = touched.find((z) => (levels[z] ?? 0) < config.minLevel);
-    const reason = touched.length === 0 ? "Classify named no zones" : low ? `zone ${low} is at level ${levels[low] ?? "unknown"}, below ${config.minLevel}` : picked.length >= config.maxIssues ? `limit of ${config.maxIssues} a night` : "";
+    const manual = touched.find((z) => modes[z] !== "auto");
+    const reason = touched.length === 0 ? "Classify named no zones" : manual ? `zone ${manual} is ${modes[manual] ?? "unknown"}, not auto` : picked.length >= config.maxIssues ? `limit of ${config.maxIssues} a night` : "";
     if (reason) skipped.push({ issue: issue.number, reason });
     else picked.push(issue);
   }
