@@ -78,7 +78,7 @@ Start LM Studio's local server, then change the `local` profile's env to `ANTHRO
 
 ## Keep secrets away from agents
 
-A zone at level 0 is closed to agents. The gate refuses any tool call that names a file there, without asking. The template ships a `secrets` zone for `.env` files, keys and certificates, and any `secrets/` folder. Add your own paths to it.
+A zone with `closed: true` is closed to agents. The gate refuses any tool call that names a file there, without asking. The template ships a `secrets` zone for `.env` files, keys and certificates, and any `secrets/` folder. Add your own paths to it.
 
 A shell command that names no file still goes to a person, so check commands like `cat .env` before you allow them.
 
@@ -95,7 +95,7 @@ Mark a zone in `factory/autonomy.yaml` with `local_only: true`:
 ```yaml
   - name: payroll
     paths: ["payroll/**"]
-    level: 2
+    mode: auto
     owner: "@payroll-team"
     local_only: true
     gates: [ci, human-review]

@@ -24,6 +24,6 @@ In Factory Wizard, Classify runs from the lead chat: **Classify new issues** has
 
 ## Autonomy
 
-The level in `factory/autonomy.yaml` decides how far an agent may go in a zone without stopping. At level 1 the agent stops after every station. At level 3 it runs stations 3 to 5 on its own and stops only for the merge. Proposal approval and merge are human decisions at every level.
+The mode in `factory/autonomy.yaml` decides how far an agent may go in a zone without stopping. In a manual zone the agent asks before each edit and command. In an auto zone it runs stations 3 to 5 on its own. It still asks on sensitive things and stops for the merge. Proposal approval and merge are human decisions in every mode.
 
-The night shift runs stations 4 and 5 unattended for ready issues in zones at level 2 or higher. See `night_shift` in [docs/wizard.md](../docs/wizard.md#night-shift). It denies every permission question and stops before the pull request.
+The night shift runs stations 4 and 5 unattended for ready issues whose zones are all auto. See `night_shift` in [docs/wizard.md](../docs/wizard.md#night-shift). It denies every permission question and stops before the pull request.
