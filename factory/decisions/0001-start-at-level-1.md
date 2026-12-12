@@ -1,13 +1,16 @@
 ---
 id: ADR-0001
 title: "Start governance and integration zones at autonomy level 1"
-status: accepted
+status: superseded
+superseded-by: ADR-0005
 date: 2026-12-09
 decision-makers: ["@lauPhilip"]
 supersedes: []
 ---
 
 # 0001: Start governance and integration zones at autonomy level 1
+
+Superseded by ADR-0005. Zones now use two modes: manual and auto.
 
 ## Context
 
