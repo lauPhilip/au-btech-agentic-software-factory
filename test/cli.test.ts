@@ -43,19 +43,19 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.deepEqual(JSON.parse(readFileSync(join(dir, ".factory/decisions.json"), "utf8")).map((d: { id: string }) => d.id), ["ADR-0001", "ADR-0002"]);
 });
 
-test("factory init fills in the Copier owner and level, and says when it has no answers", () => {
+test("factory init fills in the Copier owner and mode, and says when it has no answers", () => {
   const { dir } = repo();
   assert.equal(factory(dir, "init").code, 1);
   mkdirSync(join(dir, ".github"), { recursive: true });
   writeFileSync(join(dir, ".github/CODEOWNERS"), readFileSync(join(ROOT, ".github/CODEOWNERS"), "utf8").replace(/\r?\n/g, "\r\n"));
-  writeFileSync(join(dir, ".copier-answers.yml"), "owner: '@acme/platform'\nstarting_level: 2\n");
+  writeFileSync(join(dir, ".copier-answers.yml"), "owner: '@acme/platform'\nstarting_mode: auto\n");
   const run = factory(dir, "init");
   assert.equal(run.code, 0, run.err);
   assert.match(run.out, /✓ init: updated .github\/CODEOWNERS and factory\/autonomy.yaml/);
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
   assert.match(owners, /^\*\s+@acme\/platform\r$/m);
   assert.ok(!/[^\r]\n/.test(owners), "keeps Windows line endings");
-  assert.match(readFileSync(join(dir, "factory/autonomy.yaml"), "utf8"), /^default_level: 2$/m);
+  assert.match(readFileSync(join(dir, "factory/autonomy.yaml"), "utf8"), /^default_mode: auto$/m);
   assert.equal(factory(dir, "check", "autonomy").code, 0);
   assert.match(factory(dir, "init").out, /nothing to change/);
 });
