@@ -51,13 +51,13 @@ test("copier leaves out this project's own licence, community files, specs and t
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
 });
 
-test("factory init puts the Copier owner and starting level in CODEOWNERS and the autonomy map", () => {
+test("factory init puts the Copier owner and starting mode in CODEOWNERS and the autonomy map", () => {
   const dir = adopterRepo({});
-  copy(dir, "starting_level=0");
+  copy(dir, "starting_mode=auto");
   execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "init"], { cwd: dir, stdio: "pipe" });
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
   const map = readFileSync(join(dir, "factory/autonomy.yaml"), "utf8");
   assert.ok(!owners.includes("@lauPhilip") && !map.includes("@lauPhilip"));
   assert.match(owners, /^\*\s+@acme\/platform$/m);
-  assert.match(map, /^default_level: 0$/m);
+  assert.match(map, /^default_mode: auto$/m);
 });
