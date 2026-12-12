@@ -8,7 +8,8 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileS
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { parse } from "yaml";
-import { checkDelivery, fill, lowestLevel, readState } from "../src/delivery/config.ts";
+import { checkDelivery, fill, readState } from "../src/delivery/config.ts";
+import { modeOf, readAutonomyFile, strictestMode } from "../src/autonomy.ts";
 import { deliver, rollBack, type Exec } from "../src/delivery/run.ts";
 import { deliverView } from "../wizard/server/deliver.ts";
 import { openDraftPr } from "../wizard/server/review.ts";
@@ -123,26 +124,28 @@ test("a failed smoke check asks a person, and rolls back to the last good commit
   assert.notEqual(second, first);
 });
 
-test("auto rollback skips the person only when every zone touched is level 3 or higher", async () => {
+test("auto rollback skips the person only when every zone touched is auto", async () => {
   const { dir, commit } = repo("auto");
   await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake().exec, log: quiet });
-  commit({ "docs/guide.md": "docs are level 3\n" });
+  commit({ "docs/guide.md": "docs are auto\n" });
   const asked: string[] = [];
   const ask = async (q: string) => (asked.push(q), false);
   const docs = await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake(["echo smoke"]).exec, log: quiet, ask });
   assert.equal(docs.rolledBack, true, docs.reason);
   assert.equal(asked.length, 0);
-  commit({ "src/a.ts": "tooling is level 2\n" });
+  commit({ "rules/a.md": "governance is manual\n" });
   const code = await deliver({ repo: dir, env: "staging", by: "Ada", exec: fake(["echo smoke"]).exec, log: quiet, ask });
   assert.equal(code.rolledBack, false);
   assert.equal(asked.length, 1);
-  assert.match(code.reason ?? "", /level 2 zone/);
+  assert.match(code.reason ?? "", /manual zone governance/);
 });
 
-test("lowestLevel takes the strictest zone of all changed files", () => {
-  assert.equal(lowestLevel(ROOT, ["README.md"]), 3);
-  assert.equal(lowestLevel(ROOT, ["README.md", "factory/autonomy.yaml"]), 1);
-  assert.equal(lowestLevel(ROOT, []), 5);
+test("strictestMode: manual wins over auto across all changed files, and an old level reads as a mode", () => {
+  const map = readAutonomyFile(ROOT);
+  assert.deepEqual(strictestMode(map, ["README.md"]), { mode: "auto", zone: "docs" });
+  assert.deepEqual(strictestMode(map, ["README.md", "factory/autonomy.yaml"]), { mode: "manual", zone: "governance" });
+  assert.deepEqual(strictestMode(map, ["unknown/x.bin"]), { mode: "manual", zone: "default" });
+  assert.deepEqual([modeOf({ level: 2 }), modeOf({ level: 4 }), modeOf({ mode: "auto", level: 1 })], ["manual", "auto", "auto"]);
 });
 
 test("a manual rollback goes to the commit before the current one and needs one to exist", async () => {

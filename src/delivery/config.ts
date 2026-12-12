@@ -1,12 +1,13 @@
 // Delivery config: reads factory/delivery.yaml, checks it against factory/delivery.schema.json, and fills in the commands for one deploy.
 // Also keeps the last good commit (and the one before) per environment in .factory/delivery/state.json (git-ignored), and decides whether a failed smoke check
-// may roll back without a person: only with on_smoke_fail auto and when every zone the change touched is level 3 or higher.
+// may roll back without a person: only with on_smoke_fail auto and when every zone the change touched is auto (ADR-0005).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, matchesGlob } from "node:path";
+import { dirname, join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import type { Violation } from "../checks/commits.js";
+import { readAutonomyFile, strictestMode } from "../autonomy.js";
 
 export interface Environment {
   name: string;
@@ -30,7 +31,6 @@ export type State = Record<string, { current: string; previous?: string; at: str
 const CONFIG = "factory/delivery.yaml";
 const SCHEMA = "factory/delivery.schema.json";
 const STATE = ".factory/delivery/state.json";
-export const AUTO_LEVEL = 3;
 
 export function checkDelivery(raw: unknown, schema: object, source = CONFIG): Violation[] {
   const validate = new Ajv2020({ allErrors: true }).compile(schema);
@@ -82,22 +82,10 @@ export function saveState(repo: string, env: string, current: string, previous?:
   writeFileSync(path, `${JSON.stringify({ ...readState(repo), [env]: entry }, null, 2)}\n`);
 }
 
-export function lowestLevel(repo: string, files: string[]): number {
-  const map = parse(readFileSync(join(repo, "factory/autonomy.yaml"), "utf8")) as { default_level: number; zones: { paths: string[]; level: number }[] };
-  return files
-    .map((f) => {
-      const hits = map.zones.filter((z) => z.paths.some((p) => matchesGlob(f, p)));
-      return hits.length === 0 ? map.default_level : Math.min(...hits.map((z) => z.level));
-    })
-    .reduce((a, b) => Math.min(a, b), 5);
-}
-
 export function mayRollBack(repo: string, env: Environment, previous: string | undefined, sha: string): { auto: boolean; reason: string } {
   if (env.on_smoke_fail !== "auto") return { auto: false, reason: "on_smoke_fail is ask" };
   if (!previous) return { auto: false, reason: "no earlier good deploy to go back to" };
   const files = execFileSync("git", ["-C", repo, "diff", "--name-only", previous, sha], { encoding: "utf8" }).split("\n").filter(Boolean);
-  const level = lowestLevel(repo, files);
-  return level >= AUTO_LEVEL
-    ? { auto: true, reason: `every zone touched is level ${AUTO_LEVEL} or higher` }
-    : { auto: false, reason: `the change touches a level ${level} zone` };
+  const { mode, zone } = strictestMode(readAutonomyFile(repo), files);
+  return mode === "auto" ? { auto: true, reason: "every zone touched is auto" } : { auto: false, reason: `the change touches the manual zone ${zone}` };
 }

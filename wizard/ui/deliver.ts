@@ -50,7 +50,7 @@ export function deliverTab(state: DeliverState | undefined, send: Send): Templat
           <thead><tr><th>Environment</th><th>Running</th><th>Waiting</th><th></th></tr></thead>
           <tbody>${state.environments.map((e) => row(e, running !== undefined, send))}</tbody>
         </table>
-        <p>${state.environments.filter((e) => e.auto).map((e) => e.name).join(", ") || "No environment"} may roll back on its own when every zone the change touched is level 3 or higher. The rest ask you.</p>`
+        <p>${state.environments.filter((e) => e.auto).map((e) => e.name).join(", ") || "No environment"} may roll back on its own when every zone the change touched is auto. The rest ask you.</p>`
       : nothing}
     ${running ? html`<p>Working on ${running}…</p>` : nothing}
     ${ask
