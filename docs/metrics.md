@@ -8,7 +8,7 @@ What to measure so that decisions about agent autonomy rest on evidence. All of 
 | First-pass verify rate | PRs verified on the first `/verify` ÷ PRs verified | Quality before human review |
 | Merge approval rate | Agent PRs merged without requested changes ÷ agent PRs merged | Widening a zone's autonomy |
 | Rework | Follow-up commits after the first review, per PR | Hidden review cost |
-| Revert rate | Agent PRs reverted within 30 days ÷ agent PRs merged, per zone | Escaped defects, and whether a zone's level should change |
+| Revert rate | Agent PRs reverted within 30 days ÷ agent PRs merged, per zone | Escaped defects, and whether a zone's mode should change |
 | Lead time | Issue labelled `factory` to PR merged | Whether the factory helps |
 | Decision latency | Median wait for each kind of human decision: a permission answer, a proposal decision, a person after a block (repair stop or budget pause), Resume after a stop. Plus hand-offs per thread: answers, decisions, follow-ups and budget raises | Where work waits for people, not for agents; the organisation's own speed |
 | Rules turned into checks | Rules in `rules/` with an automated check ÷ all rules | How much is enforced by structure |
@@ -43,7 +43,7 @@ Merge approval rate and lead time need pull request data from GitHub. They show 
 
 ## Autonomy advice
 
-The command also gives advice per zone in `factory/autonomy.yaml`. A zone may get one more level when it has at least 20 merged agent pull requests, at least 90% approved, and no reverts. A revert among its recent agent pull requests advises narrowing. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
+The command also gives advice per zone in `factory/autonomy.yaml`. A manual zone may switch to auto after at least 20 merged agent pull requests, at least 90% approved, and no reverts. A revert among an auto zone's recent agent pull requests advises going back to manual. Closed zones show as closed to agents. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
 
 ## Baseline from before the factory
 
