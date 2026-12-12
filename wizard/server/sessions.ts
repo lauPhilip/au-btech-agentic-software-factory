@@ -1,15 +1,16 @@
 // Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
+// Threads that share a change name are parts of one change across repos; their pull requests link each other (see changes.ts).
 // Verify also starts Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
-import { AgentRunner, type Decide } from "./runner.ts";
+import { AgentRunner } from "./runner.ts";
 import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
-import { forPeople, judge, once, pickOption, readGate } from "./gate.ts";
+import { readGate, threadGate } from "./gate.ts";
 import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import { saveCtrf } from "./ctrf.ts";
@@ -23,6 +24,7 @@ import { openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
+import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
@@ -31,9 +33,14 @@ export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
 const TRANSCRIPT = 4000;
 
+export type Where = { repo?: string; name?: string; change?: string };
+
 interface Session {
   id: string;
   repo: string;
+  name: string;
+  change?: string;
+  url?: string;
   config: DeskConfig;
   branch: string;
   worktree: string;
@@ -61,7 +68,14 @@ export class Sessions {
   onState?: (id: string, state: ThreadState, reply: string, title: string) => void;
   capture?: Capture;
 
-  constructor(readonly repo: string, private readonly hub: Hub, private readonly config: DeskConfig, private readonly connect: Connect = spawnConnect, private readonly prs: ListPrs = ghPrs(repo)) {
+  constructor(
+    readonly repo: string,
+    private readonly hub: Hub,
+    private readonly config: DeskConfig,
+    private readonly connect: Connect = spawnConnect,
+    private readonly prs: ListPrs = ghPrs(repo),
+    private readonly comment: Comment = ghComment,
+  ) {
     this.log = openLog(repo, config.eventLog, config.research);
     this.slots = new Slots(readMax(config.maxThreads));
     this.budget = readBudget(repo);
@@ -88,7 +102,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, branch, worktree, state }) => ({ id, repo, branch, worktree, state }));
+  list = (): { id: string; repo: string; change?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, change, branch, worktree, state }) => ({ id, repo, change, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -103,12 +117,13 @@ export class Sessions {
     await this.close(s.id);
   }
 
-  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string, verifies?: Session, repo = verifies?.repo ?? this.repo): Promise<string> {
+  async start(prompt: string, agentName?: string, mcpServers: acp.McpServer[] = [], model?: string, verifies?: Session, where: Where = {}): Promise<string> {
+    const repo = verifies?.repo ?? where.repo ?? this.repo;
     if (!prompt.trim()) throw new Error("a session needs a prompt");
     if (repo !== this.repo && !isFactoryRepo(repo)) throw new Error(`${repo} has no factory/ folder, so it is read only: adopt the factory there first`);
     const config = repoConfig(this.config, this.repo, repo);
     if (!verifies) dayGate(this.repo, this.budget);
-    if (!verifies) await this.unique(prompt, "Not started");
+    if (!verifies) await this.unique(prompt, "Not started", undefined, repo);
     const id = randomUUID();
     const commit = verifies?.checks?.commit ?? "";
     const branch = verifies ? `verify ${commit.slice(0, 7)}` : branchName(config.branchPrefix, prompt, id);
@@ -136,9 +151,9 @@ export class Sessions {
     const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
     const agent = pickAgent(this.config.agents, agentName, model);
     const local = isLocal(agent.profile);
-    const runner = new AgentRunner(worktree, emit, this.gate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
+    const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const guard = new Guard(this.budget, (text) => runner.prompt(text), () => runner.cancel(), emit);
-    const s: Session = { id, repo, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
+    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -164,16 +179,17 @@ export class Sessions {
     return known.length > 0 ? `\n\nA proposal for #${issue} is already in ${known.join(", ")}. Build on it; do not write a new one.` : "";
   }
 
-  async duplicate(text: string, verb = "Not started", self?: Session): Promise<string | undefined> {
-    const dup = await findDuplicate(text, [...this.sessions.values()], this.prs, self);
+  async duplicate(text: string, verb = "Not started", self?: Session, repo = self?.repo ?? this.repo): Promise<string | undefined> {
+    const same = [...this.sessions.values()].filter((t) => t.repo === repo);
+    const dup = await findDuplicate(text, same, repo === this.repo ? this.prs : ghPrs(repo), self);
     if (!dup) return undefined;
     this.log(self?.id ?? "wizard", "duplicate.found", dup);
     this.hub.broadcast({ type: "error", data: `${verb}: ${dup.reason}.` });
     return dup.reason;
   }
 
-  private async unique(text: string, verb: string, self?: Session): Promise<void> {
-    const reason = await this.duplicate(text, verb, self);
+  private async unique(text: string, verb: string, self?: Session, repo?: string): Promise<void> {
+    const reason = await this.duplicate(text, verb, self, repo);
     if (reason) throw new Error(`${verb}: ${reason}.`);
   }
 
@@ -227,7 +243,11 @@ export class Sessions {
     await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
     const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
-    const url = await openDraftPr(s.worktree, s.branch, title, body);
+    const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
+    const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
+    const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);
+    s.url = url;
+    if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     this.log(s.id, "pr.opened", { url });
     this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
@@ -252,23 +272,6 @@ export class Sessions {
   }
 
   closeAll = async (): Promise<void> => void (await Promise.all([...this.sessions.keys()].map((id) => this.close(id))));
-
-  private gate(repo: string, worktree: string, pending: Session["pending"], emit: (type: string, data: unknown) => void, local: boolean): Decide {
-    const { map, tools } = readGate(repo);
-    return async (request) => {
-      const verdict = judge(map, tools, request.toolCall, worktree, local);
-      const optionId = verdict.verdict === "ask" ? undefined : pickOption(request.options, verdict.verdict);
-      if (optionId) {
-        emit("permission.auto", { ...verdict, optionId, toolCall: request.toolCall });
-        return { outcome: "selected", optionId };
-      }
-      return new Promise((resolve) => {
-        const id = randomUUID();
-        pending.set(id, (outcome) => resolve(once(request.options, outcome)));
-        emit("permission.request", { id, verdict, ...request, options: forPeople(request.options) });
-      });
-    };
-  }
 
   async verify(session: string | undefined): Promise<string> {
     const s = this.get(session);
