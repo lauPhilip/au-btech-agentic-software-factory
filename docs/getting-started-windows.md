@@ -49,7 +49,7 @@ Copier asks three questions:
 
 - **organisation:** your company name
 - **owner:** the GitHub handle accountable for the factory, starting with `@`
-- **starting_level:** keep `1`, so agents stop after every step
+- **starting_mode:** keep `manual`, so agents ask before each change
 
 Copier copies only the factory's rules, settings and docs. It keeps your own `README.md`, `.gitignore`, `.github/dependabot.yml` and `LICENSE`, and adds nothing to your code folders.
 

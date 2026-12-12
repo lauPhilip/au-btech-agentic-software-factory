@@ -50,7 +50,7 @@ _message_after_copy: |
          npm pkg set scripts.factory=factory
        Then run `npm run factory -- init` to put {{ owner }} in .github/CODEOWNERS and factory/autonomy.yaml.
        Commit package.json and package-lock.json.
-    2. Map your code zones in factory/autonomy.yaml. Zones you leave out get level {{ starting_level }}.
+    2. Map your code zones in factory/autonomy.yaml. Zones you leave out are {{ starting_mode }}.
     3. Read docs/adoption-guide.md.
 
 organisation:
@@ -62,8 +62,10 @@ owner:
   help: GitHub handle of the person accountable for the factory, starting with @
   validator: "{% if not owner.startswith('@') %}Start the handle with @{% endif %}"
 
-starting_level:
-  type: int
-  help: Autonomy level for zones you have not mapped yet (0 to 5; 1 is recommended)
-  default: 1
-  validator: "{% if starting_level < 0 or starting_level > 5 %}Choose a level from 0 to 5{% endif %}"
+starting_mode:
+  type: str
+  help: Autonomy mode for zones you have not mapped yet (manual asks before each change; manual is recommended)
+  choices:
+    - manual
+    - auto
+  default: manual
