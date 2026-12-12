@@ -17,14 +17,14 @@ Six levels are hard to explain, and the Wizard only used three cut points (read 
 | --- | --- | --- |
 | Read and search files | on its own | on its own |
 | Edit, delete, move files | asks | on its own |
-| Run commands in the worktree | asks | on its own, unless sensitive |
+| Run commands that name files | asks | on its own, unless sensitive |
 | Anything sensitive (below) | asks | asks |
 
 Always sensitive, in both modes:
 
 1. Any file in a manual zone. The strictest zone a change touches wins.
 2. Irreversible connector tools.
-3. Paths outside the thread's worktree, or a call with no file path.
+3. Paths outside the thread's worktree, or an edit or command that names no file.
 4. Fetching from the network.
 5. Commands on the `sensitive_commands` list in `factory/autonomy.yaml`, for example `git push`, `npm publish`, `rm -rf`, `curl`.
 
