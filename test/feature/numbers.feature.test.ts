@@ -55,7 +55,7 @@ test("the Numbers page shows the factory measures from the local log and git", a
   assert.match(page, /Wait for a permission answer\s+3 min/);
   assert.match(page, /Hand-offs per thread\s+1/);
   assert.match(page, /docs\s+1\s+9000\s+4 min/);
-  assert.match(page, /Autonomy advice[\s\S]*governance\s+1\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
+  assert.match(page, /Autonomy advice[\s\S]*governance\s+manual\s+keep\s+0\s+0\s+needs GitHub\s+0 of 20 merged agent PRs so far/);
   assert.match(page, /Repeated mistakes\s+Check "lint" failed in 3 threads: <file> error … is defined but never used no-unused-vars/);
   assert.match(page, /Add a line to AGENTS\.md or rules\//);
 });

@@ -85,12 +85,12 @@ test("reverts and rules with checks come from the repo", () => {
   assert.equal(computeMetrics([], repo).measures[0].value, "no data");
 });
 
-test("autonomy advice counts merged agent PRs per zone, narrows after a revert, and widens only with GitHub approval", () => {
+test("autonomy advice counts merged agent PRs per zone, sends an auto zone back to manual after a revert, and switches to auto only with GitHub approval", () => {
   const repo = mkdtempSync(join(tmpdir(), "advice-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   mkdirSync(join(repo, "factory"));
-  writeFileSync(join(repo, "factory/autonomy.yaml"), "version: 1\nzones:\n  - { name: docs, paths: ['**/*.md'], level: 3, gates: [ci] }\n  - { name: code, paths: ['src/**'], level: 2, gates: [ci] }\n");
+  writeFileSync(join(repo, "factory/autonomy.yaml"), "version: 1\nzones:\n  - { name: docs, paths: ['**/*.md'], mode: manual, gates: [ci] }\n  - { name: code, paths: ['src/**'], mode: auto, gates: [ci] }\n");
   git("add", ".");
   git("commit", "-qm", "start");
   const merge = (n: number, branch: string, file: string) => {
@@ -109,10 +109,10 @@ test("autonomy advice counts merged agent PRs per zone, narrows after a revert, 
   git("revert", "--no-edit", bad);
   assert.deepEqual(agentPulls(repo).map((p) => p.pr).sort((a, b) => a - b), [...Array.from({ length: 20 }, (_, i) => i + 1), 22]);
   const local = autonomyAdvice(repo);
-  assert.deepEqual(local.map((a) => [a.zone, a.merged, a.reverted, a.approval, a.advice]), [["docs", 20, 0, "needs GitHub", "keep"], ["code", 1, 1, "needs GitHub", "narrow"]]);
+  assert.deepEqual(local.map((a) => [a.zone, a.merged, a.reverted, a.approval, a.advice]), [["docs", 20, 0, "needs GitHub", "keep"], ["code", 1, 1, "needs GitHub", "back to manual"]]);
   const approvals = approvalsFrom((path) => (path.startsWith("pulls/3/") ? [{ state: "CHANGES_REQUESTED" }] : [{ state: "APPROVED" }]), agentPulls(repo).map((p) => p.pr));
-  assert.deepEqual(autonomyAdvice(repo, approvals).map((a) => [a.approval, a.advice]), [["95%", "widen"], ["100%", "narrow"]]);
-  assert.match(formatMetrics(computeMetrics([], repo, approvals)), /docs\s+level 3\s+widen\s+20 agent PRs, 0 reverted, approval 95%: .*level 4/);
+  assert.deepEqual(autonomyAdvice(repo, approvals).map((a) => [a.approval, a.advice]), [["95%", "switch to auto"], ["100%", "back to manual"]]);
+  assert.match(formatMetrics(computeMetrics([], repo, approvals)), /docs\s+manual\s+switch to auto\s+20 agent PRs, 0 reverted, approval 95%: .*switch to auto/);
 });
 
 test("the Wizard answers metrics.get with the numbers, and the UI keeps them", () => {
