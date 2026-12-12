@@ -1,5 +1,5 @@
 // Event log for the Wizard: one JSON line per event in .factory/wizard/<session>.jsonl, in the shape of factory/events.schema.json. It never leaves the machine.
-// Gate and config decisions carry the rule, zone and level that decided them. Modes: off, local (default) and research, which adds the participant code once they consent.
+// Gate and config decisions carry the rule, zone and mode that decided them. Modes: off, local (default) and research, which adds the participant code once they consent.
 // The window shows which mode is on, and a person can add a note to the log to mark a moment for later. Events from a thread in another repo carry that repo.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import type { Verdict } from "./gate.ts";
 import type { Hub } from "./hub.ts";
 
 export type Actor = "human" | "agent" | "gate" | "config" | "wizard";
-export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; level?: number; repo?: string };
+export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; mode?: string; repo?: string };
 export type Log = (session: string, type: string, data: unknown, who?: Who) => void;
 export type LogMode = "off" | "local" | "research";
 export type Research = { participant: string; study: string };
@@ -31,7 +31,7 @@ export function gateWho(type: string, data: unknown): Who {
   if (!v?.rule) return {};
   const who: Who = { actor: v.rule === "permissions" ? "config" : "gate", source: `${v.rule}: ${v.reason}` };
   if (v.zone !== undefined) who.zone = v.zone;
-  if (v.level !== undefined) who.level = v.level;
+  if (v.mode !== undefined) who.mode = v.mode;
   return who;
 }
 

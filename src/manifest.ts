@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { readDecisions, checkDecisions } from "./checks/decisions.js";
+import { modeOf, type Mode } from "./autonomy.js";
 
 export const STATIONS = ["Classify", "Propose", "Specify and plan", "Implement", "Verify", "Review and merge", "Deliver"];
 
@@ -93,7 +94,7 @@ export function buildManifest(root = ".", now = new Date()): Yaml {
     stations: STATIONS,
     agents,
     default_agent: String(wizard.agent ?? "claude"),
-    zones: zones.map((z) => ({ name: String(z.name), level: Number(z.level), owner: z.owner == null ? null : String(z.owner), gates: (z.gates as string[]) ?? [], legacy: z.legacy === true })),
+    zones: zones.map((z) => ({ name: String(z.name), mode: z.closed === true || z.level === 0 ? "closed" : modeOf(z as { mode?: Mode; level?: number }), owner: z.owner == null ? null : String(z.owner), gates: (z.gates as string[]) ?? [], legacy: z.legacy === true })),
     checks: (Array.isArray(wizard.checks) ? (wizard.checks as Yaml[]) : []).map((c) => String(c.name)),
     connectors,
     environments: (Array.isArray(delivery.environments) ? (delivery.environments as Yaml[]) : []).map((e) => String(e.name)),

@@ -22,7 +22,7 @@ function probe(over: Partial<Probe> = {}): Probe {
 }
 
 const WIZARD = "checks:\n  - name: tests\n    run: dotnet test\n    tests: tests/*.cs\n  - name: factory\n";
-const ZONES = "version: 1\ndefault_level: 1\nzones:\n  - name: app\n    paths: [\"src/**\"]\n    level: 2\n    owner: \"@ada\"\n    gates: [ci]\n";
+const ZONES = "version: 1\ndefault_mode: manual\nzones:\n  - name: app\n    paths: [\"src/**\"]\n    mode: auto\n    owner: \"@ada\"\n    gates: [ci]\n";
 const level = (items: ReturnType<typeof readiness>, name: string) => items.find((i) => i.name === name)?.level;
 
 test("a repo with tests, tools, open zones and no secrets is ready", () => {
@@ -32,7 +32,7 @@ test("a repo with tests, tools, open zones and no secrets is ready", () => {
 });
 
 test("no tests check, a missing program, closed zones and tracked secrets block agents", () => {
-  const dir = repo({ "factory/wizard.yaml": "checks:\n  - name: lint\n    run: ruff check\n", "factory/autonomy.yaml": ZONES.replace("level: 2", "level: 0") });
+  const dir = repo({ "factory/wizard.yaml": "checks:\n  - name: lint\n    run: ruff check\n", "factory/autonomy.yaml": ZONES.replace("mode: auto", "closed: true") });
   const items = readiness(dir, probe({ has: (p) => p !== "ruff", tracked: () => ["src/a.py", "config/.env", "keys/id_rsa"] }));
   for (const name of ["tests", "check lint", "zones", "secrets"]) assert.equal(level(items, name), "block", name);
   assert.match(items.find((i) => i.name === "secrets")!.detail, /config\/\.env, keys\/id_rsa/);

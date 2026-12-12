@@ -22,8 +22,8 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["name", "level", "gates"],
-        "properties": { "name": { "type": "string" }, "level": { "type": "integer", "minimum": 0, "maximum": 5 }, "owner": { "type": ["string", "null"] }, "gates": { "type": "array", "items": { "type": "string" } }, "legacy": { "type": "boolean" } }
+        "required": ["name", "mode", "gates"],
+        "properties": { "name": { "type": "string" }, "mode": { "enum": ["manual", "auto", "closed"] }, "owner": { "type": ["string", "null"] }, "gates": { "type": "array", "items": { "type": "string" } }, "legacy": { "type": "boolean" } }
       }
     },
     "checks": { "type": "array", "items": { "type": "string" } },
