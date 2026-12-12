@@ -1,9 +1,11 @@
 // Factory Wizard UI state: folds the main process's events into the project list, the lead chat (with thread approval cards and reports)
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
+import { reduceBrake } from "./brake.ts";
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, MetricsView, MorningView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
+import { reduceReplay } from "./replay.ts";
 import { budgetText } from "./blocked.ts";
 import { contentText, say } from "./text.ts";
 
@@ -111,7 +113,7 @@ export function leadBlocker(state: State, project?: string): string | undefined 
   const name = state.projects.find((p) => p.name === project)?.agent ?? state.agents?.find((a) => a.default)?.name;
   const a = state.agents?.find((x) => x.name === name);
   if (!a || a.state === "checking" || agentReady(a, state.models)) return undefined;
-  return `Set up ${a.name} in the Project tab first.`;
+  return `Set up ${a.name} on the Project page first.`;
 }
 
 export function addTurn(usage: Usage | undefined, data: Data): Usage {
@@ -205,6 +207,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
 
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;
+  if (["replay.runs", "replay.started", "replay.done"].includes(event.type)) return { ...state, replay: reduceReplay(state.replay, event) };
+  if (["deliver", "deliver.running", "deliver.ask", "deliver.answer", "deliver.result"].includes(event.type)) return { ...state, deliver: reduceDeliver(state.deliver, event) };
   switch (event.type) {
     case "socket":
       return { ...state, connected: event.data === true };
@@ -220,7 +224,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "signout.warning":
       return { ...state, error: `Nobody has used this computer for a while. The Wizard signs out of your agents in ${Math.ceil(Number(data.seconds) / 60)} min. Move the mouse to stay signed in.` };
     case "signout.done":
-      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again in the Project tab.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
+      return { ...state, error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${data.minutes} min of no use`}. Sign in again on the Project page.`, agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })) };
     case "github":
       return { ...state, github: event.data as GitHubView, signingIn: state.signingIn === "github" ? undefined : state.signingIn };
     case "github.signin":
@@ -231,18 +235,14 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, models: event.data as LocalModelsView };
     case "setup":
       return { ...state, setup: event.data as SetupItemView[] };
-    case "deliver":
-    case "deliver.running":
-    case "deliver.ask":
-    case "deliver.answer":
-    case "deliver.result":
-      return { ...state, deliver: reduceDeliver(state.deliver, event) };
     case "choices":
       return { ...state, choices: event.data as State["choices"] };
     case "factory":
       return { ...state, factory: event.data as FactoryView };
     case "metrics":
       return { ...state, metrics: event.data as MetricsView };
+    case "morning":
+      return { ...state, morning: event.data as MorningView | null };
     case "readiness":
       return { ...state, readiness: event.data as ReadinessItemView[] };
     case "select":
@@ -276,7 +276,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "thread.approved":
       return { ...state, approvals: state.approvals.map((a) => (a.id === data.id ? { ...a, answer: data.ok === true } : a)) };
   }
-  if (!event.session) return state;
+  if (!event.session) return reduceBrake(state, event);
   if (event.type.startsWith("lead.")) {
     const next = event.type === "lead.started" ? { ...state, lead: event.session } : state;
     return conversation(next, "leads", event.session, event.type.slice(5), data);

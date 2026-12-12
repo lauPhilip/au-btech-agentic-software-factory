@@ -169,6 +169,8 @@ export interface State {
   selected?: string;
   factory?: FactoryView;
   metrics?: MetricsView;
+  replay?: ReplayState;
+  morning?: MorningView | null;
   readiness?: ReadinessItemView[];
   error?: string;
   agents?: AgentStatusView[];
@@ -180,6 +182,7 @@ export interface State {
   deliver?: DeliverState;
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
+  stopped?: string;
 }
 
 export interface EnvironmentView {
@@ -199,6 +202,13 @@ export interface DeliverState {
   result?: { env: string; sha?: string; ok: boolean; rolledBack?: boolean; reason?: string; steps: { name: string; command: string; ok: boolean; output: string }[] };
 }
 
+export interface MorningView {
+  at: string;
+  finished: boolean;
+  skipped: { issue: number; reason: string }[];
+  threads: { session: string; issue: number; state: string; checks?: { ok: boolean; commit: string }; verdict?: string; tokens: number; minutes: number; parked: string[] }[];
+}
+
 export interface ReadinessItemView {
   name: string;
   level: "ok" | "warn" | "block";
@@ -212,4 +222,10 @@ export interface MetricsView {
   zones: { zone: string; threads: number; tokens: number; minutes: number }[];
   advice?: { zone: string; level: number; merged: number; reverted: number; approval: string; advice: string; reason: string }[];
   lessons?: { key: string; what: string; detail: string; threads: string[]; suggestion: string }[];
+}
+
+export interface ReplayState {
+  runs: { at: string; agent: string; model?: string; solved: number; changes: { pr: number; solved: boolean; minutes: number }[] }[];
+  running?: boolean;
+  text?: string;
 }

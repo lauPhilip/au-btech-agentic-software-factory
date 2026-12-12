@@ -3,7 +3,7 @@
 // A thread started for the propose station runs on that station's agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { openWizard, startThread, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
+import { openWizard, pickProject, startThread, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
 
 const ok = JSON.stringify(`"${process.execPath}" -e ""`);
 let wizard: Wizard;
@@ -11,7 +11,7 @@ let id = "";
 
 before(async () => {
   wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
-  await wizard.page.getByRole("button", { name: "demo", exact: true }).click();
+  await pickProject(wizard.page);
 });
 
 after(async () => {

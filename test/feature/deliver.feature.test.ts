@@ -1,4 +1,4 @@
-// Feature test for the Deliver tab: the real Wizard runs on a repo with the template's factory/delivery.yaml, whose commands only echo.
+// Feature test for the Deliver page, opened from the Desktop: the real Wizard runs on a repo with the template's factory/delivery.yaml, whose commands only echo.
 // A person presses Deploy on main; then a smoke check that fails brings up a card, and "Roll back now" puts back the last good commit. Each run leaves a deploy record.
 // Last, the deploy gets a minted token and a secret the Wizard took from its own environment at start.
 import { after, before, test } from "node:test";
@@ -38,8 +38,9 @@ after(() => {
   rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 });
 
-test("a person deploys from the Deliver tab, and a failed smoke check asks before it rolls back", async () => {
+test("a person deploys from the Deliver page, and a failed smoke check asks before it rolls back", async () => {
   const first = git("rev-parse", "HEAD");
+  assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Deliver"));
   await wizard.waitFor(/staging\s+nothing yet\s+[0-9a-f]{7}/);
   assert.ok(await deploy());

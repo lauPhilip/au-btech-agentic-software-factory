@@ -1,5 +1,5 @@
-// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons and the taskbar at the bottom, full-width pages (the Store) in one window, the three-column Workbench (projects, lead chat, threads with the open thread; an open thread gets the widest column), the bevelled window frame,
-// a collapsed projects column as a thin strip, thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons, the Today window and the taskbar at the bottom, full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
+// thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -27,9 +27,15 @@ body {
 }
 
 .home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 420px);
+  align-items: start;
+  gap: map.get($fds-space, 4);
   min-height: 0;
   overflow: auto;
   padding: map.get($fds-space, 4);
+
+  &__today { max-height: 100%; }
 
   &__icons { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: map.get($fds-space, 2) map.get($fds-space, 3); }
 
@@ -89,17 +95,15 @@ body {
 
 .desktop {
   display: grid;
-  grid-template-columns: auto minmax(0, 1.6fr) minmax(0, 1.5fr);
-  grid-template-areas: "projects lead threads";
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.5fr);
+  grid-template-areas: "lead threads";
   gap: map.get($fds-space, 4);
   padding: map.get($fds-space, 4);
   min-height: 0;
 
-  &--thread { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.8fr); }
+  &--thread { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
 }
 
-.projects { grid-area: projects; width: 22vw; min-width: 200px; max-width: 320px; }
-.projects--collapsed { width: auto; min-width: 0; }
 .lead { grid-area: lead; }
 .threads { grid-area: threads; }
 
@@ -121,17 +125,9 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
 }
 
-wizard-projects, wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
+wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
 
-wizard-projects .document { flex: 1; overflow: auto; }
-
-.list.projects__list { flex: none; max-height: 18vh; }
-
-wizard-projects > .window > .window__body > .tabs ~ * { flex: 1; min-height: 0; overflow: auto; }
-
-wizard-projects .tabs { flex-wrap: wrap; }
-
-wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { flex: 1; }
+wizard-lead > .window, wizard-threads > .window { flex: 1; }
 
 .window {
   @include fds-raised;
@@ -154,10 +150,6 @@ wizard-projects > .window, wizard-lead > .window, wizard-threads > .window { fle
   }
 
   &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
-
-  &--strip &__title { flex-direction: column; height: auto; padding: 6px 2px; }
-  &--strip &__body { display: none; }
-  &--strip h2 { writing-mode: vertical-rl; }
 
   &__body {
     display: flex;

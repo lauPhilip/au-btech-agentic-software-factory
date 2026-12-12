@@ -1,6 +1,6 @@
 // Feature test for approval cards: the real Wizard runs a thread on a fake agent that asks to run a command and offers "Always allow".
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
-// The card says in plain words what the agent wants to do and why it needs a person, and the header shows it waits for you. The open thread gets the widest column, and Ctrl = zooms.
+// The card says in plain words what the agent wants to do and why it needs a person, and the header and the Desktop's Today window show it waits for you; Open it goes back to the thread. The open thread gets the widest column, and Ctrl = zooms.
 // A read of .env is refused with no card, for the lead and for the thread.
 // Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card.
 // The lead gate refuses the lead's own command with its rule, and Decline on a Start card starts nothing.
@@ -53,6 +53,10 @@ test("an approval card never offers Always allow, and the agent gets a one-time 
   assert.doesNotMatch(card, /Always allow/);
   assert.match(card, /The agent wants to run a command/);
   assert.match(card, /The tooling zone is at level 2 \(junior\)\. Agents there may not run a command on their own\./);
+  assert.ok(await wizard.click("Desktop"));
+  assert.match(await wizard.waitFor(/1 waiting for you\./), /Open threads\s+Run the tests\s+waiting/);
+  assert.ok(await wizard.click("Open it"));
+  await wizard.waitFor(/Run npm test[\s\S]*Allow/);
   assert.ok(await wizard.click("Allow"));
   const after = await wizard.waitFor(/Got: once\./);
   assert.doesNotMatch(after, /Waiting for you/);

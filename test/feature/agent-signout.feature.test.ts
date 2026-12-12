@@ -51,13 +51,14 @@ after(() => {
 });
 
 test("the Wizard never signs out while the lead works, and signs out and deletes its agent login once nobody is using it", async () => {
-  assert.ok(await wizard.click("Project"));
+  assert.ok(await wizard.openPage("Project"));
   await wizard.waitFor(/Not signed in\./);
   const login = join(find(home, "agent-homes")!, "claude", "login.json");
   writeFileSync(login, "{}");
   assert.ok(await wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".agent button")].find((x) => x.textContent.trim() === "Check again"); b?.click(); return !!b; })()`));
   await wizard.waitFor(/Signed in as test@example.com/);
 
+  assert.ok(await wizard.openPage("Workbench"));
   const opened = Date.now();
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
@@ -72,5 +73,6 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   await wizard.waitFor(/Done: take your time/, 90_000);
   await wizard.waitFor(/Signed out of your agents after 1 min of no use/, 90_000);
   assert.ok(!existsSync(login));
-  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again in the Project tab/);
+  assert.ok(await wizard.openPage("Project"));
+  assert.match(await wizard.waitFor(/Not signed in/), /Sign in again on the Project page/);
 });

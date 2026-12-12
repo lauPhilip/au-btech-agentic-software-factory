@@ -1,11 +1,9 @@
-// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building), and the autonomy map with level names
-// and what agents may do in each zone.
+// Factory views in the Wizard: a thread's proposal to approve or reject (the human gate before building).
 // Markdown (agent messages and proposals) is rendered from markdown.ts as code blocks, lists, tables and text, never as HTML.
 import { html, type TemplateResult } from "lit";
 import { store } from "./app.ts";
 import { inline, parse, type Block } from "./markdown.ts";
-import type { ConversationView, FactoryView } from "./types.ts";
-import { allowed, LEVELS } from "./approve.ts";
+import type { ConversationView } from "./types.ts";
 
 function spans(text: string): TemplateResult[] {
   return inline(text).map((s) =>
@@ -52,17 +50,4 @@ export function proposal(t: ConversationView, note: { value: string }): Template
       <button class="button" type="button" ?disabled=${busy || p.status === "approved"} @click=${() => decide("approved")}>Approve</button>
       <button class="button" type="button" ?disabled=${busy || p.status === "rejected"} @click=${() => decide("rejected")}>Reject</button>
     </div>`;
-}
-
-export function autonomy(factory?: FactoryView): TemplateResult {
-  const map = factory?.autonomy;
-  if (!map) return html`<p>No factory/autonomy.yaml in this repo.</p>`;
-  const name = (level: number) => `${level} ${LEVELS[level] ?? ""}`;
-  return html`<div class="document">
-    <p class="label">Default level ${map.default_level}. That is ${LEVELS[map.default_level] ?? "unknown"}. The strictest zone a change touches wins. Change levels in factory/autonomy.yaml through a pull request.</p>
-    <table class="grid"><thead><tr><th>Zone</th><th>Level</th><th>Agents may</th></tr></thead>
-      <tbody>${map.zones.map((z) => html`<tr><td>${z.name}${z.legacy ? " (legacy)" : ""}<div class="label">${z.paths.join(", ")}</div></td>
-        <td><span class="meter" role="img" aria-label="level ${z.level} of 5">${"■".repeat(z.level)}${"□".repeat(5 - z.level)}</span> ${name(z.level)}</td>
-        <td>${allowed(z.level)}</td></tr>`)}</tbody>
-    </table></div>`;
 }

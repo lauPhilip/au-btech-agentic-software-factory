@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { resolve } from "node:path";
 import { readConfig } from "../../wizard/server/sessions.ts";
 import { runChecks } from "../../wizard/server/checks.ts";
-import { openWizard, tellLead } from "../feature/wizard.ts";
+import { openWizard, pickProject, tellLead } from "../feature/wizard.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { runs: { type: "string", default: "3" } } });
@@ -37,9 +37,9 @@ async function checks(): Promise<void> {
 }
 
 async function app(): Promise<void> {
-  const wizard = await timed("app: open until the project list is usable", async () => {
+  const wizard = await timed("app: open until a project can be picked", async () => {
     const opened = await openWizard({ approval: "auto" });
-    await opened.page.getByRole("button", { name: "demo", exact: true }).click();
+    await pickProject(opened.page);
     return opened;
   });
   const { page } = wizard;
