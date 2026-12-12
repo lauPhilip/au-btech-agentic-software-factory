@@ -2,14 +2,12 @@
 // Reverts come from git ("This reverts commit <sha>"); the original PR is the first "Merge pull request #n" that brought the commit in, or a
 // "(#n)" squash subject. Reopened issues come from GitHub through `gh api`, with the PR that closed them before. Both become factory events.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join, matchesGlob } from "node:path";
-import { parse } from "yaml";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import type { FactoryEvent } from "./history.js";
+import { readAutonomyFile, strictestMode, type Mode } from "../autonomy.js";
 
 export type Gh = (path: string) => unknown;
-
-type Zone = { name: string; paths: string[]; level: number };
 
 const AGENT = /claude|copilot|codex|\[bot\]|dependabot/i;
 const REVERTS = /This reverts commit ([0-9a-f]{7,40})/;
@@ -18,16 +16,9 @@ function git(repo: string, args: string[]): string {
   return execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 }
 
-export function strictestZone(repo: string, files: string[]): { zone: string; level: number } | undefined {
-  const path = join(repo, "factory/autonomy.yaml");
-  if (!existsSync(path) || files.length === 0) return undefined;
-  const map = parse(readFileSync(path, "utf8")) as { default_level?: number; zones?: Zone[] };
-  const each = files.map((f) => {
-    const hits = (map.zones ?? []).filter((z) => (z.paths ?? []).some((p) => matchesGlob(f, p)));
-    return hits.length === 0 ? { zone: "default", level: map.default_level ?? 1 } : hits.reduce((a, b) => (b.level < a.level ? b : a));
-  });
-  const low = each.reduce((a, b) => (b.level < a.level ? b : a));
-  return { zone: "name" in low ? (low as Zone).name : low.zone, level: low.level };
+export function strictestZone(repo: string, files: string[]): { zone: string; mode: Mode } | undefined {
+  if (!existsSync(join(repo, "factory/autonomy.yaml")) || files.length === 0) return undefined;
+  return strictestMode(readAutonomyFile(repo), files);
 }
 
 export function pullRequestOf(repo: string, sha: string): number | undefined {

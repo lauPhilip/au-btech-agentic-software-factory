@@ -1,7 +1,8 @@
 // Reads autonomy changes and decision records from git history as factory events (schema 1), so the study sees when and how autonomy was reconfigured.
-// Each change to a zone's level in factory/autonomy.yaml becomes autonomy.changed; each new file in factory/decisions/ becomes decision.recorded.
+// Each change to a zone's mode in factory/autonomy.yaml becomes autonomy.changed (an old level reads as a mode: 0 closed, 1-2 manual, 3+ auto); each new file in factory/decisions/ becomes decision.recorded.
 import { execFileSync } from "node:child_process";
 import { parse } from "yaml";
+import { modeOf, type AutonomyZone } from "../autonomy.js";
 
 export interface FactoryEvent {
   schema: 1;
@@ -12,6 +13,7 @@ export interface FactoryEvent {
   source?: string;
   on_behalf_of?: string;
   zone?: string;
+  mode?: "manual" | "auto" | "closed";
   level?: number;
   repo?: string;
   data?: unknown;
@@ -35,9 +37,15 @@ function commits(repo: string, args: string[]): Commit[] {
     });
 }
 
-function levels(repo: string, sha: string, path: string): Map<string, number> {
-  const map = parse(git(repo, ["show", `${sha}:${path}`])) as { zones?: { name: string; level: number }[] } | null;
-  return new Map((map?.zones ?? []).map((z) => [z.name, z.level]));
+type ZoneMode = NonNullable<FactoryEvent["mode"]>;
+
+export function zoneMode(z: AutonomyZone): ZoneMode {
+  return z.closed || z.level === 0 ? "closed" : modeOf(z);
+}
+
+function modes(repo: string, sha: string, path: string): Map<string, ZoneMode> {
+  const map = parse(git(repo, ["show", `${sha}:${path}`])) as { zones?: AutonomyZone[] } | null;
+  return new Map((map?.zones ?? []).map((z) => [z.name, zoneMode(z)]));
 }
 
 function base(c: Commit, type: string): FactoryEvent {
@@ -46,11 +54,11 @@ function base(c: Commit, type: string): FactoryEvent {
 
 export function autonomyHistory(repo = ".", path = "factory/autonomy.yaml"): FactoryEvent[] {
   const events: FactoryEvent[] = [];
-  let before = new Map<string, number>();
+  let before = new Map<string, ZoneMode>();
   for (const c of commits(repo, ["--diff-filter=AM", "--", path])) {
-    const after = levels(repo, c.sha, path);
-    for (const [zone, level] of after) {
-      if (before.get(zone) !== level) events.push({ ...base(c, "autonomy.changed"), zone, level, data: { from: before.get(zone) ?? null, to: level } });
+    const after = modes(repo, c.sha, path);
+    for (const [zone, mode] of after) {
+      if (before.get(zone) !== mode) events.push({ ...base(c, "autonomy.changed"), zone, mode, data: { from: before.get(zone) ?? null, to: mode } });
     }
     before = after;
   }
