@@ -55,7 +55,7 @@ Open a thread to see these tabs:
   The strictest zone wins, so one file in a manual zone makes the call ask. Sensitive calls always ask you. These are paths outside the worktree, edits without a path, irreversible connector tools and commands on `sensitive_commands`. Tools on a deny list are refused.
 - **Proposal:** approve or reject the agent's `specs/<change>/proposal.md`, with an optional note.
 - **Terminal:** the commands the agent ran, read-only.
-- **Diff and checks:** changed files with their zone and mode, a side-by-side diff, the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
+- **Diff and checks:** changed files with their zone and mode, and a side-by-side diff. It also shows the check results and the commit they ran on. Open draft PR works once every file is committed and every check passes at the latest commit. Merging stays with people on GitHub. See [Verify loop](#verify-loop).
 
 ## Verify loop
 

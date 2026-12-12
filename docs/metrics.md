@@ -43,7 +43,7 @@ Merge approval rate and lead time need pull request data from GitHub. They show 
 
 ## Autonomy advice
 
-The command also gives advice per zone in `factory/autonomy.yaml`. A manual zone may switch to auto after at least 20 merged agent pull requests, at least 90% approved, and no reverts. A revert among an auto zone's recent agent pull requests advises going back to manual. Closed zones show as closed to agents. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
+The command also gives advice per zone in `factory/autonomy.yaml`. A manual zone may switch to auto after 20 merged agent pull requests. At least 90% must be approved, with no reverts. A revert among an auto zone's recent agent pull requests advises going back to manual. Closed zones show as closed to agents. Otherwise it says keep. The approval rate needs `--github`. The advice never changes the file; a person does that in a pull request. The Numbers tab shows the same table.
 
 ## Baseline from before the factory
 

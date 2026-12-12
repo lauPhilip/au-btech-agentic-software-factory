@@ -55,7 +55,7 @@ The zone gate answers each request from `factory/autonomy.yaml` and `factory/per
 | edit, delete, move, execute | asks | on its own, unless sensitive |
 | fetch, anything else | asks | asks |
 
-Sensitive calls ask you even in an auto zone: paths outside the worktree, edits with no path, and commands on `sensitive_commands`. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
+Sensitive calls ask you even in an auto zone. These are paths outside the worktree, edits with no path, and `sensitive_commands`. Irreversible connector tools always ask. Denied connector tools are refused. Zones marked `local_only` refuse agents that are not on a local model.
 
 If the agent goes quiet, the transcript shows how long once a minute. With a timeout under two minutes, it shows it at half the timeout. After `agent_timeout_minutes` (decimals work, such as 0.5) the Wizard cancels the turn and says why.
 
