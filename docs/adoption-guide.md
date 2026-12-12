@@ -8,9 +8,9 @@ How a company starts using the Agentic Software Factory in an existing repositor
 uvx copier copy gh:lauPhilip/au-btech-agentic-software-factory path/to/your-repo
 ```
 
-Run it from a folder you can write to; the target path is relative to where you are. This runs Copier through [uv](https://docs.astral.sh/uv/) without installing it. Copier asks for your organisation, the accountable owner and a starting autonomy level, then copies the factory files into your repository. Later, `uvx copier update` pulls new template versions and shows you the differences.
+Run it from a folder you can write to; the target path is relative to where you are. This runs Copier through [uv](https://docs.astral.sh/uv/) without installing it. Copier asks for your organisation, the accountable owner and a starting autonomy mode. Then it copies the factory files into your repository. Later, `uvx copier update` pulls new template versions and shows you the differences.
 
-Copier copies only the factory's rules, settings and docs. Install the CLI as a dev dependency with the line Copier prints (`npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>`) and add the script with `npm pkg set scripts.factory=factory`. Then run `npm run factory -- init`. It puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets `default_level` to your starting level.
+Copier copies only the factory's rules, settings and docs. Install the CLI as a dev dependency with the line Copier prints (`npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>`) and add the script with `npm pkg set scripts.factory=factory`. Then run `npm run factory -- init`. It puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets `default_mode` to your starting mode.
 
 ## 2. Map your zones
 
@@ -23,7 +23,7 @@ Edit `factory/autonomy.yaml`. For each part of the codebase, set paths, an owner
 | Legacy systems | manual | Knowledge sits with domain experts |
 | Governance and connectors | manual | Changes here widen what agents can do |
 
-In manual, a person approves each edit and command. In auto, the agent goes ahead, but still asks on sensitive things, like `git push` or a file in a manual zone. Set `closed: true` on a zone agents must never touch.
+In manual, a person approves each edit and command. In auto, the agent goes ahead. It still asks on sensitive things, like `git push` or a file in a manual zone. Set `closed: true` on a zone agents must never touch.
 
 `factory init` gave every zone and `CODEOWNERS` line the same owner. Split them up so each zone's owner approves its changes.
 
@@ -60,6 +60,6 @@ Start small, with one team and one zone, and grow on evidence. The weeks are a g
 | 4. Connect | When needed | Add connectors to other systems, in a sandbox first, with the domain expert. See [Connectors](connectors.md) | Each connector has an owner and classified tools |
 | 5. Spread | When phase 3 works | Run the job-satisfaction survey again and compare with the baseline. Add the next team. Each team maps its own zones and starts in manual | The survey is no worse, and the next team has its own decision rights |
 
-Stop and look again if the revert rate goes up, if reviews turn into rubber stamps, or if people work around the rules. Switch a zone back to manual the same way: with a decision record.
+Stop and look again if the revert rate goes up. Do the same if reviews turn into rubber stamps, or people work around the rules. Switch a zone back to manual the same way: with a decision record.
 
 [Roles](roles.md) says who decides at each step, and [Decision rights](decision-rights.md) is the sheet to fill in. For managers and domain experts there is a [one-page overview](for-business.md).

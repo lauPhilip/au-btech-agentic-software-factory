@@ -43,7 +43,7 @@ On our first run, committing the setup failed the size checks (153 files in one 
 
 ## 3. Map the zones
 
-We started every code zone in manual mode and gave tests and docs more room. The shop's domain code has no active owner and holds the business rules, so it is a legacy zone: agents must write tests that pin down today's behaviour before they change it.
+We started every code zone in manual mode and gave tests and docs more room. The shop's domain code holds the business rules and has no active owner. So it is a legacy zone. Agents must write tests that pin down today's behaviour before they change it.
 
 ```yaml
 zones:
