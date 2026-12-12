@@ -95,11 +95,15 @@ test("files over 300 lines of code are flagged, blank lines excluded", () => {
   assert.equal(isCodeFile("README.md"), false);
 });
 
-test("the autonomy map is validated against its schema", () => {
-  const zone = { name: "docs", paths: ["**/*.md"], level: 3, owner: "@lau", gates: ["ci"] };
-  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone] }, schema), []);
-  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, level: 7 }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
-  assert.deepEqual(checkAutonomy({ version: 1, default_level: 1, zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
+test("the autonomy map is validated against its schema, and old levels get a hint", () => {
+  const zone = { name: "docs", paths: ["**/*.md"], mode: "auto", owner: "@lau", gates: ["ci"] };
+  assert.deepEqual(checkAutonomy({ version: 1, default_mode: "manual", zones: [zone] }, schema), []);
+  assert.deepEqual(checkAutonomy({ version: 1, default_mode: "manual", zones: [{ ...zone, mode: "fast" }] }, schema).map((v) => v.rule), ["autonomy-schema"]);
+  assert.deepEqual(checkAutonomy({ version: 1, default_mode: "manual", zones: [zone, zone] }, schema).map((v) => v.rule), ["autonomy-duplicate-zone"]);
+  const old = checkAutonomy({ version: 1, default_level: 1, zones: [{ ...zone, mode: undefined, level: 3 }] }, schema);
+  assert.deepEqual(old.map((v) => v.rule), ["autonomy-level", "autonomy-level"]);
+  assert.match(old[0].detail, /default_level: 1 is now default_mode: manual/);
+  assert.match(old[1].detail, /zone "docs" level: 3 is now mode: auto/);
 });
 
 const fakeAgent = () =>

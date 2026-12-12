@@ -1,12 +1,11 @@
 # Autonomy map: the mode agents work in for each code zone, who owns it, and which gates apply (ADR-0005).
 # manual: agents read on their own and ask before each edit or command. auto: agents edit and run commands on their own,
 # but still ask on sensitive things: files in a manual zone, network fetches, paths outside the worktree, and sensitive_commands.
-# closed: true means agents never see or touch the zone's files. level is the old 0-5 scale, kept until every reader uses mode.
+# closed: true means agents never see or touch the zone's files.
 # local_only: true on a zone means only agents on a local model may touch it (see agents in factory/wizard.yaml).
 
 version: 1
 default_mode: manual
-default_level: 1
 
 sensitive_commands: ["git push", "git reset --hard", "npm publish", "rm -rf", "curl ", "wget ", "gh pr merge", "gh release"]
 
@@ -14,42 +13,36 @@ zones:
   - name: docs
     paths: ["**/*.md"]
     mode: auto
-    level: 3
     owner: "@lauPhilip"
     gates: [ci]
 
   - name: tooling
     paths: ["src/**", "test/**"]
     mode: auto
-    level: 2
     owner: "@lauPhilip"
     gates: [ci, human-review]
 
   - name: wizard
     paths: ["wizard/**", "desk/**"]
     mode: auto
-    level: 2
     owner: "@lauPhilip"
     gates: [ci, human-review]
 
   - name: governance
     paths: ["AGENTS.md", "**/AGENTS.md", "CLAUDE.md", "**/CLAUDE.md", "rules/**", "skills/**", ".claude/**", "factory/**", ".github/**"]
     mode: manual
-    level: 1
     owner: "@lauPhilip"
     gates: [ci, human-review, decision-record]
 
   - name: domain
     paths: ["domain/**"]
     mode: manual
-    level: 1
     owner: "@lauPhilip"
     gates: [ci, human-review, domain-expert]
 
   - name: integrations
     paths: ["integrations/**"]
     mode: manual
-    level: 1
     owner: "@lauPhilip"
     legacy: false
     gates: [ci, human-review, connector-owner]
@@ -57,6 +50,5 @@ zones:
   - name: secrets
     paths: ["**/.env", "**/.env.*", "**/*.pem", "**/*.key", "**/*.pfx", "**/*.p12", "**/id_rsa*", "**/id_ed25519*", "**/secrets/**"]
     closed: true
-    level: 0
     owner: "@lauPhilip"
     gates: [human-review]

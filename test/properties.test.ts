@@ -133,11 +133,10 @@ test("factory init gives every CODEOWNERS rule and every zone the new owner, and
       assert.ok(rules.length > 0 && rules.every((l) => l.endsWith(` ${who}`)));
     }),
   );
-  const noLevel = (text: string) => text.replace(/^default_level: 1\r?\n/m, "");
-  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", mode: "manual" }), noLevel(autonomy));
+  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", mode: "manual" }), autonomy);
   assert.equal(setCodeowners(codeowners, "@lauPhilip"), codeowners);
   const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
-  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", mode: "manual" }), noLevel(crlf(autonomy)));
+  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", mode: "manual" }), crlf(autonomy));
   assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
 });
 
