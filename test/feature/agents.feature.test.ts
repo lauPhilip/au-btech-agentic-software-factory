@@ -27,7 +27,7 @@ before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
-  appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], level: 0, owner: "@x", gates: [] }\n`);
+  appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], closed: true, owner: "@x", gates: [] }\n`);
   const agent = (signedIn: string, extra = "", more = "") => `{ command: node, args: [${JSON.stringify(fake)}]${more}, env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
   const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`, ", model_env: ANTHROPIC_MODEL").replace("{ command", "{ local: true, command");
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
