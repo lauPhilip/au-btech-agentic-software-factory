@@ -1,6 +1,6 @@
 # Proposal: two autonomy modes, manual and auto
 
-Tracking issue: #651. Asked by Lau on 2026-12-12.
+Tracking issue: #651. Asked by Lau on 2026-12-12. Done on 2026-12-12.
 
 ## What changes
 
