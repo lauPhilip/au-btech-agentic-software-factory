@@ -7,7 +7,7 @@ The factory can record how work is split between people and agents, for a case s
 | Source | Events | Where |
 | --- | --- | --- |
 | Factory Wizard | Prompts, tool calls, permission and proposal decisions, checks, thread states | `.factory/wizard/<session>.jsonl` on the developer's machine |
-| Git history | Autonomy level changes per zone, new decision records | The repository |
+| Git history | Autonomy mode changes per zone, new decision records | The repository |
 | GitHub | The PR metrics in [metrics.md](metrics.md) | The repository's pull requests |
 
 Every event says who decided: a person, the agent, the zone gate or the config. See `factory/events.schema.json`.
