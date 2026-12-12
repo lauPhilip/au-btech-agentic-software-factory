@@ -55,7 +55,7 @@ const app = acp
         sessionId: params.sessionId,
         toolCall: last.includes("secret")
           ? { toolCallId: "env", title: "Read .env", kind: "read", status: "pending", locations: [{ path: ".env" }] }
-          : { toolCallId: "run", title: "Run npm test", kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
+          : { toolCallId: "run", title: `Run ${process.env.FAKE_ASK_COMMAND ?? "npm test"}`, kind: "execute", status: "pending", locations: [{ path: "src/cli.ts" }] },
         options: [{ optionId: "always", name: "Always allow", kind: "allow_always" }, { optionId: "once", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }],
       });
       await client.notify(acp.methods.client.session.update, {

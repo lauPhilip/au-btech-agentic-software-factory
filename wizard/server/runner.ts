@@ -1,6 +1,6 @@
 // ACP agent runner for the Wizard: connects to one agent per session, opens an ACP session in the session's worktree, streams updates out and sends permission requests to a decider.
 // The Claude agent may load only the user's own settings: allow rules in a repo's .claude folder would approve tools behind the zone gate.
-// Closed zones (level 0) become the agent's own Read and Edit deny rules, because the Claude agent reads files without asking the gate.
+// Closed zones become the agent's own Read and Edit deny rules, because the Claude agent reads files without asking the gate.
 // Every Claude session gets the untrusted text rule added to its system prompt.
 // While a turn runs it reports how long the agent has been quiet each minute (or each half of a shorter timeout), and cancels the turn with a clear message when it stays quiet too long.
 // After each turn it reports agent.usage: run time, and tokens when the agent sends them (ACP's prompt usage), so a company sees what agent work costs.
@@ -8,7 +8,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { agentEnv } from "./agent-env.ts";
 import * as acp from "@agentclientprotocol/sdk";
-import { readGate } from "./gate.ts";
+import { isClosed, readGate } from "./gate.ts";
 
 export type Decide = (request: acp.RequestPermissionRequest) => Promise<acp.RequestPermissionOutcome>;
 export type Emit = (type: string, data: unknown) => void;
@@ -40,7 +40,7 @@ export const UNTRUSTED_RULE = [
 ].join(" ");
 
 export function sessionMeta(repo: string): Record<string, unknown> {
-  const closed = readGate(repo).map.zones.filter((z) => z.level === 0).flatMap((z) => z.paths);
+  const closed = readGate(repo).map.zones.filter(isClosed).flatMap((z) => z.paths);
   const deny = closed.flatMap((p) => [`Read(${p})`, `Edit(${p})`]);
   const options = { settingSources: ["user"], ...(deny.length > 0 && { settings: { permissions: { deny } } }) };
   return { systemPrompt: { append: UNTRUSTED_RULE }, claudeCode: { options } };

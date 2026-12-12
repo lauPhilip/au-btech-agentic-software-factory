@@ -20,7 +20,7 @@ import { branchName, DEFAULT_CONFIG, Sessions } from "../wizard/server/sessions.
 import { nextState } from "../wizard/server/states.ts";
 import { mainRepo, ProjectStore, readProjects } from "../wizard/server/projects.ts";
 import { checkProject, readProjectChecks } from "../src/checks/projects.ts";
-import { forPeople, judge, once, pickOption, type AutonomyMap } from "../wizard/server/gate.ts";
+import { forPeople, judge, modeOf, once, pickOption, zoneFor, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parseChecks } from "../wizard/server/review.ts";
 import { decideProposal, readFactory, readProposals } from "../wizard/server/factory.ts";
 import { parse as parseYaml } from "yaml";
@@ -179,7 +179,7 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.equal(nextState("done", { type: "session.prompt" }), "done");
 });
 
-test("desk zone gate allows what the autonomy map allows and asks for the rest", () => {
+test("zone gate: auto zones edit and run on their own, manual zones and sensitive calls ask, closed zones refuse", () => {
   const map = parseYaml(readFileSync(new URL("../factory/autonomy.yaml", import.meta.url), "utf8")) as AutonomyMap;
   const tools = { approval: ["mcp__economic__economic_book_draft_invoice"], deny: ["mcp__economic__economic_delete"] };
   const call = (kind: acp.ToolKind, path?: string, title = "tool") => ({ toolCallId: "t", kind, title, locations: path ? [{ path }] : [] });
@@ -190,12 +190,17 @@ test("desk zone gate allows what the autonomy map allows and asks for the rest",
   assert.equal(verdict("edit", "docs/adoption-guide.md"), "allow");
   assert.equal(verdict("edit", "/w/rules/code.md"), "ask");
   for (const file of ["skills/verify/SKILL.md", "CLAUDE.md", "wizard/CLAUDE.md", ".claude/settings.json", "src/AGENTS.md"]) assert.equal(verdict("edit", `/w/${file}`), "ask", file);
-  assert.equal(verdict("execute", "/w/src/cli.ts"), "ask");
+  assert.equal(verdict("execute", "/w/src/cli.ts"), "allow");
+  assert.equal(verdict("execute", "/w/rules/code.md"), "ask");
+  assert.equal(judge(map, tools, call("execute", "/w/src/cli.ts", "git push origin main"), "/w").reason, "git push is a sensitive command");
+  assert.equal(verdict("fetch", "/w/src/cli.ts"), "ask");
+  assert.deepEqual([zoneFor(map, "rules/code.md").mode, zoneFor(map, "docs/faq.md").mode, zoneFor(map, "x/unknown.ts").mode], ["manual", "auto", "manual"]);
+  assert.deepEqual([modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto", level: 1 })], ["manual", "auto", "auto"]);
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
   for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);
   const vault = mkdtempSync(join(tmpdir(), "vault-"));
   mkdirSync(join(vault, "factory"));
-  writeFileSync(join(vault, "factory/autonomy.yaml"), "default_level: 2\nzones:\n  - { name: vault, paths: ['**/.env'], level: 0 }\n");
+  writeFileSync(join(vault, "factory/autonomy.yaml"), "default_mode: manual\nzones:\n  - { name: vault, paths: ['**/.env'], closed: true }\n");
   const deny = ["Read(**/.env)", "Edit(**/.env)"];
   assert.deepEqual(sessionMeta(vault), { systemPrompt: { append: UNTRUSTED_RULE }, claudeCode: { options: { settingSources: ["user"], settings: { permissions: { deny } } } } });
   assert.equal(verdict("edit", "/etc/passwd"), "ask");
