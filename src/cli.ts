@@ -107,7 +107,7 @@ function followUp(github: boolean): void {
   const reverts = revertHistory(".");
   for (const e of reverts) {
     const d = e.data as { original: string; pr?: number };
-    console.log(`↩ ${e.source} reverts ${d.original.slice(0, 7)}${d.pr ? ` from PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+    console.log(`↩ ${e.source} reverts ${d.original.slice(0, 7)}${d.pr ? ` from PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, ${e.mode})` : ""}`);
   }
   if (!github) return void console.log(`✓ ${reverts.length} revert(s); skipped GitHub`);
   let reopened;
@@ -119,7 +119,7 @@ function followUp(github: boolean): void {
   }
   for (const e of reopened) {
     const d = e.data as { issue: number; pr?: number };
-    console.log(`⟲ issue #${d.issue} reopened${d.pr ? `, closed before by PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, level ${e.level})` : ""}`);
+    console.log(`⟲ issue #${d.issue} reopened${d.pr ? `, closed before by PR #${d.pr}` : ""}${e.zone ? ` (zone ${e.zone}, ${e.mode})` : ""}`);
   }
   mkdirSync(".factory/wizard", { recursive: true });
   writeFileSync(".factory/wizard/follow-up.jsonl", reopened.map((e) => `${JSON.stringify(e)}\n`).join(""));

@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { autonomyHistory, decisionHistory, type FactoryEvent } from "./history.js";
 import { revertHistory } from "./followup.js";
+import { modeOf } from "../autonomy.js";
 
-const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "level", "on_behalf_of", "outcome"] as const;
+const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "mode", "on_behalf_of", "outcome"] as const;
 const PARTICIPANT = /^p-\d+$/;
 
 export function readLogs(repo = "."): FactoryEvent[] {
@@ -31,7 +32,8 @@ export function pseudonymise(events: FactoryEvent[], withContent = false): (Fact
     return codes.get(name) as string;
   };
   return events.map((e) => {
-    const out = { ...e, outcome: outcome(e) };
+    const out = { ...e, ...(e.mode === undefined && e.level !== undefined ? { mode: e.level === 0 ? ("closed" as const) : modeOf({ level: e.level }) } : {}), outcome: outcome(e) };
+    delete out.level;
     if (e.on_behalf_of) out.on_behalf_of = code(e.on_behalf_of);
     if (!withContent) delete out.data;
     return out;
@@ -52,7 +54,7 @@ export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
     objects.set(key, { id: key, type, attributes: [] });
     return [{ objectId: key, qualifier: type }];
   };
-  const attributes = ["actor", "source", "level", "outcome"] as const;
+  const attributes = ["actor", "source", "mode", "outcome"] as const;
   return {
     objectTypes: ["session", "zone", "person"].map((name) => ({ name, attributes: [] })),
     eventTypes: [...new Set(events.map((e) => e.type))].map((name) => ({ name, attributes: attributes.map((a) => ({ name: a, type: "string" })) })),
