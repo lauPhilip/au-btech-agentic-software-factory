@@ -55,7 +55,9 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
   assert.match(owners, /^\*\s+@acme\/platform\r$/m);
   assert.ok(!/[^\r]\n/.test(owners), "keeps Windows line endings");
-  assert.match(readFileSync(join(dir, "factory/autonomy.yaml"), "utf8"), /^default_mode: auto$/m);
+  const map = readFileSync(join(dir, "factory/autonomy.yaml"), "utf8");
+  assert.match(map, /^default_mode: auto$/m);
+  assert.doesNotMatch(map, /default_level/);
   assert.equal(factory(dir, "check", "autonomy").code, 0);
   assert.match(factory(dir, "init").out, /nothing to change/);
 });
