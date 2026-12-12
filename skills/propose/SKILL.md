@@ -19,7 +19,7 @@ A proposal lets a person decide whether and how to build something before any co
 2. Search for existing work before designing: open-source projects, standards, libraries, and patterns already in this repository. Open each source you cite; a search snippet is not a source. Note each one's licence.
 3. Look in `domain/` for topics the issue touches. Read their `rules.md` and `examples.md`, and list the examples that apply.
    Name the topic in the proposal, so the Verify station gets the same examples.
-4. Read `factory/autonomy.yaml` and list the zones the change would touch, with their levels.
+4. Read `factory/autonomy.yaml` and list the zones the change would touch, with their modes.
 5. Write two or three real options, plus "do nothing". For each: what it is, rough size, main risk.
 6. Recommend one option and say why in a few sentences.
 7. Copy `specs/templates/proposal.md` to `specs/<yyyy-mm-dd>-<short-name>/proposal.md` and fill it in.
