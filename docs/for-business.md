@@ -17,7 +17,7 @@ approve each plan, and merge every change. Agents write the code and the tests, 
 
 - **The goals.** `factory/intent.yaml` says what the factory works towards and what it should say no to. Ideas that fit no goal are stopped early.
 - **The rules of your domain.** If you are the domain expert, you write the rules and examples in `domain/`. Agents must follow them, and the Verify step checks every change against your examples.
-- **How much freedom agents get.** Each part of the system has a level. It only goes up when the numbers show it is safe, and you can ask for it to go down.
+- **How much freedom agents get.** Each part of the system is manual, where a person approves each change, or auto. It only goes to auto when the numbers show it is safe, and you can ask for it to go back.
 - **When to stop.** Anyone can press Stop all. A file in the repository stops every agent in the company until it is removed.
 
 ## What it costs
