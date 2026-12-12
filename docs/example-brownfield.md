@@ -43,38 +43,38 @@ On our first run, committing the setup failed the size checks (153 files in one 
 
 ## 3. Map the zones
 
-We started every code zone at level 1 and gave tests and docs more room. The shop's domain code has no active owner and holds the business rules, so it is a legacy zone: agents must write tests that pin down today's behaviour before they change it.
+We started every code zone in manual mode and gave tests and docs more room. The shop's domain code has no active owner and holds the business rules, so it is a legacy zone: agents must write tests that pin down today's behaviour before they change it.
 
 ```yaml
 zones:
   - name: docs
     paths: ["**/*.md"]
-    level: 3
+    mode: auto
     owner: "@eshop-owner"
     gates: [ci]
 
   - name: tests
     paths: ["tests/**"]
-    level: 2
+    mode: auto
     owner: "@eshop-web-team"
     gates: [ci, human-review]
 
   - name: web
     paths: ["src/Web/**", "src/PublicApi/**", "src/BlazorAdmin/**", "src/BlazorShared/**"]
-    level: 1
+    mode: manual
     owner: "@eshop-web-team"
     gates: [ci, human-review]
 
   - name: core
     paths: ["src/ApplicationCore/**", "src/Infrastructure/**"]
-    level: 1
+    mode: manual
     owner: "@eshop-domain-expert"
     legacy: true
     gates: [ci, human-review]
 
   - name: governance
     paths: ["AGENTS.md", "rules/**", "factory/**", ".github/**", "infra/**", "docker-compose*.yml", "Directory.Packages.props"]
-    level: 1
+    mode: manual
     owner: "@eshop-owner"
     gates: [ci, human-review, decision-record]
 ```
@@ -82,8 +82,8 @@ zones:
 Why these choices:
 
 - **Deployment is governance.** `infra/`, the Docker files and `Directory.Packages.props` (all package versions) decide what runs in production, so they get a decision record like the rules do.
-- **Tests at level 2.** Agents may edit tests without asking, but people still review. This is where most early agent work should go.
-- **Web and core at level 1.** The agent stops after every step until the team trusts it here.
+- **Tests in auto.** Agents may edit tests without asking, but people still review. This is where most early agent work should go.
+- **Web and core in manual.** The agent asks before each edit until the team trusts it here.
 
 `npm run factory -- check autonomy` passed.
 

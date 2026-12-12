@@ -64,7 +64,7 @@ npm run factory -- check all
 
 Copier prints the exact install line, with the commit it copied from. npm adds the CLI to `package.json` as a dev dependency (it makes a `package.json` if you have none) and does not download Electron or the Wizard.
 
-`factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting level. Every check should show a tick. If one fails, read its message; it names the rule.
+`factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting mode. Every check should show a tick. If one fails, read its message; it names the rule.
 
 Then check the repo is ready for agents:
 
@@ -76,7 +76,7 @@ It runs each check in `factory/wizard.yaml` once and lists what would block an a
 
 ## 6. Map your zones
 
-Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a level. Start low: 1 for core and legacy code, 2 or 3 for docs and tests. Then give each zone its real owner, in `factory/autonomy.yaml` and `.github/CODEOWNERS`. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
+Open the folder in VS Code (`code .`) and edit `factory/autonomy.yaml`. Give each part of your code a zone with paths, an owner and a mode. Start with `manual` for core and legacy code, and `auto` for docs and tests. Then give each zone its real owner, in `factory/autonomy.yaml` and `.github/CODEOWNERS`. The [adoption guide](adoption-guide.md) has a typical first map, and [Roles](roles.md) says who should own what.
 
 Run `npm run factory -- check all` again, then commit and push, `package.json` and `package-lock.json` included:
 
@@ -112,7 +112,7 @@ Open the **Agents** tab. Press **Sign in** next to Claude, or paste an API key. 
 2. In **Lead**, describe a small, safe task, such as "Add a README section on how to run the tests".
 3. Approve the "Start a thread?" card. A thread starts in its own branch.
 4. The agent writes `specs/<change>/proposal.md`. Read it in the **Proposal** tab and approve or reject it.
-5. Answer the agent's requests as they come. At level 1 it stops often; that is the point.
+5. Answer the agent's requests as they come. In a manual zone it stops often; that is the point.
 6. In **Diff and checks**, read the change and the check results, then press **Open draft PR**.
 7. Review and merge on GitHub like any other pull request.
 
