@@ -222,7 +222,7 @@ export interface MetricsView {
   threads: number;
   measures: { name: string; value: string; detail: string }[];
   zones: { zone: string; threads: number; tokens: number; minutes: number }[];
-  advice?: { zone: string; level: number; merged: number; reverted: number; approval: string; advice: string; reason: string }[];
+  advice?: { zone: string; mode: string; merged: number; reverted: number; approval: string; advice: string; reason: string }[];
   lessons?: { key: string; what: string; detail: string; threads: string[]; suggestion: string }[];
 }
 

@@ -126,8 +126,8 @@ export function formatMetrics(m: Metrics): string {
     for (const z of m.zones) lines.push(`${z.zone.padEnd(width)}  ${String(z.threads).padEnd(3)} threads  ${z.tokens} tokens  ${z.minutes} min`);
   }
   if (m.advice.length > 0) {
-    lines.push("", "Autonomy advice per zone (decision 0001)");
-    for (const a of m.advice) lines.push(`${a.zone.padEnd(width)}  level ${a.level}  ${a.advice.padEnd(6)}  ${a.merged} agent PRs, ${a.reverted} reverted, approval ${a.approval}: ${a.reason}`);
+    lines.push("", "Autonomy advice per zone (decision ADR-0005)");
+    for (const a of m.advice) lines.push(`${a.zone.padEnd(width)}  ${a.mode.padEnd(6)}  ${a.advice.padEnd(14)}  ${a.merged} agent PRs, ${a.reverted} reverted, approval ${a.approval}: ${a.reason}`);
   }
   return lines.join("\n");
 }
