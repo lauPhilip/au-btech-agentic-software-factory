@@ -5,7 +5,7 @@ Who decides what in the factory. One person can hold several roles in a small te
 | Role | Who it usually is | Decides |
 | --- | --- | --- |
 | Factory owner | A tech lead or head of development | The rules, the autonomy map, which agents and connectors are allowed |
-| Zone owner | The team or person who knows that part of the code | Approves proposals and merges in the zone, asks to widen its level |
+| Zone owner | The team or person who knows that part of the code | Approves proposals and merges in the zone, asks to switch it to auto |
 | Domain expert | The person who knows how a system or process really works, often outside IT | How connector tools are classified, what legacy behaviour must not change |
 | Developer | Anyone who gives agents work | Writes the task, answers the agent's questions, reviews and opens the pull request |
 | Agent | Claude Code, Codex, Gemini CLI or a local model | Nothing final. It proposes, implements and checks, then hands over a draft pull request |

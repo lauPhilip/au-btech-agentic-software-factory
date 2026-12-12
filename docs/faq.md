@@ -5,7 +5,7 @@ Short answers to common questions, then fixes for common errors. Missing somethi
 ## Questions
 
 **Can an agent merge or push to main?**
-No. Agents open draft pull requests. People approve the proposal and the merge, at every autonomy level.
+No. Agents open draft pull requests. People approve the proposal and the merge, in every autonomy mode.
 
 **Does our code or data leave the company?**
 Only to the agent's model provider, if you use a cloud agent. The Wizard sends nothing anywhere itself, and the event log stays on your machine. For code that must stay in-house, use a local model and mark the zone `local_only: true`. See [Choose an agent](agents.md).
@@ -20,7 +20,7 @@ The template is free (Apache-2.0). You pay for the agent's model use, unless you
 No. Node runs the factory's checks and the Wizard. Your code can be .NET, Java, COBOL or anything else.
 
 **How do we give agents more room?**
-Measure first: see [Metrics](metrics.md). When a zone meets the bar in your decision records, raise its level by one and add a decision record. See [Roles](roles.md) for who decides.
+Measure first: see [Metrics](metrics.md). When a zone meets the bar in your decision records, switch it to auto and add a decision record. See [Roles](roles.md) for who decides.
 
 **Can agents reach our other systems, such as an ERP?**
 Yes, through a connector you build in `integrations/`. See [Connectors](connectors.md).
