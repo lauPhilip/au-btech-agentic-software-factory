@@ -3,7 +3,7 @@
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
 // issues from every linked repo and labels the one in the repo the lead names. Two threads with one change name open pull requests that link
-// each other. The gh steps skip Windows, where the Wizard runs gh without a shell.
+// each other, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -169,5 +169,8 @@ test("two threads with one change name open pull requests that link each other",
   const creates = log.split(/^(?=\S+ pr create)/m).filter((l) => l.includes(" pr create "));
   assert.equal(creates.length, 2);
   assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/pr\/1/);
+  const events = readdirSync(join(repo, ".factory/wizard")).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(repo, ".factory/wizard", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+  const opened = events.filter((e) => e.type === "pr.opened").map((e) => e.repo);
+  assert.deepEqual(opened.sort(), ["example/demo", "example/web"]);
   assert.match(log, /pr comment https:\/\/github.com\/example\/pr\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/pr\/2\./);
 });

@@ -20,7 +20,7 @@ import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
 import { countFindings, parseFindings, saveSarif } from "./findings.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
-import { openLog, type Log } from "./log.ts";
+import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
@@ -76,7 +76,8 @@ export class Sessions {
     private readonly prs: ListPrs = ghPrs(repo),
     private readonly comment: Comment = ghComment,
   ) {
-    this.log = openLog(repo, config.eventLog, config.research);
+    const write = openLog(repo, config.eventLog, config.research);
+    this.log = (id, type, data, who) => write(id, type, data, inRepo(this.sessions.get(id), who));
     this.slots = new Slots(readMax(config.maxThreads));
     this.budget = readBudget(repo);
   }

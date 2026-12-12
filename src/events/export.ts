@@ -1,11 +1,12 @@
 // Export of factory events for a study: merges the Wizard logs in .factory/wizard/ with the git history (autonomy, decisions, reverts), swaps names for stable codes,
 // and drops prompts, file content and paths unless asked. Writes CSV and OCEL 2.0 JSON (https://www.ocel-standard.org). Nothing is sent anywhere.
+// In a project with several repos, a thread's events name its repo, so a study can compare autonomy across repos.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { autonomyHistory, decisionHistory, type FactoryEvent } from "./history.js";
 import { revertHistory } from "./followup.js";
 
-const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "level", "on_behalf_of", "outcome"] as const;
+const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "level", "on_behalf_of", "outcome", "repo"] as const;
 const PARTICIPANT = /^p-\d+$/;
 
 export function readLogs(repo = "."): FactoryEvent[] {
@@ -54,14 +55,14 @@ export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
   };
   const attributes = ["actor", "source", "level", "outcome"] as const;
   return {
-    objectTypes: ["session", "zone", "person"].map((name) => ({ name, attributes: [] })),
+    objectTypes: ["session", "zone", "person", "repo"].map((name) => ({ name, attributes: [] })),
     eventTypes: [...new Set(events.map((e) => e.type))].map((name) => ({ name, attributes: attributes.map((a) => ({ name: a, type: "string" })) })),
     events: events.map((e, i) => ({
       id: `e${i + 1}`,
       type: e.type,
       time: e.at,
       attributes: attributes.filter((a) => e[a] !== undefined).map((a) => ({ name: a, value: String(e[a]) })),
-      relationships: [...link("session", e.session), ...link("zone", e.zone), ...link("person", e.on_behalf_of)],
+      relationships: [...link("session", e.session), ...link("zone", e.zone), ...link("person", e.on_behalf_of), ...link("repo", e.repo)],
     })),
     objects: [...objects.values()],
   };
