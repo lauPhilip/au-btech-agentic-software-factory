@@ -1,4 +1,5 @@
 // Factory Wizard motion: small stepped animations that each show a real state (see specs/motion/proposal.md). Only transform, opacity and colour move.
+// Desktop icons invert while pressed, page windows zoom open and closed in 3 steps, and the Waiting button and the Workbench taskbar button flash 3 times.
 // Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -22,4 +23,37 @@ $fds-blink: 1.06s;
 
 :root[data-hidden] {
   &, *, *::before, *::after { animation-play-state: paused !important; }
+}
+
+@keyframes fds-zoom-open {
+  from { transform: scale(0.2); opacity: 0.4; outline: 2px dotted $fds-accent-ink; }
+}
+
+@keyframes fds-zoom-close {
+  to { transform: scale(0.2); opacity: 0; outline: 2px dotted $fds-accent-ink; }
+}
+
+@keyframes fds-flash {
+  0% { background: $fds-accent-ink; color: $fds-accent-glow; }
+  50% { background: $fds-accent-glow; color: $fds-status-error; }
+}
+
+.home__icon:active {
+  svg { filter: invert(1); }
+  span { background: $fds-accent-glow; color: $fds-accent-ink; }
+}
+
+.page > .window {
+  transform-origin: top left;
+  animation: fds-zoom-open $fds-step * 3 steps(3) both;
+}
+
+.page--closing > .window { animation: fds-zoom-close $fds-step * 3 steps(3) forwards; }
+
+.appbar__waiting { animation: fds-flash 0.9s steps(1) 3; }
+
+.taskbar__item--wait {
+  @include fds-raised($fds-accent-glow);
+  color: $fds-status-error;
+  animation: fds-flash 0.9s steps(1) 3;
 }

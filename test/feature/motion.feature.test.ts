@@ -1,9 +1,10 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
-// stops every animation. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
+// stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
+// Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { openPage, openWizard, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, tellLead, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -41,4 +42,23 @@ test("the Motion setting is kept, and Off or reduced motion stop every animation
   await page.waitForSelector("wizard-app");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), "off");
   assert.equal(await probe(page), "none");
+  await openPage(page, "Settings");
+  await page.getByRole("combobox", { name: "Motion" }).selectOption("system");
+});
+
+const playing = (page: Page, selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].flatMap((el) => el.getAnimations()).map((a) => (a as CSSAnimation).animationName), selector);
+
+test("a page window zooms open and closed, and the Waiting buttons flash when the lead needs an OK", async () => {
+  const { page } = wizard;
+  await openPage(page, "Help");
+  assert.deepEqual(await playing(page, ".page > .window"), ["fds-zoom-open"]);
+  await page.getByRole("button", { name: "Close Help" }).click();
+  assert.deepEqual(await playing(page, ".page--closing > .window"), ["fds-zoom-close"]);
+  await page.getByRole("group", { name: "Pages" }).waitFor();
+
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
+  await tellLead(page, "start thread: Fix the login form");
+  await page.getByRole("button", { name: "Waiting for you: 1" }).waitFor();
+  assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
+  assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
 });
