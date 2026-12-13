@@ -1,6 +1,6 @@
 // Diff and checks for a thread: changed files with their zone and mode, the factory check results, a side-by-side diff (Monaco, loaded
 // only when this tab first opens), the verifier's findings with a link to their file, and the button that opens a draft pull request once every file is committed and every check passes.
-// Verify screenshots show before and after, side by side per page and width, with the page's console errors. Run all checks shows a pixel bar until the results come.
+// Verify screenshots show before and after, side by side per page and width, with the page's console errors. Run all checks shows a pixel bar until the results come. A verdict lands like a stamp.
 import { html, nothing, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
@@ -28,7 +28,7 @@ export class Review extends Light {
   private editor?: Diff;
   private loading = false;
   private asked?: string;
-  private run?: { before?: Checks };
+  private run?: { thread: string; before?: Checks };
 
   private ask(type: string): void {
     if (this.thread) store.send({ type, session: this.thread.id });
@@ -76,8 +76,8 @@ export class Review extends Light {
     const committed = files.length > 0 && files.every((f) => f.committed);
     const hint = t?.prUrl ? "Draft PR opened" : !committed ? "The agent must commit its changes first" : c?.ok && !current ? "Checks are out of date, run them again" : c?.ok && c.scope === "related" ? "Related tests pass. Run all checks before a PR" : !pass ? "Every check must pass first" : "Ready for a draft PR";
     const v = t?.verdict;
-    const verdict = !v ? nothing : html`<li class=${v.verdict === "verified" && v.commit === c?.commit && current ? "ok" : "warn"}>${!v.verdict ? "Verifying" : `Verdict: ${v.verdict}`} at ${v.commit.slice(0, 7)}${v.verdict && (v.commit !== c?.commit || !current) ? ", out of date" : ""}</li>`;
-    const running = this.run !== undefined && this.run.before === c;
+    const verdict = !v ? nothing : html`<li class="${v.verdict === "verified" && v.commit === c?.commit && current ? "ok" : "warn"} ${v.verdict ? "stamp" : ""}">${!v.verdict ? "Verifying" : `Verdict: ${v.verdict}`} at ${v.commit.slice(0, 7)}${v.verdict && (v.commit !== c?.commit || !current) ? ", out of date" : ""}</li>`;
+    const running = this.run !== undefined && this.run.thread === t?.id && this.run.before === c;
     const bar = running ? html`<li class="checkbar" role="status">Running checks <span class="checkbar__cells" aria-hidden="true"></span></li>` : nothing;
     const at = c?.commit ? html`<li class=${current ? "" : "warn"}>${current ? "At commit" : "Out of date, ran at"} ${c.commit.slice(0, 7)}${c.clean === false ? " with uncommitted changes" : ""}${c.scope === "related" ? ", related tests only" : ""}</li>` : nothing;
     return html`<div class="review__top">
@@ -99,7 +99,7 @@ export class Review extends Light {
       <div class="diff"></div>
       <div class="composer">
         <button class="button" type="button" @click=${() => this.ask("review.get")}>Refresh</button>
-        <button class="button" type="button" @click=${() => ((this.run = { before: c }), this.ask("checks.run"), this.requestUpdate())}>Run all checks</button>
+        <button class="button" type="button" @click=${() => ((this.run = t && { thread: t.id, before: c }), this.ask("checks.run"), this.requestUpdate())}>Run all checks</button>
         <button class="button" type="button" ?disabled=${!pass || (v !== undefined && !v.verdict && v.commit === c?.commit)} @click=${() => this.ask("verify.start")}>Verify</button>
         <span class="label">${t?.prUrl ? html`<a href=${t.prUrl} target="_blank" rel="noreferrer">${hint}</a>` : hint}</span>
         <button class="button" type="button" ?disabled=${!pass || !committed || Boolean(t?.prUrl)} @click=${() => this.ask("pr.open")}>Open draft PR</button>

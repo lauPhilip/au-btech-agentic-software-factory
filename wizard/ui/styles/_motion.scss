@@ -2,6 +2,7 @@
 // Desktop icons invert while pressed, page windows zoom open and closed in 3 steps, and the Waiting button and the Workbench taskbar button flash 3 times.
 // The header logo puffs smoke while agents work; Stop all dims it in 2 steps and the stop line drops in.
 // Run all checks shows a filling pixel bar, working threads get a 3-block ticker (slower when quiet), and the lead chat a block caret that blinks while idle.
+// A Verify verdict lands like a rubber stamp, and a plan step that is done ticks in and lights up once.
 // Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -187,4 +188,29 @@ $fds-blink: 1.06s;
   vertical-align: -2px;
   background: $fds-accent-ink;
   &--idle { animation: fds-blink $fds-blink steps(1) infinite; }
+}
+
+@keyframes fds-stamp {
+  from { opacity: 0.3; transform: rotate(-2deg) scale(1.6); }
+}
+
+@keyframes fds-tick-in {
+  from { transform: scale(0); }
+}
+
+@keyframes fds-lit {
+  from { background: $fds-accent-glow; }
+}
+
+.stamp {
+  width: fit-content;
+  padding: 0 6px;
+  border: 2px solid currentColor;
+  transform: rotate(-2deg);
+  animation: fds-stamp $fds-step * 3 steps(2);
+}
+
+.plan__step--completed {
+  animation: fds-lit 0.6s steps(2);
+  .plan__mark { display: inline-block; color: $fds-status-ok; animation: fds-tick-in $fds-step * 2 steps(2); }
 }

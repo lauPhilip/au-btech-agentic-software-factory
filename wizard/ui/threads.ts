@@ -1,6 +1,6 @@
 // Threads panel: one window with every thread, its state and agent (a LOCAL badge for local models), and the open thread below
 // with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Only the lead starts threads.
-// Minimize, or a click on the open row, closes the thread again so the list and the normal layout come back. A working thread gets a busy ticker, slower when the agent is quiet.
+// Minimize, or a click on the open row, closes the thread again so the list and the normal layout come back. A working thread gets a busy ticker, slower when the agent is quiet. A plan step that is done ticks in.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
@@ -66,7 +66,7 @@ export class ThreadView extends Light {
         : this.tab === "Diff and checks"
           ? html`<wizard-review .thread=${t}></wizard-review>`
           : html`
-              ${t.plan.length > 0 ? html`<ol class="plan" aria-label="Plan">${t.plan.map((p) => html`<li>${STATUS[p.status] ?? "·"} ${p.content}</li>`)}</ol>` : nothing}
+              ${t.plan.length > 0 ? html`<ol class="plan" aria-label="Plan">${t.plan.map((p) => html`<li class="plan__step plan__step--${p.status}"><span class="plan__mark">${STATUS[p.status] ?? "·"}</span> ${p.content}</li>`)}</ol>` : nothing}
               ${transcript(t.items, answers)}
               <div class="composer">
                 <input class="field" aria-label="Follow up" .value=${live(this.draft)} ?disabled=${busy || !open}
