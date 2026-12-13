@@ -1,0 +1,36 @@
+// Motion in Factory Wizard: the Motion setting (System, On, Off) kept on this computer, and the flags on the root element that
+// styles/_motion.scss reads. System follows the computer's reduce motion setting. Animations pause while the window is hidden.
+export type Motion = "system" | "on" | "off";
+
+export const MOTIONS: { id: Motion; name: string }[] = [
+  { id: "system", name: "System" },
+  { id: "on", name: "On" },
+  { id: "off", name: "Off" },
+];
+
+const KEY = "wizard.motion";
+
+export function readMotion(saved: string | null | undefined): Motion {
+  return MOTIONS.some((m) => m.id === saved) ? (saved as Motion) : "system";
+}
+
+export function loadMotion(): Motion {
+  return readMotion(globalThis.localStorage?.getItem(KEY));
+}
+
+export function motionOn(setting: Motion = loadMotion(), reduce = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false): boolean {
+  return setting === "on" || (setting === "system" && !reduce);
+}
+
+export function saveMotion(setting: Motion): void {
+  globalThis.localStorage?.setItem(KEY, setting);
+  document.documentElement.dataset.motion = setting;
+}
+
+export function startMotion(): void {
+  const root = document.documentElement;
+  root.dataset.motion = loadMotion();
+  const hidden = () => root.toggleAttribute("data-hidden", document.hidden);
+  document.addEventListener("visibilitychange", hidden);
+  hidden();
+}
