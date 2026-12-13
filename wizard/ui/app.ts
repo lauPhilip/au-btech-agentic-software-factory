@@ -13,7 +13,7 @@ import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
 import { todayBody } from "./welcome.ts";
-import { startMotion } from "./motion.ts";
+import { closeDelay, startMotion } from "./motion.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -72,6 +72,7 @@ export class WizardApp extends Light {
   private about = false;
   private noting = false;
   private nav: Nav = loadNav();
+  private closing?: string;
   private shop: StoreState = { query: "", shelf: "All" };
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
@@ -103,9 +104,14 @@ export class WizardApp extends Light {
   }
 
   shut(id: string): void {
-    this.nav = close(this.nav, id);
-    saveNav(this.nav);
+    this.closing = id;
     this.requestUpdate();
+    setTimeout(() => {
+      this.closing = undefined;
+      this.nav = close(this.nav, id);
+      saveNav(this.nav);
+      this.requestUpdate();
+    }, closeDelay());
   }
 
   page(state: typeof store.state): TemplateResult {
@@ -115,7 +121,7 @@ export class WizardApp extends Light {
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });
     const shut = html`<button type="button" class="button" aria-label="Close ${name}" @click=${() => this.shut(id)}>X</button>`;
-    if (body) return html`<main class="page">${win(name, body, "", true, shut)}</main>`;
+    if (body) return html`<main class="page page--${id} ${this.closing === id ? "page--closing" : ""}">${win(name, body, "", true, shut)}</main>`;
     return html`<main class="desktop ${state.selected && state.threads[state.selected] ? "desktop--thread" : ""}">
         <wizard-lead class="lead"></wizard-lead>
         <wizard-threads class="threads"></wizard-threads>
@@ -143,7 +149,7 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, (id) => this.show(id))}
+      ${taskbar(this.nav, (id) => this.show(id), need.count > 0)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
     </div>`;
   }

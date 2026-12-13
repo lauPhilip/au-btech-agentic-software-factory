@@ -1,7 +1,7 @@
 // Desktop home page and taskbar: one pixel icon per page, a taskbar at the bottom that lists the open pages, and the keys to move
 // between them (arrows move between icons, Escape goes back to the Desktop, Ctrl+1 to Ctrl+9 open a page).
 // The Wizard opens on the page in the address hash if there is one (the feature tests use it), else on the last page used, else on the Desktop.
-// The current page and the open pages are kept in local storage on this computer.
+// The current page and the open pages are kept in local storage on this computer. The Workbench button flashes while something waits for you.
 import { html, type TemplateResult } from "lit";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
@@ -101,8 +101,8 @@ export function homeView(open: (id: string) => void, today: TemplateResult): Tem
   </main>`;
 }
 
-export function taskbar(nav: Nav, open: (id: string) => void): TemplateResult {
-  const item = (id: string, name: string, glyph: TemplateResult) => html`<button type="button" class="taskbar__item" aria-pressed=${nav.current === id}
+export function taskbar(nav: Nav, open: (id: string) => void, wait = false): TemplateResult {
+  const item = (id: string, name: string, glyph: TemplateResult) => html`<button type="button" class="taskbar__item ${wait && id === "workbench" ? "taskbar__item--wait" : ""}" aria-pressed=${nav.current === id}
     @click=${() => open(id)}>${glyph}${name}</button>`;
   return html`<nav class="taskbar" aria-label="Taskbar">
     ${item("desktop", "Desktop", html`<img src=${logo} width="16" height="16" alt="" />`)}
