@@ -2,7 +2,7 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts).
+// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -13,6 +13,7 @@ import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
 import { todayBody } from "./welcome.ts";
+import { startMotion } from "./motion.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -82,6 +83,7 @@ export class WizardApp extends Light {
 
   connectedCallback(): void {
     super.connectedCallback();
+    startMotion();
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
     for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
