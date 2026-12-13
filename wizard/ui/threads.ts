@@ -1,6 +1,6 @@
 // Threads panel: one window with every thread, its state and agent (a LOCAL badge for local models), and the open thread below
 // with tabs for the agent's transcript, the proposal, its terminal, and the diff and checks. Only the lead starts threads.
-// Minimize, or a click on the open row, closes the thread again so the list and the normal layout come back. A working thread gets a busy ticker, slower when the agent is quiet. A plan step that is done ticks in.
+// Minimize, or a click on the open row, closes the thread again so the list and the normal layout come back. A working thread gets a busy ticker, slower when the agent is quiet. A plan step that is done ticks in. The thread title has a budget meter.
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
@@ -11,6 +11,8 @@ import "./terminal.ts";
 import "./review.ts";
 import { blockedReason, BUDGET_GAP } from "./blocked.ts";
 import { onTabKey } from "./tabs.ts";
+import type { ConversationView } from "./types.ts";
+import { budgetCells, CELLS } from "./motion.ts";
 
 export class ThreadList extends Light {
   render(): TemplateResult {
@@ -28,6 +30,14 @@ export class ThreadList extends Light {
       </ul>
       <wizard-thread></wizard-thread>`);
   }
+}
+
+function meter(t: ConversationView): TemplateResult {
+  const used = budgetCells(t);
+  const hit = Boolean(t.gap?.startsWith(BUDGET_GAP));
+  const label = hit ? "Budget: paused" : `Budget: ${used} of ${CELLS} used`;
+  return html`<span class="meter ${hit ? "meter--hit" : used >= CELLS * 0.8 ? "meter--warn" : ""}" role="img" aria-label=${label} title=${label}>
+    ${Array.from({ length: CELLS }, (_, i) => html`<b class=${i < used ? "on" : ""}></b>`)}</span>`;
 }
 
 const TABS = ["Agent", "Proposal", "Terminal", "Diff and checks"] as const;
@@ -79,6 +89,7 @@ export class ThreadView extends Light {
     return html`<section class="thread-pane" aria-label="Thread">
       <header class="thread-pane__head">
         <h3 class="thread-pane__title">${[t.title || t.branch, agentLabel(t), stateLabel(t), usageLabel(t.usage)].filter(Boolean).join(" · ")}</h3>
+        ${t.budget ? meter(t) : nothing}
         <button type="button" class="button thread-pane__min" title="Minimize thread" aria-label="Minimize thread" @click=${() => store.send({ type: "select", session: undefined })}>_</button>
       </header>
       ${blockedReason(t) ? html`<p class="thread-pane__blocked" role="status"><strong>Blocked:</strong> ${blockedReason(t)}</p>` : nothing}
