@@ -1,6 +1,7 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
-// On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
+// The logo smokes while the lead works, and Stop all dims it. On Windows the app can take a while to let go of the temp repo after this test;
+// test/feature/wizard.ts waits for it. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -59,4 +60,20 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
   await page.locator("wizard-lead").getByRole("heading", { name: /· idle$/ }).waitFor();
+});
+
+test("the logo smokes while the lead works, and Stop all turns its lights out", async () => {
+  const { page } = wizard;
+  const smoke = page.locator(".appbar__brand .smoke");
+  await page.locator('.smoke[data-smoke="0"]').waitFor();
+  await tellLead(page, "hang");
+  await page.locator('.smoke[data-smoke="1"]').waitFor();
+  assert.deepEqual(await smoke.evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName)), ["fds-puff", "fds-puff"]);
+
+  await page.getByRole("button", { name: "Stop all" }).click();
+  await page.locator('.smoke[data-smoke="0"]').waitFor();
+  assert.deepEqual(await playing(page, ".appbar__brand--off img"), ["fds-lights-out"]);
+  assert.deepEqual(await playing(page, ".appbar__stopped"), ["fds-drop"]);
+  await page.getByRole("button", { name: "Resume" }).click();
+  await page.getByRole("button", { name: "Stop all" }).waitFor();
 });
