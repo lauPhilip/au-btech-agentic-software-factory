@@ -1,6 +1,7 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
 // and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
-// to run the Classify station with its Wizard tools. "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill.
+// to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
+// "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
@@ -57,6 +58,7 @@ export class LeadChat extends Light {
     };
     return win(`Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`, html`
       ${transcript(lead.items, answers)}
+      <div class="lead__caret" aria-hidden="true"><span class="caret ${busy ? "" : "caret--idle"}"></span></div>
       <div class="composer">
         <textarea class="field" rows="2" aria-label="Message the lead" .value=${live(this.draft)}
           @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
