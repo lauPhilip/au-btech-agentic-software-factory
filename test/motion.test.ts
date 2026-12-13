@@ -1,7 +1,7 @@
 // Tests for motion in Factory Wizard: the Motion setting, and the built styles that stop every animation when motion is off or reduced
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
-// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
@@ -54,4 +54,10 @@ test("checks fill a 12-step pixel bar, working threads tick, slower when quiet, 
   assert.match(css, /\.tick b \{[^}]*animation: fds-tick 0\.9s steps\(1\) infinite/);
   assert.match(css, /\.tick--quiet b \{[^}]*animation-duration: 2\.4s/);
   assert.match(css, /\.caret--idle \{\s*animation: fds-blink 1\.06s steps\(1\) infinite/);
+});
+
+test("a verdict lands like a stamp in 2 frames, and a done plan step ticks in and lights up once", () => {
+  assert.match(css, /\.stamp \{[^}]*transform: rotate\(-2deg\);\s*animation: fds-stamp 120ms steps\(2\)/);
+  assert.match(css, /\.plan__step--completed \{\s*animation: fds-lit 0\.6s steps\(2\)/);
+  assert.match(css, /\.plan__step--completed \.plan__mark \{[^}]*animation: fds-tick-in 80ms steps\(2\)/);
 });

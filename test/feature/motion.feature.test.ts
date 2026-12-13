@@ -1,7 +1,7 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
-// The repo has one slow check, so the checks bar can be seen. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
+// A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -11,7 +11,7 @@ let wizard: Wizard;
 
 before(async () => {
   const slow = JSON.stringify(`"${process.execPath}" -e "setTimeout(() => {}, 1500)"`);
-  wizard = await openWizard({ files: { "factory/wizard.yaml": `${wizardYaml()}checks:\n  - { name: slow, run: ${slow} }\n` } });
+  wizard = await openWizard({ files: { "factory/wizard.yaml": `${wizardYaml()}max_threads: 8\nchecks:\n  - { name: slow, run: ${slow} }\n` } });
 });
 
 after(async () => {
@@ -44,20 +44,27 @@ test("the Motion setting is kept, and Off or reduced motion stop every animation
   await motion.selectOption("system");
 });
 
-const playing = (page: Page, selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].flatMap((el) => el.getAnimations()).map((a) => (a as CSSAnimation).animationName), selector);
+const playing = (page: Page, selector: string, pseudo = "") =>
+  page.evaluate(([s, p]) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el, p || null).animationName).filter((n) => n !== "none"), [selector, pseudo]);
 
 test("a page window zooms open and closed, and the Waiting buttons flash when the lead needs an OK", async () => {
   const { page } = wizard;
   await openPage(page, "Help");
   assert.deepEqual(await playing(page, ".page > .window"), ["fds-zoom-open"]);
-  await page.getByRole("button", { name: "Close Help" }).click();
-  assert.deepEqual(await playing(page, ".page--closing > .window"), ["fds-zoom-close"]);
+  const closing = await page.evaluate(async () => {
+    document.querySelector<HTMLButtonElement>('[aria-label="Close Help"]')?.click();
+    await new Promise((done) => requestAnimationFrame(done));
+    const win = document.querySelector(".page--closing > .window");
+    return win ? getComputedStyle(win).animationName : "gone";
+  });
+  assert.equal(closing, "fds-zoom-close");
   await page.getByRole("group", { name: "Pages" }).waitFor();
 
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
   await tellLead(page, "start thread: Fix the login form");
   await page.getByRole("button", { name: "Waiting for you: 1" }).waitFor();
-  assert.deepEqual(await playing(page, ".lead__caret .caret:not(.caret--idle)"), []);
+  await page.locator(".lead__caret .caret:not(.caret--idle)").waitFor();
+  assert.deepEqual(await playing(page, ".lead__caret .caret"), []);
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
@@ -67,12 +74,11 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
 
 test("the logo smokes while a thread works, a working thread ticks, and Stop all turns the lights out", async () => {
   const { page } = wizard;
-  const smoke = page.locator(".appbar__brand .smoke");
   await page.locator('.smoke[data-smoke="0"]').waitFor();
   await startThread(page, "hang");
   await page.locator('.smoke[data-smoke="1"]').waitFor();
   assert.deepEqual(await playing(page, ".tick b"), ["fds-tick", "fds-tick", "fds-tick"]);
-  assert.deepEqual(await smoke.evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName)), ["fds-puff", "fds-puff"]);
+  assert.deepEqual([...(await playing(page, ".appbar__brand .smoke", "::before")), ...(await playing(page, ".appbar__brand .smoke", "::after"))], ["fds-puff", "fds-puff"]);
 
   await page.getByRole("button", { name: "Stop all" }).click();
   await page.locator('.smoke[data-smoke="0"]').waitFor();
@@ -84,12 +90,32 @@ test("the logo smokes while a thread works, a working thread ticks, and Stop all
 
 test("Run all checks shows a pixel bar until the results come", async () => {
   const { page } = wizard;
-  await startThread(page, "hang");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /hang/ }).first().click();
+  await startThread(page, "check the form");
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /check the form/ }).click();
   await page.getByRole("tab", { name: "Diff and checks" }).click();
   await page.getByRole("button", { name: "Run all checks" }).click();
   await page.getByText("Running checks").waitFor();
-  assert.deepEqual(await page.locator(".checkbar__cells").evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName)), ["fds-fill"]);
+  assert.deepEqual(await playing(page, ".checkbar__cells", "::before"), ["fds-fill"]);
   await page.getByText("Running checks").waitFor({ state: "detached" });
   await page.getByText("✓ slow").waitFor();
+});
+
+test("a plan step that is done ticks in, and a Verify verdict lands like a stamp", async () => {
+  const { page } = wizard;
+  await startThread(page, "make a plan");
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /make a plan/ }).first().click();
+  const pane = page.getByRole("region", { name: "Thread", exact: true });
+  await pane.getByRole("tab", { name: "Agent" }).click();
+  assert.equal(await pane.getByText("Running checks").count(), 0);
+  await pane.locator(".plan__step--in_progress").waitFor({ state: "attached" });
+  await pane.locator(".plan__step--completed", { hasText: "Fix the form" }).waitFor();
+  assert.deepEqual(await playing(page, ".plan__step--completed:last-child, .plan__step--completed:last-child .plan__mark"), ["fds-lit", "fds-tick-in"]);
+
+  await pane.getByText("Done: make a plan", { exact: true }).waitFor();
+  await pane.getByRole("tab", { name: "Diff and checks" }).click();
+  await pane.getByRole("button", { name: "Run all checks" }).click();
+  await pane.getByText(/^At commit [0-9a-f]{7}$/).waitFor();
+  await pane.getByRole("button", { name: "Verify", exact: true }).click();
+  await pane.getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
+  assert.deepEqual(await playing(page, ".stamp"), ["fds-stamp"]);
 });

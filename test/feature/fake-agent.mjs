@@ -5,7 +5,7 @@
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
 // the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change>: <task>" names the repo and a linked change, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
-// "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
+// "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding, a met line per domain example
 // and "Verdict: verified" as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
@@ -69,6 +69,12 @@ const app = acp
       for (const [id, title] of [["r1", "Read README.md"], ["r2", "List files"]]) {
         await update({ sessionUpdate: "tool_call", toolCallId: id, title, kind: "read", status: "completed" });
       }
+    }
+    if (last === "make a plan") {
+      const plan = (second) => update({ sessionUpdate: "plan", entries: [{ content: "Read the form", priority: "medium", status: "completed" }, { content: "Fix the form", priority: "medium", status: second }] });
+      await plan("in_progress");
+      await new Promise((r) => setTimeout(r, 4000));
+      await plan("completed");
     }
     if (last === "hang") return new Promise((done) => (cancel = () => done({ stopReason: "cancelled" })));
     if (last === "write a proposal") {
