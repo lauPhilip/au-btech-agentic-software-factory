@@ -60,3 +60,4 @@ Option 1. Eleven animations, each tied to a state the Wizard already has:
 
 - `test/motion.test.ts`: the setting, the state to motion mapping and the built styles.
 - `test/feature/motion.feature.test.ts`: the real Wizard, with motion on, off and reduced.
+- Each feature test answers every card and waits for the lead to be idle before it ends. On Windows a busy lead keeps the temp repo locked.
