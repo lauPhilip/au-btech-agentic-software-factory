@@ -140,6 +140,19 @@ Code: `wizard/ui/settings.ts`, `wizard/ui/about.ts`
 
 Settings says the event log mode in plain words and where to change it. It also lists each agent with its state, and the keys.
 
+Settings also has Motion: System, On or Off. System follows your computer's setting to reduce motion. Off stops every animation.
+
+The animations each show a real state:
+
+- The logo puffs smoke while agents work. Stop all dims it.
+- Page windows zoom open and closed. The Waiting buttons flash 3 times.
+- Checks show a pixel bar while they run. Working threads tick.
+- The lead chat has a block caret. A Verify verdict lands like a stamp.
+- Plan steps tick off. The open thread has a budget meter.
+- A taskbar light shows the connection. The Night page fades to dusk.
+
+See `specs/motion/proposal.md` for the full list.
+
 Help shows the version, the licence, links to the docs and the changelog, and the keys. About in the header menu shows the same in a small window.
 
 ## Tests

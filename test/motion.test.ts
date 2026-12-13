@@ -1,12 +1,13 @@
 // Tests for motion in Factory Wizard: the Motion setting, and the built styles that stop every animation when motion is off or reduced
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
-// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks, and the budget meter.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
 import { budgetCells, CLOSE_MS, closeDelay, motionOn, readMotion, smokeLevel } from "../wizard/ui/motion.ts";
 import { BUDGET_GAP } from "../wizard/ui/blocked.ts";
+import { link } from "../wizard/ui/desktop.ts";
 import type { ConversationView } from "../wizard/ui/types.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -72,4 +73,11 @@ test("the budget meter shows the larger share of the minutes or tokens cap, and 
   assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: `${BUDGET_GAP}: 60 of 60 agent minutes.` }), 12);
   assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: "Checks still fail after 3 tries" }), 3);
   assert.match(css, /\.meter--hit \{\s*animation: fds-blink 0\.5s steps\(1\) 2/);
+});
+
+test("the connection light blinks amber while the Wizard reconnects, and the Night page title fades to dusk in 4 steps", () => {
+  assert.deepEqual(link(true), { cls: "taskbar__link", text: "Connected" });
+  assert.deepEqual(link(false), { cls: "taskbar__link taskbar__link--lost", text: "Reconnecting" });
+  assert.match(css, /\.taskbar__link--lost \.led \{[^}]*animation: fds-blink 1s steps\(1\) infinite/);
+  assert.match(css, /\.page--night > \.window > \.window__title \{[^}]*animation: fds-dusk 480ms steps\(4\)/);
 });

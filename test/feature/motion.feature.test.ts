@@ -2,6 +2,7 @@
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
+// The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
 // A second Wizard with a small token budget and a passing check, so no repair turn clears the pause, shows the budget meter fill, blink when paused and empty a bit with more budget.
 // Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
@@ -122,6 +123,23 @@ test("a plan step that is done ticks in, and a Verify verdict lands like a stamp
   await pane.getByRole("button", { name: "Verify", exact: true }).click();
   await pane.getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
   assert.deepEqual(await playing(page, ".stamp"), ["fds-stamp"]);
+});
+
+test("the taskbar light blinks amber while the Wizard reconnects, and the Night page fades to dusk", async () => {
+  const { app, page } = wizard;
+  const light = page.getByRole("navigation", { name: "Taskbar" }).getByRole("status");
+  await light.getByText("Connected").waitFor();
+  assert.deepEqual(await playing(page, ".taskbar__link .led"), []);
+  const socket = (data: boolean) => app.evaluate(({ BrowserWindow }, up) => BrowserWindow.getAllWindows()[0].webContents.send("wizard:event", { type: "socket", data: up }), data);
+  await socket(false);
+  await light.getByText("Reconnecting").waitFor();
+  assert.deepEqual(await playing(page, ".taskbar__link--lost .led"), ["fds-blink"]);
+  await socket(true);
+  await light.getByText("Connected").waitFor();
+
+  await openPage(page, "Night");
+  assert.deepEqual(await playing(page, ".page--night > .window > .window__title"), ["fds-dusk"]);
+  assert.deepEqual(await playing(page, ".page--night .window__title h2", "::after"), ["fds-moon"]);
 });
 
 test("the budget meter fills with each turn, blinks when the budget is hit, and empties a bit when budget is added", async () => {

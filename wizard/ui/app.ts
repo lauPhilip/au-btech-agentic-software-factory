@@ -149,7 +149,7 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, (id) => this.show(id), need.count > 0)}
+      ${taskbar(this.nav, (id) => this.show(id), need.count > 0, state.connected)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
     </div>`;
   }

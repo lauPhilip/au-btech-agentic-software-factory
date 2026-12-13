@@ -4,6 +4,7 @@
 // Run all checks shows a filling pixel bar, working threads get a 3-block ticker (slower when quiet), and the lead chat a block caret that blinks while idle.
 // A Verify verdict lands like a rubber stamp, and a plan step that is done ticks in and lights up once.
 // The budget meter fills a cell at a time, turns amber past 80 % and blinks twice when the budget is hit.
+// The taskbar light blinks amber while the Wizard reconnects, and the Night page title fades to dusk in 4 steps as a pixel moon comes up.
 // Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -229,4 +230,44 @@ $fds-blink: 1.06s;
   &--warn b.on { background: $fds-status-warn; }
   &--hit b.on { background: $fds-status-error; }
   &--hit { animation: fds-blink 0.5s steps(1) 2; }
+}
+
+@keyframes fds-dusk {
+  from { background: $fds-accent-factory; }
+}
+
+@keyframes fds-moon {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+.taskbar__link {
+  @include fds-sunken($fds-surface-light);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 2px 10px;
+  color: $fds-accent-ink;
+  font: 15px $fds-font-ui;
+  white-space: nowrap;
+
+  .led { width: 10px; height: 10px; background: $fds-status-ok; box-shadow: inset -2px -2px 0 $fds-accent-ink; }
+  &--lost .led { background: $fds-status-warn; animation: fds-blink 1s steps(1) infinite; }
+}
+
+.page--night > .window > .window__title {
+  background: $fds-accent-ink;
+  animation: fds-dusk $fds-step * 12 steps(4);
+
+  h2::after {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    vertical-align: -1px;
+    background: $fds-accent-glow;
+    box-shadow: inset -4px 0 0 $fds-accent-moss;
+    animation: fds-moon $fds-step * 12 steps(4);
+  }
 }
