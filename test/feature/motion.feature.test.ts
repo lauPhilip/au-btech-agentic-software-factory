@@ -1,15 +1,17 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
-// The logo smokes while the lead works, and Stop all dims it. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
+// The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
+// The repo has one slow check, so the checks bar can be seen. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { openPage, openWizard, tellLead, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, startThread, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
 before(async () => {
-  wizard = await openWizard();
+  const slow = JSON.stringify(`"${process.execPath}" -e "setTimeout(() => {}, 1500)"`);
+  wizard = await openWizard({ files: { "factory/wizard.yaml": `${wizardYaml()}checks:\n  - { name: slow, run: ${slow} }\n` } });
 });
 
 after(async () => {
@@ -59,17 +61,21 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
   await tellLead(page, "start thread: Fix the login form");
   await page.getByRole("button", { name: "Waiting for you: 1" }).waitFor();
+  assert.deepEqual(await playing(page, ".lead__caret .caret:not(.caret--idle)"), []);
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
+  await page.locator(".caret--idle").waitFor();
+  assert.deepEqual(await playing(page, ".lead__caret .caret"), ["fds-blink"]);
 });
 
-test("the logo smokes while the lead works, and Stop all turns its lights out", async () => {
+test("the logo smokes while a thread works, a working thread ticks, and Stop all turns the lights out", async () => {
   const { page } = wizard;
   const smoke = page.locator(".appbar__brand .smoke");
   await page.locator('.smoke[data-smoke="0"]').waitFor();
-  await tellLead(page, "hang");
+  await startThread(page, "hang");
   await page.locator('.smoke[data-smoke="1"]').waitFor();
+  assert.deepEqual(await playing(page, ".tick b"), ["fds-tick", "fds-tick", "fds-tick"]);
   assert.deepEqual(await smoke.evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName)), ["fds-puff", "fds-puff"]);
 
   await page.getByRole("button", { name: "Stop all" }).click();
@@ -78,4 +84,16 @@ test("the logo smokes while the lead works, and Stop all turns its lights out", 
   assert.deepEqual(await playing(page, ".appbar__stopped"), ["fds-drop"]);
   await page.getByRole("button", { name: "Resume" }).click();
   await page.getByRole("button", { name: "Stop all" }).waitFor();
+});
+
+test("Run all checks shows a pixel bar until the results come", async () => {
+  const { page } = wizard;
+  await startThread(page, "hang");
+  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /hang/ }).first().click();
+  await page.getByRole("tab", { name: "Diff and checks" }).click();
+  await page.getByRole("button", { name: "Run all checks" }).click();
+  await page.getByText("Running checks").waitFor();
+  assert.deepEqual(await page.locator(".checkbar__cells").evaluate((el) => el.getAnimations({ subtree: true }).map((a) => (a as CSSAnimation).animationName)), ["fds-fill"]);
+  await page.getByText("Running checks").waitFor({ state: "detached" });
+  await page.getByText("✓ slow").waitFor();
 });
