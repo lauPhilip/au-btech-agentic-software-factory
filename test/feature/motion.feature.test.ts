@@ -4,6 +4,7 @@
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
 // A second Wizard with a small token budget shows the budget meter fill, blink when paused and empty a bit with more budget.
+// Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
 // Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
