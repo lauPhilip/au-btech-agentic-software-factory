@@ -59,6 +59,7 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
+  await page.locator("wizard-lead").getByRole("heading", { name: /· idle$/ }).waitFor();
 });
 
 test("the logo smokes while the lead works, and Stop all turns its lights out", async () => {
