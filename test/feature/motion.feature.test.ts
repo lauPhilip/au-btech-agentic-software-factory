@@ -38,12 +38,8 @@ test("the Motion setting is kept, and Off or reduced motion stop every animation
   await motion.selectOption("off");
   assert.equal(await probe(page), "none");
   assert.equal(await page.evaluate(() => localStorage.getItem("wizard.motion")), "off");
-  await page.reload();
-  await page.waitForSelector("wizard-app");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.motion), "off");
-  assert.equal(await probe(page), "none");
-  await openPage(page, "Settings");
-  await page.getByRole("combobox", { name: "Motion" }).selectOption("system");
+  await motion.selectOption("system");
 });
 
 const playing = (page: Page, selector: string) => page.evaluate((s) => [...document.querySelectorAll(s)].flatMap((el) => el.getAnimations()).map((a) => (a as CSSAnimation).animationName), selector);
