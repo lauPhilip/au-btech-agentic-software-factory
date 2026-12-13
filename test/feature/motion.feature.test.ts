@@ -57,4 +57,6 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   await page.getByRole("button", { name: "Waiting for you: 1" }).waitFor();
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
+  await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
+  await page.locator("wizard-lead").getByRole("heading", { name: /· idle$/ }).waitFor();
 });
