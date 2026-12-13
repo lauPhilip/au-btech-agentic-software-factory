@@ -1,5 +1,6 @@
 // Factory Wizard motion: small stepped animations that each show a real state (see specs/motion/proposal.md). Only transform, opacity and colour move.
 // Desktop icons invert while pressed, page windows zoom open and closed in 3 steps, and the Waiting button and the Workbench taskbar button flash 3 times.
+// The header logo puffs smoke while agents work; Stop all dims it in 2 steps and the stop line drops in.
 // Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -57,3 +58,66 @@ $fds-blink: 1.06s;
   color: $fds-status-error;
   animation: fds-flash 0.9s steps(1) 3;
 }
+
+@keyframes fds-puff {
+  0% { opacity: 1; transform: translate(0, 0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(2px, -16px); }
+}
+
+@keyframes fds-lights-out {
+  from { filter: none; }
+}
+
+@keyframes fds-drop {
+  from { opacity: 0; transform: translateY(-100%); }
+}
+
+.smoke {
+  position: relative;
+  display: inline-flex;
+
+  &::before, &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow:
+    4px 0px $fds-accent-ink,
+    6px 0px $fds-accent-ink,
+    2px 2px $fds-accent-ink,
+    4px 2px $fds-accent-glow,
+    6px 2px $fds-accent-glow,
+    8px 2px $fds-accent-ink,
+    0px 4px $fds-accent-ink,
+    2px 4px $fds-accent-glow,
+    4px 4px $fds-accent-glow,
+    6px 4px $fds-accent-glow,
+    8px 4px $fds-accent-glow,
+    10px 4px $fds-accent-ink,
+    2px 6px $fds-accent-ink,
+    4px 6px $fds-accent-glow,
+    6px 6px $fds-accent-glow,
+    8px 6px $fds-accent-ink,
+    4px 8px $fds-accent-ink,
+    6px 8px $fds-accent-ink;
+  }
+
+  &::before { left: 2px; }
+  &::after { left: 20px; }
+
+  @each $level, $time in (1: 1.8s, 2: 1.2s, 3: 0.8s) {
+    &[data-smoke="#{$level}"]::before { animation: fds-puff $time steps(6) infinite; }
+    &[data-smoke="#{$level}"]::after { animation: fds-puff $time steps(6) $time * 0.5 infinite; }
+  }
+}
+
+.appbar__brand--off img {
+  filter: brightness(0.6) grayscale(0.7);
+  animation: fds-lights-out $fds-step * 6 steps(2);
+}
+
+.appbar__stopped { animation: fds-drop $fds-step * 6 steps(3); }

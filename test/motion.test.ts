@@ -1,10 +1,12 @@
 // Tests for motion in Factory Wizard: the Motion setting, and the built styles that stop every animation when motion is off or reduced
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
-import { CLOSE_MS, closeDelay, motionOn, readMotion } from "../wizard/ui/motion.ts";
+import { CLOSE_MS, closeDelay, motionOn, readMotion, smokeLevel } from "../wizard/ui/motion.ts";
+import type { ConversationView } from "../wizard/ui/types.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
 
@@ -35,4 +37,14 @@ test("page windows zoom in 3 steps, and a closing page waits only when motion is
 test("the Waiting button and the Workbench taskbar button flash 3 times, under 3 flashes a second", () => {
   assert.match(css, /\.appbar__waiting \{\s*animation: fds-flash 0\.9s steps\(1\) 3/);
   assert.match(css, /\.taskbar__item--wait \{[^}]*animation: fds-flash 0\.9s steps\(1\) 3/);
+});
+
+test("the logo smokes more with more agents at work, up to 3, and never while the factory is stopped", () => {
+  const at = (state: ConversationView["state"]) => ({ state }) as ConversationView;
+  assert.equal(smokeLevel({ leads: {}, threads: {} }), 0);
+  assert.equal(smokeLevel({ leads: { l: at("working") }, threads: { a: at("idle") } }), 1);
+  assert.equal(smokeLevel({ leads: { l: at("working") }, threads: { a: at("working"), b: at("working"), c: at("working") } }), 3);
+  assert.equal(smokeLevel({ leads: { l: at("working") }, threads: {}, stopped: "Stopped." }), 0);
+  assert.match(css, /\.smoke\[data-smoke="3"\]::before \{\s*animation: fds-puff 0\.8s steps\(6\) infinite/);
+  assert.match(css, /\.appbar__brand--off img \{\s*filter: [^;]+;\s*animation: fds-lights-out 240ms steps\(2\)/);
 });
