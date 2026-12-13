@@ -156,7 +156,8 @@ test("the budget meter fills with each turn, blinks when the budget is hit, and 
       await pane.getByText(`Done: ${text}`, { exact: true }).waitFor();
     }
     await pane.getByRole("img", { name: "Budget: paused" }).waitFor();
-    assert.deepEqual(await playing(page, ".meter--hit"), ["fds-blink"]);
+    const [name, why] = await pane.locator(".meter--hit").evaluate((el) => [getComputedStyle(el).animationName, `motion ${document.documentElement.dataset.motion}, reduce ${matchMedia("(prefers-reduced-motion: reduce)").matches}`]);
+    assert.equal(name, "fds-blink", why);
     await pane.getByRole("button", { name: "Add budget" }).dispatchEvent("click");
     await pane.getByRole("img", { name: "Budget: 6 of 12 used" }).waitFor();
   } finally {
