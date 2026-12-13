@@ -3,7 +3,7 @@
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
-// A second Wizard with a small token budget shows the budget meter fill, blink when paused and empty a bit with more budget.
+// A second Wizard with a small token budget and a passing check, so no repair turn clears the pause, shows the budget meter fill, blink when paused and empty a bit with more budget.
 // Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
 // Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
@@ -143,7 +143,8 @@ test("the taskbar light blinks amber while the Wizard reconnects, and the Night 
 });
 
 test("the budget meter fills with each turn, blinks when the budget is hit, and empties a bit when budget is added", async () => {
-  const usage = `budget:\n  thread_tokens: 4000\n`;
+  const ok = JSON.stringify(`"${process.execPath}" -e ""`);
+  const usage = `budget:\n  thread_tokens: 4000\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`;
   const paid = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml({ claude: { FAKE_USAGE: "yes" } }) + usage } });
   try {
     const { page } = paid;
