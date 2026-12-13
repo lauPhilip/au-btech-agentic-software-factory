@@ -1,0 +1,25 @@
+// Factory Wizard motion: small stepped animations that each show a real state (see specs/motion/proposal.md). Only transform, opacity and colour move.
+// Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
+@use "../../../brand/tokens/tokens" as *;
+
+$fds-step: 40ms;
+$fds-blink: 1.06s;
+
+@mixin still {
+  animation: none !important;
+  transition: none !important;
+}
+
+:root[data-motion="off"] {
+  &, *, *::before, *::after { @include still; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) {
+    &, *, *::before, *::after { @include still; }
+  }
+}
+
+:root[data-hidden] {
+  &, *, *::before, *::after { animation-play-state: paused !important; }
+}
