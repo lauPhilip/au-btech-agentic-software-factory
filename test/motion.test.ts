@@ -63,12 +63,13 @@ test("a verdict lands like a stamp in 2 frames, and a done plan step ticks in an
   assert.match(css, /\.plan__step--completed \.plan__mark \{[^}]*animation: fds-tick-in 80ms steps\(2\)/);
 });
 
-test("the budget meter shows the larger share of the minutes or tokens cap, and is full when the budget is hit", () => {
+test("the budget meter shows the larger share of the minutes or tokens cap, and is full only when the budget is hit", () => {
   const usage = { seconds: 15 * 60, tokens: 1500, turns: 2 };
   assert.equal(budgetCells({}), 0);
   assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 } }), 3);
   assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 2000 } }), 9);
   assert.equal(budgetCells({ usage, budget: { minutes: 0, tokens: 1000 } }), 12);
   assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: `${BUDGET_GAP}: 60 of 60 agent minutes.` }), 12);
+  assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: "Checks still fail after 3 tries" }), 3);
   assert.match(css, /\.meter--hit \{\s*animation: fds-blink 0\.5s steps\(1\) 2/);
 });
