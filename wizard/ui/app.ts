@@ -2,7 +2,7 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts.
+// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -13,7 +13,7 @@ import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
 import { todayBody } from "./welcome.ts";
-import { closeDelay, startMotion } from "./motion.ts";
+import { closeDelay, smokeLevel, startMotion } from "./motion.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -134,7 +134,7 @@ export class WizardApp extends Light {
     const need = waiting(state);
     return html`<div class="wizard">
       <header class="appbar ${mac ? "appbar--mac" : ""}">
-        <h1 class="appbar__brand"><img src=${logo} width="36" height="36" alt="" />FACTORY WIZARD</h1>
+        <h1 class="appbar__brand ${state.stopped ? "appbar__brand--off" : ""}"><span class="smoke" data-smoke=${smokeLevel(state)}><img src=${logo} width="36" height="36" alt="" /></span>FACTORY WIZARD</h1>
         ${projectPicker(state, (name) => store.apply({ type: "project", data: { name } }))}
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
         ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
