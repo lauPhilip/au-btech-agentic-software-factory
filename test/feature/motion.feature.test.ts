@@ -2,6 +2,8 @@
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
+// A second Wizard with a small token budget and a passing check, so no repair turn clears the pause, shows the budget meter fill, blink when paused and empty a bit with more budget.
+// Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
 // Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
@@ -120,4 +122,29 @@ test("a plan step that is done ticks in, and a Verify verdict lands like a stamp
   await pane.getByRole("button", { name: "Verify", exact: true }).click();
   await pane.getByText(/^Verdict: verified at [0-9a-f]{7}$/).waitFor();
   assert.deepEqual(await playing(page, ".stamp"), ["fds-stamp"]);
+});
+
+test("the budget meter fills with each turn, blinks when the budget is hit, and empties a bit when budget is added", async () => {
+  const ok = JSON.stringify(`"${process.execPath}" -e ""`);
+  const usage = `budget:\n  thread_tokens: 4000\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`;
+  const paid = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": wizardYaml({ claude: { FAKE_USAGE: "yes" } }) + usage } });
+  try {
+    const { page } = paid;
+    await startThread(page, "spend tokens");
+    await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /spend tokens/ }).click();
+    const pane = page.getByRole("region", { name: "Thread", exact: true });
+    await pane.getByRole("img", { name: "Budget: 4 of 12 used" }).waitFor();
+    for (const text of ["one more", "and one more"]) {
+      await pane.getByRole("textbox", { name: "Follow up" }).fill(text);
+      await pane.getByRole("button", { name: "Send", exact: true }).click();
+      await pane.getByText(`Done: ${text}`, { exact: true }).waitFor();
+    }
+    await pane.getByRole("img", { name: "Budget: paused" }).waitFor();
+    const [name, why] = await pane.locator(".meter--hit").evaluate((el) => [getComputedStyle(el).animationName, `motion ${document.documentElement.dataset.motion}, reduce ${matchMedia("(prefers-reduced-motion: reduce)").matches}`]);
+    assert.equal(name, "fds-blink", why);
+    await pane.getByRole("button", { name: "Add budget" }).dispatchEvent("click");
+    await pane.getByRole("img", { name: "Budget: 6 of 12 used" }).waitFor();
+  } finally {
+    await paid.close();
+  }
 });

@@ -163,7 +163,7 @@ export class Sessions {
       const { target, stop } = this.connect(agent.profile, worktree);
       s.stop = stop;
       await runner.start(target, mcpServers);
-      emit("session.started", { branch, worktree, prompt, agent: agent.name, local });
+      emit("session.started", { branch, worktree, prompt, agent: agent.name, local, budget: { minutes: this.budget.threadMinutes, tokens: this.budget.threadTokens } });
       void guard.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
     });
     if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));

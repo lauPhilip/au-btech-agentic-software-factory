@@ -1,11 +1,12 @@
 // Tests for motion in Factory Wizard: the Motion setting, and the built styles that stop every animation when motion is off or reduced
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
-// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks, and the budget meter.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
-import { CLOSE_MS, closeDelay, motionOn, readMotion, smokeLevel } from "../wizard/ui/motion.ts";
+import { budgetCells, CLOSE_MS, closeDelay, motionOn, readMotion, smokeLevel } from "../wizard/ui/motion.ts";
+import { BUDGET_GAP } from "../wizard/ui/blocked.ts";
 import type { ConversationView } from "../wizard/ui/types.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -60,4 +61,15 @@ test("a verdict lands like a stamp in 2 frames, and a done plan step ticks in an
   assert.match(css, /\.stamp \{[^}]*transform: rotate\(-2deg\);\s*animation: fds-stamp 120ms steps\(2\)/);
   assert.match(css, /\.plan__step--completed \{\s*animation: fds-lit 0\.6s steps\(2\)/);
   assert.match(css, /\.plan__step--completed \.plan__mark \{[^}]*animation: fds-tick-in 80ms steps\(2\)/);
+});
+
+test("the budget meter shows the larger share of the minutes or tokens cap, and is full only when the budget is hit", () => {
+  const usage = { seconds: 15 * 60, tokens: 1500, turns: 2 };
+  assert.equal(budgetCells({}), 0);
+  assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 } }), 3);
+  assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 2000 } }), 9);
+  assert.equal(budgetCells({ usage, budget: { minutes: 0, tokens: 1000 } }), 12);
+  assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: `${BUDGET_GAP}: 60 of 60 agent minutes.` }), 12);
+  assert.equal(budgetCells({ usage, budget: { minutes: 60, tokens: 0 }, gap: "Checks still fail after 3 tries" }), 3);
+  assert.match(css, /\.meter--hit \{\s*animation: fds-blink 0\.5s steps\(1\) 2/);
 });

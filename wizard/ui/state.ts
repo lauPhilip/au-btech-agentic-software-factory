@@ -143,7 +143,7 @@ export function stateLabel(c: { state: ThreadState; quiet?: number }): string {
 function conversation(state: State, pool: Pool, id: string, type: string, data: Data): State {
   switch (type) {
     case "session.started":
-      return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], ...agentOf(data), items: say(c.items, "user", String(data.prompt)) }));
+      return update(state, pool, id, (c) => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], ...agentOf(data), budget: data.budget as ConversationView["budget"], items: say(c.items, "user", String(data.prompt)) }));
     case "thread.queued":
       return update(state, pool, id, () => ({ branch: String(data.branch), prompt: String(data.prompt), title: String(data.prompt).split("\n")[0], state: "queued" }));
     case "session.prompt":
@@ -185,7 +185,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "budget.hit":
       return update(state, pool, id, (c) => ({ gap: budgetText(data), items: [...c.items, { kind: "report", text: `The Wizard paused this thread. ${budgetText(data)}` }] }));
     case "budget.added":
-      return update(state, pool, id, (c) => ({ gap: undefined, items: [...c.items, { kind: "report", text: `Budget raised to ${String(data.minutes)} agent minutes. Send a follow-up to go on.` }] }));
+      return update(state, pool, id, (c) => ({ gap: undefined, budget: { minutes: Number(data.minutes), tokens: Number(data.tokens) }, items: [...c.items, { kind: "report", text: `Budget raised to ${String(data.minutes)} agent minutes. Send a follow-up to go on.` }] }));
     case "verify.started":
     case "verify.verdict":
       return update(state, pool, id, () => ({

@@ -3,6 +3,7 @@
 // The header logo puffs smoke while agents work; Stop all dims it in 2 steps and the stop line drops in.
 // Run all checks shows a filling pixel bar, working threads get a 3-block ticker (slower when quiet), and the lead chat a block caret that blinks while idle.
 // A Verify verdict lands like a rubber stamp, and a plan step that is done ticks in and lights up once.
+// The budget meter fills a cell at a time, turns amber past 80 % and blinks twice when the budget is hit.
 // Every animation stops when Settings > Motion is Off, or when it is System and the computer asks for reduced motion. All pause while the window is hidden.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -213,4 +214,19 @@ $fds-blink: 1.06s;
 .plan__step--completed {
   animation: fds-lit 0.6s steps(2);
   .plan__mark { display: inline-block; color: $fds-status-ok; animation: fds-tick-in $fds-step * 2 steps(2); }
+}
+
+.meter {
+  @include fds-sunken;
+  display: inline-grid;
+  grid-template-columns: repeat(12, 6px);
+  gap: 1px;
+  padding: 3px;
+  vertical-align: middle;
+
+  b { height: 8px; }
+  b.on { background: $fds-accent-moss; }
+  &--warn b.on { background: $fds-status-warn; }
+  &--hit b.on { background: $fds-status-error; }
+  &--hit { animation: fds-blink 0.5s steps(1) 2; }
 }
