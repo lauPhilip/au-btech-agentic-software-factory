@@ -99,6 +99,7 @@ export interface ConversationView {
   local?: boolean;
   quiet?: number;
   usage?: Usage;
+  budget?: { minutes: number; tokens: number };
   error?: string;
 }
 
