@@ -1,7 +1,7 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
 // pickProject picks a project in the header, and openPage opens a page from the Desktop. tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
-// The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree, so agents let go of the temp repo. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
+// The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree and retries removing the temp repo for up to 10 s, so agents let go of it. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 import { _electron, type ElectronApplication, type Page } from "playwright-core";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -99,7 +99,8 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     if (child.exitCode === null && process.platform === "win32" && child.pid) spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
     if (child.exitCode === null) child.kill();
     xvfb?.kill();
-    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    const tries = process.platform === "win32" ? 50 : 10;
+    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: tries, retryDelay: 200 });
   };
   return { app, page, repo, close };
 }

@@ -1,7 +1,8 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
-// The repo has one slow check, so the checks bar can be seen. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
+// The repo has one slow check, so the checks bar can be seen. On Windows the app can take a while to let go of the temp repo after this test;
+// test/feature/wizard.ts waits for it. Runs the real app with the fake agent; see test/feature/wizard.ts and specs/motion/proposal.md.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
