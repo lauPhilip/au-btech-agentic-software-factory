@@ -1,5 +1,5 @@
 // Tests for the design tokens in brand/tokens/: tokens.json follows the W3C Design Tokens format (DTCG 2025.10) and holds the same
-// colours, fonts and spacing as _tokens.scss, so tools that read either file get the same design.
+// colours, fonts and spacing as _tokens.scss, so tools that read either file get the same design, and text colours reach 4.5:1 (rules/writing.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,4 +31,14 @@ test("fonts and spacing match the SCSS", () => {
   for (const [name, token] of groups(tokens.font)) assert.match(scss, new RegExp(`\\$fds-font-${name}: '?${(token.$value as string[])[0]}'?,`), name);
   const space = groups(tokens.space).map(([k, t]) => `${k}: ${(t.$value as { value: number }).value}px`).join(", ");
   assert.match(scss, new RegExp(`\\$fds-space: \\(${space}\\);`));
+});
+
+test("text colours reach 4.5:1 on every light surface", () => {
+  const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a: string, b: string) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  const hex = (t: unknown) => (t as { $value: { hex: string } }).$value.hex;
+  const grounds = [tokens.color.surface.face, tokens.color.surface.light, tokens.color.surface.field, tokens.color.accent.glow].map(hex);
+  for (const [name, token] of groups(tokens.color.text)) {
+    for (const ground of grounds) assert.ok(ratio(hex(token), ground) >= 4.5, `text.${name} on ${ground} is ${ratio(hex(token), ground).toFixed(2)}:1`);
+  }
 });
