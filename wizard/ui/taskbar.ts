@@ -7,6 +7,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { icon, link, PAGES, type Nav } from "./desktop.ts";
+import { focusFirst, popMenu } from "./popmenu.ts";
 
 const logo = new URL("../../brand/logo/twin-stacks.svg", import.meta.url).href;
 const DRAG = "application/x-wizard-page";
@@ -38,35 +39,24 @@ const focusPage = (nav: Element | null | undefined, id: string) => nav?.querySel
 function menuView(nav: Nav, bar: Bar, menu: Menu): TemplateResult {
   const index = nav.open.indexOf(menu.id);
   const name = PAGES.find((p) => p.id === menu.id)?.name ?? menu.id;
-  const back = (to = menu.id) => focusPage(document.querySelector(".taskbar"), to);
-  const item = (text: string, off: boolean, act: () => unknown, to = menu.id) =>
-    html`<button type="button" role="menuitem" ?disabled=${off} @click=${() => void bar.showMenu().then(() => (act(), back(to)))}>${text}</button>`;
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      void bar.showMenu().then(() => back());
-      return;
-    }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-    e.preventDefault();
-    const items = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
-    const at = items.indexOf(e.target as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : -1);
-    items[(at + items.length) % items.length]?.focus();
-  };
-  return html`<div class="taskbar__shade" @click=${() => void bar.showMenu()} @contextmenu=${(e: Event) => (e.preventDefault(), void bar.showMenu())}></div>
-    <div class="taskbar__menu" role="menu" aria-label="${name} menu" style="left: ${menu.x}px" @keydown=${onKey}>
-      ${item("Move left", index <= 0, () => bar.move(menu.id, index - 1))}
-      ${item("Move right", index >= nav.open.length - 1, () => bar.move(menu.id, index + 1))}
-      ${item("Remove from taskbar", false, () => bar.remove(menu.id), "desktop")}
-    </div>`;
+  return popMenu({
+    label: `${name} menu`,
+    style: `left: ${menu.x}px; bottom: 44px`,
+    close: () => bar.showMenu(),
+    back: (to = menu.id) => focusPage(document.querySelector(".taskbar"), to),
+    items: [
+      { text: "Move left", off: index <= 0, act: () => bar.move(menu.id, index - 1) },
+      { text: "Move right", off: index >= nav.open.length - 1, act: () => bar.move(menu.id, index + 1) },
+      { text: "Remove from taskbar", act: () => bar.remove(menu.id), focus: "desktop" },
+    ],
+  });
 }
 
 export function taskbar(nav: Nav, bar: Bar, wait = false, connected = true): TemplateResult {
   const status = link(connected);
   const flash = wait ? waitOn(nav) : "";
   const openMenu = (id: string, x: number) =>
-    void bar.showMenu({ id, x: Math.max(0, Math.min(x, innerWidth - 220)) }).then(() => document.querySelector<HTMLElement>(".taskbar__menu button:not(:disabled)")?.focus());
+    void bar.showMenu({ id, x: Math.max(0, Math.min(x, innerWidth - 220)) }).then(focusFirst);
   const onKey = (e: KeyboardEvent, id: string, index: number) => {
     if (e.key === "Delete") return (e.preventDefault(), bar.remove(id), focusPage((e.currentTarget as HTMLElement).closest("nav"), "desktop"));
     if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) return (e.preventDefault(), openMenu(id, (e.currentTarget as HTMLElement).getBoundingClientRect().left));
