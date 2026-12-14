@@ -12,6 +12,7 @@ import { announce, waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
+import { captionButtons } from "./caption.ts";
 import { todayBody } from "./welcome.ts";
 import { closeDelay, motionOn, smokeLevel, startMotion } from "./motion.ts";
 import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
@@ -232,6 +233,7 @@ export class WizardApp extends Light {
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
           <button type="button" class="appbar__item" @click=${() => void this.showAbout(true)}>About</button>
         </nav>
+        ${captionButtons(mac, (e) => store.send(e))}
       </header>
       ${setupBar(state)}
       ${this.page(state)}
