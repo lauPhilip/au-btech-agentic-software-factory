@@ -55,13 +55,17 @@ test("picking a project shows its description, repos and thread settings on the 
   await openPage(page, "Workbench");
 });
 
-test("the lead starts on the fake agent and answers a message", async () => {
+test("the lead starts on the fake agent, offers starter tasks and a hint, and answers a message", async () => {
   const { page } = wizard;
   await page.getByRole("button", { name: "Start lead for demo" }).click();
   const box = page.getByRole("textbox", { name: "Message the lead" });
+  const starter = page.getByRole("button", { name: "Explain this repo to me in plain words" });
+  await starter.waitFor();
+  assert.match((await box.getAttribute("placeholder")) ?? "", /^Tell the lead what you want/);
   await box.fill("hello there");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Done: hello there").waitFor();
+  assert.equal(await starter.count(), 0);
   await page.getByText(/Lead · .*claude/).waitFor();
   const chat = page.locator("wizard-lead");
   const reply = chat.locator(".entry--agent", { hasText: "Done: hello there" });
