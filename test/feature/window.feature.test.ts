@@ -3,7 +3,8 @@
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
-// The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
+// The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench and focuses its first title, Escape goes back to
+// that icon and Ctrl+1 opens it again; Tab stays inside the About window.
 // Desktop icons move by dragging, Alt+arrows and the menu; the order survives a reload and Ctrl+1 follows it.
 // Taskbar buttons move by dragging, by Alt+arrows and from the right-click menu, the order survives a reload, Delete and
 // a middle-click remove a page, so does the X that shows on hover, and Desktop stays first with no menu or X.
@@ -69,8 +70,18 @@ test("the taskbar opens the Desktop, which survives a reload, and its icons and 
   await page.keyboard.press("Enter");
   await page.locator("wizard-lead").waitFor();
   assert.equal(await taskbar.getByRole("button", { name: "Workbench" }).getAttribute("aria-pressed"), "true");
+  const focused = () => page.evaluate(() => `${document.activeElement?.tagName} ${document.activeElement?.textContent?.trim()}`);
+  assert.match(await until(focused, (f) => f.startsWith("H2")), /^H2 Lead/);
   await page.locator("body").press("Escape");
   await icons.waitFor();
+  assert.equal(await until(focused, (f) => f === "BUTTON Workbench"), "BUTTON Workbench");
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "About" }).click();
+  assert.equal(await focused(), "BUTTON Close");
+  await page.keyboard.press("Tab");
+  assert.equal(await focused(), "A Read the docs");
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await focused(), "BUTTON Close");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+1");
   await page.locator("wizard-lead").waitFor();
   const bottom = await taskbar.evaluate((bar) => innerHeight - bar.getBoundingClientRect().bottom);

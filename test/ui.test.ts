@@ -1,6 +1,7 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
 // Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons.
+// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons,
+// where focus goes when a page opens or closes, and Tab wrapping inside the About window.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -15,7 +16,7 @@ import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { HEADER_HEIGHT, OVERLAY } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
-import { about } from "../wizard/ui/about.ts";
+import { about, wrapTab } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
 import { logText } from "../wizard/ui/settings.ts";
 import { nextTab } from "../wizard/ui/tabs.ts";
@@ -23,7 +24,7 @@ import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
-import { close, go, gridMove, iconOrder, move, moveIn, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { close, focusAfter, go, gridMove, iconOrder, move, moveIn, pageKey, startNav } from "../wizard/ui/desktop.ts";
 import { arrowMove, waitOn } from "../wizard/ui/taskbar.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
@@ -107,6 +108,12 @@ test("the About window shows the version and where it was made, and only https l
   assert.equal(external("file:///etc/passwd"), false);
   assert.equal(external("http://example.com"), false);
   assert.equal(external("not a url"), false);
+  assert.equal(wrapTab(3, 4, false), 0);
+  assert.equal(wrapTab(-1, 4, false), 0);
+  assert.equal(wrapTab(1, 4, false), undefined);
+  assert.equal(wrapTab(0, 4, true), 3);
+  assert.equal(wrapTab(2, 4, true), undefined);
+  assert.equal(wrapTab(0, 0, false), undefined);
 });
 
 test("the first-run steps tick from the app's own state, and Today lists open threads, waiting ones first", () => {
@@ -252,4 +259,7 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.equal(gridMove(6, 8, 3, "ArrowDown"), 7);
   assert.equal(gridMove(5, 8, 3, "End"), 7);
   assert.equal(gridMove(5, 8, 3, "a"), 5);
+  assert.equal(focusAfter("settings", "desktop"), '.home__icon[data-page="settings"]');
+  assert.equal(focusAfter("desktop", "settings"), "main h2");
+  assert.equal(focusAfter("desktop", "desktop"), undefined);
 });

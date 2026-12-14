@@ -1,5 +1,5 @@
 // About window: the Wizard's version, licence and where it was made, links to the docs and to report a bug, and a short note on the research event log.
-// Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key.
+// Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key, and Tab stays inside it.
 // helpBody shows the same on the Help page, with the keys that move between pages.
 import { html, type TemplateResult } from "lit";
 import pkg from "../../package.json" with { type: "json" };
@@ -39,10 +39,24 @@ export function helpBody(keys: TemplateResult): TemplateResult {
   </div>`;
 }
 
+export function wrapTab(index: number, count: number, back: boolean): number | undefined {
+  if (count === 0) return undefined;
+  if (back) return index <= 0 ? count - 1 : undefined;
+  return index < 0 || index >= count - 1 ? 0 : undefined;
+}
+
+function keepTab(event: KeyboardEvent): void {
+  const items = [...(event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("a[href], button")];
+  const next = wrapTab(items.indexOf(document.activeElement as HTMLElement), items.length, event.shiftKey);
+  if (next === undefined) return;
+  event.preventDefault();
+  items[next].focus();
+}
+
 export function aboutWindow(close: () => unknown): TemplateResult {
   const info = about();
   return html`<div class="about" role="dialog" aria-modal="true" aria-label="About Factory Wizard"
-    @keydown=${(event: KeyboardEvent) => event.key === "Escape" && close()}>
+    @keydown=${(event: KeyboardEvent) => (event.key === "Escape" ? close() : event.key === "Tab" && keepTab(event))}>
     <section class="window">
       <header class="window__title"><h2>About Factory Wizard</h2></header>
       <div class="window__body">
