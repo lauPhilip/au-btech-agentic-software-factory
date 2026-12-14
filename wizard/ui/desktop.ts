@@ -1,11 +1,12 @@
-// Desktop home page: one pixel icon per page, the list of open pages the taskbar shows (taskbar.ts), and the keys to move
-// between them (arrows move between icons, Escape goes back to the Desktop, Ctrl+1 to Ctrl+9 open a page).
+// The pages and where you are: one pixel icon per page, the list of open pages the taskbar shows (taskbar.ts), the order of the
+// Desktop icons (home.ts), and the keys to move between pages (Escape goes back to the Desktop, Ctrl+1 to Ctrl+9 open a page by its place on the Desktop).
 // The Wizard opens on the page in the address hash if there is one (the feature tests use it), else on the last page used, else on the Desktop.
-// The current page and the open pages, in taskbar order, are kept in local storage on this computer.
-import { html, type TemplateResult } from "lit";
+// The current page, the open pages in taskbar order and the Desktop icon order are kept in local storage on this computer.
+import { html } from "lit";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
 const KEY = "wizard.pages";
+const ICONS = "wizard.icons";
 
 export interface Page {
   id: string;
@@ -54,16 +55,38 @@ export function close(nav: Nav, id: string): Nav {
   return { current: nav.current === id ? "desktop" : nav.current, open: nav.open.filter((p) => p !== id) };
 }
 
-export function move(nav: Nav, id: string, to: number): Nav {
-  const from = nav.open.indexOf(id);
-  if (from < 0) return nav;
-  const open = nav.open.filter((p) => p !== id);
-  open.splice(Math.max(0, Math.min(open.length, to)), 0, id);
-  return { ...nav, open };
+export function moveIn(list: string[], id: string, to: number): string[] {
+  if (!list.includes(id)) return list;
+  const rest = list.filter((p) => p !== id);
+  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, id);
+  return rest;
 }
 
-export function pageKey(key: string, ctrl: boolean, typing: boolean): string | undefined {
-  if (ctrl && /^[1-9]$/.test(key)) return PAGES[Number(key) - 1]?.id;
+export function move(nav: Nav, id: string, to: number): Nav {
+  return nav.open.includes(id) ? { ...nav, open: moveIn(nav.open, id, to) } : nav;
+}
+
+export function iconOrder(saved: string | null): string[] {
+  let list: unknown = [];
+  try {
+    list = saved ? JSON.parse(saved) : [];
+  } catch {
+    list = [];
+  }
+  const kept = (Array.isArray(list) ? list : []).filter((id, i, all): id is string => known(id) && all.indexOf(id) === i);
+  return [...kept, ...PAGES.map((p) => p.id).filter((id) => !kept.includes(id))];
+}
+
+export function loadIcons(): string[] {
+  return iconOrder(globalThis.localStorage?.getItem(ICONS) ?? null);
+}
+
+export function saveIcons(order: string[]): void {
+  globalThis.localStorage?.setItem(ICONS, JSON.stringify(order));
+}
+
+export function pageKey(key: string, ctrl: boolean, typing: boolean, order = PAGES.map((p) => p.id)): string | undefined {
+  if (ctrl && /^[1-9]$/.test(key)) return order[Number(key) - 1];
   if (key === "Escape" && !ctrl && !typing) return "desktop";
   return undefined;
 }
@@ -85,28 +108,6 @@ export function saveNav(nav: Nav): void {
 }
 
 export const icon = (name: string, size: number) => html`<svg width=${size} height=${size} aria-hidden="true"><use href="${icons}#fds-${name}"></use></svg>`;
-
-function onIconKey(e: KeyboardEvent): void {
-  const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>("button")];
-  const index = buttons.indexOf(e.target as HTMLButtonElement);
-  if (index < 0) return;
-  const columns = Math.max(1, Math.round((e.currentTarget as HTMLElement).clientWidth / (buttons[0].offsetWidth || 1)));
-  const next = gridMove(index, buttons.length, columns, e.key);
-  if (next === index) return;
-  e.preventDefault();
-  buttons[next].focus();
-}
-
-export function homeView(open: (id: string) => void, today: TemplateResult): TemplateResult {
-  const button = (name: string, glyph: string, click: () => void) =>
-    html`<button type="button" class="home__icon" @click=${click}>${icon(glyph, 32)}<span>${name}</span></button>`;
-  return html`<main class="home" aria-label="Desktop">
-    <div class="home__icons" role="group" aria-label="Pages" @keydown=${onIconKey}>
-      ${PAGES.map((p) => button(p.name, p.icon, () => open(p.id)))}
-    </div>
-    ${today}
-  </main>`;
-}
 
 export function link(connected: boolean): { cls: string; text: string } {
   return connected ? { cls: "taskbar__link", text: "Connected" } : { cls: "taskbar__link taskbar__link--lost", text: "Reconnecting" };
