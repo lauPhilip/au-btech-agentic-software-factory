@@ -1,5 +1,5 @@
 // Reads autonomy changes and decision records from git history as factory events (schema 1), so the study sees when and how autonomy was reconfigured.
-// Each change to a zone's mode in factory/autonomy.yaml becomes autonomy.changed (an old level reads as a mode: 0 closed, 1-2 manual, 3+ auto); each new file in factory/decisions/ becomes decision.recorded.
+// Each change to a zone's mode in factory/autonomy.yaml becomes autonomy.changed (a zone with no mode is manual); each new file in factory/decisions/ becomes decision.recorded.
 import { execFileSync } from "node:child_process";
 import { parse } from "yaml";
 import { modeOf, type AutonomyZone } from "../autonomy.js";
@@ -14,7 +14,6 @@ export interface FactoryEvent {
   on_behalf_of?: string;
   zone?: string;
   mode?: "manual" | "auto" | "closed";
-  level?: number;
   repo?: string;
   data?: unknown;
 }
@@ -40,7 +39,7 @@ function commits(repo: string, args: string[]): Commit[] {
 type ZoneMode = NonNullable<FactoryEvent["mode"]>;
 
 export function zoneMode(z: AutonomyZone): ZoneMode {
-  return z.closed || z.level === 0 ? "closed" : modeOf(z);
+  return z.closed ? "closed" : modeOf(z);
 }
 
 function modes(repo: string, sha: string, path: string): Map<string, ZoneMode> {
