@@ -1,10 +1,10 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
 // Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
-// pickProject picks a project in the header, and openPage opens a page from the Desktop. until reads a value again until it is right or 5 s pass. drag drags one element onto another with real mouse steps, which HTML drag and drop needs. tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
+// pickProject picks a project in the header, and openPage opens a page from the Desktop. until reads a value again until it is right or 5 s pass. drag drags one element onto another with real mouse steps, which HTML drag and drop needs. tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb on a free display and waits for its socket, since a fixed wait sometimes let Electron start first. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree and retries removing the temp repo for up to 10 s, so agents let go of it. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 import { _electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -67,10 +67,17 @@ export function makeRepo(options: RepoOptions = {}): string {
 
 async function screen(): Promise<{ display?: string; xvfb?: ChildProcess }> {
   if (process.platform !== "linux" || process.env.DISPLAY) return {};
-  const display = `:${100 + Math.floor(Math.random() * 800)}`;
-  const xvfb = spawn("Xvfb", [display, "-screen", "0", "1440x900x24", "-nolisten", "tcp"], { stdio: "ignore" });
-  await new Promise((r) => setTimeout(r, 500));
-  return { display, xvfb };
+  for (let tries = 0; tries < 5; tries++) {
+    const n = 100 + Math.floor(Math.random() * 800);
+    if (existsSync(`/tmp/.X11-unix/X${n}`)) continue;
+    const xvfb = spawn("Xvfb", [`:${n}`, "-screen", "0", "1440x900x24", "-nolisten", "tcp"], { stdio: "ignore" });
+    for (const end = Date.now() + 10_000; Date.now() < end && xvfb.exitCode === null; ) {
+      if (existsSync(`/tmp/.X11-unix/X${n}`)) return { display: `:${n}`, xvfb };
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    xvfb.kill();
+  }
+  throw new Error("Xvfb did not start");
 }
 
 export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
