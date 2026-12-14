@@ -48,9 +48,21 @@ Option 1. Eleven animations, each tied to a state the Wizard already has:
 | 10 | Budget meter | `agent.usage`, `budget.hit`, `budget.added` |
 | 11 | Connection light, Night dusk | `socket`, the Night page |
 
+## Boot screen (added 2026-12-14)
+
+Lau picked "old computer boot" out of four start-up ideas (demos in the same artifact, section `#startup`). The other three leaned too much on the factory picture.
+
+- Green text on black, one line per part the Wizard really loads: repo, setup, rules, connectors, and on the first launch agents and GitHub. Each line says what it found, like `READING RULES ..... 4 ZONES`.
+- A part that needs you shows amber with the fix under it, like `FINDING AGENTS ... NONE READY`.
+- The screen powers on from a thin line (4 steps) and folds back to one (3 steps) before the desktop shows.
+- Full play on the first launch only (`wizard.booted` in local storage). Later starts show one short line, or the full lines if loading takes over 1 s. It closes once all lines are in, or after 6 s.
+- It never blocks a click; any key or click skips it.
+- Motion Off or reduced: the first launch shows the lines still, later starts show nothing.
+- Code: `wizard/ui/boot.ts` and `wizard/ui/styles/_boot.scss` (`_motion.scss` is near the 300-line limit).
+
 ## Rules
 
-- All keyframes live in `wizard/ui/styles/_motion.scss`.
+- All keyframes live in `wizard/ui/styles/_motion.scss`, and the boot screen's in `_boot.scss`.
 - Only transform, opacity and colour move. Nothing changes layout.
 - Feedback takes 200 ms or less and never blocks a click.
 - Settings > Motion: System (default), On, Off. System follows the computer's reduce motion setting.
