@@ -1,0 +1,73 @@
+# Publishes a Factory Wizard release. Start it by hand from the Actions tab with the version in package.json (for example 0.1.0).
+# It builds, installs and feature-tests the Windows setup .exe (installer.yml), then tags the commit v<version> and makes a GitHub release
+# with the pixel banner, the notes from CHANGELOG.md (src/release/notes.ts), the setup .exe and SHA256SUMS.txt. The installed Wizard's
+# update notice reads this release. It stops if the version does not match package.json, the tag already exists, or the changelog has no notes.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, the same as in package.json (for example 0.1.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Version matches package.json, has notes, and is not released yet
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "package.json is not $VERSION"; exit 1; }
+          node --experimental-strip-types src/release/notes.ts "$VERSION" "$GITHUB_REPOSITORY" > /dev/null
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION exists"; exit 1; fi
+
+  installer:
+    needs: check
+    uses: ./.github/workflows/installer.yml
+
+  publish:
+    needs: installer
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Tag and publish the release
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd out/installer && sha256sum "Factory-Wizard-Setup-$VERSION.exe" > ../SHA256SUMS.txt)
+          node --experimental-strip-types src/release/notes.ts "$VERSION" "$GITHUB_REPOSITORY" > notes.md
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Factory Wizard $VERSION" --notes-file notes.md \
+            "out/installer/Factory-Wizard-Setup-$VERSION.exe" out/SHA256SUMS.txt out/brand/banner.png
