@@ -77,6 +77,7 @@ test("release notes take the version's changelog section, so its list lines come
   assert.ok(notes.startsWith("![Factory Wizard 0.2.0](https://github.com/o/r/releases/download/v0.2.0/banner.png)"));
   assert.deepEqual(notes.split("\n").filter((l) => l.startsWith("- ")).slice(0, 2), ["- Faster start", "- Fewer clicks"]);
   assert.throws(() => releaseNotes(changelog, "0.3.0", "o/r"), /no "## 0.3.0" section/);
+  assert.throws(() => releaseNotes(changelog, "0.2.0|x", "o/r"), /not a version/);
   assert.ok(changelogSection(readFileSync("CHANGELOG.md", "utf8"), (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version));
 });
 

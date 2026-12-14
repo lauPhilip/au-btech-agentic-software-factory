@@ -7,13 +7,15 @@ import { resolve } from "node:path";
 
 export function changelogSection(changelog: string, version: string): string | undefined {
   const lines = changelog.split(/\r?\n/);
-  const start = lines.findIndex((line) => new RegExp(`^## ${version.replace(/\./g, "\\.")}(\\s|$)`).test(line));
+  const head = `## ${version}`;
+  const start = lines.findIndex((line) => line === head || line.startsWith(`${head} `));
   if (start < 0) return undefined;
   const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
   return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
 }
 
 export function releaseNotes(changelog: string, version: string, repo: string): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`"${version}" is not a version like 0.1.0`);
   const section = changelogSection(changelog, version);
   if (!section) throw new Error(`CHANGELOG.md has no "## ${version}" section`);
   const download = `https://github.com/${repo}/releases/download/v${version}`;
