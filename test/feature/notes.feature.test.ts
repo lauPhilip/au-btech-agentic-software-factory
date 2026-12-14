@@ -1,11 +1,11 @@
-// Feature test for research notes: the real Wizard runs with the local event log on. The header says so, and Add note writes a note.added
+// Feature test for research notes: the real Wizard runs with the local event log on. The Settings page says so, and Add note writes a note.added
 // event to the log that a researcher can line up with their field notes later. Runs the real app with the fake agent; see test/feature/wizard.ts.
 // With event_log off nothing is written and there is no Add note. In research mode, after consent, every event carries the participant code.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -17,13 +17,14 @@ after(async () => {
   await wizard?.close();
 });
 
-test("the header shows the log mode, and Add note writes a note.added event", async () => {
+test("Settings shows the log mode, not the header, and Add note writes a note.added event", async () => {
   const { page, repo } = wizard;
-  await page.getByText("Log: on this computer").waitFor();
-  await page.getByRole("button", { name: "Add note" }).click();
+  await openPage(page, "Settings");
+  await page.locator("main.page").getByText("On this computer only.", { exact: false }).waitFor();
+  assert.equal(await page.locator(".appbar").getByText(/Log:|Add note/).count(), 0);
   await page.getByRole("textbox", { name: "Note for the log" }).fill("we argued about this approval");
-  await page.getByRole("button", { name: "Save note" }).click();
-  await page.getByText("1 note saved").waitFor();
+  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByText("1 note saved to the log.").waitFor();
   const file = join(repo, ".factory/wizard/notes.jsonl");
   for (let i = 0; i < 40 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 250));
   const note = JSON.parse(readFileSync(file, "utf8").trim().split("\n").at(-1) ?? "{}");
@@ -36,11 +37,13 @@ const events = (repo: string) => {
   return readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(dir, f), "utf8").trim().split("\n").map((l) => JSON.parse(l)));
 };
 
-test("with event_log off the header says so, there is no Add note, and the lead's chat writes no log", async () => {
+test("with event_log off Settings says so, there is no Add note, and the lead's chat writes no log", async () => {
   const off = await openWizard({ files: { "factory/wizard.yaml": wizardYaml().replace("event_log: local", "event_log: off") } });
   try {
-    await off.page.getByText("Log: off").waitFor();
+    await openPage(off.page, "Settings");
+    await off.page.locator("main.page").getByText("Off. The Wizard keeps no log", { exact: false }).waitFor();
     assert.equal(await off.page.getByRole("button", { name: "Add note" }).count(), 0);
+    await off.page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
     await tellLead(off.page, "hello");
     await off.page.getByText("Done: hello").waitFor();
     assert.deepEqual(events(off.repo), []);
@@ -57,7 +60,9 @@ test("in research mode with consent every event carries the participant code", a
   };
   const study = await openWizard({ files });
   try {
-    await study.page.getByText("Log: research (P07)").waitFor();
+    await openPage(study.page, "Settings");
+    await study.page.getByText("as participant P07", { exact: false }).waitFor();
+    await study.page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
     await tellLead(study.page, "hello");
     await study.page.getByText("Done: hello").waitFor();
     for (let i = 0; i < 40 && events(study.repo).length === 0; i++) await new Promise((r) => setTimeout(r, 250));

@@ -10,7 +10,7 @@ import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
-import { logLabel } from "../wizard/ui/notes.ts";
+import { noteForm } from "../wizard/ui/notes.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
@@ -132,9 +132,10 @@ test("the Rules tab says what agents may do in each mode, and reads an old level
   assert.deepEqual([modeOf({ level: 0 }), modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["closed", "manual", "auto", "auto", "closed"]);
 });
 
-test("the header says which event log mode is on, and a saved note shows on its thread", () => {
-  assert.deepEqual([logLabel(undefined), logLabel({ mode: "off" }), logLabel({ mode: "local" }), logLabel({ mode: "research", participant: "p-03" })],
-    ["", "Log: off", "Log: on this computer", "Log: research (p-03)"]);
+test("Settings has Add note unless the log is off, and a saved note shows on its thread", () => {
+  assert.equal(noteForm({ ...initial, log: undefined }, () => {}), nothing);
+  assert.equal(noteForm({ ...initial, log: { mode: "off" } }, () => {}), nothing);
+  assert.notEqual(noteForm({ ...initial, log: { mode: "local" } }, () => {}), nothing);
   const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "note.added", session: "t", data: { text: "we argued" } });
   assert.equal(state.notes, 1);
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
