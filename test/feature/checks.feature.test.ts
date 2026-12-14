@@ -1,6 +1,6 @@
 // Feature tests for the Wizard's check runner: after a thread's turn the checks from wizard.yaml run in its worktree, the Diff and checks
 // tab shows each result and the commit they ran on, and an edit after the run makes them show as out of date. After a turn only related
-// tests run, and failed checks go back to the agent until a fix changes nothing; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
+// tests run, and failed checks go back to the agent until a fix changes nothing, then the bomb box says the thread stopped once you leave it; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -53,6 +53,14 @@ test("failed checks go back to the agent, and the thread stops when a fix change
   assert.equal(await pane().getByText(/try 2 of 3/).count(), 0);
   await wizard.page.getByRole("status").getByText("Needs a person: The last fix changed nothing: style still fails.").waitFor();
   await pane().getByText("Checks failed (style). The Wizard sent them back to the agent, try 1 of 3.").waitFor();
+  const bomb = wizard.page.getByRole("alert", { name: "Thread stopped" });
+  assert.equal(await bomb.count(), 0);
+  const taskbar = wizard.page.getByRole("navigation", { name: "Taskbar" });
+  await taskbar.getByRole("button", { name: "Desktop" }).click();
+  await bomb.getByText("Needs a person: The last fix changed nothing: style still fails.").waitFor();
+  await bomb.getByRole("button", { name: "OK" }).click();
+  await bomb.waitFor({ state: "detached" });
+  await taskbar.getByRole("button", { name: "Workbench" }).click();
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
 });
 

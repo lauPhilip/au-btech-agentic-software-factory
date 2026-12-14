@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { action, allowed, modeOf, why } from "../wizard/ui/approve.ts";
 import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
+import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { logLabel } from "../wizard/ui/notes.ts";
 import { zoomStep } from "../wizard/zoom.ts";
@@ -57,6 +58,20 @@ test("a blocked thread says why in one line", () => {
   const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "error", session: "t", data: "agent crashed" });
   assert.equal(state.threads.t.error, "agent crashed");
   assert.equal(state.error, undefined);
+});
+
+test("a thread that stopped for good gets the bomb box once, a budget pause or a plain block does not", () => {
+  const thread = (data: Record<string, unknown>) => ({ threads: { t: { id: "t", title: "Fix dates", branch: "b", prompt: "", state: "blocked", pending: 0, items: [], plan: [], ...data } } }) as never;
+  assert.deepEqual(bombFor(thread({ gap: "The last fix changed nothing." }), new Set()), { id: "t", title: "Fix dates", reason: "Needs a person: The last fix changed nothing.", key: "t:Needs a person: The last fix changed nothing." });
+  assert.equal(bombFor(thread({ error: "agent crashed" }), new Set())?.reason, "agent crashed");
+  assert.equal(bombFor(thread({ error: "agent crashed" }), new Set(["t:agent crashed"])), undefined);
+  assert.equal(bombFor(thread({ gap: "Budget used: 60 of 60 agent minutes." }), new Set()), undefined);
+  assert.equal(bombFor(thread({}), new Set()), undefined);
+  assert.equal(bombFor(thread({ error: "agent crashed" }), new Set(), "t"), undefined);
+  assert.equal(bombFor(thread({ state: "working", error: "x" }), new Set()), undefined);
+  const css = compile("wizard/ui/wizard.scss").css;
+  assert.match(css, /\.bomb \{[^}]*animation: fds-shake 0\.3s steps\(6\)/);
+  assert.match(css, /\.bomb__spark \{[^}]*animation: fds-blink 0\.5s steps\(1\) infinite/);
 });
 
 test("the header counts what waits for a person and notifies only in the background", () => {

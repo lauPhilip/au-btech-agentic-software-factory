@@ -3,6 +3,7 @@
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
 // opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
+// A thread that stopped for good shows the bomb box (bomb.ts) once.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -15,6 +16,7 @@ import { explain, projectPicker } from "./header.ts";
 import { todayBody } from "./welcome.ts";
 import { closeDelay, motionOn, smokeLevel, startMotion } from "./motion.ts";
 import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
+import { bombBox, bombFor, type Bomb } from "./bomb.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -79,6 +81,7 @@ export class WizardApp extends Light {
   private bootTimer?: ReturnType<typeof setInterval>;
   private onSkip = (): void => this.boot.skip(Date.now());
   private quitting = false;
+  private seen = new Set<string>();
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
     const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing);
@@ -127,6 +130,12 @@ export class WizardApp extends Light {
     if (!store.state.closing || this.quitting) return;
     this.quitting = true;
     setTimeout(() => store.send({ type: "window.close" }), motionOn() ? QUIT_MS : 0);
+  }
+
+  private bomb(b: Bomb | undefined): TemplateResult | typeof nothing {
+    if (!b) return nothing;
+    const dismiss = () => (this.seen.add(b.key), this.requestUpdate());
+    return bombBox(b, () => (dismiss(), this.show("workbench"), store.send({ type: "select", session: b.id })), dismiss);
   }
 
   show(id: string): void {
@@ -184,6 +193,7 @@ export class WizardApp extends Light {
       ${this.page(state)}
       ${taskbar(this.nav, (id) => this.show(id), need.count > 0, state.connected)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
+      ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}
     </div>`;
   }
