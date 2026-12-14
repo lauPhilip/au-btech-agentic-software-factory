@@ -1,12 +1,12 @@
 // Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon, the two branded
 // steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats, the release notes and the Release workflow,
-// the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
+// the Microsoft Store package and its tiles, the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeArt } from "../src/brand/art.ts";
+import { TILES, writeArt } from "../src/brand/art.ts";
 import { Canvas, readLogo, textWidth } from "../src/brand/pixels.ts";
 import { changelogSection, releaseNotes } from "../src/release/notes.ts";
 import { parse } from "yaml";
@@ -16,7 +16,9 @@ interface BuilderConfig {
   productName: string;
   extraMetadata: { name: string; main: string };
   files: string[];
+  directories: { buildResources: string };
   win: { target: { target: string }[]; icon: string };
+  appx: { identityName: string; displayName: string; artifactName: string };
   nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean; include: string; installerSidebar: string; installerHeader: string };
 }
 
@@ -25,10 +27,21 @@ const scripts = (JSON.parse(readFileSync("package.json", "utf8")) as { scripts: 
 
 test("the installer is a per-user NSIS setup with a Start menu shortcut and no admin prompt", () => {
   assert.deepEqual([config.productName, config.extraMetadata.name], ["Factory Wizard", "factory-wizard"]);
-  assert.deepEqual(config.win.target.map((t) => t.target), ["nsis"]);
+  assert.deepEqual(config.win.target.map((t) => t.target), ["nsis", "appx"]);
   assert.deepEqual([config.nsis.perMachine, config.nsis.allowElevation, config.nsis.createStartMenuShortcut], [false, false, true]);
   assert.ok(existsSync(config.win.icon), config.win.icon);
   assert.match(scripts["wizard:dist"], /electron-builder --publish never/);
+});
+
+test("the Store package is named Factory Wizard and takes its tiles from the brand art", () => {
+  assert.deepEqual([config.appx.identityName, config.appx.displayName], ["FactoryWizard", "Factory Wizard"]);
+  assert.match(config.appx.artifactName, /^Factory-Wizard-Store-/);
+  assert.equal(config.directories.buildResources, "dist/brand");
+  const files = writeArt(mkdtempSync(join(tmpdir(), "tiles-")));
+  for (const [name, w, h] of TILES) {
+    const png = readFileSync(files.find((f) => f.endsWith(join("appx", name)))!);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], name);
+  }
 });
 
 test("the package starts the built main bundle and holds only the built app, with its packages bundled and no node_modules", () => {
