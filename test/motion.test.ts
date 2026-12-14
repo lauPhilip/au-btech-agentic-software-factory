@@ -1,7 +1,7 @@
 // Tests for motion in Factory Wizard: the Motion setting, and the built styles that stop every animation when motion is off or reduced
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
-// And: the boot screen lines come from the real state, the first launch plays in full and later starts short, and any key skips it.
+// And: the boot screen lines come from the real state, the first launch plays in full and later starts short, and any key skips it. Closing switches the screen off.
 // And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,9 +9,9 @@ import { compile } from "sass";
 import { budgetCells, CLOSE_MS, closeDelay, motionOn, readMotion, smokeLevel } from "../wizard/ui/motion.ts";
 import { BUDGET_GAP } from "../wizard/ui/blocked.ts";
 import { link } from "../wizard/ui/desktop.ts";
-import { Boot, bootLines, FOLD_MS, HOLD_MS, lineText, MAX_MS, SHORT_MS } from "../wizard/ui/boot.ts";
+import { Boot, bootLines, FOLD_MS, HOLD_MS, lineText, MAX_MS, QUIT_MS, SHORT_MS } from "../wizard/ui/boot.ts";
 import type { ConversationView, State } from "../wizard/ui/types.ts";
-import { initial } from "../wizard/ui/state.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
 
@@ -147,4 +147,11 @@ test("later starts show one short line, the full lines when slow, nothing with m
   assert.equal(still.phase, "done");
   assert.match(css, /\.boot \{[^}]*pointer-events: none;[^}]*animation: fds-crt-on 0\.2s steps\(4\)/);
   assert.match(css, /\.boot--off \{\s*animation: fds-crt-off 0\.16s steps\(3\) forwards/);
+});
+
+test("closing the window switches the screen off to a line, then a dot, in under 400 ms", () => {
+  assert.equal(reduce(initial, { type: "window.closing" }).closing, true);
+  assert.ok(QUIT_MS < 400);
+  assert.match(css, /\.wizard--off \{[^}]*animation: fds-crt-quit 0\.36s steps\(5\) forwards/);
+  assert.match(css, /body:has\(\.wizard--off\) \{\s*background: #000/);
 });
