@@ -121,22 +121,24 @@ const owner = fc.stringMatching(/^@[a-z0-9-]+(\/[a-z0-9-]+)?$/);
 const autonomy = readFileSync(new URL("../factory/autonomy.yaml", import.meta.url), "utf8");
 const codeowners = readFileSync(new URL("../.github/CODEOWNERS", import.meta.url), "utf8");
 
-test("factory init gives every CODEOWNERS rule and every zone the new owner, and keeps comments and paths", () => {
+test("factory init gives every CODEOWNERS rule and every zone the new owner, drops our own zones, and keeps comments and paths", () => {
   fc.assert(
     fc.property(owner, fc.constantFrom("manual" as const, "auto" as const), (who, mode) => {
       const map = parseYaml(setAutonomy(autonomy, { owner: who, mode }));
       assert.equal(map.default_mode, mode);
       assert.equal(map.default_level, undefined);
       assert.deepEqual(map.zones.map((z: { owner: string }) => z.owner), map.zones.map(() => who));
-      assert.deepEqual(map.zones.map((z: { paths: string[] }) => z.paths), parseYaml(autonomy).zones.map((z: { paths: string[] }) => z.paths));
+      const kept = parseYaml(autonomy).zones.filter((z: { name: string }) => !["tooling", "wizard"].includes(z.name));
+      assert.deepEqual(map.zones.map((z: { paths: string[] }) => z.paths), kept.map((z: { paths: string[] }) => z.paths));
       const rules = setCodeowners(codeowners, who).split(/\r?\n/).filter((l) => l.trim() && !l.startsWith("#"));
       assert.ok(rules.length > 0 && rules.every((l) => l.endsWith(` ${who}`)));
     }),
   );
-  assert.equal(setAutonomy(autonomy, { owner: "@lauPhilip", mode: "manual" }), autonomy);
+  const once = setAutonomy(autonomy, { owner: "@lauPhilip", mode: "manual" });
+  assert.equal(setAutonomy(once, { owner: "@lauPhilip", mode: "manual" }), once);
   assert.equal(setCodeowners(codeowners, "@lauPhilip"), codeowners);
   const crlf = (text: string) => text.replace(/\r?\n/g, "\r\n");
-  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", mode: "manual" }), crlf(autonomy));
+  assert.equal(setAutonomy(crlf(autonomy), { owner: "@lauPhilip", mode: "manual" }), crlf(once));
   assert.equal(setCodeowners(crlf(codeowners), "@lauPhilip"), crlf(codeowners));
 });
 
