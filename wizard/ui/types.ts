@@ -184,6 +184,7 @@ export interface State {
   deliver?: DeliverState;
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
+  update?: UpdateView;
   stopped?: string;
   closing?: boolean;
 }
@@ -231,4 +232,13 @@ export interface ReplayState {
   runs: { at: string; agent: string; model?: string; solved: number; changes: { pr: number; solved: boolean; minutes: number }[] }[];
   running?: boolean;
   text?: string;
+}
+
+export interface UpdateView {
+  current: string;
+  allowed: boolean;
+  why?: string;
+  on: boolean;
+  latest?: { version: string; url: string; notes: string[] };
+  skipped?: string;
 }
