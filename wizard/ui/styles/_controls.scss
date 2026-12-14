@@ -1,5 +1,5 @@
 // Factory Wizard control styles: buttons, fields, lists, labels, badges, the start bar, status colours, retro bevelled scrollbars
-// and the Add note field on the Settings page.
+// and the Add note field on the Settings page. .sr-only hides text on screen but keeps it for screen readers.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -129,6 +129,8 @@
     font: 10px $fds-font-wordmark;
   }
 }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .ok { color: $fds-accent-factory; }
 
