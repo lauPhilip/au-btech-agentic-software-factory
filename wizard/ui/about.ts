@@ -1,4 +1,4 @@
-// About window: the Wizard's version and licence, links to the docs and to report a bug, and a short note on the research event log.
+// About window: the Wizard's version, licence and where it was made, links to the docs and to report a bug, and a short note on the research event log.
 // Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key.
 // helpBody shows the same on the Help page, with the keys that move between pages.
 import { html, type TemplateResult } from "lit";
@@ -11,12 +11,14 @@ export interface About {
   licence: string;
   links: { label: string; href: string }[];
   research: string;
+  made: string;
 }
 
 export function about(): About {
   return {
     version: pkg.version,
     licence: pkg.license,
+    made: "Department of Business Development and Technology, Aarhus University",
     links: [
       { label: "Read the docs", href: `${REPO}/blob/main/docs/wizard.md` },
       { label: "Report a bug", href: `${REPO}/issues/new` },
@@ -29,7 +31,7 @@ export function about(): About {
 export function helpBody(keys: TemplateResult): TemplateResult {
   const info = about();
   return html`<div class="document">
-    <p><strong>Factory Wizard ${info.version}</strong>. Licence: ${info.licence}. Made at AU BTech Herning, Aarhus University.</p>
+    <p><strong>Factory Wizard ${info.version}</strong>. Licence: ${info.licence}. Made at the ${info.made}.</p>
     <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
     <h3>Keys</h3>
     ${keys}
@@ -45,7 +47,7 @@ export function aboutWindow(close: () => unknown): TemplateResult {
       <header class="window__title"><h2>About Factory Wizard</h2></header>
       <div class="window__body">
         <p><strong>Factory Wizard ${info.version}</strong></p>
-        <p>Licence: ${info.licence}. Made at AU BTech Herning, Aarhus University.</p>
+        <p>Licence: ${info.licence}. Made at the ${info.made}.</p>
         <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
         <p class="about__note">${info.research}</p>
         <button class="button" type="button" @click=${close}>Close</button>

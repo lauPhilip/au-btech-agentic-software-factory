@@ -1,5 +1,5 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font) and the window buttons leave its bottom line showing, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode and the keys, scrollbars use the retro 16px style, the Classify
+// font) and the window buttons leave its bottom line showing, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
@@ -46,6 +46,7 @@ test("the header picks the project, the Workbench has the lead and threads, and 
   await page.locator("main.page").getByText("On this computer only. Nothing is sent anywhere.", { exact: false }).waitFor();
   await openPage(page, "Help");
   await page.locator("main.page").getByText(/Factory Wizard \d+\.\d+/).waitFor();
+  await page.locator("main.page").getByText("Made at the Department of Business Development and Technology, Aarhus University.").waitFor();
   await page.locator("main.page").getByText("go back to the Desktop").waitFor();
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
 });

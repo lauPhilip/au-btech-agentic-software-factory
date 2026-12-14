@@ -2,13 +2,12 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
+// opens the About window (the event log mode and notes are on the Settings page). Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
 // A thread that stopped for good shows the bomb box (bomb.ts) once.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { githubText, Store, type Bridge } from "./state.ts";
-import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
@@ -75,7 +74,6 @@ function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
 
 export class WizardApp extends Light {
   private about = false;
-  private noting = false;
   private nav: Nav = loadNav();
   private closing?: string;
   private menu?: Menu;
@@ -213,8 +211,6 @@ export class WizardApp extends Light {
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
         ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
           @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>` : nothing}
-        ${noteBar(state, this.noting, () => ((this.noting = !this.noting), this.requestUpdate()),
-          (text) => store.send({ type: "note.add", session: state.selected, data: { text } }))}
         <nav class="appbar__menu" aria-label="Menu">
           ${brakeBar(state, (e) => store.send(e))}
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
