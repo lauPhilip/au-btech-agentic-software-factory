@@ -1,12 +1,14 @@
 // Unit tests for the agent env: the Wizard's own ripgrep first on PATH with USE_BUILTIN_RIPGREP=0, and the agent's folder recorded as trusted
-// in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there. Every process the Wizard starts hides its console window.
+// in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there. For Gemini: workspace trust by env and its rg lookup off.
+// Every process the Wizard starts hides its console window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { spawnAgent } from "../wizard/server/runner.ts";
-import { agentEnv, ripgrepDir, trustFolder, trustKeys } from "../wizard/server/agent-env.ts";
+import { spawnAgent, stopAgent, stopAll, track } from "../wizard/server/runner.ts";
+import { spawn, type ChildProcess } from "node:child_process";
+import { agentEnv, geminiGrep, ripgrepDir, trustFolder, trustKeys } from "../wizard/server/agent-env.ts";
 import { hiddenArgs, hideConsoleWindows, type Starters } from "../wizard/server/consoles.ts";
 import * as childProcess from "node:child_process";
 import { promisify } from "node:util";
@@ -60,4 +62,33 @@ test("every process the Wizard starts hides its console window, keeps the caller
   fake.spawn("npx", ["agent"], { cwd: "/r" });
   fake.execSync("git status");
   assert.deepEqual(seen, [["npx", ["agent"], { windowsHide: true, cwd: "/r" }], ["git status", { windowsHide: true }]]);
+});
+
+test("a Gemini agent with a Wizard-owned home trusts its folder and skips the rg lookup, keeping settings someone chose", () => {
+  const home = mkdtempSync(join(tmpdir(), "gemini-home-"));
+  const settings = join(home, ".gemini", "settings.json");
+  assert.equal(agentEnv({ GEMINI_CLI_HOME: home }, home, {}, null).GEMINI_CLI_TRUST_WORKSPACE, "true");
+  assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")), { tools: { useRipgrep: false } });
+  assert.equal(geminiGrep(home), false);
+  writeFileSync(settings, JSON.stringify({ tools: { useRipgrep: true }, ui: { theme: "x" } }));
+  assert.equal(geminiGrep(home), false);
+  assert.equal(agentEnv({ GEMINI_CLI_HOME: home }, home, { GEMINI_CLI_TRUST_WORKSPACE: "false" }, null).GEMINI_CLI_TRUST_WORKSPACE, "false");
+  assert.equal(agentEnv({}, home, {}, null).GEMINI_CLI_TRUST_WORKSPACE, undefined);
+});
+
+test("stopping an agent ends its whole process tree on Windows, where it runs under cmd.exe, and kills it elsewhere; quitting stops all", { timeout: 60_000 }, async () => {
+  const runs: string[][] = [];
+  const fake = ((command: string, args: string[]) => (runs.push([command, ...args]), { on: () => undefined })) as unknown as typeof spawn;
+  const wait = ["-e", "setTimeout(() => {}, 30000)"];
+  const exited = (c: ChildProcess) => new Promise((done) => (c.exitCode !== null || c.signalCode !== null ? done(0) : c.on("exit", done)));
+  const { child } = spawnAgent({ command: "node", args: wait }, tmpdir());
+  stopAgent(child, "win32", fake);
+  assert.deepEqual(runs, [["taskkill", "/pid", String(child.pid), "/T", "/F"]]);
+  const started = Date.now();
+  stopAgent(child);
+  await exited(child);
+  const left = [spawnAgent({ command: "node", args: wait }, tmpdir()).child, track(spawn("node", wait))];
+  const stopped = stopAll();
+  await Promise.all(left.map(exited));
+  assert.deepEqual([stopped, stopAll(), Date.now() - started < 20_000], [2, 0, true]);
 });

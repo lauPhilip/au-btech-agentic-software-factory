@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons, the Today window and the taskbar at the bottom, full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window and the taskbar at the bottom (a page button shows an outline while another is dragged over it, right-click opens a small menu above it, and a small X shows on hover or focus), full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
 // thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -52,6 +52,7 @@ body {
     span { padding: 0 6px; background: $fds-accent-ink; color: $fds-accent-glow; }
     &:hover span, &:focus-visible span { background: $fds-accent-glow; color: $fds-accent-ink; }
     &:focus-visible { outline: 2px dotted $fds-accent-glow; outline-offset: 2px; }
+    &--over { outline: 2px solid $fds-accent-glow; outline-offset: 2px; }
   }
 }
 
@@ -83,6 +84,57 @@ body {
     white-space: nowrap;
     cursor: pointer;
     &[aria-pressed="true"] { @include fds-sunken($fds-surface-light); font-weight: 600; }
+    &[draggable="true"] { cursor: grab; }
+    &--over { outline: 2px solid $fds-accent-factory; outline-offset: -2px; }
+  }
+
+  &__slot {
+    position: relative;
+    display: flex;
+    > .taskbar__item { padding-right: 26px; }
+    &:hover .taskbar__close, &:focus-within .taskbar__close { visibility: visible; }
+  }
+
+  &__close {
+    position: absolute;
+    top: 50%;
+    right: 5px;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: $fds-accent-ink;
+    transform: translateY(-50%);
+    visibility: hidden;
+    cursor: pointer;
+    &:hover { @include fds-raised; }
+  }
+
+}
+
+.popmenu__shade { position: fixed; inset: 0; z-index: 20; }
+
+.popmenu {
+  @include fds-raised;
+  position: fixed;
+  z-index: 21;
+  display: grid;
+  min-width: 200px;
+  padding: 3px;
+  button {
+    min-height: 32px;
+    padding: 2px 12px;
+    border: 0;
+    background: none;
+    color: $fds-accent-ink;
+    font: 15px $fds-font-ui;
+    text-align: left;
+    cursor: pointer;
+    &:hover:not(:disabled), &:focus-visible { background: $fds-accent-factory; color: $fds-accent-glow; outline: 0; }
+    &:disabled { color: $fds-surface-shadow; cursor: default; }
   }
 }
 

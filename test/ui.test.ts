@@ -1,6 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening and closing pages, page keys and arrow keys between icons.
+// Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -10,8 +10,10 @@ import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
-import { logLabel } from "../wizard/ui/notes.ts";
+import { noteForm } from "../wizard/ui/notes.ts";
+import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
+import { HEADER_HEIGHT, OVERLAY } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
@@ -21,7 +23,8 @@ import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
-import { close, go, gridMove, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { close, go, gridMove, iconOrder, move, moveIn, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { arrowMove, waitOn } from "../wizard/ui/taskbar.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -86,16 +89,19 @@ test("the header counts what waits for a person and notifies only in the backgro
   assert.equal(shouldNotify(1, 1, false), false);
 });
 
-test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons leave the header's bottom line", () => {
   const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
   assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
   assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
+  assert.match(compile("wizard/ui/wizard.scss").css, new RegExp(`\\.appbar \\{[^}]*height: ${HEADER_HEIGHT}px`));
+  assert.equal(OVERLAY.height, HEADER_HEIGHT - 2);
 });
 
-test("the About window shows the version and only https links leave the app", () => {
+test("the About window shows the version and where it was made, and only https links leave the app", () => {
   const info = about();
   assert.match(info.version, /^\d+\.\d+\.\d+/);
   assert.equal(info.licence, "Apache-2.0");
+  assert.equal(info.made, "Department of Business Development and Technology, Aarhus University");
   assert.deepEqual(info.links.map((link) => link.label), ["Read the docs", "Report a bug", "What changed"]);
   assert.ok(info.links.every((link) => external(link.href)));
   assert.equal(external("file:///etc/passwd"), false);
@@ -131,9 +137,13 @@ test("the Rules tab says what agents may do in each mode, and reads an old level
   assert.deepEqual([modeOf({ level: 0 }), modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["closed", "manual", "auto", "auto", "closed"]);
 });
 
-test("the header says which event log mode is on, and a saved note shows on its thread", () => {
-  assert.deepEqual([logLabel(undefined), logLabel({ mode: "off" }), logLabel({ mode: "local" }), logLabel({ mode: "research", participant: "p-03" })],
-    ["", "Log: off", "Log: on this computer", "Log: research (p-03)"]);
+test("Settings has Add note unless the log is off, keys split into key caps, and a saved note shows on its thread", () => {
+  assert.equal(noteForm({ ...initial, log: undefined }, () => {}), nothing);
+  assert.equal(noteForm({ ...initial, log: { mode: "off" } }, () => {}), nothing);
+  assert.notEqual(noteForm({ ...initial, log: { mode: "local" } }, () => {}), nothing);
+  assert.deepEqual(keyParts("Ctrl+1 to Ctrl+9"), [["Ctrl", "1"], "to", ["Ctrl", "9"]]);
+  assert.deepEqual(keyParts("Ctrl+= and Ctrl+0"), [["Ctrl", "="], "and", ["Ctrl", "0"]]);
+  assert.deepEqual(keyParts("Escape"), [["Escape"]]);
   const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "note.added", session: "t", data: { text: "we argued" } });
   assert.equal(state.notes, 1);
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });
@@ -198,7 +208,7 @@ test("the Terminal tab shows only commands, each with its output and status", ()
   assert.equal(text, "\x1b[1m$ npm test\x1b[0m\r\n# pass 3\r\n# fail 0\r\n[completed]\r\n\r\n\x1b[1m$ npm run lint\x1b[0m\r\n[failed]\r\n");
 });
 
-test("the Wizard opens on the hash page, else the last page used, else the Desktop, and keys move between pages", () => {
+test("the Wizard opens on the hash page, else the last page used, else the Desktop, keys move between pages and taskbar buttons move", () => {
   assert.deepEqual(startNav("", null), { current: "desktop", open: [] });
   assert.deepEqual(startNav("", "not json"), { current: "desktop", open: [] });
   assert.deepEqual(startNav("", JSON.stringify({ current: "workbench", open: [] })), { current: "workbench", open: ["workbench"] });
@@ -209,12 +219,33 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.deepEqual(go(nav, "workbench"), nav);
   assert.deepEqual(go(nav, "nope"), { current: "desktop", open: ["workbench"] });
   assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
+  const three = { current: "project", open: ["workbench", "project", "numbers"] };
+  assert.deepEqual(move(three, "numbers", 0).open, ["numbers", "workbench", "project"]);
+  assert.deepEqual(move(three, "workbench", 2).open, ["project", "numbers", "workbench"]);
+  assert.deepEqual(move(three, "workbench", -1).open, three.open);
+  assert.deepEqual(move(three, "project", 9).open, ["workbench", "numbers", "project"]);
+  assert.equal(move(three, "desktop", 0), three);
+  assert.equal(move(three, "numbers", 0).current, "project");
+  assert.equal(arrowMove("ArrowLeft", true, 1), 0);
+  assert.equal(arrowMove("ArrowRight", true, 1), 2);
+  assert.equal(arrowMove("ArrowLeft", false, 1), undefined);
+  assert.equal(arrowMove("a", true, 1), undefined);
+  assert.equal(waitOn(three), "workbench");
+  assert.equal(waitOn(close(three, "workbench")), "desktop");
   assert.equal(pageKey("1", true, true), "workbench");
   assert.equal(pageKey("2", true, false), "project");
   assert.equal(pageKey("9", true, false), "help");
   assert.equal(pageKey("Escape", false, false), "desktop");
   assert.equal(pageKey("Escape", false, true), undefined);
   assert.equal(pageKey("1", false, false), undefined);
+  assert.equal(pageKey("1", true, false, ["help", "workbench"]), "help");
+  const all = iconOrder(null);
+  assert.equal(all[0], "workbench");
+  assert.deepEqual(iconOrder(JSON.stringify(["help", "gone", "help", "rules"])).slice(0, 3), ["help", "rules", "workbench"]);
+  assert.equal(iconOrder(JSON.stringify(["help"])).length, all.length);
+  assert.deepEqual(iconOrder("not json"), all);
+  assert.deepEqual(moveIn(["a", "b", "c"], "c", 0), ["c", "a", "b"]);
+  assert.deepEqual(moveIn(["a", "b"], "x", 0), ["a", "b"]);
   assert.equal(gridMove(0, 8, 3, "ArrowRight"), 1);
   assert.equal(gridMove(1, 8, 3, "ArrowDown"), 4);
   assert.equal(gridMove(1, 8, 3, "ArrowUp"), 0);

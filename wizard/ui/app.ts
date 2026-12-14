@@ -2,13 +2,12 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
+// opens the About window (the event log mode and notes are on the Settings page). Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
 // A thread that stopped for good shows the bomb box (bomb.ts) once.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { githubText, Store, type Bridge } from "./state.ts";
-import { noteBar } from "./notes.ts";
 import { waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
@@ -19,7 +18,9 @@ import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
 import { bombBox, bombFor, type Bomb } from "./bomb.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
-import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
+import { close, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
+import { homeView, type Desk, type IconMenu } from "./home.ts";
+import { taskbar, type Bar, type Menu } from "./taskbar.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -73,9 +74,11 @@ function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
 
 export class WizardApp extends Light {
   private about = false;
-  private noting = false;
   private nav: Nav = loadNav();
   private closing?: string;
+  private menu?: Menu;
+  private icons = loadIcons();
+  private iconMenu?: IconMenu;
   private shop: StoreState = { query: "", shelf: "All" };
   private boot = new Boot(true, false, 0);
   private bootTimer?: ReturnType<typeof setInterval>;
@@ -84,7 +87,7 @@ export class WizardApp extends Light {
   private seen = new Set<string>();
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
-    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing);
+    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing, this.icons);
     if (id === undefined || (id === "desktop" && this.nav.current === "desktop")) return;
     e.preventDefault();
     this.show(id);
@@ -145,6 +148,33 @@ export class WizardApp extends Light {
     this.requestUpdate();
   }
 
+  private desk(): Desk {
+    return {
+      order: this.icons,
+      open: (id) => this.show(id),
+      move: (id, to) => ((this.icons = moveIn(this.icons, id, to)), saveIcons(this.icons), this.requestUpdate(), this.updateComplete),
+      menu: this.iconMenu,
+      showMenu: (menu) => ((this.iconMenu = menu), this.requestUpdate(), this.updateComplete),
+    };
+  }
+
+  private bar(): Bar {
+    return {
+      open: (id) => this.show(id),
+      move: (id, to) => this.arrange(move(this.nav, id, to)),
+      remove: (id) => this.shut(id),
+      menu: this.menu,
+      showMenu: (menu) => ((this.menu = menu), this.requestUpdate(), this.updateComplete),
+    };
+  }
+
+  arrange(nav: Nav): Promise<boolean> {
+    this.nav = nav;
+    saveNav(nav);
+    this.requestUpdate();
+    return this.updateComplete;
+  }
+
   shut(id: string): void {
     this.closing = id;
     this.requestUpdate();
@@ -158,7 +188,7 @@ export class WizardApp extends Light {
 
   page(state: typeof store.state): TemplateResult {
     const openThread = (id?: string) => (this.show("workbench"), id && store.send({ type: "select", session: id }));
-    if (this.nav.current === "desktop") return homeView((id) => this.show(id), win("Today", todayBody(state, openThread), "home__today"));
+    if (this.nav.current === "desktop") return homeView(this.desk(), win("Today", todayBody(state, openThread), "home__today"));
     const id = this.nav.current;
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });
@@ -181,8 +211,6 @@ export class WizardApp extends Light {
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
         ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
           @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>` : nothing}
-        ${noteBar(state, this.noting, () => ((this.noting = !this.noting), this.requestUpdate()),
-          (text) => store.send({ type: "note.add", session: state.selected, data: { text } }))}
         <nav class="appbar__menu" aria-label="Menu">
           ${brakeBar(state, (e) => store.send(e))}
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
@@ -191,7 +219,7 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, (id) => this.show(id), need.count > 0, state.connected)}
+      ${taskbar(this.nav, this.bar(), need.count > 0, state.connected)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}

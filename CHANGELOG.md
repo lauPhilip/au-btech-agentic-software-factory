@@ -13,3 +13,4 @@ Not released yet. Highlights so far:
 - Docs for adopters (#105): adoption guide, Wizard guide and research notes.
 - The factory CLI installs as a dev dependency straight from git (`npm i -D github:lauPhilip/au-btech-agentic-software-factory#<ref>`), with no build step and no Electron (#430).
 - On Windows the Wizard no longer opens a terminal window for each agent, git or gh process it starts.
+- `npm run wizard:dev` rebuilds the Wizard on save, reloading the window for UI changes and restarting it for others.

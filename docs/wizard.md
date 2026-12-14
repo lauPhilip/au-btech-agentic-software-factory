@@ -23,6 +23,8 @@ npm run wizard -- --repo /path/to/your/repo
 
 On Windows you can also install it as a normal program. See [install.md](install.md). The processes it starts (agents, git, gh) run without a terminal window of their own (`wizard/server/consoles.ts`).
 
+While you work on the Wizard itself, `npm run wizard:dev` opens it and rebuilds when you save a file. A change under `wizard/ui/` reloads the window; any other change restarts the Wizard.
+
 Without `--repo`, the Wizard opens the folder you run it from if it is a factory repo, else the last repo you used. The first time, it asks you to pick a folder. It must have a `factory/` folder. The last 5 repos are kept in the Wizard's own folder on your machine.
 
 The Wizard builds its UI and opens its own window. Nothing listens on a network port. The window talks to the agent process over Electron IPC, through a preload bridge that only sends and receives Wizard events. The page itself is sandboxed and has no Node access.

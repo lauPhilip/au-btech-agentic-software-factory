@@ -26,7 +26,7 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
   if (id === "numbers") return numbersView(state.metrics, () => send({ type: "metrics.get" }), state.replay, send);
   if (id === "project") return html`<wizard-project></wizard-project>`;
   if (id === "night") return morningView(state.morning, () => send({ type: "morning.get" }));
-  if (id === "settings") return settingsBody(state);
+  if (id === "settings") return settingsBody(state, send);
   if (id === "help") return helpBody(keyList());
   if (id === "rules") return autonomy(state.factory);
   if (id === "deliver") return deliverTab(state.deliver, send);
