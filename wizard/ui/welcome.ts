@@ -1,10 +1,12 @@
 // Today window on the Desktop: what waits for you, with a button that opens it on the Workbench, the open threads with their state (the ones
 // that wait first), and until the first lead starts the Get started steps: four steps from a fresh install to the first task, each ticked
-// from the app's own state, so a newcomer sees what is left without reading the docs first.
+// from the app's own state, so a newcomer sees what is left without reading the docs first. STARTERS are the lead chat's first-run tasks.
 import { html, nothing, type TemplateResult } from "lit";
 import { agentReady } from "./state.ts";
 import { waiting } from "./attention.ts";
 import type { ConversationView, State } from "./types.ts";
+
+export const STARTERS = ["Explain this repo to me in plain words", "Find a small, safe first task for an agent", "Add a README section on how to run the tests"];
 
 export interface Step {
   label: string;
