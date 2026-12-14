@@ -2,7 +2,7 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window (the event log mode and notes are on the Settings page). Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
+// opens the About window (the event log mode and notes are on the Settings page). The Update button on the taskbar opens the update window (update.ts). Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start, and the screen switches off like an old monitor when the window closes.
 // A thread that stopped for good shows the bomb box (bomb.ts) once.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
@@ -21,6 +21,7 @@ import type { StoreState } from "./store.ts";
 import { close, focusAfter, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
 import { homeView, type Desk, type IconMenu } from "./home.ts";
 import { taskbar, type Bar, type Menu } from "./taskbar.ts";
+import { updateButton, updateWindow } from "./update.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -74,6 +75,8 @@ function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
 
 export class WizardApp extends Light {
   private about = false;
+  private updating = false;
+  private later?: string;
   private nav: Nav = loadNav();
   private closing?: string;
   private menu?: Menu;
@@ -87,7 +90,7 @@ export class WizardApp extends Light {
   private seen = new Set<string>();
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
-    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing, this.icons);
+    const id = this.about || this.updating ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing, this.icons);
     if (id === undefined || (id === "desktop" && this.nav.current === "desktop")) return;
     e.preventDefault();
     this.show(id);
@@ -99,6 +102,7 @@ export class WizardApp extends Light {
     this.startBoot();
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
+    store.send({ type: "update.get" });
     for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
     addEventListener("keydown", this.onKey);
   }
@@ -231,12 +235,22 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, this.bar(), need.count > 0, state.connected)}
+      ${taskbar(this.nav, this.bar(), need.count > 0, state.connected, updateButton(state.update, this.later, () => this.showUpdate(true)))}
       <p class="sr-only wizard__announce" role="status">${announce(need)}</p>
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
+      ${this.updating ? updateWindow(state.update, this.later, (later) => this.showUpdate(false, later), (e) => store.send(e)) : nothing}
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}
     </div>`;
+  }
+
+  private async showUpdate(open: boolean, later?: string): Promise<void> {
+    this.updating = open;
+    this.later = later ?? this.later;
+    this.requestUpdate();
+    await this.updateComplete;
+    if (open) this.querySelector<HTMLElement>(".update a")?.focus();
+    else this.querySelector<HTMLElement>(".taskbar__item--update")?.focus();
   }
 
   private async showAbout(open: boolean): Promise<void> {
