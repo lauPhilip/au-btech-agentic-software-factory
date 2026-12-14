@@ -1,7 +1,7 @@
 // The taskbar at the bottom of the window: the Desktop button first, then a button per open page, then a light that says
 // whether the Wizard is connected to its server. Drag a page button onto another to move it there, or focus it and press
 // Alt+Left or Alt+Right. Right-click a page button (or press the Menu key or Shift+F10) for Move left, Move right and Remove
-// from taskbar; Delete and a middle-click remove it too. Removing closes the page, so it comes back when you open it again.
+// from taskbar; Delete, a middle-click and the small X that shows while you point at or focus the button remove it too. Removing closes the page, so it comes back when you open it again.
 // Desktop always stays first and can't be moved or removed. The Workbench button flashes while something waits for you,
 // or the Desktop button when Workbench is not on the taskbar.
 import { html, nothing, type TemplateResult } from "lit";
@@ -93,14 +93,16 @@ export function taskbar(nav: Nav, bar: Bar, wait = false, connected = true): Tem
     <button type="button" class="taskbar__item ${flash === "desktop" ? "taskbar__item--wait" : ""}" data-page="desktop" aria-pressed=${nav.current === "desktop"}
       @click=${() => bar.open("desktop")} @contextmenu=${(e: Event) => e.preventDefault()}>
       <img src=${logo} width="16" height="16" alt="" />Desktop</button>
-    ${repeat(pages, (p) => p.id, (p, index) => html`<button type="button" draggable="true" data-page=${p.id} aria-haspopup="menu"
+    ${repeat(pages, (p) => p.id, (p, index) => html`<span class="taskbar__slot"><button type="button" draggable="true" data-page=${p.id} aria-haspopup="menu"
       class="taskbar__item ${flash === p.id ? "taskbar__item--wait" : ""}" aria-pressed=${nav.current === p.id}
       @click=${() => bar.open(p.id)} @keydown=${(e: KeyboardEvent) => onKey(e, p.id, index)}
       @mousedown=${(e: MouseEvent) => e.button === 1 && e.preventDefault()} @auxclick=${(e: MouseEvent) => e.button === 1 && bar.remove(p.id)}
       @contextmenu=${(e: MouseEvent) => (e.preventDefault(), openMenu(p.id, e.clientX))}
       @dragstart=${(e: DragEvent) => e.dataTransfer?.setData(DRAG, p.id)}
       @dragover=${(e: DragEvent) => over(e, true)} @dragleave=${(e: DragEvent) => over(e, false)}
-      @drop=${(e: DragEvent) => onDrop(e, index)}>${icon(p.icon, 16)}${p.name}</button>`)}
+      @drop=${(e: DragEvent) => onDrop(e, index)}>${icon(p.icon, 16)}${p.name}</button>
+      <button type="button" class="taskbar__close" tabindex="-1" aria-hidden="true" title="Remove from taskbar"
+        @click=${() => bar.remove(p.id)}>${icon("x", 12)}</button></span>`)}
     <span class=${status.cls} role="status"><span class="led" aria-hidden="true"></span>${status.text}</span>
   </nav>
   ${bar.menu && nav.open.includes(bar.menu.id) ? menuView(nav, bar, bar.menu) : nothing}`;
