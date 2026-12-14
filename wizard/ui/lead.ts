@@ -3,6 +3,7 @@
 // to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
 // "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill. Both need GitHub, so they show only once
 // gh is signed in. Until the first message the chat shows a few starter tasks to click, and the box has an example as its hint.
+// Thread reports carry their thread, so the chat keeps one line per thread, the latest (state.ts).
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
