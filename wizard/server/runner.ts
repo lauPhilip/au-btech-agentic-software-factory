@@ -4,7 +4,7 @@
 // Every Claude session gets the untrusted text rule added to its system prompt.
 // While a turn runs it reports how long the agent has been quiet each minute (or each half of a shorter timeout), and cancels the turn with a clear message when it stays quiet too long.
 // On Windows an agent runs under cmd.exe (npx is a .cmd), so stopping it ends the whole process tree with taskkill; killing cmd.exe alone
-// left the agent's node running, one more on every agent check.
+// left the agent's node running, one more on every agent check. stopAll ends every agent still running, for when the Wizard quits.
 // After each turn it reports agent.usage: run time, and tokens when the agent sends them (ACP's prompt usage), so a company sees what agent work costs.
 import { spawn, type ChildProcess } from "node:child_process";
 import { Readable, Writable } from "node:stream";
@@ -22,11 +22,15 @@ export interface AgentCommand {
   env?: Record<string, string>;
 }
 
+const live = new Set<ChildProcess>();
+
 export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stream; child: ChildProcess } {
   const [command, args] = process.platform === "win32"
     ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", agent.command, ...agent.args]]
     : [agent.command, agent.args];
   const child = spawn(command, args, { cwd, env: agentEnv(agent.env, cwd), stdio: ["pipe", "pipe", "inherit"] });
+  live.add(child);
+  child.on("exit", () => live.delete(child));
   child.stdin!.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code !== "EPIPE") throw err;
   });
@@ -41,6 +45,13 @@ export function stopAgent(child: ChildProcess, platform = process.platform, run:
     return;
   }
   run("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).on("error", () => child.kill());
+}
+
+export function stopAll(): number {
+  const count = live.size;
+  for (const child of live) stopAgent(child);
+  live.clear();
+  return count;
 }
 
 export const UNTRUSTED_RULE = [
