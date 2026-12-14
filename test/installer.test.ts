@@ -1,5 +1,5 @@
 // Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon, the two branded
-// steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats,
+// steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats, the release notes and the Release workflow,
 // the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeArt } from "../src/brand/art.ts";
 import { Canvas, readLogo, textWidth } from "../src/brand/pixels.ts";
+import { changelogSection, releaseNotes } from "../src/release/notes.ts";
 import { parse } from "yaml";
 
 interface BuilderConfig {
@@ -66,4 +67,27 @@ test("the art is made from the logo and tokens in the sizes NSIS and the release
   const canvas = new Canvas(6, 7, [0, 0, 0]);
   canvas.text("I", 0, 0, 1, [255, 255, 255]);
   assert.deepEqual([...canvas.pixels.subarray(3, 6)], [255, 255, 255]);
+});
+
+test("release notes take the version's changelog section, so its list lines come first for the update notice", () => {
+  const changelog = "# Changelog\n\n## 0.2.0\n\n- Faster start\n- Fewer clicks\n\n## 0.1.0\n\n- First\n";
+  assert.equal(changelogSection(changelog, "0.2.0"), "- Faster start\n- Fewer clicks");
+  assert.equal(changelogSection(changelog, "0.2"), undefined);
+  const notes = releaseNotes(changelog, "0.2.0", "o/r");
+  assert.ok(notes.startsWith("![Factory Wizard 0.2.0](https://github.com/o/r/releases/download/v0.2.0/banner.png)"));
+  assert.deepEqual(notes.split("\n").filter((l) => l.startsWith("- ")).slice(0, 2), ["- Faster start", "- Fewer clicks"]);
+  assert.throws(() => releaseNotes(changelog, "0.3.0", "o/r"), /no "## 0.3.0" section/);
+  assert.ok(changelogSection(readFileSync("CHANGELOG.md", "utf8"), (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version));
+});
+
+test("the Release workflow is started by hand, reuses the installer build and test, and publishes the exe, checksums and banner", () => {
+  const flow = parse(readFileSync(".github/workflows/release.yml", "utf8")) as { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, { uses?: string; needs?: string; permissions?: Record<string, string>; steps?: { run?: string }[] }> };
+  assert.deepEqual(Object.keys(flow.on), ["workflow_dispatch"]);
+  assert.equal(flow.permissions.contents, "read");
+  assert.equal(flow.jobs.installer.uses, "./.github/workflows/installer.yml");
+  assert.deepEqual([flow.jobs.publish.needs, flow.jobs.publish.permissions?.contents], ["installer", "write"]);
+  const publish = flow.jobs.publish.steps?.map((s) => s.run ?? "").join("\n") ?? "";
+  for (const part of ["gh release create", "Factory-Wizard-Setup-$VERSION.exe", "SHA256SUMS.txt", "banner.png", "src/release/notes.ts"]) assert.ok(publish.includes(part), part);
+  const installer = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { on: Record<string, unknown> };
+  assert.ok("workflow_call" in installer.on);
 });
