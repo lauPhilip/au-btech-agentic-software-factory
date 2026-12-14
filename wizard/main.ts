@@ -5,8 +5,10 @@
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+// FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
+import { watchFile } from "node:fs";
 import { parseArgs } from "node:util";
 import { Hub, type Client } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
@@ -67,6 +69,7 @@ function openWindow(hub: Hub): void {
     webPreferences: { preload: PATHS.preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const contents: WebContents = win.webContents;
+  if (process.env.FACTORY_WIZARD_DEV) watchFile(PATHS.reloadStamp, { interval: 500 }, () => contents.reload());
   let client: Client | undefined;
   const ready = (event: IpcMainEvent) => {
     if (event.sender !== contents) return;
