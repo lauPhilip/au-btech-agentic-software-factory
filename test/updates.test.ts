@@ -1,0 +1,92 @@
+// Tests for the Wizard update check: reading versions and release notes, which releases count, when checks may run, the saved switch and
+// skipped version, and the hub messages the UI sends. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
+// and test/agents.test.ts are near the 300-line limit.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { checkAllowed, latestRelease, newer, parseVersion, readNotes, registerUpdates, toRelease, Updates } from "../wizard/server/updates.ts";
+
+const RELEASE = { tag_name: "v0.2.0", html_url: "https://github.com/o/r/releases/tag/v0.2.0", body: "Intro\n- Taskbar order is **saved**\n* Fixes from [#700](https://x)\n" };
+const fake = (body: unknown, ok = true) => async () => ({ ok, json: async () => body });
+const file = () => join(mkdtempSync(join(tmpdir(), "updates-")), "updates.json");
+
+test("versions compare as x.y.z numbers, and other tags never count as newer", () => {
+  assert.deepEqual(parseVersion("v1.10.2"), [1, 10, 2]);
+  assert.equal(parseVersion("v1.0.0-beta.1"), undefined);
+  assert.equal(newer("0.10.0", "0.9.9"), true);
+  assert.equal(newer("v0.1.0", "0.1.0"), false);
+  assert.equal(newer("0.0.9", "0.1.0"), false);
+  assert.equal(newer("nightly", "0.1.0"), false);
+});
+
+test("release notes are the list lines in plain text, at most five", () => {
+  assert.deepEqual(readNotes(RELEASE.body), ["Taskbar order is saved", "Fixes from #700"]);
+  assert.equal(readNotes(Array.from({ length: 9 }, (_, i) => `- line ${i}`).join("\n")).length, 5);
+});
+
+test("drafts, pre-releases, odd tags and non-https links are not releases", () => {
+  assert.deepEqual(toRelease(RELEASE), { version: "0.2.0", url: RELEASE.html_url, notes: ["Taskbar order is saved", "Fixes from #700"] });
+  assert.equal(toRelease({ ...RELEASE, draft: true }), undefined);
+  assert.equal(toRelease({ ...RELEASE, prerelease: true }), undefined);
+  assert.equal(toRelease({ ...RELEASE, tag_name: "latest" }), undefined);
+  assert.equal(toRelease({ ...RELEASE, html_url: "file:///c:/evil.exe" }), undefined);
+  assert.equal(toRelease(undefined), undefined);
+});
+
+test("offline, refused or broken answers give no release", async () => {
+  assert.equal(await latestRelease(fake(RELEASE, false), "u"), undefined);
+  assert.equal(await latestRelease(async () => Promise.reject(new Error("offline")), "u"), undefined);
+  assert.equal(await latestRelease(async () => ({ ok: true, json: async () => Promise.reject(new Error("bad json")) }), "u"), undefined);
+});
+
+test("checks run in the installed app or with a test URL, unless turned off for the computer", () => {
+  assert.deepEqual(checkAllowed({ packaged: true }), { allowed: true });
+  assert.deepEqual(checkAllowed({ packaged: false, url: "http://127.0.0.1:1/latest" }), { allowed: true });
+  assert.equal(checkAllowed({ packaged: false }).allowed, false);
+  assert.equal(checkAllowed({ packaged: true, env: "off" }).allowed, false);
+});
+
+test("a newer release shows, the same one does not, and a failed check keeps the last answer", async () => {
+  let answer: unknown = RELEASE;
+  const updates = new Updates(file(), "0.1.0", { packaged: true }, async () => ({ ok: answer !== undefined, json: async () => answer }));
+  assert.equal((await updates.check()).latest?.version, "0.2.0");
+  answer = undefined;
+  assert.equal((await updates.check()).latest?.version, "0.2.0");
+  const same = new Updates(file(), "0.2.0", { packaged: true }, fake(RELEASE));
+  assert.equal((await same.check()).latest, undefined);
+});
+
+test("the switch and a skipped version are saved, and an off switch stops asking", async () => {
+  const path = file();
+  let asked = 0;
+  const get = async () => (asked++, { ok: true, json: async () => RELEASE });
+  const updates = new Updates(path, "0.1.0", { packaged: true }, get);
+  updates.skip("0.2.0");
+  updates.setOn(false);
+  const again = new Updates(path, "0.1.0", { packaged: true }, get);
+  const view = await again.check();
+  assert.deepEqual([view.on, view.skipped, view.latest, asked], [false, "0.2.0", undefined, 0]);
+  const blocked = new Updates(file(), "0.1.0", { packaged: false }, get);
+  assert.deepEqual([(await blocked.check()).on, asked], [false, 0]);
+});
+
+test("the hub answers update.get, saves update.set and update.skip, and tells every window", async () => {
+  const hub = new Hub(() => ({ type: "hello" }));
+  const seen: DeskEvent[] = [];
+  const client = hub.attach((e) => seen.push(e));
+  const stop = registerUpdates(hub, new Updates(file(), "0.1.0", { packaged: true }, fake(RELEASE)));
+  const last = () => seen.filter((e) => e.type === "update").at(-1)?.data as { on: boolean; latest?: { version: string }; skipped?: string };
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(last().latest?.version, "0.2.0");
+  client.receive({ type: "update.skip", data: { version: "0.2.0" } });
+  assert.equal(last().skipped, "0.2.0");
+  client.receive({ type: "update.set", data: { on: false } });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(last().on, false);
+  client.receive({ type: "update.get" });
+  assert.equal(last().on, false);
+  stop();
+});

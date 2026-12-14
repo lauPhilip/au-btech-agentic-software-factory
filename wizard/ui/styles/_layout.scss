@@ -222,8 +222,8 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
 
   &--working { color: $fds-accent-factory; }
   &--waiting, &--blocked { @include fds-sunken($fds-accent-glow); color: $fds-status-error; }
-  &--review { color: $fds-status-ok; font-weight: 600; }
-  &--done, &--stopped { color: $fds-surface-shadow; }
+  &--review { color: $fds-text-ok; font-weight: 600; }
+  &--done, &--stopped { color: $fds-text-muted; }
 }
 
 .card {
@@ -246,7 +246,7 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
 
 .thread-why {
   display: block;
-  color: $fds-status-error;
+  color: $fds-text-error;
   font: 14px $fds-font-ui;
 }
 
