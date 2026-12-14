@@ -1,5 +1,5 @@
 // Bomb box: a classic error window with a pixel bomb, for a thread that stopped for good (its repair loop gave up, or its agent crashed).
-// Not for a budget pause or small errors, and not while that thread is open on the Workbench, where its own line already says why. It says what failed and offers Open thread and OK, shows once per failure, and never takes focus.
+// Not for a budget pause or small errors, and not while that thread is open on the Workbench, where its own line already says why. It says what failed and offers Open thread and OK, shows once per failure, and never takes focus. Its title bar is a div, so the app bar stays the only banner landmark.
 // It shakes 3 times and the fuse sparks; both stop when motion is off or reduced (styles/_bomb.scss).
 import { html, svg, type TemplateResult } from "lit";
 import { blockedReason, BUDGET_GAP } from "./blocked.ts";
@@ -31,7 +31,7 @@ function icon(): TemplateResult {
 
 export function bombBox(b: Bomb, open: () => void, ok: () => void): TemplateResult {
   return html`<section class="bomb window" role="alert" aria-label="Thread stopped">
-    <header class="window__title bomb__title"><h2>Thread stopped</h2></header>
+    <div class="window__title bomb__title"><h2>Thread stopped</h2></div>
     <div class="bomb__body">${icon()}<p><b>${b.title}</b> stopped. ${b.reason}<br />Open the thread to see what failed.</p></div>
     <div class="bomb__buttons">
       <button type="button" class="button" @click=${open}>Open thread</button>
