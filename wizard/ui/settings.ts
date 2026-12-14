@@ -1,9 +1,10 @@
-// Settings page: what the Wizard is set to on this computer. The event log mode in plain words and where to change it, the notes saved
-// to the log, each agent with its state (sign-in is on the Project page), the Motion setting for animations, and the keys that move between pages.
+// Settings page: what the Wizard is set to on this computer. The event log mode in plain words and where to change it, Add note to
+// write a note to the log (notes.ts), each agent with its state (sign-in is on the Project page), the Motion setting for animations, and the keys that move between pages.
 import { html, type TemplateResult } from "lit";
 import { agentOption } from "./state.ts";
 import { loadMotion, MOTIONS, saveMotion, type Motion } from "./motion.ts";
-import type { State } from "./types.ts";
+import { noteForm } from "./notes.ts";
+import type { DeskEvent, State } from "./types.ts";
 
 export const KEYS = [
   ["Ctrl+1 to Ctrl+9", "open a page from the Desktop"],
@@ -31,11 +32,11 @@ function motionField(): TemplateResult {
     <p>System follows your computer's setting to reduce motion. Off stops every animation.</p>`;
 }
 
-export function settingsBody(state: State): TemplateResult {
+export function settingsBody(state: State, send: (event: DeskEvent) => void): TemplateResult {
   return html`<div class="document">
     <h3>Event log</h3>
     <p>${logText(state.log)} Change it with event_log in factory/wizard.yaml.</p>
-    ${state.notes ? html`<p>${state.notes} note${state.notes === 1 ? "" : "s"} saved to the log.</p>` : ""}
+    ${noteForm(state, (text) => send({ type: "note.add", session: state.selected, data: { text } }))}
     <h3>Agents</h3>
     <ul>${(state.agents ?? []).map((a) => html`<li>${agentOption(a, state.models)}</li>`)}</ul>
     <p>Pick an agent and sign in on the Project page.</p>
