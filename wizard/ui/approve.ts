@@ -4,16 +4,14 @@ export interface Verdict {
   rule?: string;
   reason?: string;
   zone?: string;
-  level?: number;
   mode?: string;
 }
 
 export type ZoneMode = "manual" | "auto" | "closed";
 
-export function modeOf(zone: { mode?: string; level?: number; closed?: boolean }): ZoneMode {
-  if (zone.closed || zone.level === 0) return "closed";
-  if (zone.mode === "auto" || zone.mode === "manual") return zone.mode;
-  return (zone.level ?? 1) >= 3 ? "auto" : "manual";
+export function modeOf(zone: { mode?: string; closed?: boolean }): ZoneMode {
+  if (zone.closed) return "closed";
+  return zone.mode === "auto" ? "auto" : "manual";
 }
 
 export function allowed(mode: ZoneMode): string {
@@ -50,7 +48,7 @@ export function why(verdict: Verdict, kind: string | undefined): string {
   const reason = verdict.reason ?? "";
   const known = REASONS.find(([pattern]) => pattern.test(reason));
   if (known) return known[0].source.startsWith("^") ? reason.replace(known[0], known[1]) : known[1];
-  if (verdict.zone !== undefined && (verdict.mode !== undefined || verdict.level !== undefined)) {
+  if (verdict.zone !== undefined && verdict.mode !== undefined) {
     return `The ${verdict.zone} zone is ${modeOf(verdict)}. Agents there ask before they ${action(kind)}.`;
   }
   if (verdict.rule === "lead") return "The lead needs your OK for this.";

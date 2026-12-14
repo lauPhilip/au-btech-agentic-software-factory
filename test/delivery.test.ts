@@ -140,12 +140,12 @@ test("auto rollback skips the person only when every zone touched is auto", asyn
   assert.match(code.reason ?? "", /manual zone governance/);
 });
 
-test("strictestMode: manual wins over auto across all changed files, and an old level reads as a mode", () => {
+test("strictestMode: manual wins over auto across all changed files, and a zone with no mode is manual", () => {
   const map = readAutonomyFile(ROOT);
   assert.deepEqual(strictestMode(map, ["README.md"]), { mode: "auto", zone: "docs" });
   assert.deepEqual(strictestMode(map, ["README.md", "factory/autonomy.yaml"]), { mode: "manual", zone: "governance" });
   assert.deepEqual(strictestMode(map, ["unknown/x.bin"]), { mode: "manual", zone: "default" });
-  assert.deepEqual([modeOf({ level: 2 }), modeOf({ level: 4 }), modeOf({ mode: "auto", level: 1 })], ["manual", "auto", "auto"]);
+  assert.deepEqual([modeOf({}), modeOf({ mode: "auto" })], ["manual", "auto"]);
 });
 
 test("a manual rollback goes to the commit before the current one and needs one to exist", async () => {

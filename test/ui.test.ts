@@ -33,7 +33,7 @@ test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action(undefined), "use a tool");
   assert.equal(why({ rule: "autonomy", reason: "execute needs a person, zone tooling is manual", zone: "tooling", mode: "manual" }, "execute"),
     "The tooling zone is manual. Agents there ask before they run a command.");
-  assert.equal(why({ rule: "autonomy", reason: "edit needs level 2, zone is at 1", zone: "governance", level: 1 }, "edit"), "The governance zone is manual. Agents there ask before they change files.");
+  assert.equal(why({ rule: "autonomy", reason: "edit needs a person, zone governance is manual", zone: "governance", mode: "manual" }, "edit"), "The governance zone is manual. Agents there ask before they change files.");
   assert.equal(why({ rule: "autonomy", reason: "git push is a sensitive command" }, "execute"), "git push is on the sensitive commands list, so it always needs a person.");
   assert.equal(why({ rule: "autonomy", reason: "path outside the worktree" }, "edit"), "It touches files outside this thread's own folder.");
   assert.equal(why({ rule: "permissions", reason: "irreversible connector tool" }, "other"), "This connector action cannot be undone.");
@@ -143,9 +143,9 @@ test("arrow keys, Home and End move along a tab row and wrap around", () => {
   assert.equal(nextTab(1, 4, "a"), undefined);
 });
 
-test("the Rules tab says what agents may do in each mode, and reads an old level as a mode", () => {
+test("the Rules tab says what agents may do in each mode, and a zone with no mode is manual", () => {
   assert.deepEqual([allowed("manual"), allowed("auto"), allowed("closed")], ["read; ask before each edit or command", "read, edit and run commands; ask on sensitive things", "nothing; they never see these files"]);
-  assert.deepEqual([modeOf({ level: 0 }), modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["closed", "manual", "auto", "auto", "closed"]);
+  assert.deepEqual([modeOf({}), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["manual", "auto", "closed"]);
 });
 
 test("Settings has Add note unless the log is off, keys split into key caps, and a saved note shows on its thread", () => {
