@@ -1,10 +1,13 @@
 // Readiness check for a repo before agents work in it: reads factory/wizard.yaml and factory/autonomy.yaml and lists what would block an agent,
 // such as no test command, a program missing from PATH, tracked secret files or no zone agents may work in. With run, it also runs each check
 // once on the current commit, since a check that already fails makes every thread look broken. The probe does the I/O, so tests can fake it.
+// A check that runs an npm script package.json does not have blocks at once, without running, with a plain fix. A failed run's fix shows
+// its last useful line, not npm's "complete log" path.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { parse } from "yaml";
+import { readScripts, scriptOf } from "./init.js";
 
 export type Level = "ok" | "warn" | "block";
 
@@ -42,7 +45,9 @@ function agentCommand(config: Record<string, unknown>): string {
   return agents[name]?.command ?? "npx";
 }
 
-function stepItems(steps: Step[], probe: Probe, run: boolean): Item[] {
+const lastLine = (output: string) => output.trim().split("\n").filter((l) => l.trim() && !/complete log of this run/.test(l)).slice(-1)[0] ?? "";
+
+function stepItems(steps: Step[], probe: Probe, run: boolean, scripts: Set<string>): Item[] {
   const items: Item[] = [];
   const tests = steps.some((s) => s.tests || /test/i.test(s.name));
   items.push(tests
@@ -54,11 +59,16 @@ function stepItems(steps: Step[], probe: Probe, run: boolean): Item[] {
       items.push({ name: `check ${step.name}`, level: "block", detail: `"${prog}" is not on PATH`, fix: `install ${prog}, or change the run command` });
       continue;
     }
+    const script = scriptOf(step.run!);
+    if (script !== undefined && !scripts.has(script)) {
+      items.push({ name: `check ${step.name}`, level: "block", detail: `runs the npm script "${script}", which package.json does not have`, fix: `remove this check from factory/wizard.yaml, or add a "${script}" script` });
+      continue;
+    }
     if (!run) continue;
     const result = probe.run(step.run!);
     items.push(result.ok
       ? { name: `check ${step.name}`, level: "ok", detail: "passes on this commit" }
-      : { name: `check ${step.name}`, level: "block", detail: "fails before any agent change", fix: `fix it first: ${result.output.trim().split("\n").slice(-1)[0] ?? ""}`.trim() });
+      : { name: `check ${step.name}`, level: "block", detail: "fails before any agent change", fix: `fix it first: ${lastLine(result.output)}`.trim() });
   }
   return items;
 }
@@ -78,7 +88,7 @@ export function readiness(repo: string, probe: Probe, run = false): Item[] {
   const items: Item[] = [config
     ? { name: "config", level: "ok", detail: "factory/wizard.yaml found" }
     : { name: "config", level: "warn", detail: "no factory/wizard.yaml, so only the rule checks run", fix: "copy factory/wizard.yaml from the template and set your checks" }];
-  items.push(...stepItems((config?.checks ?? []) as Step[], probe, run));
+  items.push(...stepItems((config?.checks ?? []) as Step[], probe, run, readScripts(repo)));
   const agent = agentCommand(config ?? {});
   items.push(probe.has(agent)
     ? { name: "agent", level: "ok", detail: `"${agent}" is on PATH` }

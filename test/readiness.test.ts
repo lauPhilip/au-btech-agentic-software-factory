@@ -57,7 +57,20 @@ test("a missing config only warns, a missing agent or gh sign-in is named", () =
   assert.equal(level(items, "github"), "warn");
 });
 
-test("the Wizard keeps the latest readiness list in its state", () => {
+test("a check that runs a missing npm script blocks without running, and a failed run's fix skips npm's log line", () => {
+  const ran: string[] = [];
+  const wizard = "checks:\n  - name: lint\n    run: npm run lint\n  - name: tests\n    run: npm test\n";
+  const dir = repo({ "factory/wizard.yaml": wizard, "factory/autonomy.yaml": ZONES, "package.json": '{ "scripts": { "test": "x" } }' });
+  const items = readiness(dir, probe({ run: (c) => (ran.push(c), { ok: false, output: "1 failing\nnpm error A complete log of this run can be found in: /x.log\n" }) }), true);
+  assert.deepEqual(ran, ["npm test"]);
+  assert.match(items.find((i) => i.name === "check lint")!.fix!, /remove this check from factory\/wizard\.yaml, or add a "lint" script/);
+  assert.equal(items.find((i) => i.name === "check tests")!.fix, "fix it first: 1 failing");
+});
+
+test("the Wizard keeps the latest readiness list in its state, and says while it tries each check", () => {
   const items = [{ name: "tests", level: "block" as const, detail: "no tests check" }];
-  assert.deepEqual(reduce(initial, { type: "readiness", data: items }).readiness, items);
+  const running = reduce(initial, { type: "readiness.running", data: true });
+  assert.equal(running.readinessRunning, true);
+  const done = reduce(running, { type: "readiness", data: items });
+  assert.deepEqual([done.readiness, done.readinessRunning], [items, false]);
 });
