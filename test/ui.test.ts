@@ -1,6 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict,
 // and the line a screen reader hears when something waits.
-// Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// Also: the retro window buttons (minimize, maximize toggles, close), closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons,
 // where focus goes when a page opens or closes, and Tab wrapping inside the About window. And when the Update button shows, and what About says about updates.
 import { nothing } from "lit";
@@ -15,7 +15,7 @@ import { initial, reduce } from "../wizard/ui/state.ts";
 import { noteForm } from "../wizard/ui/notes.ts";
 import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
-import { HEADER_HEIGHT, OVERLAY } from "../wizard/frame.ts";
+import { HEADER_HEIGHT, windowAction } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
 import { about, wrapTab } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
@@ -95,12 +95,18 @@ test("the header counts what waits for a person and notifies only in the backgro
   assert.equal(shouldNotify(1, 1, false), false);
 });
 
-test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons leave the header's bottom line", () => {
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons minimize, toggle maximize and close", () => {
   const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
   assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
   assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
   assert.match(compile("wizard/ui/wizard.scss").css, new RegExp(`\\.appbar \\{[^}]*height: ${HEADER_HEIGHT}px`));
-  assert.equal(OVERLAY.height, HEADER_HEIGHT - 2);
+  const calls: string[] = [];
+  let max = false;
+  const win = { minimize: () => calls.push("min"), maximize: () => (max = true), unmaximize: () => (max = false), isMaximized: () => max, close: () => calls.push("close") };
+  const handled = ["window.minimize", "window.maximize", "window.exit", "select", undefined].map((t) => windowAction(win, t));
+  assert.deepEqual([handled, calls, max], [[true, true, true, false, false], ["min", "close"], true]);
+  windowAction(win, "window.maximize");
+  assert.equal(max, false);
 });
 
 test("the About window shows the version and where it was made, and only https links leave the app", () => {

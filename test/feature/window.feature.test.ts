@@ -1,5 +1,5 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font) and the window buttons leave its bottom line showing, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
+// font) and the retro window buttons match the header and minimize, maximize and close the window, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
@@ -37,8 +37,22 @@ test("the header picks the project, the Workbench has the lead and threads, and 
     return width;
   });
   assert.equal(bar, 16);
-  const frame = await page.evaluate(() => ({ overlay: navigator.windowControlsOverlay?.getTitlebarAreaRect().height, header: document.querySelector(".appbar")!.getBoundingClientRect().bottom }));
-  assert.deepEqual(frame, { overlay: frame.header - 2, header: 48 });
+  const caption = page.getByRole("navigation", { name: "Window" });
+  assert.deepEqual(await caption.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Minimize", "Maximize", "Close"]);
+  const face = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert.equal(await face(".caption__button"), await face(".appbar"));
+  assert.equal(await page.locator(".appbar").evaluate((e) => e.getBoundingClientRect().bottom), 48);
+  await wizard.app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0] as unknown as Record<string, unknown>;
+    const calls: string[] = (globalThis as unknown as { calls: string[] }).calls = [];
+    for (const name of ["minimize", "maximize", "close"]) win[name] = () => calls.push(name);
+  });
+  for (const name of ["Minimize", "Maximize", "Close"]) await caption.getByRole("button", { name }).click();
+  assert.deepEqual(await until(() => wizard.app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls), (c) => c.length === 3), ["minimize", "maximize", "close"]);
+  await wizard.app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0] as unknown as Record<string, unknown>;
+    for (const name of ["minimize", "maximize", "close"]) delete win[name];
+  });
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
   await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Project" }).click();
   const project = page.locator("main.page");

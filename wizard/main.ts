@@ -49,7 +49,7 @@ import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { zoomStep } from "./zoom.ts";
 import { external } from "./links.ts";
-import { OVERLAY } from "./frame.ts";
+import { windowAction } from "./frame.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -70,7 +70,6 @@ function openWindow(hub: Hub): void {
     icon: PATHS.icon,
     backgroundColor: "#3a6b4c",
     titleBarStyle: "hidden",
-    titleBarOverlay: OVERLAY,
     webPreferences: { preload: PATHS.preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const contents: WebContents = win.webContents;
@@ -94,8 +93,9 @@ function openWindow(hub: Hub): void {
   });
   const receive = (event: IpcMainEvent, raw: unknown) => {
     if (event.sender !== contents) return;
-    if ((raw as { type?: string } | undefined)?.type === "window.close") shut();
-    else client?.receive(raw);
+    const type = (raw as { type?: string } | undefined)?.type;
+    if (type === "window.close") shut();
+    else if (!windowAction(win, type)) client?.receive(raw);
   };
   ipcMain.on("wizard:ready", ready);
   ipcMain.on("wizard:send", receive);
