@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, pickProject, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 const AUTONOMY = "version: 1\ndefault_mode: manual\nsensitive_commands: [\"git push\"]\nzones:\n  - name: specs\n    paths: [\"specs/**\"]\n    mode: auto\n";
 let wizard: Wizard;
@@ -20,14 +20,13 @@ after(async () => {
 
 test("the Rules page shows each zone of the autonomy map with its mode", async () => {
   const { page } = wizard;
-  await page.getByRole("button", { name: "Desktop" }).click();
-  await page.getByRole("button", { name: "Rules", exact: true }).click();
+  await openPage(page, "Rules");
   await page.getByText("Files in no zone are manual.", { exact: false }).waitFor();
   await page.getByRole("columnheader", { name: "Agents may" }).waitFor();
   await page.getByRole("row", { name: /specs/ }).getByText("auto", { exact: true }).waitFor();
   await page.getByRole("row", { name: /specs/ }).getByText("read, edit and run commands; ask on sensitive things").waitFor();
   await page.getByText("Sensitive commands always ask, in every zone:", { exact: false }).waitFor();
-  await page.getByRole("button", { name: "Workbench", exact: true }).click();
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench", exact: true }).click();
 });
 
 test("a thread's changed files show with their zone, mode and commit state", async () => {
