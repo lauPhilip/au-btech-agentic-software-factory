@@ -19,7 +19,8 @@ import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
 import { bombBox, bombFor, type Bomb } from "./bomb.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
-import { close, go, homeView, loadNav, move, pageKey, saveNav, PAGES, type Nav } from "./desktop.ts";
+import { close, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
+import { homeView, type Desk, type IconMenu } from "./home.ts";
 import { taskbar, type Bar, type Menu } from "./taskbar.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
@@ -78,6 +79,8 @@ export class WizardApp extends Light {
   private nav: Nav = loadNav();
   private closing?: string;
   private menu?: Menu;
+  private icons = loadIcons();
+  private iconMenu?: IconMenu;
   private shop: StoreState = { query: "", shelf: "All" };
   private boot = new Boot(true, false, 0);
   private bootTimer?: ReturnType<typeof setInterval>;
@@ -86,7 +89,7 @@ export class WizardApp extends Light {
   private seen = new Set<string>();
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
-    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing);
+    const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing, this.icons);
     if (id === undefined || (id === "desktop" && this.nav.current === "desktop")) return;
     e.preventDefault();
     this.show(id);
@@ -147,6 +150,16 @@ export class WizardApp extends Light {
     this.requestUpdate();
   }
 
+  private desk(): Desk {
+    return {
+      order: this.icons,
+      open: (id) => this.show(id),
+      move: (id, to) => ((this.icons = moveIn(this.icons, id, to)), saveIcons(this.icons), this.requestUpdate(), this.updateComplete),
+      menu: this.iconMenu,
+      showMenu: (menu) => ((this.iconMenu = menu), this.requestUpdate(), this.updateComplete),
+    };
+  }
+
   private bar(): Bar {
     return {
       open: (id) => this.show(id),
@@ -177,7 +190,7 @@ export class WizardApp extends Light {
 
   page(state: typeof store.state): TemplateResult {
     const openThread = (id?: string) => (this.show("workbench"), id && store.send({ type: "select", session: id }));
-    if (this.nav.current === "desktop") return homeView((id) => this.show(id), win("Today", todayBody(state, openThread), "home__today"));
+    if (this.nav.current === "desktop") return homeView(this.desk(), win("Today", todayBody(state, openThread), "home__today"));
     const id = this.nav.current;
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });
