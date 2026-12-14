@@ -1,6 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
 // Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, page keys and arrow keys between icons.
+// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -22,7 +22,7 @@ import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
-import { close, go, gridMove, move, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { close, go, gridMove, iconOrder, move, moveIn, pageKey, startNav } from "../wizard/ui/desktop.ts";
 import { arrowMove, waitOn } from "../wizard/ui/taskbar.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
@@ -232,6 +232,14 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.equal(pageKey("Escape", false, false), "desktop");
   assert.equal(pageKey("Escape", false, true), undefined);
   assert.equal(pageKey("1", false, false), undefined);
+  assert.equal(pageKey("1", true, false, ["help", "workbench"]), "help");
+  const all = iconOrder(null);
+  assert.equal(all[0], "workbench");
+  assert.deepEqual(iconOrder(JSON.stringify(["help", "gone", "help", "rules"])).slice(0, 3), ["help", "rules", "workbench"]);
+  assert.equal(iconOrder(JSON.stringify(["help"])).length, all.length);
+  assert.deepEqual(iconOrder("not json"), all);
+  assert.deepEqual(moveIn(["a", "b", "c"], "c", 0), ["c", "a", "b"]);
+  assert.deepEqual(moveIn(["a", "b"], "x", 0), ["a", "b"]);
   assert.equal(gridMove(0, 8, 3, "ArrowRight"), 1);
   assert.equal(gridMove(1, 8, 3, "ArrowDown"), 4);
   assert.equal(gridMove(1, 8, 3, "ArrowUp"), 0);
