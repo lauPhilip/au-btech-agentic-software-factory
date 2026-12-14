@@ -18,6 +18,11 @@ $fds-status-ok: #3F7F3A;
 $fds-status-warn: #B8801A;
 $fds-status-error: #A8322A;
 
+$fds-text-ok: #2C5F28;
+$fds-text-warn: #735210;
+$fds-text-error: #962820;
+$fds-text-muted: #5A5852;
+
 $fds-font-ui: 'Pixelify Sans', sans-serif;
 $fds-font-mono: VT323, monospace;
 $fds-font-wordmark: 'Press Start 2P', monospace;
@@ -40,6 +45,10 @@ $fds-colors: (
   'status-ok': $fds-status-ok,
   'status-warn': $fds-status-warn,
   'status-error': $fds-status-error,
+  'text-ok': $fds-text-ok,
+  'text-warn': $fds-text-warn,
+  'text-error': $fds-text-error,
+  'text-muted': $fds-text-muted,
 );
 
 @mixin fds-raised($bg: $fds-surface-face) {
