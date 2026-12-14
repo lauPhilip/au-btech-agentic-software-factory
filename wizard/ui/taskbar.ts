@@ -1,5 +1,5 @@
-// The taskbar at the bottom of the window: the Desktop button first, then a button per open page, then a light that says
-// whether the Wizard is connected to its server. Drag a page button onto another to move it there, or focus it and press
+// The taskbar at the bottom of the window: the Desktop button first, then a button per open page, then the Update button when a newer
+// version is out (update.ts), then a light that says whether the Wizard is connected to its server. Drag a page button onto another to move it there, or focus it and press
 // Alt+Left or Alt+Right. Right-click a page button (or press the Menu key or Shift+F10) for Move left, Move right and Remove
 // from taskbar; Delete, a middle-click and the small X that shows while you point at or focus the button remove it too. Removing closes the page, so it comes back when you open it again.
 // Desktop always stays first and can't be moved or removed. The Workbench button flashes while something waits for you,
@@ -52,7 +52,7 @@ function menuView(nav: Nav, bar: Bar, menu: Menu): TemplateResult {
   });
 }
 
-export function taskbar(nav: Nav, bar: Bar, wait = false, connected = true): TemplateResult {
+export function taskbar(nav: Nav, bar: Bar, wait = false, connected = true, update: TemplateResult | typeof nothing = nothing): TemplateResult {
   const status = link(connected);
   const flash = wait ? waitOn(nav) : "";
   const openMenu = (id: string, x: number) =>
@@ -93,6 +93,7 @@ export function taskbar(nav: Nav, bar: Bar, wait = false, connected = true): Tem
       @drop=${(e: DragEvent) => onDrop(e, index)}>${icon(p.icon, 16)}${p.name}</button>
       <button type="button" class="taskbar__close" tabindex="-1" aria-hidden="true" title="Remove from taskbar"
         @click=${() => bar.remove(p.id)}>${icon("x", 12)}</button></span>`)}
+    ${update}
     <span class=${status.cls} role="status"><span class="led" aria-hidden="true"></span>${status.text}</span>
   </nav>
   ${bar.menu && nav.open.includes(bar.menu.id) ? menuView(nav, bar, bar.menu) : nothing}`;

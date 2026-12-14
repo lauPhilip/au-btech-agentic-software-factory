@@ -1,13 +1,18 @@
 // Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
 // starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
+// With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
+// this version hides it, also after a reload. The other tests turn update checks off, so the installed app never asks GitHub in CI.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
 before(async () => {
+  process.env.FACTORY_WIZARD_UPDATES = "off";
   wizard = await openWizard();
 });
 
@@ -20,6 +25,7 @@ test("the window opens on the repo and lists its projects in the header", async 
   assert.equal(await page.title(), "Factory Wizard");
   await page.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
   assert.equal(await page.locator(".appbar").getByText(repo).count(), 0);
+  assert.equal(await page.locator(".taskbar__item--update").count(), 0);
 });
 
 test("the page runs on wizard:// with no Node, only the preload bridge, and a strict CSP", async () => {
@@ -84,5 +90,33 @@ test("without --repo, from a folder that is not a factory repo, the window opens
     await last.page.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
   } finally {
     await last.close();
+  }
+});
+
+test("a newer release shows an Update button with what changed, and Skip this version hides it for good", async () => {
+  const release = { tag_name: "v9.9.9", html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9", body: "- Faster start\n- Fewer clicks" };
+  const server = createServer((_req, res) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(release)));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  process.env.FACTORY_WIZARD_UPDATES = "";
+  process.env.FACTORY_WIZARD_UPDATE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/latest`;
+  const updated = await openWizard();
+  try {
+    const { page } = updated;
+    const taskbar = page.getByRole("navigation", { name: "Taskbar" });
+    await taskbar.getByRole("button", { name: "Update 9.9.9" }).click();
+    const box = page.getByRole("dialog", { name: "Factory Wizard 9.9.9 is out" });
+    await box.getByText("Fewer clicks").waitFor();
+    assert.equal(await box.getByRole("link", { name: "Download" }).getAttribute("href"), release.html_url);
+    await box.getByRole("button", { name: "Skip this version" }).click();
+    await box.waitFor({ state: "detached" });
+    await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
+    await taskbar.getByRole("button", { name: "Desktop" }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.equal(await taskbar.getByRole("button", { name: "Update 9.9.9" }).count(), 0);
+  } finally {
+    delete process.env.FACTORY_WIZARD_UPDATE_URL;
+    process.env.FACTORY_WIZARD_UPDATES = "off";
+    await updated.close();
+    server.close();
   }
 });

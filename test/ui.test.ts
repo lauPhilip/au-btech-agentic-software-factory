@@ -2,7 +2,7 @@
 // and the line a screen reader hears when something waits.
 // Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons,
-// where focus goes when a page opens or closes, and Tab wrapping inside the About window.
+// where focus goes when a page opens or closes, and Tab wrapping inside the About window. And when the Update button shows, and what About says about updates.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -27,6 +27,7 @@ import { compile } from "sass";
 import { readFileSync } from "node:fs";
 import { close, focusAfter, go, gridMove, iconOrder, move, moveIn, pageKey, startNav } from "../wizard/ui/desktop.ts";
 import { arrowMove, waitOn } from "../wizard/ui/taskbar.ts";
+import { aboutText, notice } from "../wizard/ui/update.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -266,4 +267,19 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.equal(focusAfter("settings", "desktop"), '.home__icon[data-page="settings"]');
   assert.equal(focusAfter("desktop", "settings"), "main h2");
   assert.equal(focusAfter("desktop", "desktop"), undefined);
+});
+
+test("the Update button shows for a newer version until it is skipped or put off, and About says where you stand", () => {
+  const latest = { version: "0.2.0", url: "https://github.com/o/r/releases/tag/v0.2.0", notes: ["Fixes"] };
+  const view = { current: "0.1.0", allowed: true, on: true, latest };
+  const state = reduce(initial, { type: "update", data: view });
+  assert.equal(notice(state.update)?.version, "0.2.0");
+  assert.equal(notice(state.update, "0.2.0"), undefined);
+  assert.equal(notice({ ...view, skipped: "0.2.0" }), undefined);
+  assert.equal(notice({ ...view, on: false }), undefined);
+  assert.equal(aboutText(view), "Version 0.2.0 is out.");
+  assert.equal(aboutText({ ...view, latest: undefined }), "You have the latest version.");
+  assert.equal(aboutText({ ...view, on: false }), "Update checks are off. Turn them on in Settings.");
+  assert.equal(aboutText({ ...view, allowed: false, on: false, why: "Checks run in the installed app." }), "Checks run in the installed app.");
+  assert.equal(aboutText(undefined), "");
 });

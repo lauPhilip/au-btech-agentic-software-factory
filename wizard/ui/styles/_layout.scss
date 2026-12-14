@@ -1,4 +1,4 @@
-// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window and the taskbar at the bottom (a page button shows an outline while another is dragged over it, right-click opens a small menu above it, and a small X shows on hover or focus), full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window and the taskbar at the bottom (a page button shows an outline while another is dragged over it, right-click opens a small menu above it, a small X shows on hover or focus, and the Update button sits on the right next to the status light), full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
 // thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -86,6 +86,8 @@ body {
     &[aria-pressed="true"] { @include fds-sunken($fds-surface-light); font-weight: 600; }
     &[draggable="true"] { cursor: grab; }
     &--over { outline: 2px solid $fds-accent-factory; outline-offset: -2px; }
+    &--update { margin-left: auto; background: $fds-accent-glow; font-weight: 600; }
+    &--update + .taskbar__link { margin-left: 0; }
   }
 
   &__slot {
@@ -114,6 +116,8 @@ body {
   }
 
 }
+
+.update__buttons { display: flex; flex-wrap: wrap; gap: map.get($fds-space, 2); }
 
 .popmenu__shade { position: fixed; inset: 0; z-index: 20; }
 

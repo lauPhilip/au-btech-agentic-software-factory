@@ -2,7 +2,7 @@
 // and one view per thread (state, transcript, plan, review), the agents with their sign-in status and local models, plus a small store that the Lit components subscribe to.
 import { reduceBrake } from "./brake.ts";
 import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
-import type { AgentStatusView, ConversationView, MetricsView, MorningView, ReadinessItemView, Usage, DeskEvent, FactoryView, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
+import type { AgentStatusView, ConversationView, Usage, DeskEvent, GitHubView, LocalModelsView, FileChange, Finding, Item, Checks, Proposal, ProjectView, SetupItemView, State, ThreadState } from "./types.ts";
 import { action, why, type Verdict } from "./approve.ts";
 import { reduceDeliver } from "./deliver.ts";
 import { reduceReplay } from "./replay.ts";
@@ -205,10 +205,14 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
   }
 }
 
+const STORED: Record<string, keyof State | undefined> = { models: "models", setup: "setup", choices: "choices", factory: "factory", metrics: "metrics", morning: "morning", readiness: "readiness", update: "update" };
+
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;
   if (["replay.runs", "replay.started", "replay.done"].includes(event.type)) return { ...state, replay: reduceReplay(state.replay, event) };
   if (["deliver", "deliver.running", "deliver.ask", "deliver.answer", "deliver.result"].includes(event.type)) return { ...state, deliver: reduceDeliver(state.deliver, event) };
+  const key = STORED[event.type];
+  if (key) return { ...state, [key]: event.data };
   switch (event.type) {
     case "socket":
       return { ...state, connected: event.data === true };
@@ -233,20 +237,6 @@ export function reduce(state: State, event: DeskEvent): State {
       return { ...state, signingIn: "github" };
     case "agents.signin":
       return { ...state, signingIn: String(data.name) };
-    case "models":
-      return { ...state, models: event.data as LocalModelsView };
-    case "setup":
-      return { ...state, setup: event.data as SetupItemView[] };
-    case "choices":
-      return { ...state, choices: event.data as State["choices"] };
-    case "factory":
-      return { ...state, factory: event.data as FactoryView };
-    case "metrics":
-      return { ...state, metrics: event.data as MetricsView };
-    case "morning":
-      return { ...state, morning: event.data as MorningView | null };
-    case "readiness":
-      return { ...state, readiness: event.data as ReadinessItemView[] };
     case "select":
       return { ...state, selected: event.session };
     case "project":
