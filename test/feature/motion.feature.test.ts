@@ -1,5 +1,6 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
-// stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread.
+// stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread;
+// with Workbench removed from the taskbar, Desktop flashes instead.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
@@ -74,6 +75,14 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   assert.deepEqual(await playing(page, ".lead__caret .caret"), []);
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
+  const taskbar = page.getByRole("navigation", { name: "Taskbar" });
+  await taskbar.getByRole("button", { name: "Workbench" }).click({ button: "right" });
+  await page.getByRole("menu", { name: "Workbench menu" }).getByRole("menuitem", { name: "Remove from taskbar" }).click();
+  await page.getByRole("group", { name: "Pages" }).waitFor();
+  assert.equal(await taskbar.getByRole("button", { name: "Workbench" }).count(), 0);
+  assert.equal(await page.locator(".taskbar__item--wait").textContent().then((t) => t?.trim()), "Desktop");
+  await page.getByRole("button", { name: "Waiting for you: 1" }).click();
+  await page.locator(".taskbar__item--wait", { hasText: "Workbench" }).waitFor();
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
   await page.locator(".caret--idle").waitFor();
   assert.deepEqual(await playing(page, ".lead__caret .caret"), ["fds-blink"]);
