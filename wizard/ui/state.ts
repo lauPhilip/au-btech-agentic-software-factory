@@ -205,12 +205,14 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
   }
 }
 
-const STORED: Record<string, keyof State | undefined> = { models: "models", setup: "setup", choices: "choices", factory: "factory", metrics: "metrics", morning: "morning", readiness: "readiness", update: "update" };
+const STORED: Record<string, keyof State | undefined> = { models: "models", setup: "setup", choices: "choices", factory: "factory", metrics: "metrics", morning: "morning", update: "update" };
 
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;
   if (["replay.runs", "replay.started", "replay.done"].includes(event.type)) return { ...state, replay: reduceReplay(state.replay, event) };
   if (["deliver", "deliver.running", "deliver.ask", "deliver.answer", "deliver.result"].includes(event.type)) return { ...state, deliver: reduceDeliver(state.deliver, event) };
+  if (event.type === "readiness.running") return { ...state, readinessRunning: true };
+  if (event.type === "readiness") return { ...state, readiness: event.data as State["readiness"], readinessRunning: false };
   const key = STORED[event.type];
   if (key) return { ...state, [key]: event.data };
   switch (event.type) {

@@ -54,7 +54,7 @@ export class ProjectDetails extends Light {
       <h3>Threads</h3>
       <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
         Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>
-      ${readinessBox(store.state.readiness, () => store.send({ type: "readiness.get" }))}
+      ${readinessBox(store.state.readiness, (run) => store.send({ type: "readiness.get", data: { run } }), store.state.readinessRunning)}
     </div>`;
   }
 }
