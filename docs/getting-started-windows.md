@@ -90,31 +90,27 @@ This first commit holds the whole factory. The size checks let it through becaus
 
 Open a pull request on GitHub and let a colleague review it.
 
-## 7. Start Factory Wizard
+## 7. Install and start Factory Wizard
 
-Factory Wizard has no released installer yet, so run it from a clone of the template, next to your repository:
+Download `Factory-Wizard-Setup-<version>.exe` from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest) and run it. [Install](install.md) has the details, such as the Windows warning for an unsigned file.
 
-```powershell
-cd $HOME
-gh repo clone lauPhilip/au-btech-agentic-software-factory factory-wizard
-cd factory-wizard
-npm install
-npm run wizard -- --repo $HOME\your-repo
-```
+Start Factory Wizard from the Start menu. The first time, a Welcome window opens. Press **Open a factory repo** and pick your repository folder.
 
-The first start builds the app, which takes a minute. A window opens. If the setup check lists something missing, install it and press Check again.
-
-Open the **Agents** tab. Press **Sign in** next to Claude, or paste an API key. For company use, an API key is the safest choice. To use Codex, Gemini or a local model instead, see [Choose an agent](agents.md).
+The Wizard opens on its Desktop. The **Today** window has a **Get started** list. Each step ticks when it is done, and a click opens the right page. If a bar at the top says something is missing, install it and press **Check again**.
 
 ## 8. Your first task
 
-1. Under **Projects**, open the project, or make one in `factory/projects/<name>/` with a `project.yaml` and a `context.md` (copy `factory/projects/factory/` and change it).
-2. In **Lead**, describe a small, safe task, such as "Add a README section on how to run the tests".
-3. Approve the "Start a thread?" card. A thread starts in its own branch.
-4. The agent writes `specs/<change>/proposal.md`. Read it in the **Proposal** tab and approve or reject it.
-5. Answer the agent's requests as they come. In a manual zone it stops often; that is the point.
-6. In **Diff and checks**, read the change and the check results, then press **Open draft PR**.
-7. Review and merge on GitHub like any other pull request.
+1. Open **Project**. Press **New project**, give it a name, say what it is for, and give the GitHub repo as `owner/name`.
+2. On the same page, pick an agent under **Agent** and sign in, or paste an API key. For company use, an API key is the safest choice. To use Codex, Gemini or a local model, see [Choose an agent](agents.md).
+3. Press **Try each check**. Fix every line marked ✗ first, or each thread will stop on it.
+4. Open **Workbench**. The lead chat shows a few starter tasks. Click one, or describe a small, safe task, such as "Add a README section on how to run the tests".
+5. Approve the "Start a thread?" card. A thread starts in its own branch.
+6. The agent writes `specs/<change>/proposal.md`. Read it in the thread's **Proposal** tab and approve or reject it.
+7. Answer the agent's requests as they come. In a manual zone it stops often; that is the point.
+8. In **Diff and checks**, read the change and the check results, then press **Open draft PR**.
+9. Review and merge on GitHub like any other pull request.
+
+To run the newest code instead of a release, clone the template and run `npm install`, then `npm run wizard -- --repo $HOME\your-repo`.
 
 ## On macOS or Linux
 

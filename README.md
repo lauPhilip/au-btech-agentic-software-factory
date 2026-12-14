@@ -17,32 +17,17 @@ A template you copy into your own repos. It lets coding agents work there with c
 
 Every change starts with a plan. Agents open draft pull requests only. People OK the plan and the merge.
 
-## Start in three steps
+## Start
 
 ![Factory Wizard: projects on the left, the lead chat in the middle, and a thread asking for an OK on the right](docs/images/factory-wizard.png)
 
-You need Node 22+ and git.
+1. **Add the factory to your repo.** With [uv](https://docs.astral.sh/uv/), Node 22+ and git, run `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory .` in your repo. Then follow what it prints.
+2. **Install Factory Wizard.** Get the Windows setup file from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest).
+3. **Open your repo in the Wizard.** Then follow **Get started** on its Desktop. It helps you make a project, sign in to an agent, and ask the lead for a first task.
 
-1. Get the code:
+The [Windows guide](docs/getting-started-windows.md) walks through all of it in about an hour.
 
-   ```bash
-   git clone https://github.com/lauPhilip/au-btech-agentic-software-factory
-   cd au-btech-agentic-software-factory
-   ```
-
-2. Install it:
-
-   ```bash
-   npm install
-   ```
-
-3. Open Factory Wizard on your repository, then pick and sign in to an agent in the Project tab and ask the lead for a task:
-
-   ```bash
-   npm run wizard -- --repo /path/to/your/repo
-   ```
-
-To copy the template into a new repository, use [uv](https://docs.astral.sh/uv/): `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory ./my-factory`. To run the tests and checks: `npm test` and `npm run factory -- check all main..HEAD`.
+To work on the template itself: `git clone`, `npm install`, then `npm test` and `npm run wizard -- --repo .`.
 
 Read more:
 
