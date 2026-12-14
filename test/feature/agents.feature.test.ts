@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page writes a project and selects it.
+// one not, and one local. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page fills in the GitHub repo from origin, writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -33,6 +33,7 @@ before(async () => {
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
   writeFileSync(join(repo, "package.json"), '{ "name": "demo", "private": true }\n');
   execFileSync("git", ["init", "-q"], { cwd: repo });
+  execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/demo.git"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
   wizard = await Wizard.open(repo, { XDG_CONFIG_HOME: home, HOME: home });
   await wizard.waitFor(/factory/);
@@ -163,9 +164,10 @@ test("basic accessibility: main heading, keyboard-reachable transcript, readable
   assert.match(await wizard.eval<string>(`getComputedStyle(document.querySelector(".button")).fontFamily`), /Pixelify/);
 });
 
-test("New project on the Project page writes factory/projects/<name>/ and selects the new project", async () => {
+test("New project on the Project page fills in the origin repo, writes factory/projects/<name>/ and selects the new project", async () => {
   assert.ok(await wizard.openPage("Project"));
   assert.ok(await wizard.click("New project"));
+  assert.equal(await wizard.eval<string>(`document.querySelector('input[aria-label="GitHub repo"]').value`), "acme/demo");
   await wizard.eval(`(() => {
     const fill = (label, value) => { const i = document.querySelector('input[aria-label="' + label + '"]'); i.value = value; i.dispatchEvent(new Event("input")); };
     fill("Project name", "invoices");

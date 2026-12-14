@@ -259,7 +259,7 @@ export function reduce(state: State, event: DeskEvent): State {
       const known = (data.sessions as { id: string; branch: string; state?: ThreadState }[] | undefined) ?? [];
       const setup = (data.setup as SetupItemView[] | undefined) ?? state.setup;
       const log = (data.log as State["log"] | undefined) ?? state.log;
-      const next: State = { ...state, repo: String(data.repo ?? ""), projects, project: state.project ?? projects[0]?.name, setup, log, error: undefined };
+      const next: State = { ...state, repo: String(data.repo ?? ""), origin: data.origin ? String(data.origin) : undefined, projects, project: state.project ?? projects[0]?.name, setup, log, error: undefined };
       return known.reduce<State>((s, k) => update(s, "threads", k.id, () => ({ branch: k.branch, state: k.state ?? "idle" })), next);
     }
     case "thread.approval": {
