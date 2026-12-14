@@ -106,8 +106,8 @@ export class Lead {
     return this.project.name;
   }
 
-  report(text: string, ask = true): void {
-    this.emit("lead.report", { text });
+  report(text: string, ask = true, thread?: string): void {
+    this.emit("lead.report", { text, thread });
     if (!ask) return;
     this.reports.push(text);
     this.flush();
@@ -200,8 +200,8 @@ export class Leads {
     return lead.id;
   }
 
-  report(project: string, text: string, ask = true): void {
-    for (const lead of this.leads.values()) if (lead.projectName === project) lead.report(text, ask);
+  report(project: string, text: string, ask = true, thread?: string): void {
+    for (const lead of this.leads.values()) if (lead.projectName === project) lead.report(text, ask, thread);
   }
 
   get(id: string | undefined): Lead {

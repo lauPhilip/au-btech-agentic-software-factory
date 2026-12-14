@@ -189,7 +189,7 @@ function start(repo: string): void {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
     told.set(id, reply);
-    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(title, state, fresh ? reply : ""), fresh);
+    for (const [project, tools] of toolsByProject) if (tools.owns(id)) leads.report(project, threadReport(title, state, fresh ? reply : ""), fresh, id);
   };
   sessions.register();
   leads.register();
