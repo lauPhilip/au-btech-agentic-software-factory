@@ -1,6 +1,7 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
-// the UI (keeping the file's comments), creates a new project from the UI, and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// the UI (keeping the file's comments), creates a new project from the UI (its GitHub repo filled in from the git remote origin), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
 // Each project repo has a state: linked (checked out here, with a factory/ folder), not linked (no checkout known), or read only (no factory/ folder, so threads cannot start there).
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parse, parseDocument } from "yaml";
@@ -102,6 +103,15 @@ export function createProject(repo: string, name: string, description: string, g
   writeFileSync(join(dir, "project.yaml"), yaml);
   writeFileSync(join(dir, "context.md"), `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`);
   return readProject(repo, name);
+}
+
+export function originRepo(repo: string): string {
+  try {
+    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim();
+    return /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? "";
+  } catch {
+    return "";
+  }
 }
 
 export function registerProjectCreate(hub: Hub, repo: string): void {

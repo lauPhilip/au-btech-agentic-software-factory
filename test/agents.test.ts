@@ -9,11 +9,12 @@ import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
-import { createProject, readProject, setProjectAgent } from "../wizard/server/projects.ts";
+import { createProject, originRepo, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
 import { direct, pinnedPackage } from "../wizard/server/packages.ts";
 import { cpSync, existsSync } from "node:fs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { addRecent, isFactoryRepo, MAX_RECENT, readRecent, startRepo } from "../wizard/server/repos.ts";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -248,7 +249,7 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   assert.equal(readConfig(open).agentHosts, undefined);
 });
 
-test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents; New project writes a valid project", () => {
+test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents; New project writes a valid project and finds the GitHub repo of origin", () => {
   const repo = mkdtempSync(join(tmpdir(), "project-agent-"));
   cpSync("factory/projects/factory", join(repo, "factory/projects/factory"), { recursive: true });
   const file = join(repo, "factory/projects/factory/project.yaml");
@@ -263,6 +264,12 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.throws(() => createProject(repo, "invoices", "again", "acme/invoices"), /already exists/);
   assert.throws(() => createProject(repo, "Bad Name", "x", "acme/x"), /small letters/);
   assert.throws(() => createProject(repo, "ok", "x", "not a repo"), /owner\/name/);
+  assert.equal(originRepo(repo), "");
+  execFileSync("git", ["init", "-q"], { cwd: repo });
+  for (const url of ["https://github.com/acme/shop.git", "git@github.com:acme/shop.git", "https://github.com/acme/shop"]) {
+    execFileSync("git", ["config", "remote.origin.url", url], { cwd: repo });
+    assert.equal(originRepo(repo), "acme/shop");
+  }
   assert.throws(() => setProjectAgent(repo, "factory", "gpt", ["claude"]), /no agent profile "gpt"/);
   assert.throws(() => setProjectAgent(repo, "../x", "claude", ["claude"]), /bad project name/);
 });

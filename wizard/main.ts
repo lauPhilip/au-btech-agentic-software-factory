@@ -31,7 +31,7 @@ import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } fro
 import { electronCapture } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
-import { ProjectStore, readProject, readProjects, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
+import { ProjectStore, readProject, readProjects, originRepo, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
 import { addRecent, startRepo } from "./server/repos.ts";
 import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
@@ -163,7 +163,7 @@ function start(repo: string): void {
   const states = (p: Pick<Project, "repos">) => repoStates(p, repo, checkouts.repos());
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: states({ repos }), threads, connectors }));
   const status = logStatus(repo, config.eventLog, config.research);
-  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), setup: checkSetup(repo), log: status } }));
+  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), origin: originRepo(repo), setup: checkSetup(repo), log: status } }));
   const sessions: Sessions = new Sessions(repo, hub, config, connect);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");

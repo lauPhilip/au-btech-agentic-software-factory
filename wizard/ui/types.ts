@@ -162,6 +162,7 @@ export interface SetupItemView {
 export interface State {
   connected: boolean;
   repo: string;
+  origin?: string;
   projects: ProjectView[];
   project?: string;
   lead?: string;
