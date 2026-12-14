@@ -45,7 +45,6 @@ export interface Zone {
   paths: string[];
   mode?: string;
   closed?: boolean;
-  level?: number;
   owner: string;
   legacy?: boolean;
   gates: string[];
@@ -64,7 +63,7 @@ export interface Connector {
 }
 
 export interface FactoryView {
-  autonomy: { default_mode?: string; default_level?: number; sensitive_commands?: string[]; zones: Zone[] } | null;
+  autonomy: { default_mode?: string; sensitive_commands?: string[]; zones: Zone[] } | null;
   connectors: Connector[];
 }
 
