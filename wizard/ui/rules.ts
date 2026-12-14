@@ -7,7 +7,7 @@ import { allowed, modeOf } from "./approve.ts";
 export function autonomy(factory?: FactoryView): TemplateResult {
   const map = factory?.autonomy;
   if (!map) return html`<p>No factory/autonomy.yaml in this repo.</p>`;
-  const fallback = modeOf({ mode: map.default_mode, level: map.default_level });
+  const fallback = modeOf({ mode: map.default_mode });
   const sensitive = map.sensitive_commands ?? [];
   return html`<div class="document">
     <p class="label">Files in no zone are ${fallback}. When a change touches several zones, manual wins. Change modes in factory/autonomy.yaml through a pull request.</p>
