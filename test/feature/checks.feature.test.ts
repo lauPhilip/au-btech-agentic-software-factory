@@ -61,6 +61,8 @@ test("checks that already fail before any change go to a person, not back to the
   await bomb.waitFor({ state: "detached" });
   await taskbar.getByRole("button", { name: "Workbench" }).click();
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  const reports = wizard.page.locator("wizard-lead").getByText(/Thread "check my work" is now/);
+  assert.equal(await reports.count(), 1, "one report line per thread in the lead chat");
 });
 
 test("Run all checks runs the full suite and shows each result and the commit", async () => {
