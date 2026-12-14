@@ -5,6 +5,7 @@ type: software
 authors:
   - given-names: Lau
     alias: lauPhilip
+    affiliation: "Department of Business Development and Technology, Aarhus University"
 repository-code: "https://github.com/lauPhilip/au-btech-agentic-software-factory"
 license: Apache-2.0
 keywords:

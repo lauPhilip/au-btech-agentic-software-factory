@@ -13,7 +13,7 @@ Most changes are decided in pull request review. Some change what agents may do,
 
 ## Research context
 
-This template is part of a PhD study at AU BTech. The study asks how companies build, run and keep agent-based software work going. This repo holds the template and anonymised findings only. Data from case companies never goes here.
+This template is part of a PhD study at the Department of Business Development and Technology, Aarhus University. The study asks how firms build, run and keep up software work done by agents. This repo holds the template and anonymised findings only. Data from case companies never goes here.
 
 ## Changes to this document
 
