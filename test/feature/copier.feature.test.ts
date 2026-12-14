@@ -69,4 +69,7 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
   assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
+  execFileSync("git", ["add", "."], { cwd: dir });
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "(add): factory setup\n\nCo-authored-by: A <a@example.com>"], { cwd: dir });
+  execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "check", "writing", "HEAD~1..HEAD"], { cwd: dir, stdio: "pipe" });
 });

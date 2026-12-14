@@ -146,4 +146,6 @@ test("factory check writing scores plain English and flags new long sentences, b
   assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0);
   commit(`(docs): hard words${TRAILER}`, { "docs/b.md": "Institutionalised reconfiguration necessitates deliberation.\n", "docs/c.md": "Fine.\n" });
   assert.match(factory(dir, "check", "writing", "HEAD~1..HEAD").err, /docs\/b.md \[reading-ease\] Flesch Reading Ease is -?\d+/);
+  commit(`(add): copier setup${TRAILER}`, { ".copier-answers.yml": "owner: '@a'\n", "docs/d.md": `# D\n\n${long}\n` });
+  assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0, "a Copier setup is the template's text");
 });
