@@ -1,5 +1,7 @@
 # Factory Wizard installer: electron-builder makes a per-user Windows setup .exe (NSIS) from the built Wizard in dist/.
 # No admin prompt, Start menu and desktop shortcuts, unsigned (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
+# It also makes the Microsoft Store package (appx), which the Store signs (specs/signing/proposal.md). Its tiles come from npm run brand:art
+# (dist/brand/appx, so buildResources is dist/brand). The appx identity must match the app reserved in Partner Center.
 # Two short steps (Welcome, Finish) in our look: the side panel and header come from npm run brand:art, the pages from brand/installer/installer.nsh.
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
@@ -8,7 +10,7 @@ productName: Factory Wizard
 copyright: Apache-2.0
 directories:
   output: dist/installer
-  buildResources: brand/logo
+  buildResources: dist/brand
 extraMetadata:
   name: factory-wizard
   main: dist/wizard/main.js
@@ -23,6 +25,8 @@ win:
       to: ripgrep
   target:
     - target: nsis
+      arch: [x64]
+    - target: appx
       arch: [x64]
   icon: brand/logo/twin-stacks-256.png
   executableName: factory-wizard
@@ -39,6 +43,14 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Factory Wizard
   artifactName: Factory-Wizard-Setup-${version}.${ext}
+appx:
+  identityName: FactoryWizard
+  applicationId: FactoryWizard
+  displayName: Factory Wizard
+  publisherDisplayName: Factory Wizard
+  backgroundColor: "#3F5F3A"
+  languages: [en-US]
+  artifactName: Factory-Wizard-Store-${version}.${ext}
 linux:
   extraResources:
     - from: node_modules/@vscode/ripgrep-linux-x64/bin
