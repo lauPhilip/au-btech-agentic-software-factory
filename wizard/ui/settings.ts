@@ -8,6 +8,8 @@ import type { State } from "./types.ts";
 export const KEYS = [
   ["Ctrl+1 to Ctrl+9", "open a page from the Desktop"],
   ["Escape", "go back to the Desktop"],
+  ["Alt+Left and Alt+Right", "move a taskbar button"],
+  ["Delete", "remove a taskbar button"],
   ["Ctrl+= and Ctrl+0", "zoom in and reset the zoom"],
 ];
 
