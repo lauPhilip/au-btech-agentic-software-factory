@@ -44,6 +44,7 @@ import { SCHEME, uiResponse } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { zoomStep } from "./zoom.ts";
 import { external } from "./links.ts";
+import { OVERLAY } from "./frame.ts";
 
 const PATHS = appPaths(import.meta.dirname);
 const QUIT_MS = 1000;
@@ -62,7 +63,7 @@ function openWindow(hub: Hub): void {
     icon: PATHS.icon,
     backgroundColor: "#3a6b4c",
     titleBarStyle: "hidden",
-    titleBarOverlay: { color: "#D6D3C8", symbolColor: "#1B2A1E", height: 48 },
+    titleBarOverlay: OVERLAY,
     webPreferences: { preload: PATHS.preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   const contents: WebContents = win.webContents;
