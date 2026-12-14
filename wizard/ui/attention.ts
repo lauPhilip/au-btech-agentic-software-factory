@@ -1,5 +1,6 @@
 // What waits for a person: approval cards in threads, in the lead chat, and new-thread approvals. The header shows the count and jumps to
 // the first one; when the count goes up while the window is in the background, a desktop notification says so.
+// announce gives the one line a screen reader hears when something starts waiting (the transcripts themselves are not live regions).
 import type { State } from "./types.ts";
 
 export interface Waiting {
@@ -14,8 +15,13 @@ export function waiting(state: State): Waiting {
   const cards = state.approvals.filter((a) => a.answer === undefined).length;
   const count = threads.reduce((n, t) => n + t.pending, 0) + leads + cards;
   const first = threads[0];
-  const text = first ? `${first.title || first.branch} needs your OK` : leads + cards > 0 ? "The lead needs your OK" : "";
+  const card = state.approvals.find((a) => a.answer === undefined);
+  const text = first ? `${first.title || first.branch} needs your OK` : card && leads === 0 ? `Start a thread? ${card.title}` : leads + cards > 0 ? "The lead needs your OK" : "";
   return { count, thread: first?.id, text };
+}
+
+export function announce(need: Waiting): string {
+  return need.count > 0 ? `Waiting for you: ${need.text}` : "";
 }
 
 export function shouldNotify(before: number, after: number, focused: boolean): boolean {

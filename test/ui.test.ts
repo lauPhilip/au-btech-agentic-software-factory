@@ -1,4 +1,5 @@
-// Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
+// Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict,
+// and the line a screen reader hears when something waits.
 // Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons,
 // where focus goes when a page opens or closes, and Tab wrapping inside the About window.
@@ -7,7 +8,7 @@ import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { action, allowed, modeOf, why } from "../wizard/ui/approve.ts";
-import { shouldNotify, waiting } from "../wizard/ui/attention.ts";
+import { announce, shouldNotify, waiting } from "../wizard/ui/attention.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
 import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
@@ -85,6 +86,9 @@ test("the header counts what waits for a person and notifies only in the backgro
   });
   const cards = { ...asked, approvals: [{ id: "a", project: "factory", title: "New", task: "Do it" }] };
   assert.deepEqual(waiting(cards), { count: 2, thread: "t", text: "Fix dates needs your OK" });
+  assert.equal(announce(waiting(cards)), "Waiting for you: Fix dates needs your OK");
+  assert.equal(announce(waiting({ ...initial, approvals: cards.approvals })), "Waiting for you: Start a thread? New");
+  assert.equal(announce(waiting(initial)), "");
   assert.equal(shouldNotify(0, 1, false), true);
   assert.equal(shouldNotify(0, 1, true), false);
   assert.equal(shouldNotify(1, 1, false), false);

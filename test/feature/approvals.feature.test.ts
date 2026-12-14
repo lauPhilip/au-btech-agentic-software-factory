@@ -2,7 +2,8 @@
 // The card must not offer it, and the agent must get a one-time answer, so the zone gate keeps deciding every later call.
 // The card says in plain words what the agent wants to do and why it needs a person, and the header and the Desktop's Today window show it waits for you; Open it goes back to the thread. The open thread gets the widest column, and Ctrl = zooms.
 // A read of .env is refused with no card, for the lead and for the thread.
-// Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card.
+// Only the lead starts threads: the UI has no New thread bar, the bridge has no way to start one, and the lead's thread waits for a Start card,
+// which a screen reader hears from one status line, since transcripts are not live regions.
 // The command is on the sensitive list, so it asks even in the auto tooling zone. The lead gate refuses the lead's own command with its rule, and Decline on a Start card starts nothing.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -74,6 +75,8 @@ test("the lead may not run a command, and Decline on its Start card starts nothi
   await wizard.waitFor(/Thread "Read the secret" is now blocked\.[\s\S]*Lead · factory · claude · idle|Lead · factory · claude · idle[\s\S]*Thread "Read the secret" is now blocked\./, 120_000);
   await wizard.tellLead("start thread: Delete the old code");
   await wizard.waitFor(/start thread: Delete the old code\s+Rule answered: The agent wants to run a command: Run git push\s+Rule: the lead coordinates and does not change code; start a thread for it\s+Answer: no\s+Got: no\.[\s\S]*Start a thread\? Delete the old code/, 120_000);
+  assert.equal(await wizard.eval<string>(`document.querySelector(".wizard__announce[role=status]").textContent`), "Waiting for you: Start a thread? Delete the old code");
+  assert.equal(await wizard.eval<number>(`document.querySelectorAll(".transcript[aria-live]").length`), 0);
   assert.ok(await wizard.click("Decline"));
   await wizard.waitFor(/Declined[\s\S]*Thread: not started\./, 120_000);
   const threads = await wizard.eval<string>(`document.querySelector("wizard-threads ul.list").innerText`);

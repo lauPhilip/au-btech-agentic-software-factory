@@ -8,7 +8,7 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { githubText, Store, type Bridge } from "./state.ts";
-import { waiting, watch } from "./attention.ts";
+import { announce, waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
@@ -232,6 +232,7 @@ export class WizardApp extends Light {
       ${setupBar(state)}
       ${this.page(state)}
       ${taskbar(this.nav, this.bar(), need.count > 0, state.connected)}
+      <p class="sr-only wizard__announce" role="status">${announce(need)}</p>
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}

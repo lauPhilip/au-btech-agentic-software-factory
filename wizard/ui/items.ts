@@ -77,5 +77,5 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
 }
 
 export function transcript(items: Item[], answers: Answers): TemplateResult {
-  return html`<ul class="list transcript" aria-label="Transcript" aria-live="polite" aria-relevant="additions" tabindex="0">${fold(items).map((r) => item(r, answers))}</ul>`;
+  return html`<ul class="list transcript" aria-label="Transcript" tabindex="0">${fold(items).map((r) => item(r, answers))}</ul>`;
 }
