@@ -4,9 +4,9 @@ The Wizard opens on the Desktop, or on the last page you used. Back to the [feat
 
 ![The Desktop with its page icons and the Today window](img/desktop.png)
 
-## Desktop and taskbar (D1)
+## Desktop and taskbar (D1, D6)
 
-Code: `wizard/ui/desktop.ts`, `wizard/ui/pages.ts`, `wizard/ui/app.ts`
+Code: `wizard/ui/desktop.ts`, `wizard/ui/taskbar.ts`, `wizard/ui/pages.ts`, `wizard/ui/app.ts`
 
 The Desktop has one icon per page. Click an icon, or press Enter on it, to open the page full size.
 
@@ -16,7 +16,17 @@ The Desktop has one icon per page. Click an icon, or press Enter on it, to open 
 | Ctrl+1 to Ctrl+9 | Open a page by its place on the Desktop |
 | Escape | Go back to the Desktop, unless you are typing |
 
-The taskbar at the bottom lists the Desktop and every page you opened. The current page and the open pages are kept on this computer.
+The taskbar at the bottom lists the Desktop and every page you opened. The current page and the open pages, in taskbar order, are kept on this computer.
+
+You can arrange the taskbar:
+
+![The taskbar menu on the Numbers button: Move left, Move right, Remove from taskbar](img/taskbar-menu.png)
+
+- **Move a button:** drag it onto another button, or focus it and press Alt+Left or Alt+Right.
+- **Menu:** right-click a button, or press the Menu key or Shift+F10, for Move left, Move right and Remove from taskbar.
+- **Remove a button:** Delete or a middle-click. This closes the page. It comes back when you open it again.
+
+Desktop always stays first and can't be moved or removed. The Workbench button flashes when something waits for you. If Workbench is not on the taskbar, Desktop flashes instead.
 
 ## Today (D2)
 
