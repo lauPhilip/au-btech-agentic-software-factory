@@ -31,7 +31,7 @@ function icon(): TemplateResult {
 
 export function bombBox(b: Bomb, open: () => void, ok: () => void): TemplateResult {
   return html`<section class="bomb window" role="alert" aria-label="Thread stopped">
-    <header class="window__title bomb__title"><h2>Thread stopped</h2></header>
+    <div class="window__title bomb__title"><h2>Thread stopped</h2></div>
     <div class="bomb__body">${icon()}<p><b>${b.title}</b> stopped. ${b.reason}<br />Open the thread to see what failed.</p></div>
     <div class="bomb__buttons">
       <button type="button" class="button" @click=${open}>Open thread</button>
