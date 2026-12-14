@@ -93,10 +93,11 @@ test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
   assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
 });
 
-test("the About window shows the version and only https links leave the app", () => {
+test("the About window shows the version and where it was made, and only https links leave the app", () => {
   const info = about();
   assert.match(info.version, /^\d+\.\d+\.\d+/);
   assert.equal(info.licence, "Apache-2.0");
+  assert.equal(info.made, "Department of Business Development and Technology, Aarhus University");
   assert.deepEqual(info.links.map((link) => link.label), ["Read the docs", "Report a bug", "What changed"]);
   assert.ok(info.links.every((link) => external(link.href)));
   assert.equal(external("file:///etc/passwd"), false);
