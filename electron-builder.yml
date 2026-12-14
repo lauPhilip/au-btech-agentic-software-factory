@@ -1,5 +1,6 @@
 # Factory Wizard installer: electron-builder makes a per-user Windows setup .exe (NSIS) from the built Wizard in dist/.
-# No admin prompt, Start menu and desktop shortcuts, unsigned until a release (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
+# No admin prompt, Start menu and desktop shortcuts, unsigned (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
+# Two short steps (Welcome, Finish) in our look: the side panel and header come from npm run brand:art, the pages from brand/installer/installer.nsh.
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
 appId: io.github.lauphilip.factory-wizard
@@ -26,9 +27,14 @@ win:
   icon: brand/logo/twin-stacks-256.png
   executableName: factory-wizard
 nsis:
-  oneClick: true
+  oneClick: false
   perMachine: false
   allowElevation: false
+  include: brand/installer/installer.nsh
+  installerSidebar: dist/brand/installer-sidebar.bmp
+  uninstallerSidebar: dist/brand/installer-sidebar.bmp
+  installerHeader: dist/brand/installer-header.bmp
+  runAfterFinish: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: Factory Wizard
