@@ -1,13 +1,15 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
 // and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
 // to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
-// "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill.
+// "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill. Both need GitHub, so they show only once
+// gh is signed in. Until the first message the chat shows a few starter tasks to click, and the box has an example as its hint.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store, win } from "./app.ts";
 import { transcript } from "./items.ts";
 import { agentLabel, leadBlocker, stateLabel } from "./state.ts";
 import { loadAgents } from "./agents.ts";
+import { STARTERS } from "./welcome.ts";
 
 export const CLASSIFY = [
   "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
@@ -21,6 +23,8 @@ export const GRILL = [
   "skills/grill/SKILL.md: ask me its questions one at a time, then call grill_issue with go, reshape or kill, the goals it serves",
   "and the result as the reason. Kill only when it fits no goal or meets a kill criterion. Then tell me the verdict in one line.",
 ].join("\n");
+
+const HINT = "Tell the lead what you want, for example: Add a README section on how to run the tests";
 
 export class LeadChat extends Light {
   private draft = "";
@@ -56,16 +60,21 @@ export class LeadChat extends Light {
       if (text === this.draft) this.draft = "";
       this.requestUpdate();
     };
+    const github = store.state.github?.signedIn === true;
+    const starters = lead.items.length === 0 && !busy
+      ? html`<div class="lead__starters" aria-label="Starter tasks"><p>Not sure where to start? Try one:</p>
+          ${STARTERS.map((t) => html`<button class="button" type="button" @click=${() => send(t)}>${t}</button>`)}</div>`
+      : "";
     return win(`Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`, html`
-      ${transcript(lead.items, answers)}
+      ${transcript(lead.items, answers)}${starters}
       <div class="lead__caret" aria-hidden="true"><span class="caret ${busy ? "" : "caret--idle"}"></span></div>
       <div class="composer">
-        <textarea class="field" rows="2" aria-label="Message the lead" .value=${live(this.draft)}
+        <textarea class="field" rows="2" aria-label="Message the lead" placeholder=${HINT} .value=${live(this.draft)}
           @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
         <button class="button" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
-        <button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
-        <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>
+        ${github ? html`<button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
+        <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>` : ""}
       </div>`);
   }
 }

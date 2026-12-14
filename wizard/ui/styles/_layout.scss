@@ -270,3 +270,12 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
 }
 
 .avatar { flex: none; width: 20px; height: 20px; margin-top: 1px; image-rendering: pixelated; }
+
+.lead__starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+  padding: map.get($fds-space, 2) 0;
+
+  p { flex-basis: 100%; margin: 0; }
+}
