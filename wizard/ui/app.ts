@@ -18,7 +18,7 @@ import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
 import { bombBox, bombFor, type Bomb } from "./bomb.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
-import { close, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
+import { close, focusAfter, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
 import { homeView, type Desk, type IconMenu } from "./home.ts";
 import { taskbar, type Bar, type Menu } from "./taskbar.ts";
 
@@ -29,7 +29,7 @@ type Body = TemplateResult | TemplateResult[] | typeof nothing;
 
 export function win(title: string, body: Body, cls = "", active = true, tools: Body = nothing): TemplateResult {
   return html`<section class="window ${active ? "" : "window--inactive"} ${cls}" aria-label=${title}>
-    <header class="window__title"><img src=${logo} width="18" height="18" alt="" /><h2>${title}</h2>${tools}</header>
+    <header class="window__title"><img src=${logo} width="18" height="18" alt="" /><h2 tabindex="-1">${title}</h2>${tools}</header>
     <div class="window__body">${body}</div>
   </section>`;
 }
@@ -142,10 +142,21 @@ export class WizardApp extends Light {
   }
 
   show(id: string): void {
+    const from = this.nav.current;
     for (const type of LOADS[id] ?? []) store.send({ type });
     this.nav = go(this.nav, id);
     saveNav(this.nav);
     this.requestUpdate();
+    this.refocus(from);
+  }
+
+  private refocus(from: string): void {
+    void this.updateComplete.then(() => {
+      const now = document.activeElement;
+      if (now && now !== document.body && now.isConnected) return;
+      const target = focusAfter(from, this.nav.current);
+      if (target) this.querySelector<HTMLElement>(target)?.focus();
+    });
   }
 
   private desk(): Desk {
@@ -183,6 +194,7 @@ export class WizardApp extends Light {
       this.nav = close(this.nav, id);
       saveNav(this.nav);
       this.requestUpdate();
+      this.refocus(id);
     }, closeDelay());
   }
 

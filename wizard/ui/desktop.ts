@@ -2,6 +2,7 @@
 // Desktop icons (home.ts), and the keys to move between pages (Escape goes back to the Desktop, Ctrl+1 to Ctrl+9 open a page by its place on the Desktop).
 // The Wizard opens on the page in the address hash if there is one (the feature tests use it), else on the last page used, else on the Desktop.
 // The current page, the open pages in taskbar order and the Desktop icon order are kept in local storage on this computer.
+// When a page change would drop keyboard focus, it goes to the new page's first window title, or back to the closed page's Desktop icon.
 import { html } from "lit";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
@@ -89,6 +90,11 @@ export function pageKey(key: string, ctrl: boolean, typing: boolean, order = PAG
   if (ctrl && /^[1-9]$/.test(key)) return order[Number(key) - 1];
   if (key === "Escape" && !ctrl && !typing) return "desktop";
   return undefined;
+}
+
+export function focusAfter(from: string, to: string): string | undefined {
+  if (from === to) return undefined;
+  return to === "desktop" ? `.home__icon[data-page="${from}"]` : "main h2";
 }
 
 export function gridMove(index: number, count: number, columns: number, key: string): number {
