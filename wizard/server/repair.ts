@@ -1,6 +1,8 @@
 // Repair loop for Wizard threads: after failed checks the Wizard decides whether the agent tries again or a person is needed, and writes the
 // prompt that hands the failures back. A thread gets repair_tries tries (factory/wizard.yaml, default 3) and then stops as blocked with a named gap.
 // Checks that could not run, governance checks, checks marked `on_fail: person` and a try that changed nothing always go to a person.
+// So do checks that fail on the thread's starting commit: the agent did not break them, so it should not spend tries on them.
+// A try changed nothing when the commit and the failing checks are the same as last time (their output can differ, e.g. log paths).
 import type { CheckResult, CheckRun, CheckStep } from "./checks.ts";
 
 export type Repair = { kind: "pass" } | { kind: "retry"; failed: string[] } | { kind: "person"; gap: string; failed: string[] };
@@ -16,16 +18,18 @@ export function readTries(raw: unknown): number {
 
 const still = (failed: string[]) => `${failed.join(", ")} still ${failed.length === 1 ? "fails" : "fail"}`;
 const names = (results: CheckResult[]) => results.filter((r) => !r.ok).map((r) => r.name);
-const failures = (run: CheckRun) => JSON.stringify(run.results.filter((r) => !r.ok));
 
-export function classify(run: CheckRun, steps: CheckStep[], previous?: CheckRun): Repair {
+export function classify(run: CheckRun, steps: CheckStep[], previous?: CheckRun, base?: string): Repair {
   if (run.ok) return { kind: "pass" };
   const failed = names(run.results);
   if (failed.length === 0) return { kind: "person", gap: "The checks could not run on this computer.", failed };
   const person = new Set([...GOVERNANCE, ...steps.filter((s) => s.on_fail === "person").map((s) => s.name)]);
   const needsPerson = failed.filter((f) => person.has(f));
   if (needsPerson.length > 0) return { kind: "person", gap: `${needsPerson.join(", ")} failed, which needs a person to decide.`, failed };
-  if (previous && !previous.ok && previous.commit === run.commit && failures(previous) === failures(run)) {
+  if (base && run.commit === base && run.clean) {
+    return { kind: "person", gap: `${failed.join(", ")} already ${failed.length === 1 ? "fails" : "fail"} before any change. Fix ${failed.length === 1 ? "it" : "them"} in the repo, or remove ${failed.length === 1 ? "it" : "them"} from checks in factory/wizard.yaml.`, failed };
+  }
+  if (previous && !previous.ok && previous.commit === run.commit && names(previous.results).join() === failed.join()) {
     return { kind: "person", gap: `The last fix changed nothing: ${still(failed)}.`, failed };
   }
   return { kind: "retry", failed };
@@ -53,8 +57,8 @@ export type Step =
   | { kind: "try"; tries: number; prompt: string; data: { try: number; of: number; commit: string; failed: string[] } }
   | { kind: "stop"; tries: number; data: { reason: "person" | "budget"; gap: string; tries: number; commit: string; failed: string[] } };
 
-export function nextStep(run: CheckRun, steps: CheckStep[], tries: number, budget: number, previous?: CheckRun): Step {
-  const repair = classify(run, steps, previous);
+export function nextStep(run: CheckRun, steps: CheckStep[], tries: number, budget: number, previous?: CheckRun, base?: string): Step {
+  const repair = classify(run, steps, previous, base);
   if (repair.kind === "pass") return { kind: "none", tries: 0 };
   if (budget === 0) return { kind: "none", tries };
   if (repair.kind === "retry" && tries < budget) {
