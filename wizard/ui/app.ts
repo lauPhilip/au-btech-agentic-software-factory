@@ -21,7 +21,7 @@ import type { StoreState } from "./store.ts";
 import { close, focusAfter, go, loadIcons, loadNav, move, moveIn, pageKey, saveIcons, saveNav, PAGES, type Nav } from "./desktop.ts";
 import { homeView, type Desk, type IconMenu } from "./home.ts";
 import { taskbar, type Bar, type Menu } from "./taskbar.ts";
-import { updateButton, updateWindow } from "./update.ts";
+import { aboutLine, updateButton, updateWindow } from "./update.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -237,7 +237,7 @@ export class WizardApp extends Light {
       ${this.page(state)}
       ${taskbar(this.nav, this.bar(), need.count > 0, state.connected, updateButton(state.update, this.later, () => this.showUpdate(true)))}
       <p class="sr-only wizard__announce" role="status">${announce(need)}</p>
-      ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
+      ${this.about ? aboutWindow(() => this.showAbout(false), aboutLine(state.update)) : nothing}
       ${this.updating ? updateWindow(state.update, this.later, (later) => this.showUpdate(false, later), (e) => store.send(e)) : nothing}
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}

@@ -1,7 +1,7 @@
 // About window: the Wizard's version, licence and where it was made, links to the docs and to report a bug, and a short note on the research event log.
 // Links open in the system browser (see wizard/links.ts). The window closes with its Close button or the Escape key, and Tab stays inside it.
-// helpBody shows the same on the Help page, with the keys that move between pages.
-import { html, type TemplateResult } from "lit";
+// helpBody shows the same on the Help page, with the keys that move between pages. Both show the update line from update.ts when given.
+import { html, nothing, type TemplateResult } from "lit";
 import pkg from "../../package.json" with { type: "json" };
 
 const REPO = "https://github.com/lauPhilip/au-btech-agentic-software-factory";
@@ -28,10 +28,11 @@ export function about(): About {
   };
 }
 
-export function helpBody(keys: TemplateResult): TemplateResult {
+export function helpBody(keys: TemplateResult, update: TemplateResult | typeof nothing = nothing): TemplateResult {
   const info = about();
   return html`<div class="document">
     <p><strong>Factory Wizard ${info.version}</strong>. Licence: ${info.licence}. Made at the ${info.made}.</p>
+    ${update}
     <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
     <h3>Keys</h3>
     ${keys}
@@ -53,7 +54,7 @@ function keepTab(event: KeyboardEvent): void {
   items[next].focus();
 }
 
-export function aboutWindow(close: () => unknown): TemplateResult {
+export function aboutWindow(close: () => unknown, update: TemplateResult | typeof nothing = nothing): TemplateResult {
   const info = about();
   return html`<div class="about" role="dialog" aria-modal="true" aria-label="About Factory Wizard"
     @keydown=${(event: KeyboardEvent) => (event.key === "Escape" ? close() : event.key === "Tab" && keepTab(event))}>
@@ -61,6 +62,7 @@ export function aboutWindow(close: () => unknown): TemplateResult {
       <header class="window__title"><h2>About Factory Wizard</h2></header>
       <div class="window__body">
         <p><strong>Factory Wizard ${info.version}</strong></p>
+        ${update}
         <p>Licence: ${info.licence}. Made at the ${info.made}.</p>
         <ul class="about__links">${info.links.map((link) => html`<li><a href=${link.href} target="_blank" rel="noreferrer">${link.label}</a></li>`)}</ul>
         <p class="about__note">${info.research}</p>
