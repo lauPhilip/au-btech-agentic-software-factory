@@ -1,5 +1,5 @@
 // Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
-// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used.
+// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used, and with no repo at all a Welcome window says what to do.
 // With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
 // this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The other tests turn update checks off, so the installed app never asks GitHub in CI.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
@@ -95,6 +95,24 @@ test("without --repo, from a folder that is not a factory repo, the window opens
     await last.page.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
   } finally {
     await last.close();
+  }
+});
+
+test("with no repo yet, a Welcome window explains it, says when a folder is not a factory repo, and then opens the picked repo", async () => {
+  const fresh = await openWizard({ start: "welcome" });
+  try {
+    const { page, app } = fresh;
+    await page.getByRole("heading", { name: "Welcome to Factory Wizard" }).waitFor();
+    await page.getByRole("link", { name: "How to set one up" }).waitFor();
+    await page.getByRole("link", { name: "Open a factory repo" }).click();
+    await page.getByRole("alert").getByText(/not a factory repo/).waitFor();
+    const main = app.waitForEvent("window");
+    await page.getByRole("link", { name: "Open a factory repo" }).click();
+    const next = await main;
+    await next.waitForSelector("wizard-app");
+    await next.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
+  } finally {
+    await fresh.close();
   }
 });
 

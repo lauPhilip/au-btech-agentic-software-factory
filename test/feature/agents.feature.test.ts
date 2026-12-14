@@ -43,11 +43,14 @@ after(() => {
   remove(repo, home);
 });
 
-test("the Desktop's Today window shows the first-run steps, ticked from what is already done", async () => {
+test("the Desktop's Today window shows the first-run steps, ticked from what is already done, and a step opens its page", async () => {
   assert.ok(await wizard.click("Desktop"));
   await wizard.waitFor(/Get started/);
   const ticks = await wizard.eval<string[]>(`(async () => { for (let i = 0; i < 40; i++) { const s = [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); if (s[1] === "ok") return s; await new Promise((r) => setTimeout(r, 250)); } return [...document.querySelectorAll(".welcome__steps li")].map((l) => l.className); })()`);
-  assert.deepEqual(ticks, ["", "ok", "ok", ""]);
+  assert.deepEqual(ticks, ["ok", "ok", "", ""]);
+  await wizard.eval(`document.querySelector(".welcome__steps li:nth-child(2) button").click()`);
+  await wizard.waitFor(/Agent for this project|New project/);
+  assert.ok(await wizard.click("Desktop"));
 });
 
 test("the Project page's Agent dropdown shows each agent's state, any agent can be picked, and only the picked agent's setup shows", async () => {

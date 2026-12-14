@@ -174,6 +174,7 @@ export interface State {
   replay?: ReplayState;
   morning?: MorningView | null;
   readiness?: ReadinessItemView[];
+  readinessRunning?: boolean;
   error?: string;
   agents?: AgentStatusView[];
   models?: LocalModelsView;

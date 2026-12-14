@@ -37,7 +37,7 @@ Your factory repo also needs `npm ci` once, so the Wizard can run its checks. If
 
 ## First start
 
-The Wizard asks you to pick your factory repo: the folder made from this template, with a `factory/` folder in it. Next time it opens the last repo you used. It keeps the last 5.
+A Welcome window says what a factory repo is: your repository with the template's `factory/` folder added. Press **Open a factory repo** and pick it, or **How to set one up** for the [setup guide](getting-started-windows.md). Next time it opens the last repo you used. It keeps the last 5.
 
 IT can pin one repo by adding `--repo C:\path\to\repo` to the shortcut's target.
 

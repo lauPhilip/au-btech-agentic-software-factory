@@ -17,6 +17,7 @@ import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { HEADER_HEIGHT, windowAction } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
+import { GUIDE, welcomeHtml } from "../wizard/welcome-page.ts";
 import { about, wrapTab } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
 import { logText } from "../wizard/ui/settings.ts";
@@ -109,7 +110,7 @@ test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the wi
   assert.equal(max, false);
 });
 
-test("the About window shows the version and where it was made, and only https links leave the app", () => {
+test("the About window shows the version and where it was made, only https links leave the app, and the Welcome page has no script", () => {
   const info = about();
   assert.match(info.version, /^\d+\.\d+\.\d+/);
   assert.equal(info.licence, "Apache-2.0");
@@ -119,6 +120,10 @@ test("the About window shows the version and where it was made, and only https l
   assert.equal(external("file:///etc/passwd"), false);
   assert.equal(external("http://example.com"), false);
   assert.equal(external("not a url"), false);
+  const page = welcomeHtml("data:,", "<b>no</b>");
+  assert.ok(external(GUIDE) && page.includes('href="welcome:open"') && page.includes('href="welcome:quit"') && !page.includes("<script"));
+  assert.match(page, /role="alert">&lt;b&gt;no&lt;\/b&gt;</);
+  assert.doesNotMatch(welcomeHtml("data:,"), /role="alert"/);
   assert.equal(wrapTab(3, 4, false), 0);
   assert.equal(wrapTab(-1, 4, false), 0);
   assert.equal(wrapTab(1, 4, false), undefined);
@@ -129,7 +134,7 @@ test("the About window shows the version and where it was made, and only https l
 
 test("the first-run steps tick from the app's own state, and Today lists open threads, waiting ones first", () => {
   assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
-  assert.ok(steps(initial).some((s) => s.label === "Pick and sign in to an agent on the Project page"));
+  assert.deepEqual(steps(initial).map((s) => s.page), ["project", "project", undefined, "workbench"]);
   const ready = {
     ...initial,
     setup: [{ name: "git", ok: true, fix: "" }],
@@ -137,7 +142,10 @@ test("the first-run steps tick from the app's own state, and Today lists open th
     projects: [{ name: "invoices", description: "d", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } }],
     project: "invoices",
   };
-  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, false, false], "GitHub not signed in yet");
+  assert.deepEqual(steps({ ...ready, github: { installed: true, signedIn: true } }).map((s) => s.done), [true, true, true, false]);
+  const unknown = { ...ready, agents: [{ ...ready.agents[0], state: "unknown" }] };
+  assert.equal(steps(unknown)[1].done, false, "an unknown sign-in is not done");
   const thread = (id: string, state: string, pending: number) => ({ id, state, pending });
   const threads = { a: thread("a", "working", 0), b: thread("b", "done", 0), c: thread("c", "waiting", 1), d: thread("d", "stopped", 0) };
   assert.match(logText({ mode: "research", participant: "p7" }), /participant p7/);
