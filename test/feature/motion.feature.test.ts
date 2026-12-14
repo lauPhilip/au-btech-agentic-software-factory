@@ -3,6 +3,7 @@
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
+// The boot screen plays on a first launch with the real lines, lets clicks through, and a key skips it; reduced motion keeps it still.
 // A second Wizard with a small token budget and a passing check, so no repair turn clears the pause, shows the budget meter fill, blink when paused and empty a bit with more budget.
 // Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
@@ -140,6 +141,34 @@ test("the taskbar light blinks amber while the Wizard reconnects, and the Night 
   await openPage(page, "Night");
   assert.deepEqual(await playing(page, ".page--night > .window > .window__title"), ["fds-dusk"]);
   assert.deepEqual(await playing(page, ".page--night .window__title h2", "::after"), ["fds-moon"]);
+});
+
+const boot = async (page: Page) => {
+  await page.evaluate(() => localStorage.removeItem("wizard.booted"));
+  await page.reload();
+  return page.locator(".boot");
+};
+
+test("a first launch plays the boot screen with the real lines, lets clicks through, and a key skips it", async () => {
+  const { page } = wizard;
+  const screen = await boot(page);
+  await screen.getByText(/OPENING REPO \.+ \S+/).waitFor();
+  assert.deepEqual(await screen.evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el).pointerEvents]), ["fds-crt-on", "none"]);
+  await screen.getByText(/READING RULES \.+ \d+ ZONES/).waitFor();
+  await screen.waitFor({ state: "detached", timeout: 10000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem("wizard.booted")), "1");
+
+  const again = await boot(page);
+  await again.waitFor();
+  await page.keyboard.press("Shift");
+  await again.waitFor({ state: "detached", timeout: 2000 });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await boot(page);
+  await still.getByText(/OPENING REPO/).waitFor();
+  assert.equal(await still.evaluate((el) => getComputedStyle(el).animationName), "none");
+  await still.waitFor({ state: "detached", timeout: 10000 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
 });
 
 test("the budget meter fills with each turn, blinks when the budget is hit, and empties a bit when budget is added", async () => {

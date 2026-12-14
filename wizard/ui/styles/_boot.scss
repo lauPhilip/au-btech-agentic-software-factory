@@ -1,0 +1,60 @@
+// Factory Wizard boot screen (boot.ts): green text on black like an old computer start-up. The screen powers on from a thin line in 4 steps
+// and folds back to a line in 3 steps before the desktop shows. The caret blinks. It lets every click through to the app below.
+// The motion rules in _motion.scss stop all of it when motion is off or reduced; the lines then just appear.
+@use "../../../brand/tokens/tokens" as *;
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  padding: 24px 32px;
+  background: $fds-accent-ink;
+  color: $fds-accent-glow;
+  pointer-events: none;
+  transform-origin: 50% 50%;
+  animation: fds-crt-on 0.2s steps(4);
+
+  &--off { animation: fds-crt-off 0.16s steps(3) forwards; }
+
+  &__logo {
+    position: absolute;
+    top: 24px;
+    right: 32px;
+    image-rendering: pixelated;
+  }
+
+  &__text {
+    margin: 0;
+    font: 24px/1.15 $fds-font-mono;
+    white-space: pre-wrap;
+  }
+
+  &__warn { color: $fds-status-warn; }
+  &__fix { color: $fds-accent-moss; }
+
+  &__caret {
+    display: inline-block;
+    width: 0.6em;
+    height: 1em;
+    vertical-align: -2px;
+    background: $fds-accent-glow;
+    animation: fds-blink 1.06s steps(1) infinite;
+  }
+
+  &__hint {
+    position: absolute;
+    right: 32px;
+    bottom: 16px;
+    margin: 0;
+    color: $fds-accent-moss;
+    font: 20px $fds-font-mono;
+  }
+}
+
+@keyframes fds-crt-on {
+  from { transform: scaleY(0.02); }
+}
+
+@keyframes fds-crt-off {
+  to { transform: scaleY(0.02); }
+}
