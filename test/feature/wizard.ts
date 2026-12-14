@@ -1,5 +1,5 @@
 // Feature-test helper: makes a temp git repo with a "demo" project and a wizard.yaml whose agents are all the fake agent, then opens the real
-// Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home so saved settings stay out of the user's profile.
+// Factory Wizard window on it with Playwright (copy brings folders from this repo, such as integrations), with its own temp home and data folder (FACTORY_WIZARD_DATA), so saved settings stay out of the user's profile and don't leak between tests on Windows.
 // pickProject picks a project in the header, and openPage opens a page from the Desktop. until reads a value again until it is right or 5 s pass. drag drags one element onto another with real mouse steps, which HTML drag and drop needs. tellLead and startThread talk to the fake lead, since only the lead starts threads. On Linux without a display it starts its own Xvfb on a free display and waits for its socket, since a fixed wait sometimes let Electron start first. Needs npm run wizard:build first (npm run test:feature does it). Set WIZARD_EXE to test a packaged app instead of dist/wizard/main.js.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree and retries removing the temp repo for up to 10 s, so agents let go of it. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 import { _electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
@@ -87,15 +87,15 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   const exe = process.env.WIZARD_EXE;
   const sandbox = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
   const recent = options.start === "recent";
+  mkdirSync(join(home, "data"), { recursive: true });
   if (recent) {
-    mkdirSync(join(home, "data"), { recursive: true });
     writeFileSync(join(home, "data", "repos.json"), JSON.stringify({ repos: [repo] }));
   }
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe } : {}),
     args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, ...(recent ? [] : ["--repo", repo])],
     cwd: recent ? home : ROOT,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", FACTORY_WIZARD_PAGE: "workbench", ...(recent ? { FACTORY_WIZARD_DATA: join(home, "data") } : {}), ...(display ? { DISPLAY: display } : {}) },
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", FACTORY_WIZARD_PAGE: "workbench", FACTORY_WIZARD_DATA: join(home, "data"), ...(display ? { DISPLAY: display } : {}) },
     timeout: 60_000,
   });
   const page = await app.firstWindow();

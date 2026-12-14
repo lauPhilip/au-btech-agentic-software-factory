@@ -240,7 +240,7 @@ wizard-review, wizard-terminal {
   font: 17px $fds-font-mono;
 
   .plan--completed {
-    color: $fds-status-ok;
+    color: $fds-text-ok;
   }
 }
 
@@ -319,8 +319,8 @@ wizard-review, wizard-terminal {
     border: 1px solid currentColor;
   }
 
-  &__state--linked { color: $fds-status-ok; }
-  &__state--not-linked, &__state--read-only { color: $fds-status-warn; }
+  &__state--linked { color: $fds-text-ok; }
+  &__state--not-linked, &__state--read-only { color: $fds-text-warn; }
   &__about { font-size: 0.9em; }
 }
 
@@ -329,6 +329,6 @@ wizard-review, wizard-terminal {
   padding: 0;
 
   li { margin-bottom: map.get($fds-space, 1); }
-  &__warn b { color: $fds-status-warn; }
-  &__block b { color: $fds-status-error; }
+  &__warn b { color: $fds-text-warn; }
+  &__block b { color: $fds-text-error; }
 }

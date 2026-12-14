@@ -1,4 +1,4 @@
-# Builds the Windows setup .exe, installs it, runs a feature test on the installed app, uninstalls it, and keeps the setup file as a
+# Builds the Windows setup .exe (with the branded art from npm run brand:art), installs it, runs a feature test on the installed app, uninstalls it, and keeps the setup file as a
 # download for 7 days. Nothing is released. Runs on every push to main, and on pull requests that touch packaging, to keep Windows runners free.
 name: Installer
 
@@ -9,6 +9,7 @@ on:
       - package.json
       - package-lock.json
       - brand/**
+      - src/brand/**
       - wizard/main.ts
       - wizard/paths.ts
       - wizard/preload.ts
