@@ -2,7 +2,9 @@
 // factory/autonomy.yaml, and default_mode to the starting mode. Copier can't template these files, because this repo runs on them as they are.
 // It also trims the checks in factory/wizard.yaml to npm scripts the adopter's package.json has, since ours (lint, typecheck, architecture)
 // would fail every first thread; the test check loses our tsx inner loop (related, tests), so it runs the adopter's own npm test.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Our own zones (tooling, wizard) go, and each top folder of the adopter's code gets a manual zone, so their code never starts in auto.
+// The agent cards in factory/wizard.yaml get the Copier owner too.
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
 
@@ -33,19 +35,46 @@ export function setCodeowners(text: string, owner: string): string {
     .join("\n"));
 }
 
-export function setAutonomy(text: string, answers: Answers): string {
-  return keepEol(text, (lf) => setAutonomyLf(lf, answers));
+const OURS = new Set(["tooling", "wizard"]);
+const FACTORY = new Set(["rules", "skills", "factory", "specs", "docs", "domain", "integrations", "node_modules"]);
+
+export function codeFolders(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !FACTORY.has(e.name))
+    .map((e) => e.name)
+    .sort();
 }
 
-function setAutonomyLf(text: string, answers: Answers): string {
+export function setAutonomy(text: string, answers: Answers, folders: string[] = []): string {
+  return keepEol(text, (lf) => setAutonomyLf(lf, answers, folders));
+}
+
+function setAutonomyLf(text: string, answers: Answers, folders: string[]): string {
   const doc = parseDocument(text);
   doc.set("default_mode", answers.mode);
   doc.delete("default_level");
   const zones = doc.get("zones");
   if (zones instanceof YAMLSeq) {
+    zones.items = zones.items.filter((z) => !(z instanceof YAMLMap && OURS.has(String(z.get("name")))));
+    const names = new Set(zones.items.map((z) => (z instanceof YAMLMap ? String(z.get("name")) : "")));
+    const added = folders.filter((f) => !names.has(f)).map((f) => doc.createNode({ name: f, paths: [`${f}/**`], mode: answers.mode, owner: answers.owner, gates: ["ci", "human-review"] }));
+    zones.items.unshift(...added);
     for (const zone of zones.items) if (zone instanceof YAMLMap) zone.set("owner", answers.owner);
   }
   return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
+}
+
+export function setCardOwners(text: string, owner: string): string {
+  return keepEol(text, (lf) => {
+    const doc = parseDocument(lf);
+    const agents = doc.get("agents");
+    if (!(agents instanceof YAMLMap)) return lf;
+    for (const pair of agents.items) {
+      const card = pair.value instanceof YAMLMap ? pair.value.get("card") : undefined;
+      if (card instanceof YAMLMap) card.set("owner", owner);
+    }
+    return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
+  });
 }
 
 const NPM = /^npm\s+(?:test|run\s+(?:-s\s+)?(\S+))/;
@@ -96,7 +125,7 @@ export function initFactory(dir: string): string[] | string {
     }
   };
   update(".github/CODEOWNERS", (text) => setCodeowners(text, answers.owner));
-  update("factory/autonomy.yaml", (text) => setAutonomy(text, answers));
-  update("factory/wizard.yaml", (text) => setChecks(text, readScripts(dir)));
+  update("factory/autonomy.yaml", (text) => setAutonomy(text, answers, codeFolders(dir)));
+  update("factory/wizard.yaml", (text) => setCardOwners(setChecks(text, readScripts(dir)), answers.owner));
   return changed;
 }
