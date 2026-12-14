@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { parse as parseYaml } from "yaml";
 import { join, resolve } from "node:path";
@@ -51,8 +51,10 @@ test("copier leaves out this project's own licence, community files, specs and t
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
 });
 
-test("factory init puts the Copier owner and starting mode in CODEOWNERS and the autonomy map", () => {
+test("factory init puts the Copier owner and starting mode in CODEOWNERS and the autonomy map, with the adopter's code in its own zone", () => {
   const dir = adopterRepo({});
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src/Invoice.cs"), "// Invoices.\n");
   copy(dir, "starting_mode=auto");
   execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "init"], { cwd: dir, stdio: "pipe" });
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
@@ -62,4 +64,9 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   assert.match(map, /^default_mode: auto$/m);
   const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
   assert.deepEqual(checks, [{ name: "factory" }], "no checks for npm scripts the adopter does not have");
+  const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
+  assert.deepEqual(zones.find((z) => z.name === "src"), { name: "src", paths: ["src/**"], mode: "auto", owner: "@acme/platform", gates: ["ci", "human-review"] });
+  assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
+  assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
+  assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
 });

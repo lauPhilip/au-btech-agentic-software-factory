@@ -63,6 +63,10 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   const map = readFileSync(join(dir, "factory/autonomy.yaml"), "utf8");
   assert.match(map, /^default_mode: auto$/m);
   assert.doesNotMatch(map, /default_level/);
+  const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
+  assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"), "our own zones are gone");
+  assert.deepEqual(zones.find((z) => z.name === "factory"), undefined);
+  assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"), "agent cards get the owner");
   assert.equal(factory(dir, "check", "autonomy").code, 0);
   assert.match(factory(dir, "init").out, /nothing to change/);
 });
