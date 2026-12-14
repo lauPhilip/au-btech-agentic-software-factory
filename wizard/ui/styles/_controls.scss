@@ -78,6 +78,27 @@
   font: 13px $fds-font-ui;
 }
 
+.caption {
+  display: flex;
+  gap: 2px;
+  margin-left: map.get($fds-space, 2);
+
+  &__button {
+    @include fds-raised;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 28px;
+    border: 0;
+    padding: 0;
+    color: $fds-accent-ink;
+    cursor: pointer;
+
+    &:hover, &:focus-visible { @include fds-raised($fds-accent-glow); }
+    &:active { @include fds-sunken($fds-surface-face); }
+  }
+}
+
 .appbar {
   @include fds-raised;
   display: flex;
@@ -85,7 +106,6 @@
   gap: map.get($fds-space, 3);
   height: 48px;
   padding: 0 map.get($fds-space, 2);
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + #{map.get($fds-space, 2)});
   -webkit-app-region: drag;
 
   &--mac { padding-left: 80px; }
