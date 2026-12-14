@@ -9,9 +9,9 @@ import { codeBlock, keyTable } from "./docblock.ts";
 import type { DeskEvent, State } from "./types.ts";
 
 export const KEYS = [
-  ["Ctrl+1 to Ctrl+9", "open a page from the Desktop"],
+  ["Ctrl+1 to Ctrl+9", "open a page by its place on the Desktop"],
   ["Escape", "go back to the Desktop"],
-  ["Alt+Left and Alt+Right", "move a taskbar button"],
+  ["Alt+Left and Alt+Right", "move a taskbar button or Desktop icon"],
   ["Delete", "remove a taskbar button"],
   ["Ctrl+= and Ctrl+0", "zoom in and reset the zoom"],
 ];
