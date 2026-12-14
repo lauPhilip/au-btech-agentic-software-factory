@@ -6,7 +6,7 @@ The Wizard opens on the Desktop, or on the last page you used. Back to the [feat
 
 ## Desktop and taskbar (D1, D6)
 
-Code: `wizard/ui/desktop.ts`, `wizard/ui/taskbar.ts`, `wizard/ui/pages.ts`, `wizard/ui/app.ts`
+Code: `wizard/ui/desktop.ts`, `wizard/ui/home.ts`, `wizard/ui/taskbar.ts`, `wizard/ui/popmenu.ts`, `wizard/ui/pages.ts`, `wizard/ui/app.ts`
 
 The Desktop has one icon per page. Click an icon, or press Enter on it, to open the page full size.
 
@@ -15,6 +15,14 @@ The Desktop has one icon per page. Click an icon, or press Enter on it, to open 
 | Arrow keys, Home, End | Move between the icons |
 | Ctrl+1 to Ctrl+9 | Open a page by its place on the Desktop |
 | Escape | Go back to the Desktop, unless you are typing |
+| Alt with an arrow key, Home or End | Move the icon |
+
+You can arrange the icons. They stay in a grid:
+
+- **Move an icon:** drag it onto another icon, or press Alt with an arrow key.
+- **Menu:** right-click an icon, or press the Menu key or Shift+F10, for Move left and Move right.
+
+The order is kept on this computer. Ctrl+1 to Ctrl+9 follow it.
 
 The taskbar at the bottom lists the Desktop and every page you opened. The current page and the open pages, in taskbar order, are kept on this computer.
 
