@@ -304,7 +304,7 @@ export class Sessions {
   private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
     const s = this.sessions.get(id);
     if (!s) return;
-    const step = nextStep(run, s.config.checks, s.tries, s.config.repairTries ?? DEFAULT_TRIES, previous);
+    const step = nextStep(run, s.config.checks, s.tries, s.config.repairTries ?? DEFAULT_TRIES, previous, s.base);
     s.tries = step.tries;
     if (step.kind === "none") return;
     const type = step.kind === "try" ? "repair.try" : "repair.stop";
