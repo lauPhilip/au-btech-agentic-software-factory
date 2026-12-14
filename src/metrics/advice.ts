@@ -54,7 +54,7 @@ export function autonomyAdvice(repo = ".", approvals?: Map<number, boolean>): Zo
     const known = approvals ? recent.filter((p) => approvals.has(p.pr)) : [];
     const rate = known.length === 0 ? undefined : known.filter((p) => approvals!.get(p.pr)).length / known.length;
     const approval = rate === undefined ? "needs GitHub" : `${Math.round(rate * 100)}%`;
-    const mode = z.closed || z.level === 0 ? ("closed" as const) : modeOf(z);
+    const mode = z.closed ? ("closed" as const) : modeOf(z);
     const base = { zone: z.name, mode, merged: mine.length, reverted: reverts, approval };
     if (mode === "closed") return { ...base, advice: "keep" as const, reason: "closed to agents" };
     if (reverts > 0) return { ...base, advice: mode === "auto" ? ("back to manual" as const) : ("keep" as const), reason: `${reverts} of its last ${recent.length} agent PRs were reverted` };
