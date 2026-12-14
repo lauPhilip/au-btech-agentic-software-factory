@@ -2,7 +2,7 @@
 // connectors, and on the first launch also agents and GitHub), with what it found. A part that needs you shows amber, with the fix under it.
 // The first launch plays it in full and saves wizard.booted; later starts show one short line, or the full lines if loading takes over SHORT_MS.
 // With motion off or reduced, the first launch shows the same lines still and later starts show nothing. Any key or click skips it; it never blocks a click.
-// It closes once every line is in, or after MAX_MS. See specs/motion/proposal.md.
+// It closes once every line is in, or after MAX_MS. Closing the window plays the mirror, a QUIT_MS switch-off, when motion is on. See specs/motion/proposal.md.
 import { html, nothing, type TemplateResult } from "lit";
 import { agentReady } from "./state.ts";
 import type { State } from "./types.ts";
@@ -25,6 +25,7 @@ export const SHORT_MS = 1000;
 export const HOLD_MS = 400;
 export const FOLD_MS = 160;
 export const MAX_MS = 6000;
+export const QUIT_MS = 360;
 export const PROBES = ["agents.get", "models.get", "github.get"];
 
 const ok = (value: string) => ({ mark: "ok" as const, value });
