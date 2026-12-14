@@ -24,7 +24,7 @@ You can arrange the taskbar:
 
 - **Move a button:** drag it onto another button, or focus it and press Alt+Left or Alt+Right.
 - **Menu:** right-click a button, or press the Menu key or Shift+F10, for Move left, Move right and Remove from taskbar.
-- **Remove a button:** Delete or a middle-click. This closes the page. It comes back when you open it again.
+- **Remove a button:** the small X that shows when you point at it, Delete or a middle-click. This closes the page. It comes back when you open it again.
 
 Desktop always stays first and can't be moved or removed. The Workbench button flashes when something waits for you. If Workbench is not on the taskbar, Desktop flashes instead.
 

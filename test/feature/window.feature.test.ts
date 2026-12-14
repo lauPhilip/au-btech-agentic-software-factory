@@ -4,7 +4,7 @@
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
 // Taskbar buttons move by dragging, by Alt+arrows and from the right-click menu, the order survives a reload, Delete and
-// a middle-click remove a page, and Desktop stays first with no menu.
+// a middle-click remove a page, so does the X that shows on hover, and Desktop stays first with no menu or X.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
@@ -112,7 +112,14 @@ test("taskbar buttons move by dragging, Alt+arrows and the menu, Delete and midd
   await taskbar.getByRole("button", { name: "Project" }).click({ button: "middle" });
   await taskbar.getByRole("button", { name: "Project" }).waitFor({ state: "detached" });
   assert.deepEqual(await names(), before.filter((n) => n !== last && n !== "Project"));
-  await taskbar.getByRole("button", { name: "Workbench" }).click();
+  const slot = taskbar.locator(".taskbar__slot", { has: page.getByRole("button", { name: "Workbench" }) });
+  await page.mouse.move(0, 0);
+  assert.equal(await slot.locator(".taskbar__close").isVisible(), false);
+  await slot.hover();
+  await slot.locator(".taskbar__close").click();
+  await taskbar.getByRole("button", { name: "Workbench" }).waitFor({ state: "detached" });
+  assert.deepEqual(await names(), before.filter((n) => ![last, "Project", "Workbench"].includes(n)));
+  await openPage(page, "Workbench");
 });
 
 test("the Terminal tab replays the commands the agent ran, with their output", async () => {
