@@ -63,6 +63,10 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   const map = readFileSync(join(dir, "factory/autonomy.yaml"), "utf8");
   assert.match(map, /^default_mode: auto$/m);
   assert.doesNotMatch(map, /default_level/);
+  const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
+  assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"), "our own zones are gone");
+  assert.deepEqual(zones.find((z) => z.name === "factory"), undefined);
+  assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"), "agent cards get the owner");
   assert.equal(factory(dir, "check", "autonomy").code, 0);
   assert.match(factory(dir, "init").out, /nothing to change/);
 });
@@ -142,4 +146,6 @@ test("factory check writing scores plain English and flags new long sentences, b
   assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0);
   commit(`(docs): hard words${TRAILER}`, { "docs/b.md": "Institutionalised reconfiguration necessitates deliberation.\n", "docs/c.md": "Fine.\n" });
   assert.match(factory(dir, "check", "writing", "HEAD~1..HEAD").err, /docs\/b.md \[reading-ease\] Flesch Reading Ease is -?\d+/);
+  commit(`(add): copier setup${TRAILER}`, { ".copier-answers.yml": "owner: '@a'\n", "docs/d.md": `# D\n\n${long}\n` });
+  assert.equal(factory(dir, "check", "writing", "HEAD~1..HEAD").code, 0, "a Copier setup is the template's text");
 });

@@ -1,8 +1,9 @@
 // Writing check from rules/writing.md: changed Markdown files must read as plain English. It scores each file's prose (code, tables,
 // headings and link targets left out) with Flesch Reading Ease and flags a file under 60, and flags any new or changed sentence over 20 words.
+// A Copier setup or update (it changes .copier-answers.yml) is skipped: its Markdown is the template's text, not the adopter's.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import type { Violation } from "./commits.js";
+import { COPIER_ANSWERS, type Violation } from "./commits.js";
 
 export const MIN_EASE = 60;
 export const MAX_WORDS = 20;
@@ -62,5 +63,6 @@ export function addedLines(file: string, range: string): string {
 }
 
 export function checkWritingFiles(files: string[], range: string): Violation[] {
+  if (files.includes(COPIER_ANSWERS)) return [];
   return files.filter((f) => f.endsWith(".md") && !SKIP.test(f) && existsSync(f)).flatMap((f) => checkWriting(f, readFileSync(f, "utf8"), addedLines(f, range)));
 }

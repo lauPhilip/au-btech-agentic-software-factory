@@ -1,6 +1,7 @@
 # Copier configuration: lets companies copy this template into their repository and later pull new versions with `copier update`.
 # It copies only the factory config (rules, skills, factory/, docs, workflows). The CLI comes in with npm as a dev dependency, and Factory Wizard
-# from its installer. It never copies this project's own licence, community files, specs or tooling, and keeps the adopter's README, .gitignore and dependabot.yml.
+# from its installer. It never copies this project's own licence, community files, specs, tooling or samples (domain/refunds, integrations/economic),
+# and keeps the adopter's README, .gitignore and dependabot.yml.
 _min_copier_version: "9.0.0"
 
 _exclude:
@@ -37,6 +38,8 @@ _exclude:
   - .github/workflows/guide.yml
   - .github/workflows/installer.yml
   - "factory/projects/factory"
+  - "domain/refunds"
+  - "integrations/economic"
 
 _skip_if_exists:
   - README.md
@@ -49,8 +52,9 @@ _message_after_copy: |
          npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#{{ _copier_conf.vcs_ref_hash }}
          npm pkg set scripts.factory=factory
        Then run `npm run factory -- init` to put {{ owner }} in .github/CODEOWNERS and factory/autonomy.yaml.
+       It also gives each top folder of your code its own {{ starting_mode }} zone.
        Commit package.json and package-lock.json.
-    2. Map your code zones in factory/autonomy.yaml. Zones you leave out are {{ starting_mode }}.
+    2. Check the zones in factory/autonomy.yaml and give each one its real owner.
     3. Read docs/adoption-guide.md.
 
 organisation:
