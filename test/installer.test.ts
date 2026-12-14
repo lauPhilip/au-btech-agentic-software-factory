@@ -1,8 +1,13 @@
-// Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon,
+// Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon, the two branded
+// steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats,
 // the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { writeArt } from "../src/brand/art.ts";
+import { Canvas, readLogo, textWidth } from "../src/brand/pixels.ts";
 import { parse } from "yaml";
 
 interface BuilderConfig {
@@ -11,7 +16,7 @@ interface BuilderConfig {
   extraMetadata: { name: string; main: string };
   files: string[];
   win: { target: { target: string }[]; icon: string };
-  nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean };
+  nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean; include: string; installerSidebar: string; installerHeader: string };
 }
 
 const config = parse(readFileSync("electron-builder.yml", "utf8")) as BuilderConfig;
@@ -34,4 +39,31 @@ test("the package starts the built main bundle and holds only the built app, wit
     const build = scripts["wizard:build"].split(" && ").find((step) => step.includes(`--outfile=dist/wizard/${out}`)) ?? "";
     assert.ok(!build.includes("--packages=external") && build.includes("createRequire"), `${out} bundles its packages`);
   }
+});
+
+test("the installer has two branded steps and always installs for this user only", () => {
+  assert.equal(config.nsis.oneClick, false);
+  const pages = readFileSync(config.nsis.include, "utf8");
+  assert.match(pages, /!macro customInstallMode\s+StrCpy \$isForceCurrentInstall "1"/);
+  assert.match(pages, /MUI_PAGE_WELCOME/);
+  assert.match(scripts["wizard:dist"], /npm run brand:art && electron-builder/);
+  assert.ok(scripts["brand:art"].endsWith("dist/brand"));
+});
+
+test("the art is made from the logo and tokens in the sizes NSIS and the release page need", () => {
+  const files = writeArt(mkdtempSync(join(tmpdir(), "art-")));
+  const size = (name: string) => readFileSync(files.find((f) => f.endsWith(name))!);
+  const bmp = (name: string) => [size(name).toString("ascii", 0, 2), size(name).readInt32LE(18), size(name).readInt32LE(22), size(name).readUInt16LE(28)];
+  assert.deepEqual(bmp("installer-sidebar.bmp"), ["BM", 164, 314, 24]);
+  assert.deepEqual(bmp("installer-header.bmp"), ["BM", 150, 57, 24]);
+  const png = size("banner.png");
+  assert.deepEqual([png.subarray(1, 4).toString("ascii"), png.readUInt32BE(16), png.readUInt32BE(20)], ["PNG", 1280, 320]);
+  assert.ok(config.nsis.installerSidebar.endsWith("installer-sidebar.bmp") && config.nsis.installerHeader.endsWith("installer-header.bmp"));
+  const logo = readLogo(readFileSync("brand/logo/twin-stacks.svg", "utf8"));
+  assert.equal(logo.length, 18);
+  assert.ok(logo.flat().filter(Boolean).length > 100);
+  assert.equal(textWidth("AB", 2), 22);
+  const canvas = new Canvas(6, 7, [0, 0, 0]);
+  canvas.text("I", 0, 0, 1, [255, 255, 255]);
+  assert.deepEqual([...canvas.pixels.subarray(3, 6)], [255, 255, 255]);
 });
