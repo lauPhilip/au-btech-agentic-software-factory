@@ -1,7 +1,8 @@
 // Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
 // starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used, and with no repo at all a Welcome window says what to do.
 // With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
-// this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The other tests turn update checks off, so the installed app never asks GitHub in CI.
+// this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The Store build (FACTORY_WIZARD_STORE=1)
+// shows no Update button, even with a newer release, and About says the Store keeps it up to date. The other tests turn update checks off, so the installed app never asks GitHub in CI.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
@@ -149,6 +150,31 @@ test("a newer release shows an Update button with what changed, and Skip this ve
     delete process.env.FACTORY_WIZARD_UPDATE_URL;
     process.env.FACTORY_WIZARD_UPDATES = "off";
     await updated.close();
+    server.close();
+  }
+});
+
+test("the Store build never shows the Update button, and About says the Store updates it", async () => {
+  const release = { tag_name: "v9.9.9", html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9", body: "- Faster start" };
+  const server = createServer((_req, res) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(release)));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  process.env.FACTORY_WIZARD_UPDATES = "";
+  process.env.FACTORY_WIZARD_STORE = "1";
+  process.env.FACTORY_WIZARD_UPDATE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/latest`;
+  const store = await openWizard();
+  try {
+    const { page } = store;
+    const taskbar = page.getByRole("navigation", { name: "Taskbar" });
+    await taskbar.getByRole("button", { name: "Desktop" }).waitFor();
+    await page.waitForTimeout(1000);
+    assert.equal(await taskbar.getByRole("button", { name: "Update 9.9.9" }).count(), 0);
+    await page.getByRole("button", { name: "About", exact: true }).click();
+    await page.getByRole("dialog", { name: "About Factory Wizard" }).getByText("The Microsoft Store keeps this app up to date.").waitFor();
+  } finally {
+    delete process.env.FACTORY_WIZARD_UPDATE_URL;
+    delete process.env.FACTORY_WIZARD_STORE;
+    process.env.FACTORY_WIZARD_UPDATES = "off";
+    await store.close();
     server.close();
   }
 });
