@@ -1,6 +1,6 @@
 // Feature tests for the Wizard's check runner: after a thread's turn the checks from wizard.yaml run in its worktree, the Diff and checks
 // tab shows each result and the commit they ran on, and an edit after the run makes them show as out of date. After a turn only related
-// tests run, and failed checks go back to the agent until a fix changes nothing, then the bomb box says the thread stopped once you leave it; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
+// tests run, and checks that already failed before any change go to a person instead of the agent, and the bomb box says the thread stopped once you leave it; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -43,21 +43,20 @@ test("after a turn only related tests run, and the tab says so", async () => {
   await checks().getByText(/^At commit [0-9a-f]{7}, related tests only$/).waitFor();
 });
 
-test("failed checks go back to the agent, and the thread stops when a fix changed nothing", async () => {
-  await pane().getByRole("tab", { name: "Agent" }).click();
-  await pane().getByText("Done: Fix the failing checks, commit, and stop (try 1 of 3).").waitFor();
+test("checks that already fail before any change go to a person, not back to the agent", async () => {
   const log = join(wizard.repo, ".factory/wizard");
   const stops = () => readdirSync(log).flatMap((f) => readFileSync(join(log, f), "utf8").split("\n").filter((l) => l.includes('"repair.stop"')));
   for (let i = 0; i < 40 && stops().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
-  assert.match(stops()[0] ?? "", /"reason":"person","gap":"The last fix changed nothing: style still fails\./);
-  assert.equal(await pane().getByText(/try 2 of 3/).count(), 0);
-  await wizard.page.getByRole("status").getByText("Needs a person: The last fix changed nothing: style still fails.").waitFor();
-  await pane().getByText("Checks failed (style). The Wizard sent them back to the agent, try 1 of 3.").waitFor();
+  const gap = "style already fails before any change. Fix it in the repo, or remove it from checks in factory/wizard.yaml.";
+  assert.ok((stops()[0] ?? "").includes(`"reason":"person","gap":"${gap}"`), stops()[0]);
+  await pane().getByRole("tab", { name: "Agent" }).click();
+  assert.equal(await pane().getByText(/try 1 of 3/).count(), 0);
+  await wizard.page.getByRole("status").getByText(`Needs a person: ${gap}`).waitFor();
   const bomb = wizard.page.getByRole("alert", { name: "Thread stopped" });
   assert.equal(await bomb.count(), 0);
   const taskbar = wizard.page.getByRole("navigation", { name: "Taskbar" });
   await taskbar.getByRole("button", { name: "Desktop" }).click();
-  await bomb.getByText("Needs a person: The last fix changed nothing: style still fails.").waitFor();
+  await bomb.getByText(`Needs a person: ${gap}`).waitFor();
   await bomb.getByRole("button", { name: "OK" }).click();
   await bomb.waitFor({ state: "detached" });
   await taskbar.getByRole("button", { name: "Workbench" }).click();
