@@ -202,7 +202,7 @@ if (args[0] === "init") {
     console.error(`✗ init: ${result}`);
     process.exit(1);
   }
-  console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(" and ")}` : "nothing to change"}`);
+  console.log(`✓ init: ${result.length > 0 ? `updated ${result.join(", ")}` : "nothing to change"}`);
   process.exit(0);
 }
 if (args[0] === "readiness") {
