@@ -1,5 +1,5 @@
 // Feature test for accessibility: runs axe-core inside the real Wizard window on the start screen, a project with the lead chat, a
-// thread's Diff and checks, the Desktop and every page on it, and fails on any moderate or worse violation through the same a11yViolations that `factory a11y` uses.
+// thread's Diff and checks, the Desktop and every page on it (OK closes the error box first, which on Windows can cover an icon), and fails on any moderate or worse violation through the same a11yViolations that `factory a11y` uses.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,6 +49,8 @@ test("the Desktop and every page on it have no moderate or worse accessibility p
   const names = (await page.getByRole("group", { name: "Pages" }).getByRole("button").allTextContents()).map((n) => n.trim()).filter((n) => n !== "Workbench");
   assert.ok(names.length >= 8, names.join(", "));
   for (const name of names) {
+    const bomb = page.getByRole("alert", { name: "Thread stopped" });
+    if (await bomb.isVisible()) await bomb.getByRole("button", { name: "OK" }).click();
     await openPage(page, name);
     await page.waitForTimeout(500);
     assert.deepEqual(await axe(name), [], name);
