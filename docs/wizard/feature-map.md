@@ -77,6 +77,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T13 | Minimize the open thread: the _ button or a click on its row | `ui/threads.ts` | ui.test.ts: an open thread can be closed again… | window.feature: Terminal tab, then Minimize |
 | T14 | Verify screenshots: before and after per page and width, console errors | `server/screenshots.ts`, `capture.ts`, `ui/review.ts` | screenshots.test.ts | verify.feature: before and after screenshots |
 | T15 | Night shift: ready issues in safe zones, parked questions, checks and Verify | `server/night.ts`, `main.ts` | night.test.ts | night.feature (skipped on Windows) |
+| T16 | Repair loop: failed checks go back to the agent within `repair_tries`; checks that already failed at the start, or a try that changed nothing, go to a person | `server/repair.ts`, `server/sessions.ts` | repair.test.ts | checks.feature: already failing at the start |
 
 Paths are under `wizard/`.
 

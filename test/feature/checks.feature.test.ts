@@ -48,7 +48,7 @@ test("checks that already fail before any change go to a person, not back to the
   const stops = () => readdirSync(log).flatMap((f) => readFileSync(join(log, f), "utf8").split("\n").filter((l) => l.includes('"repair.stop"')));
   for (let i = 0; i < 40 && stops().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
   const gap = "style already fails before any change. Fix it in the repo, or remove it from checks in factory/wizard.yaml.";
-  assert.match(stops()[0] ?? "", new RegExp(`"reason":"person","gap":"${gap.replace(/\./g, "\\.")}"`));
+  assert.ok((stops()[0] ?? "").includes(`"reason":"person","gap":"${gap}"`), stops()[0]);
   await pane().getByRole("tab", { name: "Agent" }).click();
   assert.equal(await pane().getByText(/try 1 of 3/).count(), 0);
   await wizard.page.getByRole("status").getByText(`Needs a person: ${gap}`).waitFor();
