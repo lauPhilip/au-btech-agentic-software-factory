@@ -96,7 +96,7 @@ Each repo keeps its own rules. A thread in a repo uses that repo's `factory/auto
 
 The « button in the title bar folds the column to a thin strip, about 40px wide, and » opens it again. The Projects item in the header does the same. The choice is kept for next time.
 
-**New project** opens a short form that writes `factory/projects/<name>/`.
+**New project** opens a short form that writes `factory/projects/<name>/`. It fills in the GitHub repo from the git remote `origin`.
 
 ## Agent box (P4 to P8, P12)
 

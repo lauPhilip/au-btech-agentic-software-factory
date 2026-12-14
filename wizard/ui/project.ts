@@ -17,8 +17,14 @@ export class ProjectDetails extends Light {
   private adding = false;
   private draft = { name: "", description: "", github: "" };
 
+  open(): void {
+    this.adding = true;
+    this.draft.github ||= store.state.origin ?? "";
+    this.requestUpdate();
+  }
+
   newProject(): TemplateResult {
-    if (!this.adding) return html`<button class="button" type="button" @click=${() => ((this.adding = true), this.requestUpdate())}>New project</button>`;
+    if (!this.adding) return html`<button class="button" type="button" @click=${() => this.open()}>New project</button>`;
     const field = (key: keyof typeof this.draft, label: string, hint: string) => html`<label class="form__row">${label}
       <input class="field" aria-label=${label} placeholder=${hint} .value=${this.draft[key]} @input=${(e: Event) => (this.draft[key] = (e.target as HTMLInputElement).value)} /></label>`;
     const create = () => {
