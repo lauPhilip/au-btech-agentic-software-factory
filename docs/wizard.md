@@ -115,7 +115,7 @@ Idle sign-out waits for the night shift. While ready issues wait for tonight, or
 - `checks`, `repair_tries`, `verify_agent` and `screenshots` for the [verify loop](#verify-loop)
 - `night_shift` for the [night shift](#night-shift)
 
-Before agents work in a repo, check it is ready: **Check readiness** on the Project page, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent. Examples are no tests check, a missing tool, a check that already fails, or secret files in git.
+Before agents work in a repo, check it is ready: **Check readiness** or **Try each check** on the Project page, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent. Examples are no tests check, a missing tool, a check that already fails, or secret files in git.
 
 ## Event log
 

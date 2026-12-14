@@ -1,5 +1,6 @@
 # Smoke test for docs/getting-started-windows.md: on a clean Windows runner, copy the template into a small existing repo with Copier,
-# install the factory CLI, run the checks and build Factory Wizard, the way the guide tells adopters to. Signing in and clicking through the Wizard stay manual (#109).
+# install the factory CLI, run the checks, commit the setup and check it like its pull request will, and build Factory Wizard, the way
+# the guide tells adopters to. readiness must name no check the repo can't run. Signing in and clicking through the Wizard stay manual (#109).
 name: Guide
 
 on:
@@ -71,7 +72,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if (Test-Path node_modules/electron) { throw "The factory CLI pulled in Electron" }
 
-      - name: Step 7, build Factory Wizard from the template clone
+      - name: Step 6, commit the setup and check it like its pull request
+        working-directory: your-repo
+        run: |
+          $ready = npm run --silent factory -- readiness --json | ConvertFrom-Json
+          $bad = $ready | Where-Object { $_.name -like "check *" -and $_.level -eq "block" }
+          if ($bad) { throw "readiness blocks a check: $($bad | ConvertTo-Json)" }
+          git add -A
+          git commit -m "(add): factory setup" -m "Co-authored-by: Guide test <guide@example.com>"
+          npm run factory -- check all origin/main..HEAD
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build Factory Wizard from the template clone
         working-directory: template
         run: |
           npm ci
