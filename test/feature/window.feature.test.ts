@@ -3,6 +3,7 @@
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
+// Taskbar buttons move by dragging and by Alt+arrows, the order survives a reload, and Desktop stays first.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
@@ -68,6 +69,30 @@ test("the taskbar opens the Desktop, which survives a reload, and its icons and 
   await page.locator("wizard-lead").waitFor();
   const bottom = await taskbar.evaluate((bar) => innerHeight - bar.getBoundingClientRect().bottom);
   assert.ok(bottom < 2);
+});
+
+test("taskbar buttons move by dragging and by Alt+arrows, the order survives a reload, and Desktop stays first", async () => {
+  const { page } = wizard;
+  const taskbar = page.getByRole("navigation", { name: "Taskbar" });
+  const names = () => taskbar.getByRole("button").allTextContents().then((all) => all.map((n) => n.trim()));
+  await openPage(page, "Project");
+  await openPage(page, "Help");
+  const before = await names();
+  assert.ok(before.length >= 3);
+  const last = before.at(-1)!;
+  await taskbar.getByRole("button", { name: last }).dragTo(taskbar.getByRole("button", { name: before[1] }));
+  assert.deepEqual(await names(), ["Desktop", last, ...before.slice(1, -1)]);
+  await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
+  await taskbar.getByRole("button", { name: last }).waitFor();
+  assert.deepEqual(await names(), ["Desktop", last, ...before.slice(1, -1)]);
+  await taskbar.getByRole("button", { name: last }).focus();
+  await page.keyboard.press("Alt+ArrowLeft");
+  assert.equal((await names())[0], "Desktop");
+  for (let i = 1; i < before.length - 1; i++) await page.keyboard.press("Alt+ArrowRight");
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() !== "Desktop");
+  assert.deepEqual(await names(), before);
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), last);
+  await taskbar.getByRole("button", { name: "Workbench" }).click();
 });
 
 test("the Terminal tab replays the commands the agent ran, with their output", async () => {
