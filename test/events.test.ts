@@ -18,13 +18,13 @@ test("autonomy changes and decision records come from git and export as CSV and 
   const commit = (author: string, message: string) => git("-c", `user.name=${author}`, "-c", "user.email=a@example.org", "commit", "-qam", message);
   git("init", "-q");
   mkdirSync(join(repo, "factory/decisions"), { recursive: true });
-  writeFileSync(join(repo, "factory/autonomy.yaml"), "zones:\n  - { name: docs, level: 1 }\n");
+  writeFileSync(join(repo, "factory/autonomy.yaml"), "zones:\n  - { name: docs, mode: manual }\n");
   git("add", ".");
   commit("Ada Lovelace", "start");
-  writeFileSync(join(repo, "factory/autonomy.yaml"), "zones:\n  - { name: docs, level: 2 }\n");
+  writeFileSync(join(repo, "factory/autonomy.yaml"), "zones:\n  - { name: docs }\n");
   writeFileSync(join(repo, "factory/decisions/0000-same.md"), "# 0000\n");
   git("add", ".");
-  commit("Ada Lovelace", "level 2 is still manual");
+  commit("Ada Lovelace", "no mode is still manual");
   writeFileSync(join(repo, "factory/autonomy.yaml"), "zones:\n  - { name: docs, mode: auto }\n");
   writeFileSync(join(repo, "factory/decisions/0001-docs.md"), "# 0001\n");
   git("add", ".");
@@ -38,7 +38,7 @@ test("autonomy changes and decision records come from git and export as CSV and 
   assert.ok([...history, ...decisions].every((e) => valid(e)), JSON.stringify(valid.errors));
 
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
-  const line = { schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type: "permission.auto", actor: "gate", zone: "docs", level: 3, repo: "acme/web", data: { verdict: "allow" } };
+  const line = { schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type: "permission.auto", actor: "gate", zone: "docs", mode: "auto", repo: "acme/web", data: { verdict: "allow" } };
   assert.ok(valid(line), JSON.stringify(valid.errors));
   writeFileSync(join(repo, ".factory/wizard/t1.jsonl"), `${JSON.stringify(line)}\n${JSON.stringify({ type: "old" })}\n`);
   assert.equal(exportEvents(repo), 5);

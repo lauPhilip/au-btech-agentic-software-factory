@@ -5,7 +5,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import { autonomyHistory, decisionHistory, type FactoryEvent } from "./history.js";
 import { revertHistory } from "./followup.js";
-import { modeOf } from "../autonomy.js";
 
 const COLUMNS = ["at", "session", "type", "actor", "source", "zone", "mode", "on_behalf_of", "outcome", "repo"] as const;
 const PARTICIPANT = /^p-\d+$/;
@@ -33,8 +32,7 @@ export function pseudonymise(events: FactoryEvent[], withContent = false): (Fact
     return codes.get(name) as string;
   };
   return events.map((e) => {
-    const out = { ...e, ...(e.mode === undefined && e.level !== undefined ? { mode: e.level === 0 ? ("closed" as const) : modeOf({ level: e.level }) } : {}), outcome: outcome(e) };
-    delete out.level;
+    const out = { ...e, outcome: outcome(e) };
     if (e.on_behalf_of) out.on_behalf_of = code(e.on_behalf_of);
     if (!withContent) delete out.data;
     return out;

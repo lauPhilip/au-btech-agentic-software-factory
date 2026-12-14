@@ -66,8 +66,8 @@ function stepItems(steps: Step[], probe: Probe, run: boolean): Item[] {
 function zoneItem(repo: string): Item {
   const map = yamlAt(repo, "factory/autonomy.yaml");
   if (!map) return { name: "zones", level: "block", detail: "no factory/autonomy.yaml", fix: "run factory init, or copy the template's autonomy map" };
-  const zones = (map.zones ?? []) as { name: string; level?: number; closed?: boolean }[];
-  const open = zones.filter((z) => !z.closed && z.level !== 0).map((z) => z.name);
+  const zones = (map.zones ?? []) as { name: string; closed?: boolean }[];
+  const open = zones.filter((z) => !z.closed).map((z) => z.name);
   return open.length > 0
     ? { name: "zones", level: "ok", detail: `agents may work in ${open.join(", ")}` }
     : { name: "zones", level: "block", detail: "every zone is closed", fix: "give one zone mode: manual in factory/autonomy.yaml" };
