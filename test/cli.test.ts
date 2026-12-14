@@ -108,11 +108,15 @@ test("factory check passes an adopter's Copier setup commit, however many files 
   assert.match(factory(dir, "check", "commits", "HEAD~1..HEAD").err, /\[files-per-commit\]/);
 });
 
-test("factory shows usage and exits 2 for an unknown command", () => {
+test("factory shows usage and exits 2 for an unknown command or a missing origin/main", () => {
   const { dir } = repo();
   const run = factory(dir, "check", "nope");
   assert.equal(run.code, 2);
   assert.match(run.err, /Usage: factory check </);
+  const noMain = factory(dir, "check", "all");
+  assert.equal(noMain.code, 2);
+  assert.match(noMain.err, /✗ commits: origin\/main\.\.HEAD not found\. Run "git fetch origin main"/);
+  assert.doesNotMatch(noMain.err, /at .*\(|node:internal/);
 });
 
 test("factory readiness lists blockers, runs checks with --run, and exits 1 until the repo is ready", () => {
