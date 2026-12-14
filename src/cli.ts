@@ -261,4 +261,14 @@ if (args[0] === "integrations") {
 const [command, name, range = "origin/main..HEAD"] = args;
 if (command !== "check" || !name || !(name in checks || name === "all")) usage();
 const selected = name === "all" ? Object.keys(checks) : [name];
-for (const n of selected) report(n, checks[n](range));
+const run = (n: string): Violation[] => {
+  try {
+    return checks[n](range);
+  } catch (err) {
+    const ref = /ambiguous argument '([^']+)'|bad revision '([^']+)'/.exec(String((err as Error).message));
+    if (!ref) throw err;
+    console.error(`✗ ${n}: ${ref[1] ?? ref[2]} not found. Run "git fetch origin main", or pass a range such as HEAD~1..HEAD.`);
+    process.exit(2);
+  }
+};
+for (const n of selected) report(n, run(n));
