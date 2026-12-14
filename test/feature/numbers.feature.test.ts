@@ -1,7 +1,8 @@
 // Feature test for the Numbers page, opened from the Desktop: the real Wizard opens a repo whose event log has one thread with tokens and a failed check. The
 // page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
-// The Project page's readiness box names what blocks agents in that repo: it has no tests check. A saved replay run shows under Replay,
+// The Project page's readiness box names what blocks agents in that repo: it has no tests check, and lint runs an npm script it lacks.
+// Try each check runs the checks once in the background and shows the one that already fails. A saved replay run shows under Replay,
 // and Replay 10 changes says it needs a check with a related command.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +22,8 @@ before(async () => {
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
   cpSync("rules", join(repo, "rules"), { recursive: true });
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\n`);
+  const checks = `checks:\n  - { name: lint, run: npm run lint }\n  - { name: style, run: 'node -e "process.exit(1)"' }\n`;
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\n${checks}`);
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
   const line = (type: string, data: unknown, zone?: string) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", ...(zone ? { zone } : {}), data });
   writeFileSync(join(repo, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("permission.auto", {}, "docs"), line("agent.usage", { seconds: 240, tokens: { total: 9000 } }), line("checks", { ok: false })].join("\n"));
@@ -74,4 +76,8 @@ test("the Project page's readiness box says what blocks agents", async () => {
   assert.match(page, /✗ tests: no tests check, so agents cannot show a change works/);
   assert.match(page, /Fix: add a check with run: and tests: under checks in factory\/wizard\.yaml/);
   assert.match(page, /✓ zones: agents may work in/);
+  assert.match(page, /✗ check lint: runs the npm script "lint", which package\.json does not have/);
+  assert.ok(await wizard.click("Try each check"));
+  const tried = await wizard.waitFor(/✗ check style: fails before any agent change/);
+  assert.doesNotMatch(tried, /Press Try each check/);
 });
