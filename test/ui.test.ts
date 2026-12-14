@@ -11,6 +11,7 @@ import { blockedReason } from "../wizard/ui/blocked.ts";
 import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { noteForm } from "../wizard/ui/notes.ts";
+import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { HEADER_HEIGHT, OVERLAY } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
@@ -135,10 +136,13 @@ test("the Rules tab says what agents may do in each mode, and reads an old level
   assert.deepEqual([modeOf({ level: 0 }), modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto" }), modeOf({ mode: "auto", closed: true })], ["closed", "manual", "auto", "auto", "closed"]);
 });
 
-test("Settings has Add note unless the log is off, and a saved note shows on its thread", () => {
+test("Settings has Add note unless the log is off, keys split into key caps, and a saved note shows on its thread", () => {
   assert.equal(noteForm({ ...initial, log: undefined }, () => {}), nothing);
   assert.equal(noteForm({ ...initial, log: { mode: "off" } }, () => {}), nothing);
   assert.notEqual(noteForm({ ...initial, log: { mode: "local" } }, () => {}), nothing);
+  assert.deepEqual(keyParts("Ctrl+1 to Ctrl+9"), [["Ctrl", "1"], "to", ["Ctrl", "9"]]);
+  assert.deepEqual(keyParts("Ctrl+= and Ctrl+0"), [["Ctrl", "="], "and", ["Ctrl", "0"]]);
+  assert.deepEqual(keyParts("Escape"), [["Escape"]]);
   const state = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "note.added", session: "t", data: { text: "we argued" } });
   assert.equal(state.notes, 1);
   assert.deepEqual(state.threads.t.items.at(-1), { kind: "report", text: "Your note: we argued" });

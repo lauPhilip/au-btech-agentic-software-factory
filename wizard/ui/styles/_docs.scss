@@ -1,0 +1,43 @@
+// Docs-style blocks on the Settings and Help pages: key caps next to plain UI text, and code blocks with a Copy button.
+@use "sass:map";
+@use "../../../brand/tokens/tokens" as *;
+
+.keytable {
+  border-collapse: collapse;
+  font: 15px $fds-font-ui;
+
+  th { padding: 4px 16px 4px 0; text-align: left; font-weight: 400; white-space: nowrap; }
+  td { padding: 4px 0; }
+}
+
+.keycap {
+  display: inline-flex;
+  gap: 2px;
+
+  kbd {
+    @include fds-raised;
+    min-width: 24px;
+    padding: 1px 6px;
+    color: $fds-accent-ink;
+    font: 17px $fds-font-mono;
+    text-align: center;
+  }
+}
+
+.codeblock {
+  display: flex;
+  align-items: flex-start;
+  gap: map.get($fds-space, 2);
+  margin: map.get($fds-space, 1) 0 map.get($fds-space, 2);
+
+  pre {
+    @include fds-sunken($fds-surface-light);
+    flex: 1;
+    margin: 0;
+    padding: 4px 8px;
+    overflow: auto;
+    white-space: pre;
+  }
+
+  code { font: 18px $fds-font-mono; }
+}

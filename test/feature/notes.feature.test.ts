@@ -1,4 +1,5 @@
-// Feature test for research notes: the real Wizard runs with the local event log on. The Settings page says so, and Add note writes a note.added
+// Feature test for research notes: the real Wizard runs with the local event log on. The Settings page says so, shows the config line and
+// the export command in code blocks whose Copy button fills the clipboard, the keys as key caps beside plain UI text, and Add note writes a note.added
 // event to the log that a researcher can line up with their field notes later. Runs the real app with the fake agent; see test/feature/wizard.ts.
 // With event_log off nothing is written and there is no Add note. In research mode, after consent, every event carries the participant code.
 import { after, before, test } from "node:test";
@@ -22,6 +23,16 @@ test("Settings shows the log mode, not the header, and Add note writes a note.ad
   await openPage(page, "Settings");
   await page.locator("main.page").getByText("On this computer only.", { exact: false }).waitFor();
   assert.equal(await page.locator(".appbar").getByText(/Log:|Add note/).count(), 0);
+  const settings = page.locator("main.page");
+  assert.equal(await settings.getByLabel("event log setting", { exact: true }).textContent(), "event_log: local");
+  await settings.getByRole("button", { name: "Copy export command" }).click();
+  await settings.getByRole("button", { name: "Copy export command" }).getByText("Copied").waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "npm run factory -- export-events");
+  const keys = settings.locator(".keytable");
+  assert.deepEqual(await keys.locator("tr").first().locator("kbd").allTextContents(), ["Ctrl", "1", "Ctrl", "9"]);
+  const font = (css: string) => keys.locator(css).first().evaluate((e) => getComputedStyle(e).fontFamily);
+  assert.match(await font("td"), /Pixelify/);
+  assert.match(await font("kbd"), /VT323/);
   await page.getByRole("textbox", { name: "Note for the log" }).fill("we argued about this approval");
   await page.getByRole("button", { name: "Add note" }).click();
   await page.getByText("1 note saved to the log.").waitFor();
