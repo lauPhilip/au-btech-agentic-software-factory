@@ -1,6 +1,6 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
 // Also: closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening and closing pages, page keys and arrow keys between icons.
+// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, page keys and arrow keys between icons.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -21,7 +21,8 @@ import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
-import { close, go, gridMove, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { close, go, gridMove, move, pageKey, startNav } from "../wizard/ui/desktop.ts";
+import { arrowMove } from "../wizard/ui/taskbar.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -198,7 +199,7 @@ test("the Terminal tab shows only commands, each with its output and status", ()
   assert.equal(text, "\x1b[1m$ npm test\x1b[0m\r\n# pass 3\r\n# fail 0\r\n[completed]\r\n\r\n\x1b[1m$ npm run lint\x1b[0m\r\n[failed]\r\n");
 });
 
-test("the Wizard opens on the hash page, else the last page used, else the Desktop, and keys move between pages", () => {
+test("the Wizard opens on the hash page, else the last page used, else the Desktop, keys move between pages and taskbar buttons move", () => {
   assert.deepEqual(startNav("", null), { current: "desktop", open: [] });
   assert.deepEqual(startNav("", "not json"), { current: "desktop", open: [] });
   assert.deepEqual(startNav("", JSON.stringify({ current: "workbench", open: [] })), { current: "workbench", open: ["workbench"] });
@@ -209,6 +210,17 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.deepEqual(go(nav, "workbench"), nav);
   assert.deepEqual(go(nav, "nope"), { current: "desktop", open: ["workbench"] });
   assert.deepEqual(close(nav, "workbench"), { current: "desktop", open: [] });
+  const three = { current: "project", open: ["workbench", "project", "numbers"] };
+  assert.deepEqual(move(three, "numbers", 0).open, ["numbers", "workbench", "project"]);
+  assert.deepEqual(move(three, "workbench", 2).open, ["project", "numbers", "workbench"]);
+  assert.deepEqual(move(three, "workbench", -1).open, three.open);
+  assert.deepEqual(move(three, "project", 9).open, ["workbench", "numbers", "project"]);
+  assert.equal(move(three, "desktop", 0), three);
+  assert.equal(move(three, "numbers", 0).current, "project");
+  assert.equal(arrowMove("ArrowLeft", true, 1), 0);
+  assert.equal(arrowMove("ArrowRight", true, 1), 2);
+  assert.equal(arrowMove("ArrowLeft", false, 1), undefined);
+  assert.equal(arrowMove("a", true, 1), undefined);
   assert.equal(pageKey("1", true, true), "workbench");
   assert.equal(pageKey("2", true, false), "project");
   assert.equal(pageKey("9", true, false), "help");
