@@ -212,6 +212,8 @@ export function reduce(state: State, event: DeskEvent): State {
   switch (event.type) {
     case "socket":
       return { ...state, connected: event.data === true };
+    case "window.closing":
+      return { ...state, closing: true };
     case "error":
       if (event.session && state.threads[event.session]) return update(state, "threads", event.session, () => ({ error: String(event.data) }));
       return { ...state, error: String(event.data) };
