@@ -1,7 +1,7 @@
 // Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
-// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header. Without --repo it opens the last repo used.
+// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used.
 // With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
-// this version hides it, also after a reload. The other tests turn update checks off, so the installed app never asks GitHub in CI.
+// this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The other tests turn update checks off, so the installed app never asks GitHub in CI.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
@@ -80,6 +80,7 @@ test("About shows the version and links, and Escape closes it", async () => {
   const box = page.getByRole("dialog", { name: "About Factory Wizard" });
   await box.getByText(/Factory Wizard \d+\.\d+\.\d+/).waitFor();
   await box.getByRole("link", { name: "Report a bug" }).waitFor();
+  await box.getByText("Turned off on this computer (FACTORY_WIZARD_UPDATES=off).").waitFor();
   await page.keyboard.press("Escape");
   await box.waitFor({ state: "detached" });
 });
@@ -113,6 +114,15 @@ test("a newer release shows an Update button with what changed, and Skip this ve
     await taskbar.getByRole("button", { name: "Desktop" }).waitFor();
     await page.waitForTimeout(1000);
     assert.equal(await taskbar.getByRole("button", { name: "Update 9.9.9" }).count(), 0);
+    await page.getByRole("button", { name: "About", exact: true }).click();
+    const about = page.getByRole("dialog", { name: "About Factory Wizard" });
+    await about.getByText("Version 9.9.9 is out.").waitFor();
+    await page.keyboard.press("Escape");
+    await openPage(page, "Settings");
+    const switcher = page.getByRole("checkbox", { name: "Tell me when a new version is out" });
+    assert.equal(await switcher.isChecked(), true);
+    await switcher.uncheck();
+    await page.locator("main.page").getByText("Update checks are off.", { exact: false }).waitFor();
   } finally {
     delete process.env.FACTORY_WIZARD_UPDATE_URL;
     process.env.FACTORY_WIZARD_UPDATES = "off";

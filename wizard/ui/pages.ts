@@ -9,6 +9,7 @@ import { autonomy } from "./rules.ts";
 import { morningView } from "./morning.ts";
 import { keyList, settingsBody } from "./settings.ts";
 import { helpBody } from "./about.ts";
+import { aboutLine } from "./update.ts";
 import type { DeskEvent, State } from "./types.ts";
 
 export const LOADS: Record<string, string[]> = { numbers: ["metrics.get", "replay.list"], deliver: ["deliver.get"], night: ["morning.get"] };
@@ -27,7 +28,7 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
   if (id === "project") return html`<wizard-project></wizard-project>`;
   if (id === "night") return morningView(state.morning, () => send({ type: "morning.get" }));
   if (id === "settings") return settingsBody(state, send);
-  if (id === "help") return helpBody(keyList());
+  if (id === "help") return helpBody(keyList(), aboutLine(state.update));
   if (id === "rules") return autonomy(state.factory);
   if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {
