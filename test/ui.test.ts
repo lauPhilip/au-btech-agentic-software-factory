@@ -1,5 +1,5 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict.
-// Also: closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
+// Also: the window buttons 2px shorter than the header, closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
 // And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, page keys and arrow keys between icons.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
@@ -12,6 +12,7 @@ import { bombFor } from "../wizard/ui/bomb.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { logLabel } from "../wizard/ui/notes.ts";
 import { zoomStep } from "../wizard/zoom.ts";
+import { HEADER_HEIGHT, OVERLAY } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
 import { about } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
@@ -87,10 +88,12 @@ test("the header counts what waits for a person and notifies only in the backgro
   assert.equal(shouldNotify(1, 1, false), false);
 });
 
-test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing", () => {
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons leave the header's bottom line", () => {
   const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
   assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
   assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
+  assert.match(compile("wizard/ui/wizard.scss").css, new RegExp(`\\.appbar \\{[^}]*height: ${HEADER_HEIGHT}px`));
+  assert.equal(OVERLAY.height, HEADER_HEIGHT - 2);
 });
 
 test("the About window shows the version and only https links leave the app", () => {

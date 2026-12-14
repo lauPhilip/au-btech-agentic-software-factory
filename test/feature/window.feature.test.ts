@@ -1,5 +1,5 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font), the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode and the keys, scrollbars use the retro 16px style, the Classify
+// font) and the window buttons leave its bottom line showing, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode and the keys, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
@@ -34,6 +34,8 @@ test("the header picks the project, the Workbench has the lead and threads, and 
     return width;
   });
   assert.equal(bar, 16);
+  const frame = await page.evaluate(() => ({ overlay: navigator.windowControlsOverlay?.getTitlebarAreaRect().height, header: document.querySelector(".appbar")!.getBoundingClientRect().bottom }));
+  assert.deepEqual(frame, { overlay: frame.header - 2, header: 48 });
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
   await page.getByRole("group", { name: "Pages" }).getByRole("button", { name: "Project" }).click();
   const project = page.locator("main.page");
