@@ -2,13 +2,14 @@
 // font) and the window buttons leave its bottom line showing, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
+// Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench, Escape goes back and Ctrl+1 opens it again.
 // Desktop icons move by dragging, Alt+arrows and the menu; the order survives a reload and Ctrl+1 follows it.
 // Taskbar buttons move by dragging, by Alt+arrows and from the right-click menu, the order survives a reload, Delete and
 // a middle-click remove a page, so does the X that shows on hover, and Desktop stays first with no menu or X.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
+import { drag, openPage, openWizard, pickProject, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -80,27 +81,28 @@ test("Desktop icons move by dragging, Alt+arrows and the menu, the order survive
   const { page } = wizard;
   const icons = page.getByRole("group", { name: "Pages" });
   const names = () => icons.getByRole("button").allTextContents().then((all) => all.map((n) => n.trim()));
+  const order = async (want: string[]) => assert.deepEqual(await until(names, (got) => JSON.stringify(got) === JSON.stringify(want)), want);
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
   const before = await names();
   assert.deepEqual(before.slice(0, 2), ["Workbench", "Project"]);
-  await icons.getByRole("button", { name: "Help" }).dragTo(icons.getByRole("button", { name: "Workbench" }));
-  assert.deepEqual(await names(), ["Help", ...before.filter((n) => n !== "Help")]);
+  await drag(page, icons.getByRole("button", { name: "Help" }), icons.getByRole("button", { name: "Workbench" }));
+  await order(["Help", ...before.filter((n) => n !== "Help")]);
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
   await icons.getByRole("button", { name: "Help" }).waitFor();
-  assert.equal((await names())[0], "Help");
+  assert.equal((await until(names, (n) => n[0] === "Help"))[0], "Help");
   await page.keyboard.press("Control+1");
   await page.locator("main.page").getByText(/Factory Wizard \d+\.\d+/).waitFor();
   await page.locator("body").press("Escape");
   await icons.getByRole("button", { name: "Help" }).focus();
   await page.keyboard.press("Alt+ArrowRight");
-  assert.deepEqual((await names()).slice(0, 2), ["Workbench", "Help"]);
+  assert.deepEqual((await until(names, (n) => n[1] === "Help")).slice(0, 2), ["Workbench", "Help"]);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Help");
   await icons.getByRole("button", { name: "Help" }).click({ button: "right" });
   const menu = page.getByRole("menu", { name: "Help icon menu" });
   await menu.getByRole("menuitem", { name: "Move left" }).click();
-  assert.equal((await names())[0], "Help");
+  assert.equal((await until(names, (n) => n[0] === "Help"))[0], "Help");
   await page.keyboard.press("Alt+End");
-  assert.deepEqual(await names(), before);
+  await order(before);
   await page.keyboard.press("Shift+F10");
   await menu.getByRole("menuitem", { name: "Move left" }).waitFor();
   await page.keyboard.press("Escape");
@@ -112,29 +114,30 @@ test("taskbar buttons move by dragging, Alt+arrows and the menu, Delete and midd
   const { page } = wizard;
   const taskbar = page.getByRole("navigation", { name: "Taskbar" });
   const names = () => taskbar.getByRole("button").allTextContents().then((all) => all.map((n) => n.trim()));
+  const order = async (want: string[]) => assert.deepEqual(await until(names, (got) => JSON.stringify(got) === JSON.stringify(want)), want);
   await openPage(page, "Project");
   await openPage(page, "Help");
   const before = await names();
   assert.ok(before.length >= 3);
   const last = before.at(-1)!;
-  await taskbar.getByRole("button", { name: last }).dragTo(taskbar.getByRole("button", { name: before[1] }));
-  assert.deepEqual(await names(), ["Desktop", last, ...before.slice(1, -1)]);
+  await drag(page, taskbar.getByRole("button", { name: last }), taskbar.getByRole("button", { name: before[1] }));
+  await order(["Desktop", last, ...before.slice(1, -1)]);
   await page.getByRole("navigation", { name: "Menu" }).getByRole("button", { name: "Reload" }).click();
   await taskbar.getByRole("button", { name: last }).waitFor();
-  assert.deepEqual(await names(), ["Desktop", last, ...before.slice(1, -1)]);
+  await order(["Desktop", last, ...before.slice(1, -1)]);
   await taskbar.getByRole("button", { name: last }).focus();
   await page.keyboard.press("Alt+ArrowLeft");
   assert.equal((await names())[0], "Desktop");
   for (let i = 1; i < before.length - 1; i++) await page.keyboard.press("Alt+ArrowRight");
   await page.waitForFunction(() => document.activeElement?.textContent?.trim() !== "Desktop");
-  assert.deepEqual(await names(), before);
+  await order(before);
   assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), last);
   await taskbar.getByRole("button", { name: last }).click({ button: "right" });
   const menu = page.getByRole("menu", { name: `${last} menu` });
   assert.equal(await menu.getByRole("menuitem", { name: "Move right" }).isDisabled(), true);
   await menu.getByRole("menuitem", { name: "Move left" }).click();
   assert.equal(await menu.count(), 0);
-  assert.equal((await names()).indexOf(last), before.length - 2);
+  assert.equal((await until(names, (n) => n.indexOf(last) === before.length - 2)).indexOf(last), before.length - 2);
   await taskbar.getByRole("button", { name: last }).press("Shift+F10");
   await menu.getByRole("menuitem", { name: "Move left" }).waitFor();
   await page.keyboard.press("Escape");
@@ -145,14 +148,14 @@ test("taskbar buttons move by dragging, Alt+arrows and the menu, Delete and midd
   await taskbar.getByRole("button", { name: last }).waitFor({ state: "detached" });
   await taskbar.getByRole("button", { name: "Project" }).click({ button: "middle" });
   await taskbar.getByRole("button", { name: "Project" }).waitFor({ state: "detached" });
-  assert.deepEqual(await names(), before.filter((n) => n !== last && n !== "Project"));
+  await order(before.filter((n) => n !== last && n !== "Project"));
   const slot = taskbar.locator(".taskbar__slot", { has: page.getByRole("button", { name: "Workbench" }) });
   await page.mouse.move(0, 0);
   assert.equal(await slot.locator(".taskbar__close").isVisible(), false);
   await slot.hover();
   await slot.locator(".taskbar__close").click();
   await taskbar.getByRole("button", { name: "Workbench" }).waitFor({ state: "detached" });
-  assert.deepEqual(await names(), before.filter((n) => ![last, "Project", "Workbench"].includes(n)));
+  await order(before.filter((n) => ![last, "Project", "Workbench"].includes(n)));
   await openPage(page, "Workbench");
 });
 
