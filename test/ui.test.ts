@@ -22,7 +22,7 @@ import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
 import { close, go, gridMove, move, pageKey, startNav } from "../wizard/ui/desktop.ts";
-import { arrowMove } from "../wizard/ui/taskbar.ts";
+import { arrowMove, waitOn } from "../wizard/ui/taskbar.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -221,6 +221,8 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.equal(arrowMove("ArrowRight", true, 1), 2);
   assert.equal(arrowMove("ArrowLeft", false, 1), undefined);
   assert.equal(arrowMove("a", true, 1), undefined);
+  assert.equal(waitOn(three), "workbench");
+  assert.equal(waitOn(close(three, "workbench")), "desktop");
   assert.equal(pageKey("1", true, true), "workbench");
   assert.equal(pageKey("2", true, false), "project");
   assert.equal(pageKey("9", true, false), "help");
