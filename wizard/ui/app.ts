@@ -19,7 +19,8 @@ import { Boot, BOOTED, bootView, LINE_MS, PROBES, QUIT_MS } from "./boot.ts";
 import { bombBox, bombFor, type Bomb } from "./bomb.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
-import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
+import { close, go, homeView, loadNav, move, pageKey, saveNav, PAGES, type Nav } from "./desktop.ts";
+import { taskbar } from "./taskbar.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
 watch(() => store.state, (listener) => store.subscribe(listener));
@@ -145,6 +146,13 @@ export class WizardApp extends Light {
     this.requestUpdate();
   }
 
+  arrange(nav: Nav): Promise<boolean> {
+    this.nav = nav;
+    saveNav(nav);
+    this.requestUpdate();
+    return this.updateComplete;
+  }
+
   shut(id: string): void {
     this.closing = id;
     this.requestUpdate();
@@ -191,7 +199,7 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, (id) => this.show(id), need.count > 0, state.connected)}
+      ${taskbar(this.nav, { open: (id) => this.show(id), move: (id, to) => this.arrange(move(this.nav, id, to)) }, need.count > 0, state.connected)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}

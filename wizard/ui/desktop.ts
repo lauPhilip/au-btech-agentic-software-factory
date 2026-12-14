@@ -1,12 +1,10 @@
-// Desktop home page and taskbar: one pixel icon per page, a taskbar at the bottom that lists the open pages, and the keys to move
+// Desktop home page: one pixel icon per page, the list of open pages the taskbar shows (taskbar.ts), and the keys to move
 // between them (arrows move between icons, Escape goes back to the Desktop, Ctrl+1 to Ctrl+9 open a page).
 // The Wizard opens on the page in the address hash if there is one (the feature tests use it), else on the last page used, else on the Desktop.
-// The current page and the open pages are kept in local storage on this computer. The Workbench button flashes while something waits for you.
-// A light at the right end of the taskbar says whether the Wizard is connected to its server.
+// The current page and the open pages, in taskbar order, are kept in local storage on this computer.
 import { html, type TemplateResult } from "lit";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
-const logo = new URL("../../brand/logo/twin-stacks.svg", import.meta.url).href;
 const KEY = "wizard.pages";
 
 export interface Page {
@@ -56,6 +54,14 @@ export function close(nav: Nav, id: string): Nav {
   return { current: nav.current === id ? "desktop" : nav.current, open: nav.open.filter((p) => p !== id) };
 }
 
+export function move(nav: Nav, id: string, to: number): Nav {
+  const from = nav.open.indexOf(id);
+  if (from < 0) return nav;
+  const open = nav.open.filter((p) => p !== id);
+  open.splice(Math.max(0, Math.min(open.length, to)), 0, id);
+  return { ...nav, open };
+}
+
 export function pageKey(key: string, ctrl: boolean, typing: boolean): string | undefined {
   if (ctrl && /^[1-9]$/.test(key)) return PAGES[Number(key) - 1]?.id;
   if (key === "Escape" && !ctrl && !typing) return "desktop";
@@ -78,7 +84,7 @@ export function saveNav(nav: Nav): void {
   globalThis.localStorage?.setItem(KEY, JSON.stringify(nav));
 }
 
-const icon = (name: string, size: number) => html`<svg width=${size} height=${size} aria-hidden="true"><use href="${icons}#fds-${name}"></use></svg>`;
+export const icon = (name: string, size: number) => html`<svg width=${size} height=${size} aria-hidden="true"><use href="${icons}#fds-${name}"></use></svg>`;
 
 function onIconKey(e: KeyboardEvent): void {
   const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>("button")];
@@ -104,15 +110,4 @@ export function homeView(open: (id: string) => void, today: TemplateResult): Tem
 
 export function link(connected: boolean): { cls: string; text: string } {
   return connected ? { cls: "taskbar__link", text: "Connected" } : { cls: "taskbar__link taskbar__link--lost", text: "Reconnecting" };
-}
-
-export function taskbar(nav: Nav, open: (id: string) => void, wait = false, connected = true): TemplateResult {
-  const status = link(connected);
-  const item = (id: string, name: string, glyph: TemplateResult) => html`<button type="button" class="taskbar__item ${wait && id === "workbench" ? "taskbar__item--wait" : ""}" aria-pressed=${nav.current === id}
-    @click=${() => open(id)}>${glyph}${name}</button>`;
-  return html`<nav class="taskbar" aria-label="Taskbar">
-    ${item("desktop", "Desktop", html`<img src=${logo} width="16" height="16" alt="" />`)}
-    ${nav.open.map((id) => PAGES.find((p) => p.id === id)).filter((p) => p !== undefined).map((p) => item(p.id, p.name, icon(p.icon, 16)))}
-    <span class=${status.cls} role="status"><span class="led" aria-hidden="true"></span>${status.text}</span>
-  </nav>`;
 }
