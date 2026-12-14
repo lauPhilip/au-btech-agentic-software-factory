@@ -60,4 +60,6 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   assert.ok(!owners.includes("@lauPhilip") && !map.includes("@lauPhilip"));
   assert.match(owners, /^\*\s+@acme\/platform$/m);
   assert.match(map, /^default_mode: auto$/m);
+  const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
+  assert.deepEqual(checks, [{ name: "factory" }], "no checks for npm scripts the adopter does not have");
 });

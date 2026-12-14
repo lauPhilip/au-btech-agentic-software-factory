@@ -1,5 +1,7 @@
 // `factory init`: fills in the Copier answers after an adopter copies the template. Sets the owner in .github/CODEOWNERS and on every zone in
-// factory/autonomy.yaml, and default_mode to the starting mode. Copier can't template these two files, because this repo runs on them as they are.
+// factory/autonomy.yaml, and default_mode to the starting mode. Copier can't template these files, because this repo runs on them as they are.
+// It also trims the checks in factory/wizard.yaml to npm scripts the adopter's package.json has, since ours (lint, typecheck, architecture)
+// would fail every first thread; the test check loses our tsx inner loop (related, tests), so it runs the adopter's own npm test.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
@@ -46,6 +48,39 @@ function setAutonomyLf(text: string, answers: Answers): string {
   return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
 }
 
+const NPM = /^npm\s+(?:test|run\s+(?:-s\s+)?(\S+))/;
+
+export function scriptOf(run: string): string | undefined {
+  const m = NPM.exec(run.trim());
+  return m ? (m[1] ?? "test") : undefined;
+}
+
+export function readScripts(dir: string): Set<string> {
+  const path = join(dir, "package.json");
+  if (!existsSync(path)) return new Set();
+  const scripts = (JSON.parse(readFileSync(path, "utf8")) as { scripts?: Record<string, string> }).scripts ?? {};
+  return new Set(Object.keys(scripts));
+}
+
+export function setChecks(text: string, scripts: Set<string>): string {
+  return keepEol(text, (lf) => {
+    const doc = parseDocument(lf);
+    const checks = doc.get("checks");
+    if (!(checks instanceof YAMLSeq)) return lf;
+    checks.items = checks.items.filter((item) => {
+      if (!(item instanceof YAMLMap)) return true;
+      const run = item.get("run");
+      const script = typeof run === "string" ? scriptOf(run) : undefined;
+      if (script === undefined) return true;
+      if (!scripts.has(script)) return false;
+      item.delete("related");
+      item.delete("tests");
+      return true;
+    });
+    return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
+  });
+}
+
 export function initFactory(dir: string): string[] | string {
   const answers = readAnswers(dir);
   if (typeof answers === "string") return answers;
@@ -62,5 +97,6 @@ export function initFactory(dir: string): string[] | string {
   };
   update(".github/CODEOWNERS", (text) => setCodeowners(text, answers.owner));
   update("factory/autonomy.yaml", (text) => setAutonomy(text, answers));
+  update("factory/wizard.yaml", (text) => setChecks(text, readScripts(dir)));
   return changed;
 }
