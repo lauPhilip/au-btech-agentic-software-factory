@@ -2,7 +2,7 @@
 // the current page (the Desktop with an icon per page, the Workbench with its two columns: lead chat and threads, or a full-width page from pages.ts) and a taskbar at the bottom.
 // A setup bar under the header lists tools missing on this computer, and GitHub with a Sign in button while it is not signed in.
 // The header also says when approvals wait for you, picks the project (header.ts),
-// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work.
+// opens the About window, shows the event log mode and takes notes for the log. Stop all and Resume sit in the menu (brake.ts). Motion starts from motion.ts; the logo smokes while agents work. The boot screen (boot.ts) plays over the app at start.
 // Lit renders in the light DOM so the global styles apply. All parts read one store fed by the window bridge.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
@@ -13,7 +13,8 @@ import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
 import { explain, projectPicker } from "./header.ts";
 import { todayBody } from "./welcome.ts";
-import { closeDelay, smokeLevel, startMotion } from "./motion.ts";
+import { closeDelay, motionOn, smokeLevel, startMotion } from "./motion.ts";
+import { Boot, BOOTED, bootView, LINE_MS, PROBES } from "./boot.ts";
 import { LOADS, pageBody } from "./pages.ts";
 import type { StoreState } from "./store.ts";
 import { close, go, homeView, loadNav, pageKey, saveNav, taskbar, PAGES, type Nav } from "./desktop.ts";
@@ -74,6 +75,9 @@ export class WizardApp extends Light {
   private nav: Nav = loadNav();
   private closing?: string;
   private shop: StoreState = { query: "", shelf: "All" };
+  private boot = new Boot(true, false, 0);
+  private bootTimer?: ReturnType<typeof setInterval>;
+  private onSkip = (): void => this.boot.skip(Date.now());
   private onKey = (e: KeyboardEvent): void => {
     const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, select, [contenteditable]") !== null;
     const id = this.about ? undefined : pageKey(e.key, e.ctrlKey || e.metaKey, typing);
@@ -85,6 +89,7 @@ export class WizardApp extends Light {
   connectedCallback(): void {
     super.connectedCallback();
     startMotion();
+    this.startBoot();
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
     for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
@@ -94,6 +99,27 @@ export class WizardApp extends Light {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     removeEventListener("keydown", this.onKey);
+    this.endBoot();
+  }
+
+  private startBoot(): void {
+    this.boot = new Boot(globalThis.localStorage?.getItem(BOOTED) === "1", motionOn(), Date.now());
+    if (this.boot.phase === "done") return;
+    if (this.boot.probe) for (const type of PROBES) store.send({ type });
+    addEventListener("pointerdown", this.onSkip, true);
+    addEventListener("keydown", this.onSkip, true);
+    this.bootTimer = setInterval(() => {
+      this.boot.step(store.state, Date.now());
+      if (this.boot.phase === "done") this.endBoot();
+      this.requestUpdate();
+    }, LINE_MS);
+  }
+
+  private endBoot(): void {
+    clearInterval(this.bootTimer);
+    removeEventListener("pointerdown", this.onSkip, true);
+    removeEventListener("keydown", this.onSkip, true);
+    if (this.boot.phase === "done") globalThis.localStorage?.setItem(BOOTED, "1");
   }
 
   show(id: string): void {
@@ -151,6 +177,7 @@ export class WizardApp extends Light {
       ${this.page(state)}
       ${taskbar(this.nav, (id) => this.show(id), need.count > 0, state.connected)}
       ${this.about ? aboutWindow(() => this.showAbout(false)) : nothing}
+      ${bootView(this.boot, state)}
     </div>`;
   }
 
