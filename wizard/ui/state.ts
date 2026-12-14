@@ -171,7 +171,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
     case "thread.state":
       return update(state, pool, id, () => ({ state: data.state as ThreadState }));
     case "report":
-      return update(state, pool, id, (c) => ({ items: [...c.items, { kind: "report", text: String(data.text) }] }));
+      if (typeof data.thread !== "string") return update(state, pool, id, (c) => ({ items: [...c.items, { kind: "report", text: String(data.text) }] }));
+      return update(state, pool, id, (c) => ({ items: [...c.items.filter((i) => !(i.kind === "report" && i.thread === data.thread)), { kind: "report", text: String(data.text), thread: data.thread as string }] }));
     case "review":
       return update(state, pool, id, () => ({ files: (data.files as FileChange[] | undefined) ?? [], proposals: (data.proposals as Proposal[] | undefined) ?? [] }));
     case "proposal.decided":

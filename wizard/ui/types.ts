@@ -8,7 +8,7 @@ export interface DeskEvent {
 }
 
 export type Item =
-  | { kind: "report"; text: string }
+  | { kind: "report"; text: string; thread?: string }
   | { kind: "approval"; id: string }
   | { kind: "message"; role: "user" | "agent" | "thought"; text: string }
   | { kind: "tool"; id: string; title: string; tool?: ToolKind; status: string; output: string; paths: string[] }
