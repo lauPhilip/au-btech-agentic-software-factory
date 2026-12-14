@@ -2,6 +2,17 @@
 
 What changed in each version of the template and Factory Wizard. Newest first. Each line links to its issue or pull request on GitHub.
 
+## Unreleased
+
+A new company's first run works (#750):
+
+- `factory init` keeps only the checks your repo can run, and gives each top folder of your code its own zone in your starting mode (manual by default). Our own zones and samples stay out of your repo.
+- A check that already fails before any change goes to a person, not back to the agent.
+- The first start shows a Welcome window instead of a bare folder picker.
+- Get started ticks only what is really done, and each step opens its page.
+- Try each check on the Project page runs every check once and says what to fix.
+- The lead shows starter tasks and keeps one report line per thread.
+
 ## 0.1.0
 
 The first release, with a Windows installer.
