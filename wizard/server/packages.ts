@@ -2,10 +2,11 @@
 // just finding the package, and the first start downloads it. The Wizard installs each pinned package once into its own folder, in the
 // background (the default agent when the Wizard opens, any other on its first start), and then starts it with node directly. Until the install is done, and for profiles that are not a pinned npx package, it uses
 // the profile as written. A new pin in factory/wizard.yaml is a new folder, so an upgrade installs on the next start.
+// Quitting the Wizard stops an install still running; its .part folder is cleared on the next try.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentCommand } from "./runner.ts";
+import { track, type AgentCommand } from "./runner.ts";
 
 const PINNED = /^(@[a-z0-9._~-]+\/)?[a-z0-9._~-]+@\d+\.\d+\.\d+[\w.+-]*$/i;
 
@@ -49,7 +50,7 @@ export function direct(agent: AgentCommand, dir: string, later: (agent: AgentCom
 function npm(args: string[], cwd: string): Promise<boolean> {
   return new Promise((done) => {
     const [command, list] = process.platform === "win32" ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", "npm", ...args]] : ["npm", args];
-    const child = spawn(command, list, { cwd, stdio: "ignore", windowsHide: true });
+    const child = track(spawn(command, list, { cwd, stdio: "ignore", windowsHide: true }));
     child.on("error", () => done(false));
     child.on("close", (code) => done(code === 0));
   });
