@@ -21,7 +21,7 @@ npm install
 npm run wizard -- --repo /path/to/your/repo
 ```
 
-On Windows you can also install it as a normal program. See [install.md](install.md).
+On Windows you can also install it as a normal program. See [install.md](install.md). The processes it starts (agents, git, gh) run without a terminal window of their own (`wizard/server/consoles.ts`).
 
 While you work on the Wizard itself, `npm run wizard:dev` opens it and rebuilds when you save a file. A change under `wizard/ui/` reloads the window; any other change restarts the Wizard.
 
