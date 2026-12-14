@@ -60,6 +60,13 @@ Lau picked "old computer boot" out of four start-up ideas (demos in the same art
 - Motion Off or reduced: the first launch shows the lines still, later starts show nothing.
 - Code: `wizard/ui/boot.ts` and `wizard/ui/styles/_boot.scss` (`_motion.scss` is near the 300-line limit).
 
+## Fun extras (added 2026-12-14)
+
+Seven extras were demoed in the same artifact (section `#extras`). Lau picked two:
+
+- **Screen switch-off on close (#691):** the app squeezes to a line, then a dot, then goes black (360 ms, 5 steps), the mirror of the boot screen. The main process sends `window.closing`, and closes when the UI answers `window.close`, or after 1 s. Motion Off or reduced: it closes at once.
+- **Bomb box (#692):** a classic error window with a pixel bomb when a thread stops for good (its repair loop gave up, or its agent crashed). Not for a budget pause. It shows once per failure, not while that thread is open, never takes focus, and offers Open thread and OK. It shakes 3 times (300 ms) and the fuse sparks twice a second. Code: `wizard/ui/bomb.ts`, `styles/_bomb.scss`.
+
 ## Rules
 
 - All keyframes live in `wizard/ui/styles/_motion.scss`, and the boot screen's in `_boot.scss`.
