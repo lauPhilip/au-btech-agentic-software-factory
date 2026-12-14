@@ -129,7 +129,7 @@ test("the About window shows the version and where it was made, and only https l
 
 test("the first-run steps tick from the app's own state, and Today lists open threads, waiting ones first", () => {
   assert.deepEqual(steps(initial).map((s) => s.done), [false, false, false, false]);
-  assert.ok(steps(initial).some((s) => s.label === "Pick and sign in to an agent on the Project page"));
+  assert.deepEqual(steps(initial).map((s) => s.page), ["project", "project", undefined, "workbench"]);
   const ready = {
     ...initial,
     setup: [{ name: "git", ok: true, fix: "" }],
@@ -137,7 +137,10 @@ test("the first-run steps tick from the app's own state, and Today lists open th
     projects: [{ name: "invoices", description: "d", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } }],
     project: "invoices",
   };
-  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, true, false]);
+  assert.deepEqual(steps(ready).map((s) => s.done), [true, true, false, false], "GitHub not signed in yet");
+  assert.deepEqual(steps({ ...ready, github: { installed: true, signedIn: true } }).map((s) => s.done), [true, true, true, false]);
+  const unknown = { ...ready, agents: [{ ...ready.agents[0], state: "unknown" }] };
+  assert.equal(steps(unknown)[1].done, false, "an unknown sign-in is not done");
   const thread = (id: string, state: string, pending: number) => ({ id, state, pending });
   const threads = { a: thread("a", "working", 0), b: thread("b", "done", 0), c: thread("c", "waiting", 1), d: thread("d", "stopped", 0) };
   assert.match(logText({ mode: "research", participant: "p7" }), /participant p7/);

@@ -285,6 +285,17 @@ wizard-review, wizard-terminal {
     list-style: none;
 
     li { padding: 2px 0; }
+
+    button {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      text-decoration: underline;
+      cursor: pointer;
+    }
   }
 }
 

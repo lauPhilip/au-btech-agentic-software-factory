@@ -44,7 +44,7 @@ The Today window sits next to the icons. It says how many approvals wait for you
 
 It also lists the open threads, the ones that wait first. A click opens the thread on the Workbench.
 
-Until the first lead starts, it shows **Get started**: four steps from a fresh install to the first task.
+Until the first lead starts, it shows **Get started**: four steps from a fresh install to the first task. A step ticks only when it is really done, and a click opens its page.
 
 ## Workbench (D3)
 
