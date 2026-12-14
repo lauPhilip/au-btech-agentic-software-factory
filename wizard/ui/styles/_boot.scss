@@ -1,5 +1,6 @@
 // Factory Wizard boot screen (boot.ts): green text on black like an old computer start-up. The screen powers on from a thin line in 4 steps
 // and folds back to a line in 3 steps before the desktop shows. The caret blinks. It lets every click through to the app below.
+// Closing the window plays the mirror: the whole app squeezes to a line, then a dot, then goes black.
 // The motion rules in _motion.scss stop all of it when motion is off or reduced; the lines then just appear.
 @use "../../../brand/tokens/tokens" as *;
 
@@ -57,4 +58,17 @@
 
 @keyframes fds-crt-off {
   to { transform: scaleY(0.02); }
+}
+
+body:has(.wizard--off) { background: #000; }
+
+.wizard--off {
+  transform-origin: 50% 50%;
+  animation: fds-crt-quit 0.36s steps(5) forwards;
+}
+
+@keyframes fds-crt-quit {
+  50% { transform: scale(1, 0.01); opacity: 1; }
+  80% { transform: scale(0.02, 0.01); opacity: 1; }
+  100% { transform: scale(0.02, 0.01); opacity: 0; }
 }

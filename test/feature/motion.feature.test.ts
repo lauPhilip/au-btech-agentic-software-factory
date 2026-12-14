@@ -4,6 +4,7 @@
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
 // The boot screen plays on a first launch with the real lines, lets clicks through, and a key skips it; reduced motion keeps it still.
+// Closing a third Wizard switches its screen off, then the window really closes.
 // A second Wizard with a small token budget and a passing check, so no repair turn clears the pause, shows the budget meter fill, blink when paused and empty a bit with more budget.
 // Each check waits for its element, then reads its animation name, and names the Motion setting if it is wrong.
 // On Windows the app can take a while to let go of the temp repo after this test; test/feature/wizard.ts waits for it.
@@ -193,5 +194,20 @@ test("the budget meter fills with each turn, blinks when the budget is hit, and 
     await pane.getByRole("img", { name: "Budget: 6 of 12 used" }).waitFor();
   } finally {
     await paid.close();
+  }
+});
+
+test("closing the Wizard switches the screen off, then the window closes", async () => {
+  const quit = await openWizard();
+  try {
+    const { app, page } = quit;
+    await page.locator(".wizard").waitFor();
+    const gone = page.waitForEvent("close", { timeout: 5000 });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    const name = await page.locator(".wizard--off").evaluate((el) => getComputedStyle(el).animationName);
+    assert.equal(name, "fds-crt-quit");
+    await gone;
+  } finally {
+    await quit.close();
   }
 });

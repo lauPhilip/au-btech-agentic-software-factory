@@ -186,6 +186,7 @@ export interface State {
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
   stopped?: string;
+  closing?: boolean;
 }
 
 export interface EnvironmentView {

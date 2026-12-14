@@ -2,6 +2,7 @@
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Usage: npm run wizard -- [--repo <path>]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
+// Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
@@ -45,6 +46,7 @@ import { zoomStep } from "./zoom.ts";
 import { external } from "./links.ts";
 
 const PATHS = appPaths(import.meta.dirname);
+const QUIT_MS = 1000;
 
 function serveUi(): void {
   protocol.handle(SCHEME, (request) => uiResponse(PATHS.ui, request.url));
@@ -70,8 +72,21 @@ function openWindow(hub: Hub): void {
     client?.detach();
     client = hub.attach((e) => contents.send("wizard:event", e));
   };
+  let closing = false;
+  const shut = () => {
+    closing = true;
+    if (!win.isDestroyed()) win.close();
+  };
+  win.on("close", (event) => {
+    if (closing) return;
+    event.preventDefault();
+    contents.send("wizard:event", { type: "window.closing" });
+    setTimeout(shut, QUIT_MS);
+  });
   const receive = (event: IpcMainEvent, raw: unknown) => {
-    if (event.sender === contents) client?.receive(raw);
+    if (event.sender !== contents) return;
+    if ((raw as { type?: string } | undefined)?.type === "window.close") shut();
+    else client?.receive(raw);
   };
   ipcMain.on("wizard:ready", ready);
   ipcMain.on("wizard:send", receive);
