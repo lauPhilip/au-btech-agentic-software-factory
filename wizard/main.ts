@@ -5,6 +5,8 @@
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and asks for a folder the first time.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+// Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
+import "./server/consoles.ts";
 import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";

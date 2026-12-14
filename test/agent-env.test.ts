@@ -1,5 +1,5 @@
 // Unit tests for the agent env: the Wizard's own ripgrep first on PATH with USE_BUILTIN_RIPGREP=0, and the agent's folder recorded as trusted
-// in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there.
+// in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there. Every process the Wizard starts hides its console window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -7,6 +7,9 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { spawnAgent } from "../wizard/server/runner.ts";
 import { agentEnv, ripgrepDir, trustFolder, trustKeys } from "../wizard/server/agent-env.ts";
+import { hiddenArgs, hideConsoleWindows, type Starters } from "../wizard/server/consoles.ts";
+import * as childProcess from "node:child_process";
+import { promisify } from "node:util";
 
 test("an agent starts with the shipped ripgrep first on PATH and its folder trusted in its own Claude login folder", async () => {
   const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
@@ -36,4 +39,25 @@ test("trust is added once, keeps the rest of .claude.json, and uses Claude Code'
   mkdirSync(join(resources, "ripgrep"));
   writeFileSync(join(resources, "ripgrep", "rg.exe"), "");
   assert.equal(ripgrepDir("win32", "x64", resources), join(resources, "ripgrep"));
+});
+
+test("every process the Wizard starts hides its console window, keeps the caller's options, and promisified execFile still gives stdout", async () => {
+  const cb = () => {};
+  assert.deepEqual(hiddenArgs(["git"]), ["git", { windowsHide: true }]);
+  assert.deepEqual(hiddenArgs(["git", ["status"]]), ["git", ["status"], { windowsHide: true }]);
+  assert.deepEqual(hiddenArgs(["git", ["status"], { cwd: "/r" }]), ["git", ["status"], { windowsHide: true, cwd: "/r" }]);
+  assert.deepEqual(hiddenArgs(["npm test", { shell: true, windowsHide: false }]), ["npm test", { windowsHide: false, shell: true }]);
+  assert.deepEqual(hiddenArgs(["gh", ["api"], cb]), ["gh", ["api"], { windowsHide: true }, cb]);
+  assert.deepEqual(hiddenArgs(["ls", cb]), ["ls", { windowsHide: true }, cb]);
+  const target = { ...childProcess } as unknown as Starters;
+  hideConsoleWindows(target);
+  hideConsoleWindows(target);
+  const { stdout } = await promisify(target.execFile as typeof childProcess.execFile)(process.execPath, ["-e", "console.log('hidden')"]);
+  assert.equal(stdout.trim(), "hidden");
+  const seen: unknown[][] = [];
+  const fake = Object.fromEntries(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"].map((n) => [n, (...a: unknown[]) => seen.push(a)])) as unknown as Starters;
+  hideConsoleWindows(fake);
+  fake.spawn("npx", ["agent"], { cwd: "/r" });
+  fake.execSync("git status");
+  assert.deepEqual(seen, [["npx", ["agent"], { windowsHide: true, cwd: "/r" }], ["git status", { windowsHide: true }]]);
 });
