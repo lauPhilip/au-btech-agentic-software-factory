@@ -17,6 +17,7 @@ import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
 import { HEADER_HEIGHT, windowAction } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
+import { GUIDE, welcomeHtml } from "../wizard/welcome-page.ts";
 import { about, wrapTab } from "../wizard/ui/about.ts";
 import { steps, todayThreads } from "../wizard/ui/welcome.ts";
 import { logText } from "../wizard/ui/settings.ts";
@@ -109,7 +110,7 @@ test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the wi
   assert.equal(max, false);
 });
 
-test("the About window shows the version and where it was made, and only https links leave the app", () => {
+test("the About window shows the version and where it was made, only https links leave the app, and the Welcome page has no script", () => {
   const info = about();
   assert.match(info.version, /^\d+\.\d+\.\d+/);
   assert.equal(info.licence, "Apache-2.0");
@@ -119,6 +120,10 @@ test("the About window shows the version and where it was made, and only https l
   assert.equal(external("file:///etc/passwd"), false);
   assert.equal(external("http://example.com"), false);
   assert.equal(external("not a url"), false);
+  const page = welcomeHtml("data:,", "<b>no</b>");
+  assert.ok(external(GUIDE) && page.includes('href="welcome:open"') && page.includes('href="welcome:quit"') && !page.includes("<script"));
+  assert.match(page, /role="alert">&lt;b&gt;no&lt;\/b&gt;</);
+  assert.doesNotMatch(welcomeHtml("data:,"), /role="alert"/);
   assert.equal(wrapTab(3, 4, false), 0);
   assert.equal(wrapTab(-1, 4, false), 0);
   assert.equal(wrapTab(1, 4, false), undefined);
