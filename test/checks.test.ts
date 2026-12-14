@@ -199,7 +199,7 @@ test("zone gate: auto zones edit and run on their own, manual zones and sensitiv
   assert.equal(judge(map, tools, call("execute", "/w/src/cli.ts", "git push origin main"), "/w").reason, "git push is a sensitive command");
   assert.equal(verdict("fetch", "/w/src/cli.ts"), "ask");
   assert.deepEqual([zoneFor(map, "rules/code.md").mode, zoneFor(map, "docs/faq.md").mode, zoneFor(map, "x/unknown.ts").mode], ["manual", "auto", "manual"]);
-  assert.deepEqual([modeOf({ level: 2 }), modeOf({ level: 3 }), modeOf({ mode: "auto", level: 1 })], ["manual", "auto", "auto"]);
+  assert.deepEqual([modeOf({}), modeOf({ mode: "auto" })], ["manual", "auto"]);
   assert.equal(verdict("read", "/w/factory/autonomy.yaml"), "allow");
   for (const file of [".env", "wizard/.env.local", "certs/site.pem", "secrets/db.txt"]) assert.equal(verdict("read", `/w/${file}`), "deny", file);
   const vault = mkdtempSync(join(tmpdir(), "vault-"));
@@ -212,7 +212,7 @@ test("zone gate: auto zones edit and run on their own, manual zones and sensitiv
   assert.equal(verdict("other", "/w/src/cli.ts"), "ask");
   assert.equal(verdict("execute", undefined, "mcp__economic__economic_book_draft_invoice"), "ask");
   assert.equal(verdict("read", undefined, "mcp__economic__economic_delete"), "deny");
-  const secret = { ...map, zones: [...map.zones, { name: "payroll", paths: ["payroll/**"], level: 3, local_only: true }] };
+  const secret = { ...map, zones: [...map.zones, { name: "payroll", paths: ["payroll/**"], mode: "auto" as const, local_only: true }] };
   const onSecret = (kind: acp.ToolKind, path?: string, local = false) => judge(secret, tools, call(kind, path), "/w", local);
   assert.deepEqual([onSecret("read", "/w/payroll/a.cbl").verdict, onSecret("read", "/w/payroll/a.cbl").rule], ["deny", "local-only"]);
   assert.deepEqual([onSecret("read", "/w/payroll/a.cbl", true).verdict, onSecret("execute").verdict, onSecret("read", "/w/src/cli.ts").verdict], ["allow", "ask", "allow"]);
