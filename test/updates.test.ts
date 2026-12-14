@@ -42,11 +42,12 @@ test("offline, refused or broken answers give no release", async () => {
   assert.equal(await latestRelease(async () => ({ ok: true, json: async () => Promise.reject(new Error("bad json")) }), "u"), undefined);
 });
 
-test("checks run in the installed app or with a test URL, unless turned off for the computer", () => {
+test("checks run in the installed app or with a test URL, unless turned off for the computer or it is the Store build", () => {
   assert.deepEqual(checkAllowed({ packaged: true }), { allowed: true });
   assert.deepEqual(checkAllowed({ packaged: false, url: "http://127.0.0.1:1/latest" }), { allowed: true });
   assert.equal(checkAllowed({ packaged: false }).allowed, false);
   assert.equal(checkAllowed({ packaged: true, env: "off" }).allowed, false);
+  assert.deepEqual(checkAllowed({ packaged: true, store: true, url: "http://127.0.0.1:1/latest" }), { allowed: false, why: "The Microsoft Store keeps this app up to date." });
 });
 
 test("a newer release shows, the same one does not, and a failed check keeps the last answer", async () => {
