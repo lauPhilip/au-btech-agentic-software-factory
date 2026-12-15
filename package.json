@@ -31,6 +31,9 @@
     "brand:art": "tsx src/brand/art.ts dist/brand",
     "wizard:dist": "npm run wizard:build && npm run brand:art && electron-builder --publish never"
   },
+  "prettier": {
+    "printWidth": 160
+  },
   "devDependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",

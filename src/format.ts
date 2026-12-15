@@ -1,6 +1,6 @@
 // `factory format [range] [--write]`: Prettier on the files a change touches, not the whole repo, so no big reformat PR is needed.
 // Each file is formatted the first time a change touches it; if it then passes 300 lines, the max-lines rule asks for a split in that change.
-// Reads .prettierrc.json (printWidth 160) and .prettierignore. Only TypeScript and SCSS files are checked. Prettier is loaded from the repo's
+// Reads the prettier key in package.json (printWidth 160) and .prettierignore. Only TypeScript and SCSS files are checked. Prettier is loaded from the repo's
 // node_modules at run time, not bundled into the CLI.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
