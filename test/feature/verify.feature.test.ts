@@ -185,9 +185,8 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ui change"]);
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await pane().getByRole("button", { name: "Run all checks" }).click();
-  await checks()
-    .getByText(/^At commit [0-9a-f]{7}$/)
-    .waitFor();
+  const head = execFileSync("git", ["-C", tree, "rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();
+  await checks().getByText(`At commit ${head}`, { exact: true }).waitFor();
   await pane().getByRole("button", { name: "Verify", exact: true }).click();
   const log = join(wizard.repo, ".factory/wizard");
   const shots = () =>
