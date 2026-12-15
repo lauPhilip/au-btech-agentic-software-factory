@@ -21,7 +21,7 @@ const DOMAIN = {
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const NOOP = JSON.stringify(`"${process.execPath}" -e ""`);
 const RELATED = JSON.stringify(`"${process.execPath}" --test {files}`);
-const CHECKS = `max_threads: 6\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
+const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
 const TOTAL = (n: number) =>
   `import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.mjs";\ntest("total", () => assert.equal(total, ${n}));\n`;
 const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n`;
@@ -49,6 +49,15 @@ after(async () => {
 
 const pane = () => wizard.page.getByRole("region", { name: "Thread" });
 const checks = () => pane().getByRole("list", { name: "Checks" });
+const events = (type: string) =>
+  readdirSync(join(wizard.repo, ".factory/wizard"))
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) =>
+      readFileSync(join(wizard.repo, ".factory/wizard", f), "utf8")
+        .split("\n")
+        .filter((l) => l.includes(`"type":"${type}"`)),
+    )
+    .map((l) => JSON.parse(l).data);
 const author = () => readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => !d.startsWith("verify-"))!;
 
 test("Verify starts a verifier thread and shows its verdict and findings with the commit", async () => {
@@ -151,6 +160,14 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
   const kinds = Object.fromEntries(runs()[0].tests.map((t: { file: string; kind: string }) => [t.file, t.kind]));
   assert.deepEqual(kinds, { "test/total.test.mjs": "red-green", "test/weak.test.mjs": "always-green" });
   assert.ok(readdirSync(join(wizard.repo, ".factory/results")).some((f) => f.endsWith("-redgreen.json")));
+  const proofs = () => events("proof.checked").filter((d) => d.commit === runs()[0].commit);
+  for (let i = 0; i < 240 && proofs().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  const record = proofs()[0];
+  assert.deepEqual(
+    [record.status, record.criteria[0].id, record.criteria[0].evidence[0].note, record.redgreen],
+    ["proven", "C1", "seen, not replayed", { "red-green": 1, "always-green": 1 }],
+  );
+  assert.ok(readdirSync(join(wizard.repo, ".factory/results")).includes(`${record.commit}-proof.json`));
 });
 
 test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
@@ -217,4 +234,45 @@ test("Verify hunts duplicates of the new functions, shows each one as a finding,
     .getByText(/Verify found code that already exists: src\/money\.ts:1 toCents repeats src\/old\.ts:cents\. Decision: reuse/)
     .first()
     .waitFor();
+});
+
+test("without proof the draft PR waits, and a person can open it anyway with a reason that is logged", async () => {
+  const { page } = wizard;
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: try the gate");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /^try the gate/ })
+    .click();
+  await page.locator("wizard-lead").getByText('Thread "try the gate" is now idle.').waitFor();
+  const tree = join(
+    wizard.repo,
+    ".factory/worktrees",
+    readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => d.includes("try-the-gate"))!,
+  );
+  writeFileSync(join(tree, "NOTES.md"), "# Notes\n");
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "notes"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks()
+    .getByText(/^At commit [0-9a-f]{7}$/)
+    .waitFor();
+  await pane().getByRole("button", { name: "Refresh", exact: true }).click();
+  await pane().getByRole("list", { name: "Changed files" }).getByText("NOTES.md", { exact: false }).waitFor();
+  await pane().getByRole("button", { name: "Open draft PR" }).click();
+  await page
+    .getByRole("alert")
+    .getByText(/^Proof: no Verify verdict for [0-9a-f]{7} yet/)
+    .first()
+    .waitFor();
+  const anyway = pane().getByRole("button", { name: "Open anyway" });
+  assert.equal(await anyway.isDisabled(), true);
+  await pane().getByLabel("Reason to open without proof").fill("docs only, nothing to run");
+  await anyway.click();
+  for (let i = 0; i < 40 && events("proof.override").length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(
+    events("proof.override").map((d) => [d.reason, d.by]),
+    [["docs only, nothing to run", "human"]],
+  );
 });
