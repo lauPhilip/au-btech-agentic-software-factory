@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory conventions --test. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
+// | factory conventions --test. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -27,6 +28,7 @@ import { readCardsCheck } from "./checks/cards.js";
 import { readIntentCheck } from "./checks/intent.js";
 import { readConventions, readConventionsCheck, testConventions } from "./checks/conventions.js";
 import { readHealthCheck } from "./checks/health.js";
+import { health } from "./health/run.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
@@ -63,6 +65,7 @@ function usage(): never {
   console.error("       factory replay --plan [--count N] [--json]");
   console.error("       factory init");
   console.error("       factory conventions --test");
+  console.error("       factory health [--baseline]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
   console.error("       factory readiness [--run] [--json]");
@@ -254,6 +257,12 @@ if (args[0] === "conventions" && args[1] === "--test") {
   const { rules, violations } = readConventions();
   report("conventions examples", [...violations, ...testConventions(rules)]);
   process.exit(process.exitCode ?? 0);
+}
+if (args[0] === "health") {
+  const r = health(".", args.includes("--baseline"));
+  r.out.forEach((l) => console.log(l));
+  r.err.forEach((l) => console.error(l));
+  process.exit(r.code);
 }
 if (args[0] === "metrics") {
   const approvals = args.includes("--github")
