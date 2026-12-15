@@ -1,6 +1,6 @@
 // Feature tests for the Wizard's check runner: after a thread's turn the checks from wizard.yaml run in its worktree, the Diff and checks
 // tab shows each result and the commit they ran on, and an edit after the run makes them show as out of date. After a turn only related
-// tests run, and checks that already failed before any change go to a person instead of the agent, and the bomb box says the thread stopped once you leave it; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
+// tests run, stage pr checks wait, and checks that already failed before any change go to a person instead of the agent, and the bomb box says the thread stopped once you leave it; "Run all checks" runs the full suite and saves it as CTRF. Runs the real app with the fake agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,6 +13,7 @@ const CHECKS = [
   `  - { name: lint, run: ${node("console.log('lint ok')")} }`,
   `  - { name: tests, run: ${node("console.log('2 tests failed'); process.exit(1)")}, related: ${node("")} }`,
   `  - { name: style, run: ${node("console.log('style off'); process.exit(1)")} }`,
+  `  - { name: scan, run: ${node("console.log('scan ok')")}, stage: pr }`,
   "",
 ].join("\n");
 let wizard: Wizard;
@@ -40,6 +41,7 @@ test("after a turn only related tests run, and the tab says so", async () => {
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await checks().getByText("✓ lint").waitFor();
   await checks().getByText("no tests import the changed files").waitFor();
+  await checks().getByText("runs before a pull request only").waitFor();
   await checks().getByText(/^At commit [0-9a-f]{7}, related tests only$/).waitFor();
 });
 
@@ -73,7 +75,7 @@ test("Run all checks runs the full suite and shows each result and the commit", 
   const full = readdirSync(results).find((f) => f.endsWith("-full.json"))!;
   const report = JSON.parse(readFileSync(join(results, full), "utf8"));
   assert.equal(report.reportFormat, "CTRF");
-  assert.deepEqual(report.results.tests.map((t: { name: string; status: string }) => `${t.name} ${t.status}`), ["lint passed", "tests failed", "style failed"]);
+  assert.deepEqual(report.results.tests.map((t: { name: string; status: string }) => `${t.name} ${t.status}`), ["lint passed", "tests failed", "style failed", "scan passed"]);
 });
 
 test("an edit after the run makes the checks out of date", async () => {
