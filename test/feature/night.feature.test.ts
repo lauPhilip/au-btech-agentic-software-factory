@@ -1,7 +1,8 @@
 // Feature test for the night shift: the real Wizard opens a repo with night_shift on for the whole day, a fake `gh` that lists two ready
 // issues, and a Classify log that puts one in an auto zone and one in a manual zone. Only the first starts as a thread; its permission
 // question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. The Triggers page shows
-// the Night trigger, the trust stages and a morning report with the thread, its parked question and the skipped issue. Linux and macOS only.
+// the Night trigger, the trust stages and a morning report with the thread, its parked question and the skipped issue. The Today window
+// on the Desktop says the trigger is on. Linux and macOS only.
 // A new file because no feature test covers the night shift.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
