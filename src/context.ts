@@ -5,10 +5,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, normalize } from "node:path";
 import { readAutonomyFile } from "./autonomy.js";
 
-export const CONTEXT_CAP = 24 * 1024;
-export const FILE_CAP = 8 * 1024;
+const CONTEXT_CAP = 24 * 1024;
+const FILE_CAP = 8 * 1024;
 
-export type ContextKind = "brief" | "note" | "file" | "mine";
+type ContextKind = "brief" | "note" | "file" | "mine";
 export interface ContextItem {
   kind: ContextKind;
   name: string;
@@ -18,7 +18,7 @@ export interface ContextItem {
 
 const item = (kind: ContextKind, name: string, text: string): ContextItem => ({ kind, name, text, size: Buffer.byteLength(text) });
 
-export function insideRepo(path: string): boolean {
+function insideRepo(path: string): boolean {
   const clean = normalize(path);
   return !isAbsolute(path) && !clean.startsWith("..") && !clean.includes("\0");
 }
@@ -57,6 +57,6 @@ export function contextProblems(repo: string, name: string, files: string[] = []
   return problems;
 }
 
-export function kb(bytes: number): string {
+function kb(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
