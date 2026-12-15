@@ -2,11 +2,12 @@
 // issues count (write access, triage access, or anyone once a teammate adds the label), what it does (classify only, or start a thread)
 // and how far a thread goes (stop after Verify, or a draft PR plus up to review_rounds review rounds). Read from `triggers:` in
 // factory/wizard.yaml. The old `night_shift` block still loads as a schedule trigger named Night, so existing setups keep working.
+// A tool job (ADR-0008) is a trigger with on: every and then: tool: every `minutes` (5 or more) it calls one connector tool with `args`, no agent.
 import type { NightConfig } from "./night.ts";
 
-const ONS = ["issue.opened", "issue.labeled", "schedule"] as const;
+const ONS = ["issue.opened", "issue.labeled", "schedule", "every"] as const;
 const FROMS = ["write", "triage", "label"] as const;
-const THENS = ["classify", "start"] as const;
+const THENS = ["classify", "start", "tool"] as const;
 const STOPS = ["verify", "review"] as const;
 
 export interface Trigger {
@@ -21,6 +22,9 @@ export interface Trigger {
   reviewRounds: number;
   start?: string;
   end?: string;
+  minutes?: number;
+  tool?: string;
+  args?: Record<string, unknown>;
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -63,11 +67,25 @@ function readTrigger(raw: unknown, index: number): Trigger {
     stopAt: pick(r.stop_at, STOPS, DEFAULT_TRIGGER.stopAt, "stop_at", name),
     reviewRounds: count(r.review_rounds, DEFAULT_TRIGGER.reviewRounds, "review_rounds", name),
   };
+  if (on === "every" || trigger.then === "tool") return toolJob(r, trigger);
   if (on !== "schedule") return trigger;
   const start = String(r.start ?? "22:00");
   const end = String(r.end ?? "06:00");
   if (!TIME.test(start) || !TIME.test(end)) throw new Error(`trigger "${name}": start and end are times like 22:00`);
   return { ...trigger, start, end };
+}
+
+const TOOL = /^[a-z0-9-]+\/[a-z0-9_]+$/;
+
+function toolJob(r: Record<string, unknown>, trigger: Trigger): Trigger {
+  const { name } = trigger;
+  if (trigger.on !== "every" || trigger.then !== "tool") throw new Error(`trigger "${name}": a tool job has on: every and then: tool`);
+  const minutes = count(r.minutes, 60, "minutes", name);
+  if (minutes < 5) throw new Error(`trigger "${name}": minutes is 5 or more`);
+  if (typeof r.tool !== "string" || !TOOL.test(r.tool)) throw new Error(`trigger "${name}": tool is <connector>/<tool>, like erp/erp_stock_level`);
+  const args = r.args ?? {};
+  if (typeof args !== "object" || Array.isArray(args)) throw new Error(`trigger "${name}": args is a map of inputs`);
+  return { ...trigger, minutes, tool: r.tool, args: args as Record<string, unknown> };
 }
 
 function nightTrigger(night: NightConfig): Trigger {

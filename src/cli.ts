@@ -2,7 +2,7 @@
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write]. Exits non-zero on failure.
+// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -34,6 +34,7 @@ import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
 import { a11yViolations, readImpact } from "./a11y.js";
 import { checkFormat } from "./format.js";
+import { readDependsOn } from "./checks/depends-on.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -66,6 +67,7 @@ function usage(): never {
   console.error("       factory replay --plan [--count N] [--json]");
   console.error("       factory init");
   console.error("       factory format [range] [--write]");
+  console.error("       factory depends-on [pr-url]");
   console.error("       factory conventions --test");
   console.error("       factory health [--baseline]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
@@ -257,6 +259,10 @@ if (args[0] === "metrics" && args.includes("--before")) {
 }
 if (args[0] === "format") {
   report("format", await checkFormat(changedFiles(args.find((a, i) => i > 0 && !a.startsWith("--")) ?? "origin/main..HEAD"), ".", args.includes("--write")));
+  process.exit(process.exitCode ?? 0);
+}
+if (args[0] === "depends-on") {
+  report("depends-on", readDependsOn(args[1]));
   process.exit(process.exitCode ?? 0);
 }
 if (args[0] === "conventions" && args[1] === "--test") {
