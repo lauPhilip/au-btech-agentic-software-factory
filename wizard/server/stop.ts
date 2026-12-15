@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 
-export const STOP_FILE = "factory/STOP";
+const STOP_FILE = "factory/STOP";
 const POLL = 15_000;
 
 export function stopFileReason(repo: string): string | undefined {
