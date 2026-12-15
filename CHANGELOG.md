@@ -7,6 +7,9 @@ What changed in each version of the template and Factory Wizard. Newest first. E
 Merge order across repos (#931):
 
 - Proposal: a part of a linked change can't merge before the parts it needs (`specs/merge-order/proposal.md`).
+- The lead sets the order with `after`; each part's PR gets `Depends-On:` lines.
+- `factory depends-on` and a `depends-on` workflow stay red until those PRs merge. Make it a required check ([docs/merge-order.md](docs/merge-order.md)).
+- The Wizard re-runs the check when a part merges.
 
 A new company's first run works (#750):
 
