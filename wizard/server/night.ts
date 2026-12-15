@@ -151,7 +151,7 @@ export class NightShift {
   }
 }
 
-export interface MorningThread {
+interface MorningThread {
   session: string;
   issue: number;
   state: string;
