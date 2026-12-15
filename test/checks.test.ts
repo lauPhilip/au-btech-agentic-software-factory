@@ -296,7 +296,7 @@ test("desk reads the factory and records proposal decisions", () => {
   const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));
   const two = { ...project, context: undefined, notes: undefined, repos: [{ github: "a/b" }, { github: "a/c" }], agent: "nope", connectors: ["sap"] };
   delete two.context;
-  delete two.notes;
+  for (const key of ["notes", "files"] as const) delete two[key];
   assert.deepEqual(checkProject("other", two, false, schema, "p", ["claude"], ["economic"]).map((v) => v.rule), ["project-name", "project-main-repo", "project-agent", "project-connector", "project-context"]);
   assert.deepEqual(checkProject("x", { name: "x" }, true, schema, "p").map((v) => v.rule)[0], "project-schema");
   const fixed = { ...two, name: "x", repos: [{ github: "a/b" }], connectors: [], model: "qwen3:8b" };

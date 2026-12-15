@@ -77,7 +77,7 @@ test("the lead starts with the project context and may coordinate but not code",
   assert.deepEqual(seen.answers.slice(0, 3), ["no", "yes", "yes"]);
   assert.ok(events.every((e) => e.type.startsWith("lead.") && e.session === id));
   assert.ok(events.some((e) => e.type === "lead.permission.auto"));
-  assert.match(JSON.stringify(events.find((e) => e.type === "lead.started")?.data), /^\{"project":"factory","repo":".","agent":"claude","local":false,"context":\{"hash":"[0-9a-f]{4}","items":\["context.md"\]\}\}$/);
+  assert.match(JSON.stringify(events.find((e) => e.type === "lead.started")?.data), /^\{"project":"factory","repo":".","agent":"claude","local":false,"context":\{"hash":"[0-9a-f]{4}","items":\["context.md","AGENTS.md"\]\}\}$/);
   leads.report("factory", threadReport("Add installer", "review", "Opened the draft PR"));
   for (let i = 0; i < 100 && seen.prompts.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
   assert.match(seen.prompts[2], /^Thread reports from the Wizard:\n\nThread "Add installer" is now review\. Its last message:\n\nOpened the draft PR$/);
