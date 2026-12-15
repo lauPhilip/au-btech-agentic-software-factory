@@ -26,6 +26,8 @@
 # screenshots: for UI changes, Verify starts the app with start at the base and the thread's commit, opens pages at widths, saves before and after.
 # night_shift: off unless enabled. Between start and end, threads for ready issues whose zones are all auto, up to max_issues a night.
 # Questions are denied and kept for the morning report; threads stop before a pull request. See docs/wizard.md.
+# triggers: when the factory picks up issues by itself (ADR-0006). Each has name, on (issue.opened, issue.labeled, schedule), from (write,
+# triage, label), label, then (classify, start), max_a_day, stop_at (verify, review) and review_rounds. night_shift loads as the Night trigger.
 
 agent: claude
 agents:
