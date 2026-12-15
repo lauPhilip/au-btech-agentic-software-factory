@@ -1,5 +1,5 @@
 # Builds the Windows setup .exe (with the branded art from npm run brand:art), installs it, runs a feature test on the installed app, uninstalls it, and keeps the setup file as a
-# download for 7 days, with the release banner. Runs on every push to main, and on pull requests that touch packaging, to keep Windows runners free.
+# download for 7 days, with the release banner and the Microsoft Store package (.appx, unsigned: the Store signs it, so upload it in Partner Center). Runs on every push to main, and on pull requests that touch packaging, to keep Windows runners free.
 # release.yml calls it and publishes what it keeps.
 name: Installer
 
@@ -47,6 +47,21 @@ jobs:
       - name: Build the setup .exe
         run: npm run wizard:dist
 
+      - name: The Store package is built with our name and tiles
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $appx = Get-ChildItem dist/installer -Filter "Factory-Wizard-Store-*.appx" | Select-Object -First 1
+          if (-not $appx) { Get-ChildItem dist/installer | Select-Object Name; throw "no Store package" }
+          $zip = [IO.Compression.ZipFile]::OpenRead($appx.FullName)
+          $names = $zip.Entries.FullName -replace "\\", "/"
+          $manifest = (New-Object IO.StreamReader(($zip.Entries | Where-Object FullName -eq "AppxManifest.xml").Open())).ReadToEnd()
+          $zip.Dispose()
+          if ($manifest -notmatch 'Name="FactoryWizard"' -or $manifest -notmatch '<DisplayName>Factory Wizard</DisplayName>') { $manifest; throw "wrong identity" }
+          foreach ($tile in "StoreLogo.png", "Square44x44Logo.png", "Square150x150Logo.png", "Wide310x150Logo.png") {
+            if (-not ($names -contains "assets/$tile")) { $names; throw "no $tile" }
+          }
+
       - name: Install it for this user, silently
         shell: pwsh
         run: |
@@ -76,6 +91,7 @@ jobs:
           name: factory-wizard-setup
           path: |
             dist/installer/Factory-Wizard-Setup-*.exe
+            dist/installer/Factory-Wizard-Store-*.appx
             dist/brand/banner.png
           retention-days: 7
           if-no-files-found: error

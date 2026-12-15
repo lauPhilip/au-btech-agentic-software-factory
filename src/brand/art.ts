@@ -1,5 +1,5 @@
 // Release art made from brand/: the installer side panel (164 by 314) and header (150 by 57) as BMP files for NSIS, and the release page
-// banner (1280 by 320) as a PNG. Colours come from brand/tokens/tokens.json and the logo from brand/logo, so the art follows the design system.
+// banner (1280 by 320) as a PNG, and the Microsoft Store tiles (appx/*.png) that electron-builder puts in the Store package. Colours come from brand/tokens/tokens.json and the logo from brand/logo, so the art follows the design system.
 // Usage: npx tsx src/brand/art.ts <out-dir> (npm run brand:art writes dist/brand, which npm run wizard:dist and electron-builder.yml use).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -59,16 +59,32 @@ export function banner(p: Palette, logo: ReturnType<typeof readLogo>, version: s
   return canvas;
 }
 
+export const TILES: [string, number, number][] = [
+  ["StoreLogo.png", 50, 50],
+  ["Square44x44Logo.png", 44, 44],
+  ["Square150x150Logo.png", 150, 150],
+  ["Wide310x150Logo.png", 310, 150],
+];
+
+export function tile(p: Palette, logo: ReturnType<typeof readLogo>, width: number, height: number): Canvas {
+  const canvas = new Canvas(width, height, p.factory);
+  const scale = Math.floor((Math.min(width, height) * 0.84) / logo.length);
+  const side = logo.length * scale;
+  canvas.logo(logo, Math.floor((width - side) / 2), Math.floor((height - side) / 2), scale);
+  return canvas;
+}
+
 export function writeArt(out: string, root = ROOT): string[] {
   const p = readPalette(root);
   const version = (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string }).version;
   const onDark = readLogo(readFileSync(join(root, "brand/logo/twin-stacks-on-dark.svg"), "utf8"));
   const light = readLogo(readFileSync(join(root, "brand/logo/twin-stacks.svg"), "utf8"));
-  mkdirSync(out, { recursive: true });
+  mkdirSync(join(out, "appx"), { recursive: true });
   const files: [string, Buffer][] = [
     ["installer-sidebar.bmp", sidebar(p, onDark, version).bmp()],
     ["installer-header.bmp", header(p, light).bmp()],
     ["banner.png", banner(p, onDark, version).png()],
+    ...TILES.map(([name, w, h]): [string, Buffer] => [join("appx", name), tile(p, onDark, w, h).png()]),
   ];
   for (const [name, data] of files) writeFileSync(join(out, name), data);
   return files.map(([name]) => join(out, name));
