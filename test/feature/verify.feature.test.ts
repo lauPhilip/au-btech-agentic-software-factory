@@ -278,3 +278,36 @@ test("without proof the draft PR waits, and a person can open it anyway with a r
     [["docs only, nothing to run", "human"]],
   );
 });
+
+test("a storyboard the verifier cites is played by the Wizard against the app, and counts as proof", async () => {
+  const { page } = wizard;
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: show the story");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /^show the story/ })
+    .click();
+  await page.locator("wizard-lead").getByText('Thread "show the story" is now idle.').waitFor();
+  const tree = join(
+    wizard.repo,
+    ".factory/worktrees",
+    readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => d.includes("show-the-story"))!,
+  );
+  writeFileSync(join(tree, "STORY.md"), "# Story\n");
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "story"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks()
+    .getByText(/^At commit [0-9a-f]{7}$/)
+    .waitFor();
+  await pane().getByRole("button", { name: "Verify", exact: true }).click();
+  const head = execFileSync("git", ["-C", tree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const proof = () => events("proof.checked").find((d) => d.commit === head);
+  for (let i = 0; i < 480 && !proof(); i++) await new Promise((r) => setTimeout(r, 250));
+  const story = proof().criteria[0].evidence.find((e: { kind: string }) => e.kind === "story");
+  assert.deepEqual([story.status, story.note, story.ref], ["proven", "played 1 step", "proof/story.yaml"]);
+  assert.match(story.sha256, /^[0-9a-f]{64}$/);
+  const shots = readdirSync(join(wizard.repo, ".factory/wizard/evidence")).flatMap((d) => readdirSync(join(wizard.repo, ".factory/wizard/evidence", d)));
+  assert.ok(shots.includes("story-story-1.png"));
+});
