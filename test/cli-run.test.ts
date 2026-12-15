@@ -99,10 +99,11 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
 });
 
-test("factory format checks only the changed files and --write fixes them", () => {
+test("factory format checks only the changed files, skips ignored ones, and --write fixes them", () => {
   const { dir, commit } = repo();
   writeFileSync(join(dir, ".prettierrc.json"), '{ "printWidth": 160 }\n');
-  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a   = [1,2];\n", "notes.md": "#  x\n" });
+  writeFileSync(join(dir, ".prettierignore"), "src/big.ts\n");
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a   = [1,2];\n", "src/big.ts": "export const b   = 1;\n", "notes.md": "#  x\n" });
   const run = factory(dir, "format", "HEAD~1..HEAD");
   assert.equal(run.code, 1);
   assert.match(run.err, /✗ format: 1 violation\(s\)\n {2}src\/a\.ts \[format\] not formatted/);

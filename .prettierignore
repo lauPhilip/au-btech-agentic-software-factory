@@ -1,0 +1,11 @@
+# Files Prettier at width 160 would push past the 300-line limit (rules/code.md). `factory format` skips them until each is split (#844).
+# Take a file off this list in the change that splits it.
+wizard/ui/state.ts
+wizard/server/sessions.ts
+wizard/main.ts
+test/ui.test.ts
+test/checks.test.ts
+test/wizard.test.ts
+test/agents.test.ts
+test/connectors.test.ts
+test/verify.test.ts
