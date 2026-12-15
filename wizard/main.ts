@@ -44,6 +44,7 @@ import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { takeSecrets } from "../src/credentials.ts";
+import { Vault } from "./server/keys.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { Brake, stopThreads } from "./server/stop.ts";
@@ -156,9 +157,9 @@ async function pickRepo(flag: string | undefined): Promise<string | undefined> {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
-  const vault = takeSecrets(secretNames(repo));
+  const vault = new Vault(takeSecrets(secretNames(repo)), join(app.getPath("userData"), "connector-keys.json"), safeStorage);
   const log = openLog(repo, config.eventLog, config.research);
-  const hostsOf = connectorHosts(repo);
+  const hostsOf = connectorHosts(repo, vault);
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
   let agentEnv: Record<string, string> = {};
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
@@ -221,13 +222,13 @@ function start(repo: string): void {
     checkout: (github) => folder(`Where is ${github} checked out?`),
     parent: (github) => folder(`Clone ${github} into which folder?`),
   });
-  registerProjectConnector(hub, repo, log);
+  registerProjectConnector(hub, repo, log, vault);
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
   registerReplay(hub, repo, log);
   registerSetup(hub, repo);
-  registerDeliver(hub, repo, undefined, vault);
+  registerDeliver(hub, repo, undefined, vault.env);
   registerNotes(hub, log);
   const source = { url: process.env.FACTORY_WIZARD_UPDATE_URL, env: process.env.FACTORY_WIZARD_UPDATES, packaged: app.isPackaged, store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1" };
   registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
