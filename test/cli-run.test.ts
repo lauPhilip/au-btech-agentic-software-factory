@@ -20,7 +20,10 @@ test("factory metrics reads the Wizard log and git, as text or JSON", () => {
   const { dir } = repo();
   mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
   const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
-  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  writeFileSync(
+    join(dir, ".factory/wizard/t1.jsonl"),
+    [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"),
+  );
   const run = factory(dir, "metrics");
   assert.equal(run.code, 0, run.err);
   assert.match(run.out, /Factory metrics from 1 Wizard threads/);
@@ -82,7 +85,10 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   const at = new Date().toISOString();
   for (const s of ["a", "b", "c"]) {
     const result = { name: "types", ok: false, details: [`src/${s}.ts:4:2 - error TS2322: Type 'string' is not assignable to type 'number'.`] };
-    writeFileSync(join(dir, `.factory/wizard/${s}.jsonl`), JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }));
+    writeFileSync(
+      join(dir, `.factory/wizard/${s}.jsonl`),
+      JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }),
+    );
   }
   const run = factory(dir, "lessons", "--days", "7");
   assert.equal(run.code, 0, run.err);
@@ -99,7 +105,11 @@ test("factory health fails new dead-code findings, keeps old ones in the baselin
   assert.equal(run().code, 2);
   mkdirSync(join(dir, "factory/health"), { recursive: true });
   writeFileSync(join(dir, "factory/health/tools.yaml"), "tools:\n  - name: vulture\n    run: node tool.mjs\n");
-  const found = (...names: string[]) => writeFileSync(join(dir, "tool.mjs"), `console.log(${JSON.stringify(names.map((n) => `src/a.py:1: unused function '${n}' (60% confidence)`).join("\n"))}); process.exit(3);\n`);
+  const found = (...names: string[]) =>
+    writeFileSync(
+      join(dir, "tool.mjs"),
+      `console.log(${JSON.stringify(names.map((n) => `src/a.py:1: unused function '${n}' (60% confidence)`).join("\n"))}); process.exit(3);\n`,
+    );
   found("old", "gone");
   const first = run();
   assert.equal(first.code, 1);

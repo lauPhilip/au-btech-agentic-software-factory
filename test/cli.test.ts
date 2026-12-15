@@ -1,4 +1,4 @@
-// Feature tests for `factory check` (writing and health included), `factory init`, `factory readiness` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
+// Feature tests for `factory check` (writing, health and conventions included), `factory init`, `factory readiness` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. More CLI tests are in cli-run.test.ts and cli-signals.test.ts, so the three files run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +14,12 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions", "health"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions", "health", "conventions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  mkdirSync(join(dir, "lib"));
+  for (const f of ["a", "b"]) execFileSync("git", ["-C", dir, "mv", `src/${f}.ts`, `lib/${f}.ts`], { stdio: "ignore" });
+  commit(`(refactor): move two files${TRAILER}`, {});
+  const moved = factory(dir, "check", "commits", "HEAD~1..HEAD");
+  assert.equal(moved.code, 0, moved.err);
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -36,6 +41,11 @@ test("factory check fails with the broken rules and their commit", () => {
   const health = factory(dir, "check", "health");
   assert.equal(health.code, 1);
   assert.match(health.err, /exceptions.yaml #1 \[health-wildcard\] file names one finding/);
+  const rule = "rules:\n  - { id: no-todo, files: '^src/', detect: { regex: { pattern: 'TODO' } }, message: Open an issue instead., context: [rules.md#todo] }\n";
+  commit(`(add): a convention${TRAILER}`, { "factory/conventions.yaml": rule, "rules.md": "# Rules\n\n## Todo\n\nTrack work in issues, not comments.\n", "src/c.ts": "export const c = 1; // TODO\n" });
+  const conventions = factory(dir, "check", "conventions", "HEAD~1..HEAD");
+  assert.equal(conventions.code, 1);
+  assert.match(conventions.err, /src\/c\.ts:1 \[no-todo\] Open an issue instead\. See rules\.md#todo: Track work in issues, not comments\./);
   const links = factory(dir, "check", "decisions");
   assert.equal(links.code, 1);
   assert.match(links.err, /0002-b\.md \[decision-link\] ADR-0001 must have status superseded/);
