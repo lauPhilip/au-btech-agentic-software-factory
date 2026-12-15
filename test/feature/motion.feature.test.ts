@@ -148,7 +148,7 @@ test("the taskbar light blinks amber while the Wizard reconnects, and the Night 
   await socket(true);
   await light.getByText("Connected").waitFor();
 
-  await openPage(page, "Night");
+  await openPage(page, "Triggers");
   assert.deepEqual(await playing(page, ".page--night > .window > .window__title"), ["fds-dusk"]);
   assert.deepEqual(await playing(page, ".page--night .window__title h2", "::after"), ["fds-moon"]);
 });

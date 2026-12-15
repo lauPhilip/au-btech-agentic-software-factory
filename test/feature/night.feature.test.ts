@@ -1,7 +1,7 @@
 // Feature test for the night shift: the real Wizard opens a repo with night_shift on for the whole day, a fake `gh` that lists two ready
 // issues, and a Classify log that puts one in an auto zone and one in a manual zone. Only the first starts as a thread; its permission
-// question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. The Night page's
-// morning report shows the thread, its parked question and the skipped issue. Linux and macOS only.
+// question is parked, not shown to a person, and when it finishes the Wizard runs all checks and starts Verify. The Triggers page shows
+// the Night trigger, the trust stages and a morning report with the thread, its parked question and the skipped issue. Linux and macOS only.
 // A new file because no feature test covers the night shift.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -62,10 +62,13 @@ test("the night shift starts only safe ready issues, parks questions, then check
   assert.ok(events("checks").some((e) => e.session === parked.session && e.data.scope === "full" && e.data.ok === true));
 });
 
-test("the Night page shows the morning report", { skip: !unix }, async () => {
+test("the Triggers page shows the Night trigger, trust stages and the morning report", { skip: !unix }, async () => {
   const { page } = wizard;
   await pickProject(page);
-  await openPage(page, "Night");
+  await openPage(page, "Triggers");
+  await page.getByRole("table", { name: "Triggers" }).getByRole("row", { name: /Night/ }).getByText("00:00–23:59").waitFor();
+  await page.getByRole("button", { name: "Turn off Night" }).waitFor();
+  await page.getByRole("table", { name: "Trust stages" }).getByRole("row", { name: /billing/ }).waitFor();
   await page.getByText("Morning report").waitFor();
   const row = page.getByRole("table", { name: "Night threads" }).getByRole("row", { name: /#11/ });
   await row.getByText("Run npm test").waitFor();
