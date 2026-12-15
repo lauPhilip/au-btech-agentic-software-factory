@@ -187,7 +187,7 @@ export class Sessions {
   }
 
   async duplicate(text: string, verb = "Not started", self?: Session, repo = self?.repo ?? this.repo): Promise<string | undefined> {
-    const same = [...this.sessions.values()].filter((t) => t.repo === repo);
+    const same = [...this.sessions.values()].filter((t) => t.repo === repo && !t.verifies);
     const dup = await findDuplicate(text, same, repo === this.repo ? this.prs : ghPrs(repo), self);
     if (!dup) return undefined;
     this.log(self?.id ?? "wizard", "duplicate.found", dup);
