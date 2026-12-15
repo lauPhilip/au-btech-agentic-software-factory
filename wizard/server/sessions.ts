@@ -18,7 +18,7 @@ import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
 import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
-import { countFindings, parseFindings, saveSarif } from "./findings.ts";
+import { countFindings, heldBy, parseFindings, saveSarif } from "./findings.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
@@ -241,6 +241,8 @@ export class Sessions {
     const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
     if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
     if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
+    const held = heldBy(s.repo, s.verdict, checks.commit);
+    if (held) throw new Error(held);
     await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
     const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;

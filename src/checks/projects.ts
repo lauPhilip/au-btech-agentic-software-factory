@@ -20,7 +20,16 @@ interface Project {
   connectors?: string[];
 }
 
-export function checkProject(folder: string, project: unknown, hasContext: boolean, schema: object, source: string, agents = ["claude"], modules?: string[], modelAgents: string[] = []): Violation[] {
+export function checkProject(
+  folder: string,
+  project: unknown,
+  hasContext: boolean,
+  schema: object,
+  source: string,
+  agents = ["claude"],
+  modules?: string[],
+  modelAgents: string[] = [],
+): Violation[] {
   const validate = new Ajv2020({ allErrors: true }).compile(schema);
   if (!validate(project)) {
     return (validate.errors ?? []).map((e) => ({ sha: source, rule: "project-schema", detail: `${e.instancePath || "/"} ${e.message}` }));
@@ -30,8 +39,10 @@ export function checkProject(folder: string, project: unknown, hasContext: boole
   if (p.name !== folder) violations.push({ sha: source, rule: "project-name", detail: `name "${p.name}" must match its folder "${folder}"` });
   const mains = p.repos.filter((r) => r.main).length;
   if (p.repos.length > 1 && mains !== 1) violations.push({ sha: source, rule: "project-main-repo", detail: "mark exactly one repo as main" });
-  if (p.agent && !agents.includes(p.agent)) violations.push({ sha: source, rule: "project-agent", detail: `agent "${p.agent}" is not under agents in factory/wizard.yaml` });
-  if (p.model && !(p.agent && modelAgents.includes(p.agent))) violations.push({ sha: source, rule: "project-model", detail: "model needs an agent: that takes a model (model_env in factory/wizard.yaml)" });
+  if (p.agent && !agents.includes(p.agent))
+    violations.push({ sha: source, rule: "project-agent", detail: `agent "${p.agent}" is not under agents in factory/wizard.yaml` });
+  if (p.model && !(p.agent && modelAgents.includes(p.agent)))
+    violations.push({ sha: source, rule: "project-model", detail: "model needs an agent: that takes a model (model_env in factory/wizard.yaml)" });
   for (const c of p.connectors ?? []) {
     if (modules && !modules.includes(c)) violations.push({ sha: source, rule: "project-connector", detail: `connector "${c}" has no module in integrations/` });
   }
@@ -40,13 +51,15 @@ export function checkProject(folder: string, project: unknown, hasContext: boole
 }
 
 export function agentNames(wizardPath = "factory/wizard.yaml"): string[] {
-  const wizard = existsSync(wizardPath) ? parse(readFileSync(wizardPath, "utf8")) ?? {} : {};
+  const wizard = existsSync(wizardPath) ? (parse(readFileSync(wizardPath, "utf8")) ?? {}) : {};
   return ["claude", ...Object.keys(wizard.agents ?? {})];
 }
 
 export function modelAgentNames(wizardPath = "factory/wizard.yaml"): string[] {
-  const wizard = existsSync(wizardPath) ? parse(readFileSync(wizardPath, "utf8")) ?? {} : {};
-  return Object.entries((wizard.agents ?? {}) as Record<string, { model_env?: string }>).filter(([, a]) => a?.model_env).map(([name]) => name);
+  const wizard = existsSync(wizardPath) ? (parse(readFileSync(wizardPath, "utf8")) ?? {}) : {};
+  return Object.entries((wizard.agents ?? {}) as Record<string, { model_env?: string }>)
+    .filter(([, a]) => a?.model_env)
+    .map(([name]) => name);
 }
 
 export function connectorNames(root = "integrations"): string[] {

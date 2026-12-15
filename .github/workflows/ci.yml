@@ -41,6 +41,15 @@ jobs:
           PR_OPENER: ${{ github.event.pull_request.user.login }}
         run: npx tsx src/cli.ts check all "origin/${BASE_REF}..HEAD"
 
+      - name: Format (changed files only)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: npx tsx src/cli.ts format "origin/${BASE_REF}..HEAD"
+
+      - name: Dead code (no new findings past the baseline)
+        run: npx tsx src/cli.ts health
+
       - name: Autonomy map
         if: github.event_name == 'push'
         run: npx tsx src/cli.ts check autonomy

@@ -44,7 +44,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | P6 | Agent box: API key in the OS secure store, never plain text; not saved without a store | `ui/agents.ts`, `server/choices.ts`, `main.ts` | agents.test.ts: machine-local choices | agents.feature: an API key… still there after a reload |
 | P7 | Agent box: local models from Ollama and LM Studio | `ui/agents.ts`, `server/models.ts` | agents.test.ts: local models | agents.feature: Agent dropdown (local: no model server, Model list) |
 | P8 | Agent logins in the Wizard's own folder; there the repo is trusted and agents get ripgrep (no warnings at start) | `server/choices.ts`, `server/agents.ts`, `server/agent-env.ts` | wizard.test.ts: agent profiles; agent-env.test.ts | agent-home.feature; agent-tools.feature (Claude); agent-gemini.feature (real Gemini CLI) |
-| P14 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
+| P17 | Pinned `npx` agents installed once in the Wizard's folder and started with `node` (0.37 s instead of 1.04 s) | `server/packages.ts`, `main.ts` | agents.test.ts: a pinned npx agent starts with node | agent-home.feature: starts with node, without npx |
 | P9 | Rules page: the autonomy map | `ui/rules.ts`, `server/factory.ts` | checks.test.ts: desk reads the factory… | review.feature: Rules page |
 | P10 | Store page: search, shelves, cards, Add and Remove | `ui/store.ts`, `server/connectors.ts` | connectors.test.ts: the store finds connectors… | store.feature (5 tests) |
 | P11 | Host proxy: connectors reach only their own hosts | `server/proxy.ts` | connectors.test.ts: host proxy | connectors.test.ts: feature: proxy |
@@ -80,6 +80,10 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T14 | Verify screenshots: before and after per page and width, console errors | `server/screenshots.ts`, `capture.ts`, `ui/review.ts` | screenshots.test.ts | verify.feature: before and after screenshots |
 | T15 | Night shift: ready issues in safe zones, parked questions, checks and Verify | `server/night.ts`, `main.ts` | night.test.ts | night.feature (skipped on Windows) |
 | T16 | Repair loop: failed checks go back to the agent within `repair_tries`; checks that already failed at the start, or a try that changed nothing, go to a person | `server/repair.ts`, `server/sessions.ts` | repair.test.ts | checks.feature: already failing at the start |
+| T17 | Verify station: a verifier thread checks the commit in its own worktree and gives a verdict with findings | `server/verify.ts`, `ui/review.ts` | verify.test.ts: a verifier thread checks the commit… | verify.feature: Verify starts a verifier thread |
+| T18 | Checks tied to a commit; after a turn only related tests run, Run all checks runs the full suite | `server/checks.ts`, `server/related.ts` | verify.test.ts: a check run names its commit; related tests | checks.feature: after a turn only related tests run |
+| T19 | Duplicate check: a thread on an issue with an open thread or PR is refused and says which | `server/duplicates.ts`, `server/tools.ts` | duplicates.test.ts | duplicates.feature: refused and says which (skipped on Windows) |
+| T20 | Deliver page: deploy, smoke check, and a rollback that asks a person | `server/deliver.ts`, `ui/deliver.ts` | delivery.test.ts: a good deploy runs before, deploy and smoke… | deliver.feature: deploys from the Deliver page |
 
 Paths are under `wizard/`.
 
@@ -100,9 +104,6 @@ All of this is tracked under #177:
 
 ## Open work that changes this map
 
-- PR #302 check runner with results tied to a commit (T8)
-- PR #209 pick the repo in the Wizard (W1)
-- PR #219 and #204 feature tests for threads, approvals and review
-- UX audit fixes, parent #284
+- Issue-to-PR loop with triggers (#78, #79, #89), proposal next
 
 Update this page in the same pull request as the change.

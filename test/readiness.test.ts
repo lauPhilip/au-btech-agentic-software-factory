@@ -22,17 +22,29 @@ function probe(over: Partial<Probe> = {}): Probe {
 }
 
 const WIZARD = "checks:\n  - name: tests\n    run: dotnet test\n    tests: tests/*.cs\n  - name: factory\n";
-const ZONES = "version: 1\ndefault_mode: manual\nzones:\n  - name: app\n    paths: [\"src/**\"]\n    mode: auto\n    owner: \"@ada\"\n    gates: [ci]\n";
+const ZONES = 'version: 1\ndefault_mode: manual\nzones:\n  - name: app\n    paths: ["src/**"]\n    mode: auto\n    owner: "@ada"\n    gates: [ci]\n';
 const level = (items: ReturnType<typeof readiness>, name: string) => items.find((i) => i.name === name)?.level;
 
-test("a repo with tests, tools, open zones and no secrets is ready", () => {
-  const items = readiness(repo({ "factory/wizard.yaml": WIZARD, "factory/autonomy.yaml": ZONES }), probe());
-  assert.deepEqual(items.filter((i) => i.level !== "ok"), []);
+test("a repo with tests, tools, open zones and no secrets is ready, and no dead-code tool only warns", () => {
+  const items = readiness(
+    repo({ "factory/wizard.yaml": WIZARD, "factory/autonomy.yaml": ZONES, "factory/health/tools.yaml": "tools:\n  - { name: knip, run: npx knip }\n" }),
+    probe(),
+  );
+  assert.deepEqual(
+    items.filter((i) => i.level !== "ok"),
+    [],
+  );
+  const bare = readiness(repo({ "factory/wizard.yaml": WIZARD, "factory/autonomy.yaml": ZONES }), probe());
+  assert.equal(level(bare, "dead code"), "warn");
+  assert.match(formatReadiness(bare), /Ready for agents\.$/);
   assert.match(formatReadiness(items), /Ready for agents\.$/);
 });
 
 test("no tests check, a missing program, closed zones and tracked secrets block agents", () => {
-  const dir = repo({ "factory/wizard.yaml": "checks:\n  - name: lint\n    run: ruff check\n", "factory/autonomy.yaml": ZONES.replace("mode: auto", "closed: true") });
+  const dir = repo({
+    "factory/wizard.yaml": "checks:\n  - name: lint\n    run: ruff check\n",
+    "factory/autonomy.yaml": ZONES.replace("mode: auto", "closed: true"),
+  });
   const items = readiness(dir, probe({ has: (p) => p !== "ruff", tracked: () => ["src/a.py", "config/.env", "keys/id_rsa"] }));
   for (const name of ["tests", "check lint", "zones", "secrets"]) assert.equal(level(items, name), "block", name);
   assert.match(items.find((i) => i.name === "secrets")!.detail, /config\/\.env, keys\/id_rsa/);
@@ -61,7 +73,11 @@ test("a check that runs a missing npm script blocks without running, and a faile
   const ran: string[] = [];
   const wizard = "checks:\n  - name: lint\n    run: npm run lint\n  - name: tests\n    run: npm test\n";
   const dir = repo({ "factory/wizard.yaml": wizard, "factory/autonomy.yaml": ZONES, "package.json": '{ "scripts": { "test": "x" } }' });
-  const items = readiness(dir, probe({ run: (c) => (ran.push(c), { ok: false, output: "1 failing\nnpm error A complete log of this run can be found in: /x.log\n" }) }), true);
+  const items = readiness(
+    dir,
+    probe({ run: (c) => (ran.push(c), { ok: false, output: "1 failing\nnpm error A complete log of this run can be found in: /x.log\n" }) }),
+    true,
+  );
   assert.deepEqual(ran, ["npm test"]);
   assert.match(items.find((i) => i.name === "check lint")!.fix!, /remove this check from factory\/wizard\.yaml, or add a "lint" script/);
   assert.equal(items.find((i) => i.name === "check tests")!.fix, "fix it first: 1 failing");

@@ -1,0 +1,7 @@
+# Dead-code tools that `factory health` runs from the repo root. See rules/code-health.md.
+# format: knip reads Knip's JSON; any other tool prints one finding per line, like Vulture or `dotnet build`.
+# Knip's entry files are in knip.json. Pin the version so a review sees every upgrade.
+tools:
+  - name: knip
+    run: npx -y knip@6.56.0 --reporter json --no-exit-code
+    format: knip

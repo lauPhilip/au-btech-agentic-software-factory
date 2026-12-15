@@ -10,8 +10,13 @@ import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
 let wizard: Wizard;
 
 before(async () => {
-  const project = "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\nreview_by: 2027-03-11\ncontext_files: [rules/team.md, rules/gone.md]\nthreads: { approval: ask, workspace: local }\n";
-  const files = { "factory/projects/demo/project.yaml": project, "factory/projects/demo/notes/release.md": "Release on Friday.\n", "rules/team.md": "Team rule: small pull requests.\n" };
+  const project =
+    "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\nreview_by: 2027-03-11\ncontext_files: [rules/team.md, rules/gone.md]\nthreads: { approval: ask, workspace: local }\n";
+  const files = {
+    "factory/projects/demo/project.yaml": project,
+    "factory/projects/demo/notes/release.md": "Release on Friday.\n",
+    "rules/team.md": "Team rule: small pull requests.\n",
+  };
   wizard = await openWizard({ files });
   await pickProject(wizard.page);
   await openPage(wizard.page, "Project");
@@ -52,7 +57,10 @@ test("add, edit and remove a note, a my note and a context file; Save is off ove
   await items.getByText("Note · 23 B").waitFor();
   assert.equal(readFileSync(join(repo, "factory/projects/demo/notes/freeze.md"), "utf8"), "Code freeze on Friday.\n");
   await text.fill("x".repeat(9000));
-  await page.getByRole("alert").getByText(/keep each item under 8 KB/).waitFor();
+  await page
+    .getByRole("alert")
+    .getByText(/keep each item under 8 KB/)
+    .waitFor();
   assert.ok(await page.getByRole("button", { name: "Save" }).isDisabled());
   await page.getByRole("button", { name: "Remove" }).click();
   await items.getByRole("button", { name: "factory/projects/demo/notes/freeze.md" }).waitFor({ state: "detached" });
@@ -69,6 +77,9 @@ test("add, edit and remove a note, a my note and a context file; Save is off ove
   await page.getByText(/Not saved: rules\/team.md is already a context file/).waitFor();
 
   await page.getByRole("button", { name: "Mark reviewed" }).click();
-  await page.getByText(/Review by 20\d\d-\d\d-\d\d/).filter({ hasNotText: "2027-03-11" }).waitFor();
+  await page
+    .getByText(/Review by 20\d\d-\d\d-\d\d/)
+    .filter({ hasNotText: "2027-03-11" })
+    .waitFor();
   assert.doesNotMatch(readFileSync(join(repo, "factory/projects/demo/project.yaml"), "utf8"), /review_by: 2027-03-11/);
 });

@@ -1,6 +1,6 @@
 // Project context for the Factory Wizard lead: the brief (context.md), notes (notes/*.md) and context files (context_files in project.yaml)
 // of factory/projects/<name>/, each with its size in bytes. contextProblems gives what breaks the caps (24 KB in all, 8 KB per file),
-// and context files that are missing, outside the repo or in a closed zone of factory/autonomy.yaml.
+// and context files that are missing, outside the repo or in a closed zone of factory/autonomy.yaml. The Wizard's Context box shares the caps and kb.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, normalize } from "node:path";
 import { readAutonomyFile } from "./autonomy.js";
@@ -8,7 +8,7 @@ import { readAutonomyFile } from "./autonomy.js";
 export const CONTEXT_CAP = 24 * 1024;
 export const FILE_CAP = 8 * 1024;
 
-export type ContextKind = "brief" | "note" | "file" | "mine";
+type ContextKind = "brief" | "note" | "file" | "mine";
 export interface ContextItem {
   kind: ContextKind;
   name: string;
@@ -18,7 +18,7 @@ export interface ContextItem {
 
 const item = (kind: ContextKind, name: string, text: string): ContextItem => ({ kind, name, text, size: Buffer.byteLength(text) });
 
-export function insideRepo(path: string): boolean {
+function insideRepo(path: string): boolean {
   const clean = normalize(path);
   return !isAbsolute(path) && !clean.startsWith("..") && !clean.includes("\0");
 }
@@ -27,7 +27,11 @@ export function readContextItems(repo: string, name: string, files: string[] = [
   const dir = join(repo, "factory/projects", name);
   const brief = join(dir, "context.md");
   const notesDir = join(dir, "notes");
-  const notes = existsSync(notesDir) ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort() : [];
+  const notes = existsSync(notesDir)
+    ? readdirSync(notesDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort()
+    : [];
   return [
     ...(existsSync(brief) ? [item("brief", "context.md", readFileSync(brief, "utf8"))] : []),
     ...notes.map((f) => item("note", `notes/${f}`, readFileSync(join(notesDir, f), "utf8"))),
