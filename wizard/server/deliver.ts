@@ -8,7 +8,7 @@ import { loadDelivery, readState } from "../../src/delivery/config.ts";
 import { deliver, rollBack, type DeliverResult, type Exec } from "../../src/delivery/run.ts";
 import type { Hub } from "./hub.ts";
 
-export interface EnvironmentView {
+interface EnvironmentView {
   name: string;
   current?: string;
   previous?: string;

@@ -11,8 +11,8 @@ import { parse } from "yaml";
 import type { Log } from "./log.ts";
 import { grillIssue } from "./grill.ts";
 
-export const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
+type Verdict = (typeof VERDICTS)[number];
 
 export interface ClassifyConfig {
   labels: string[];
@@ -60,7 +60,7 @@ export function doneWhen(body: string): string[] {
     .filter((l) => l && l !== "_No response_");
 }
 
-export function dependsOn(body: string): number[] {
+function dependsOn(body: string): number[] {
   return [...section(body, /depends on/i).matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 }
 
