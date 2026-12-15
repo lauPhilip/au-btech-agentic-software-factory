@@ -124,6 +124,16 @@ export async function until<T>(read: () => Promise<T>, ok: (value: T) => boolean
   return value;
 }
 
+export async function commitAll(tree: string, message: string): Promise<void> {
+  const git = (...args: string[]) => spawnSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" });
+  const done = await until(
+    async () => git("add", "-A").status === 0 && git("commit", "-qm", message).status === 0,
+    (ok) => ok,
+    10000,
+  );
+  if (!done) throw new Error(`git commit failed in ${tree}: ${git("commit", "-qm", message).stderr}`);
+}
+
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   await from.hover();
   await page.mouse.down();
