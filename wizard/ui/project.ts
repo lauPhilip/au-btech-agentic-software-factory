@@ -1,11 +1,12 @@
 // The picked project's details: its description, repos (each one other than the main one can be linked to a folder, cloned with gh or unlinked),
-// its agent (one dropdown and its setup), thread settings and the readiness box. Shown on the Project page.
+// its agent (one dropdown and its setup), thread settings, the Context box and the readiness box. Shown on the Project page.
 // New project opens a short form that writes factory/projects/<name>/.
 // It is an element, not a function, so pages.ts can show it without importing app.ts.
 import { html, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import { agentBox } from "./agents.ts";
 import { readinessBox } from "./readiness.ts";
+import { contextBox } from "./context.ts";
 
 function repoActions(project: string, github: string, state: string): TemplateResult {
   const send = (type: string) => store.send({ type, data: { project, github } });
@@ -15,6 +16,8 @@ function repoActions(project: string, github: string, state: string): TemplateRe
 
 export class ProjectDetails extends Light {
   private adding = false;
+  private asked = "";
+  private reading?: string;
   private draft = { name: "", description: "", github: "" };
 
   open(): void {
@@ -45,6 +48,11 @@ export class ProjectDetails extends Light {
   render(): TemplateResult {
     const current = store.state.projects.find((p) => p.name === store.state.project);
     if (!current) return html`${this.newProject()}<p>Pick a project in the header.</p>`;
+    if (this.asked !== current.name) {
+      this.asked = current.name;
+      store.send({ type: "context.get", data: { project: current.name } });
+    }
+    const context = store.state.context?.project === current.name ? store.state.context : undefined;
     return html`${this.newProject()}<div class="document">
       <p>${current.description}</p>
       <h3>Repos</h3>
@@ -60,6 +68,7 @@ export class ProjectDetails extends Light {
       <h3>Threads</h3>
       <p>New threads: ${current.threads.approval === "ask" ? "ask me first" : "lead decides"}.
         Run: ${current.threads.workspace}. Max open: ${current.threads.max_parallel ?? "no limit"}.</p>
+      ${contextBox(context, this.reading, (name) => ((this.reading = this.reading === name ? undefined : name), this.requestUpdate()))}
       ${readinessBox(store.state.readiness, (run) => store.send({ type: "readiness.get", data: { run } }), store.state.readinessRunning)}
     </div>`;
   }
