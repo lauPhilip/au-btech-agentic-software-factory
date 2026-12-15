@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
+import { commitAll, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 const DOMAIN = {
   "domain/refunds/rules.md": '---\nowner: "@expert"\ntopic: Refunds\n---\n\n# Refunds\n',
@@ -137,8 +137,7 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
   writeFileSync(join(tree, "src/total.mjs"), "export const total = 2;\n");
   writeFileSync(join(tree, "test/total.test.mjs"), TOTAL(2));
   writeFileSync(join(tree, "test/weak.test.mjs"), TOTAL(2).replace("assert.equal(total, 2)", "assert.ok(true)"));
-  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
-  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "total is 2"]);
+  await commitAll(tree, "total is 2");
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await pane().getByRole("button", { name: "Run all checks" }).click();
   await checks()
@@ -173,8 +172,7 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
 test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
   const tree = join(wizard.repo, ".factory/worktrees", author());
   writeFileSync(join(tree, "web/index.html"), "<h1>After</h1><script>console.error('broken button')</script>");
-  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
-  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ui change"]);
+  await commitAll(tree, "ui change");
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await pane().getByRole("button", { name: "Run all checks" }).click();
   const head = execFileSync("git", ["-C", tree, "rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();

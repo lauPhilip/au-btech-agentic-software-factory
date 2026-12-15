@@ -72,7 +72,7 @@ async function screen(): Promise<{ display?: string; xvfb?: ChildProcess }> {
     const n = 100 + Math.floor(Math.random() * 800);
     if (existsSync(`/tmp/.X11-unix/X${n}`)) continue;
     const xvfb = spawn("Xvfb", [`:${n}`, "-screen", "0", "1440x900x24", "-nolisten", "tcp"], { stdio: "ignore" });
-    for (const end = Date.now() + 10_000; Date.now() < end && xvfb.exitCode === null; ) {
+    for (const end = Date.now() + 10_000; Date.now() < end && xvfb.exitCode === null;) {
       if (existsSync(`/tmp/.X11-unix/X${n}`)) return { display: `:${n}`, xvfb };
       await new Promise((r) => setTimeout(r, 50));
     }
@@ -97,7 +97,18 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     ...(exe ? { executablePath: exe } : {}),
     args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, ...(recent || fresh ? [] : ["--repo", repo])],
     cwd: recent || fresh ? home : ROOT,
-    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: home, APPDATA: home, LOCALAPPDATA: home, ELECTRON_DISABLE_SECURITY_WARNINGS: "1", FACTORY_WIZARD_PAGE: "workbench", FACTORY_WIZARD_DATA: join(home, "data"), ...(fresh ? { FACTORY_WIZARD_PICK: [home, repo].join(delimiter) } : {}), ...(display ? { DISPLAY: display } : {}) },
+    env: {
+      ...process.env,
+      HOME: home,
+      XDG_CONFIG_HOME: home,
+      APPDATA: home,
+      LOCALAPPDATA: home,
+      ELECTRON_DISABLE_SECURITY_WARNINGS: "1",
+      FACTORY_WIZARD_PAGE: "workbench",
+      FACTORY_WIZARD_DATA: join(home, "data"),
+      ...(fresh ? { FACTORY_WIZARD_PICK: [home, repo].join(delimiter) } : {}),
+      ...(display ? { DISPLAY: display } : {}),
+    },
     timeout: 60_000,
   });
   const page = await app.firstWindow();
@@ -124,6 +135,16 @@ export async function until<T>(read: () => Promise<T>, ok: (value: T) => boolean
   return value;
 }
 
+export async function commitAll(tree: string, message: string): Promise<void> {
+  const git = (...args: string[]) => spawnSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" });
+  const done = await until(
+    async () => git("add", "-A").status === 0 && git("commit", "-qm", message).status === 0,
+    (ok) => ok,
+    10000,
+  );
+  if (!done) throw new Error(`git commit failed in ${tree}: ${git("commit", "-qm", message).stderr}`);
+}
+
 export async function drag(page: Page, from: Locator, to: Locator): Promise<void> {
   await from.hover();
   await page.mouse.down();
@@ -148,6 +169,12 @@ export async function tellLead(page: Page, text: string, project = "demo"): Prom
 export async function startThread(page: Page, task: string, project = "demo"): Promise<void> {
   await tellLead(page, `start thread: ${task}`, project);
   const card = page.locator(".card", { hasText: `Start a thread? ${task}` });
-  if (await card.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await card.getByRole("button", { name: "Start", exact: true }).click();
+  if (
+    await card.waitFor({ timeout: 5_000 }).then(
+      () => true,
+      () => false,
+    )
+  )
+    await card.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByText("Thread: started.").last().waitFor();
 }
