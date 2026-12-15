@@ -1,7 +1,7 @@
 # Factory Wizard installer: electron-builder makes a per-user Windows setup .exe (NSIS) from the built Wizard in dist/.
 # No admin prompt, Start menu and desktop shortcuts, unsigned (#193). Build with npm run wizard:dist. See specs/installer/proposal.md.
 # It also makes the Microsoft Store package (appx), which the Store signs (specs/signing/proposal.md). Its tiles come from npm run brand:art
-# (dist/brand/appx, so buildResources is dist/brand). The appx identity must match the app reserved in Partner Center.
+# (dist/brand/appx, so buildResources is dist/brand). The appx identity is the one Partner Center shows for Store ID 9NDNL639XJ2T.
 # Two short steps (Welcome, Finish) in our look: the side panel and header come from npm run brand:art, the pages from brand/installer/installer.nsh.
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
@@ -44,10 +44,11 @@ nsis:
   shortcutName: Factory Wizard
   artifactName: Factory-Wizard-Setup-${version}.${ext}
 appx:
-  identityName: FactoryWizard
+  identityName: factory-wizard.FactoryWizard
   applicationId: FactoryWizard
   displayName: Factory Wizard
-  publisherDisplayName: Factory Wizard
+  publisher: CN=ED3DD3E1-DA0C-4539-A55E-A427926C2D83
+  publisherDisplayName: factory-wizard
   backgroundColor: "#3F5F3A"
   languages: [en-US]
   artifactName: Factory-Wizard-Store-${version}.${ext}
