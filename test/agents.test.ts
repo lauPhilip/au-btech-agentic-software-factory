@@ -223,6 +223,7 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
   assert.equal(readConfig(".").checkSeconds, 60);
   assert.equal(readConfig(".").agentHosts?.[0], "api.anthropic.com");
+  assert.ok(["registry.npmjs.org", "api.nuget.org", "pypi.org"].every((h) => readConfig(".").agentHosts?.includes(h)));
   const open = mkdtempSync(join(tmpdir(), "agent-hosts-"));
   mkdirSync(join(open, "factory"));
   writeFileSync(join(open, "factory/wizard.yaml"), "agent_hosts: any\n");
