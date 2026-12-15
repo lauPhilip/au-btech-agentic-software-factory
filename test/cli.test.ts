@@ -35,7 +35,7 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
 
-  const yaml = readFileSync(join(dir, "factory/projects/factory/project.yaml"), "utf8").replace("threads:", "context_files: [rules/gone.md]\nthreads:");
+  const yaml = readFileSync(join(dir, "factory/projects/factory/project.yaml"), "utf8").replace("  - AGENTS.md", "  - rules/gone.md");
   commit(`(fix): a context file that is gone${TRAILER}`, { "factory/projects/factory/project.yaml": yaml, "README.md": "# y\n" });
   const context = factory(dir, "check", "projects");
   assert.equal(context.code, 1);
