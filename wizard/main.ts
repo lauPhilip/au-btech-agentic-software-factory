@@ -22,7 +22,7 @@ import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue 
 import { readLogs } from "../src/events/export.ts";
 import { IssuePoller } from "./server/poll.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
-import { githubAccess, leadClassifier } from "./server/trigger-deps.ts";
+import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerContext } from "./server/context.ts";
@@ -272,6 +272,7 @@ function start(repo: string): void {
     check: (id) => sessions.check(id),
     verify: (id) => sessions.verify(id),
     openPr: (id) => sessions.openPr(id),
+    loop: reviewLoop(sessions, log),
     log,
   });
   hub.attach((e) => triggers.onEvent(e));
