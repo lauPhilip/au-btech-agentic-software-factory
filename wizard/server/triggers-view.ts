@@ -30,13 +30,24 @@ function line(e: FactoryEvent): string {
 export function triggersView(triggers: Trigger[], events: FactoryEvent[], modes: Record<string, Mode>, now = new Date()): TriggersView {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
   const fired = events.filter((e) => e.type === "trigger.fired" && e.at >= day);
-  const verdicts = events.filter((e) => e.type === "verify.verdict").sort((a, b) => a.at.localeCompare(b.at)).slice(-10);
+  const verdicts = events
+    .filter((e) => e.type === "verify.verdict")
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-10);
   const ok = verdicts.filter((e) => (e.data as { verdict?: string }).verdict === "verified").length;
   return {
-    triggers: triggers.map((t) => ({ ...t, paused: paused(t.name, events), today: fired.filter((e) => (e.data as { trigger?: string }).trigger === t.name).length })),
+    triggers: triggers.map((t) => ({
+      ...t,
+      paused: paused(t.name, events),
+      today: fired.filter((e) => (e.data as { trigger?: string }).trigger === t.name).length,
+    })),
     stages: Object.entries(modes).map(([zone, mode]) => ({ zone, mode, stage: trustStage(events, mode) })),
     verified: `${ok} of the last ${verdicts.length} threads`,
-    activity: events.filter((e) => SHOWN.includes(e.type)).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20).map((e) => ({ at: e.at, type: e.type, text: line(e) })),
+    activity: events
+      .filter((e) => SHOWN.includes(e.type))
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 20)
+      .map((e) => ({ at: e.at, type: e.type, text: line(e) })),
   };
 }
 
