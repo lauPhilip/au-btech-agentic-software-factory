@@ -1,0 +1,53 @@
+// `factory token oauth`: a built-in mint command for connectors (see src/credentials.ts). It swaps a client ID and secret, read from the
+// environment variables the flags name, for an access token, and prints {"value", "expires_at"} capped at MAX_MINUTES. Flags name
+// variables, never values, so keys never show up in a command line. --auth basic sends the client in a Basic header; --grant password
+// also sends a user name and password (Dinero's API key flow). Only https token URLs are allowed.
+import { MAX_MINUTES } from "./credentials.js";
+
+export type Post = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<Response>;
+
+const FLAGS = ["--url", "--client-id", "--client-secret", "--scope", "--auth", "--grant", "--username", "--password"] as const;
+
+export function tokenFlags(argv: string[]): Record<string, string> {
+  const flags: Record<string, string> = {};
+  for (let i = 0; i < argv.length; i += 2) {
+    const [flag, value] = [argv[i] as string, argv[i + 1]];
+    if (!(FLAGS as readonly string[]).includes(flag) || value === undefined) throw new Error(`unknown or empty flag ${flag}; use ${FLAGS.join(", ")}`);
+    flags[flag.slice(2)] = value;
+  }
+  for (const need of ["url", "client-id", "client-secret"]) if (!flags[need]) throw new Error(`--${need} is required`);
+  if (!flags.url!.startsWith("https://")) throw new Error("--url must start with https://");
+  return flags;
+}
+
+function read(env: NodeJS.ProcessEnv, name: string | undefined, flag: string): string {
+  const value = name ? env[name] : undefined;
+  if (!value) throw new Error(`--${flag} names ${name}, which is not set; save it in the Connect form`);
+  return value;
+}
+
+export async function oauthToken(
+  argv: string[],
+  env: NodeJS.ProcessEnv = process.env,
+  post: Post = fetch,
+  now = new Date(),
+): Promise<{ value: string; expires_at: string }> {
+  const flags = tokenFlags(argv);
+  const id = read(env, flags["client-id"], "client-id");
+  const secret = read(env, flags["client-secret"], "client-secret");
+  const body = new URLSearchParams({ grant_type: flags.grant === "password" ? "password" : "client_credentials" });
+  if (flags.scope) body.set("scope", flags.scope);
+  if (flags.grant === "password") {
+    body.set("username", read(env, flags.username, "username"));
+    body.set("password", read(env, flags.password, "password"));
+  }
+  const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
+  if (flags.auth === "basic") headers.authorization = `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`;
+  else (body.set("client_id", id), body.set("client_secret", secret));
+  const response = await post(flags.url!, { method: "POST", headers, body: body.toString() });
+  const json = (await response.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
+  if (!response.ok || !json.access_token)
+    throw new Error(`token request failed: ${response.status} ${json.error_description ?? json.error ?? response.statusText}`);
+  const seconds = Math.min(Number(json.expires_in) || MAX_MINUTES * 60, MAX_MINUTES * 60) - 30;
+  return { value: json.access_token, expires_at: new Date(now.getTime() + seconds * 1000).toISOString() };
+}
