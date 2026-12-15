@@ -35,6 +35,12 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
 
+  const yaml = readFileSync(join(dir, "factory/projects/factory/project.yaml"), "utf8").replace("threads:", "context_files: [rules/gone.md]\nthreads:");
+  commit(`(fix): a context file that is gone${TRAILER}`, { "factory/projects/factory/project.yaml": yaml, "README.md": "# y\n" });
+  const context = factory(dir, "check", "projects");
+  assert.equal(context.code, 1);
+  assert.match(context.err, /\[project-context-file\] rules\/gone.md does not exist/);
+
   const decision = (n: string, extra = "") => `---\nid: ADR-${n}\ntitle: "T"\nstatus: accepted\ndate: 2026-12-10\ndecision-makers: ["@ada"]\n${extra}---\n# ${n}\n`;
   commit(`(add): two decisions${TRAILER}`, { "factory/decisions/0001-a.md": decision("0001"), "factory/decisions/0002-b.md": decision("0002", "supersedes: [ADR-0001]\n") });
   const links = factory(dir, "check", "decisions");

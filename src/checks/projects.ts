@@ -1,6 +1,7 @@
 // Project check for Factory Wizard: every factory/projects/<name>/project.yaml matches its schema, has a context.md, names its own folder, marks exactly one main repo,
 // names an agent profile that factory/wizard.yaml has, only fixes a model for an agent that takes one (model_env), and only uses connectors that
 // have a module in integrations/. Connectors that together form the lethal trio need allow_trio with a decision record (src/trio.ts).
+// The project's context (brief, notes and context_files) stays under its size caps, and each context file exists outside closed zones (src/context.ts).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -9,6 +10,7 @@ import type { Violation } from "./commits.js";
 import { loadConnector } from "./connectors.js";
 import { readDecisions } from "./decisions.js";
 import { checkTrio } from "../trio.js";
+import { contextProblems } from "../context.js";
 
 interface Project {
   name: string;
@@ -69,7 +71,8 @@ export function readProjectChecks(dir = "factory/projects", schemaPath = "factor
       const project = parse(readFileSync(source, "utf8"));
       const own = checkProject(d.name, project, existsSync(join(dir, d.name, "context.md")), schema, source, agents, modules, modelAgents);
       if (own.length > 0) return own;
+      const context = contextProblems(".", d.name, project.context_files ?? []).map((p) => ({ sha: source, ...p }));
       const connectors = ((project.connectors ?? []) as string[]).map((c) => loadConnector(c));
-      return checkTrio(project, connectors, decisions, source);
+      return [...context, ...checkTrio(project, connectors, decisions, source)];
     });
 }
