@@ -31,7 +31,7 @@ export function repo(): { dir: string; commit: (message: string, files: Record<s
   };
   git("init", "-q", "-b", "main");
   git("config", "core.autocrlf", "false");
-  for (const file of ["factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md", "factory/delivery.yaml", "factory/delivery.schema.json"]) {
+  for (const file of ["AGENTS.md", "factory/autonomy.yaml", "factory/autonomy.schema.json", "factory/project.schema.json", "factory/projects/factory/project.yaml", "factory/projects/factory/context.md", "factory/delivery.yaml", "factory/delivery.schema.json"]) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     copyFileSync(join(ROOT, file), join(dir, file));
   }
