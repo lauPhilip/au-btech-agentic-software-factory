@@ -1,0 +1,40 @@
+// The project context block the lead gets at every start: the brief, then notes, context files (context_files in project.yaml) and my notes,
+// with a short hash so the event log and the UI can tell versions apart. Threads never get the block; the lead passes them what they need.
+// Agents on claude-agent-acp take it in the system prompt, which stays through compaction; other agents get it at the top of the first message.
+import { createHash } from "node:crypto";
+import type { ContextKind } from "../../src/context.ts";
+import type { AgentCommand } from "./runner.ts";
+
+export interface ContextSource {
+  context: string;
+  notes: { path: string; text: string }[];
+  files?: { path: string; text: string }[];
+  mine?: { path: string; text: string }[];
+}
+
+export interface ContextBlock {
+  text: string;
+  hash: string;
+  items: { kind: ContextKind; name: string; size: number }[];
+}
+
+const size = (text: string) => Buffer.byteLength(text);
+
+export function contextBlock(source: ContextSource): ContextBlock {
+  const groups: [ContextKind, string, { path: string; text: string }[]][] = [
+    ["note", "Notes", source.notes],
+    ["file", "Context files", source.files ?? []],
+    ["mine", "My notes (only on this PC)", source.mine ?? []],
+  ];
+  const parts = [source.context.trim(), ...groups.filter(([, , list]) => list.length > 0).map(([, title, list]) => `## ${title}\n\n${list.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n")}`)];
+  const text = parts.filter(Boolean).join("\n\n");
+  const items = [
+    ...(source.context.trim() ? [{ kind: "brief" as const, name: "context.md", size: size(source.context) }] : []),
+    ...groups.flatMap(([kind, , list]) => list.map((n) => ({ kind, name: n.path, size: size(n.text) }))),
+  ];
+  return { text, hash: createHash("sha256").update(text).digest("hex").slice(0, 4), items };
+}
+
+export function readsSystemPrompt(agent: AgentCommand): boolean {
+  return [agent.command, ...agent.args].some((part) => part.includes("claude-agent-acp"));
+}
