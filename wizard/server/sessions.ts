@@ -227,6 +227,7 @@ export class Sessions {
     this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
     this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
     this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
+    this.track(s, "session.prompt");
     const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
     await s.guard.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
@@ -304,7 +305,7 @@ export class Sessions {
 
   private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
     const s = this.sessions.get(id);
-    if (!s) return;
+    if (!s || s.state === "working" || s.state === "waiting") return;
     const step = nextStep(run, s.config.checks, s.tries, s.config.repairTries ?? DEFAULT_TRIES, previous, s.base);
     s.tries = step.tries;
     if (step.kind === "none") return;
