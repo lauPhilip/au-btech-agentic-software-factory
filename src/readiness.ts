@@ -1,5 +1,5 @@
 // Readiness check for a repo before agents work in it: reads factory/wizard.yaml and factory/autonomy.yaml and lists what would block an agent,
-// such as no test command, a program missing from PATH, tracked secret files or no zone agents may work in. With run, it also runs each check
+// such as no test command, a program missing from PATH, tracked secret files or no zone agents may work in. No dead-code tool is a warning. With run, it also runs each check
 // once on the current commit, since a check that already fails makes every thread look broken. The probe does the I/O, so tests can fake it.
 // A check that runs an npm script package.json does not have blocks at once, without running, with a plain fix. A failed run's fix shows
 // its last useful line, not npm's "complete log" path.
@@ -45,14 +45,26 @@ function agentCommand(config: Record<string, unknown>): string {
   return agents[name]?.command ?? "npx";
 }
 
-const lastLine = (output: string) => output.trim().split("\n").filter((l) => l.trim() && !/complete log of this run/.test(l)).slice(-1)[0] ?? "";
+const lastLine = (output: string) =>
+  output
+    .trim()
+    .split("\n")
+    .filter((l) => l.trim() && !/complete log of this run/.test(l))
+    .slice(-1)[0] ?? "";
 
 function stepItems(steps: Step[], probe: Probe, run: boolean, scripts: Set<string>): Item[] {
   const items: Item[] = [];
   const tests = steps.some((s) => s.tests || /test/i.test(s.name));
-  items.push(tests
-    ? { name: "tests", level: "ok", detail: "a tests check is set" }
-    : { name: "tests", level: "block", detail: "no tests check, so agents cannot show a change works", fix: "add a check with run: and tests: under checks in factory/wizard.yaml" });
+  items.push(
+    tests
+      ? { name: "tests", level: "ok", detail: "a tests check is set" }
+      : {
+          name: "tests",
+          level: "block",
+          detail: "no tests check, so agents cannot show a change works",
+          fix: "add a check with run: and tests: under checks in factory/wizard.yaml",
+        },
+  );
   for (const step of steps.filter((s) => s.run)) {
     const prog = program(step.run!);
     if (!probe.has(prog)) {
@@ -61,14 +73,21 @@ function stepItems(steps: Step[], probe: Probe, run: boolean, scripts: Set<strin
     }
     const script = scriptOf(step.run!);
     if (script !== undefined && !scripts.has(script)) {
-      items.push({ name: `check ${step.name}`, level: "block", detail: `runs the npm script "${script}", which package.json does not have`, fix: `remove this check from factory/wizard.yaml, or add a "${script}" script` });
+      items.push({
+        name: `check ${step.name}`,
+        level: "block",
+        detail: `runs the npm script "${script}", which package.json does not have`,
+        fix: `remove this check from factory/wizard.yaml, or add a "${script}" script`,
+      });
       continue;
     }
     if (!run) continue;
     const result = probe.run(step.run!);
-    items.push(result.ok
-      ? { name: `check ${step.name}`, level: "ok", detail: "passes on this commit" }
-      : { name: `check ${step.name}`, level: "block", detail: "fails before any agent change", fix: `fix it first: ${lastLine(result.output)}`.trim() });
+    items.push(
+      result.ok
+        ? { name: `check ${step.name}`, level: "ok", detail: "passes on this commit" }
+        : { name: `check ${step.name}`, level: "block", detail: "fails before any agent change", fix: `fix it first: ${lastLine(result.output)}`.trim() },
+    );
   }
   return items;
 }
@@ -85,22 +104,56 @@ function zoneItem(repo: string): Item {
 
 export function readiness(repo: string, probe: Probe, run = false): Item[] {
   const config = yamlAt(repo, "factory/wizard.yaml");
-  const items: Item[] = [config
-    ? { name: "config", level: "ok", detail: "factory/wizard.yaml found" }
-    : { name: "config", level: "warn", detail: "no factory/wizard.yaml, so only the rule checks run", fix: "copy factory/wizard.yaml from the template and set your checks" }];
+  const items: Item[] = [
+    config
+      ? { name: "config", level: "ok", detail: "factory/wizard.yaml found" }
+      : {
+          name: "config",
+          level: "warn",
+          detail: "no factory/wizard.yaml, so only the rule checks run",
+          fix: "copy factory/wizard.yaml from the template and set your checks",
+        },
+  ];
   items.push(...stepItems((config?.checks ?? []) as Step[], probe, run, readScripts(repo)));
   const agent = agentCommand(config ?? {});
-  items.push(probe.has(agent)
-    ? { name: "agent", level: "ok", detail: `"${agent}" is on PATH` }
-    : { name: "agent", level: "block", detail: `"${agent}" is not on PATH, so no agent can start`, fix: "install Node.js 22 or newer" });
-  items.push(probe.ghSignedIn()
-    ? { name: "github", level: "ok", detail: "gh is signed in" }
-    : { name: "github", level: "warn", detail: "gh is missing or not signed in, so threads cannot open pull requests", fix: "install the GitHub CLI and run gh auth login" });
+  items.push(
+    probe.has(agent)
+      ? { name: "agent", level: "ok", detail: `"${agent}" is on PATH` }
+      : { name: "agent", level: "block", detail: `"${agent}" is not on PATH, so no agent can start`, fix: "install Node.js 22 or newer" },
+  );
+  items.push(
+    probe.ghSignedIn()
+      ? { name: "github", level: "ok", detail: "gh is signed in" }
+      : {
+          name: "github",
+          level: "warn",
+          detail: "gh is missing or not signed in, so threads cannot open pull requests",
+          fix: "install the GitHub CLI and run gh auth login",
+        },
+  );
   items.push(zoneItem(repo));
+  const tools = ((yamlAt(repo, "factory/health/tools.yaml")?.tools ?? []) as unknown[]).length;
+  items.push(
+    tools > 0
+      ? { name: "dead code", level: "ok", detail: `${tools} dead-code tool(s) in factory/health/tools.yaml` }
+      : {
+          name: "dead code",
+          level: "warn",
+          detail: "no dead-code tool, so unused code piles up as agents work",
+          fix: "run factory init, or list a tool in factory/health/tools.yaml (see rules/code-health.md)",
+        },
+  );
   const secrets = probe.tracked().filter((f) => SECRETS.some((p) => p.test(f)));
-  items.push(secrets.length === 0
-    ? { name: "secrets", level: "ok", detail: "no secret files in git" }
-    : { name: "secrets", level: "block", detail: `secret files in git: ${secrets.join(", ")}`, fix: "remove them from git, rotate the secrets, and add them to .gitignore" });
+  items.push(
+    secrets.length === 0
+      ? { name: "secrets", level: "ok", detail: "no secret files in git" }
+      : {
+          name: "secrets",
+          level: "block",
+          detail: `secret files in git: ${secrets.join(", ")}`,
+          fix: "remove them from git, rotate the secrets, and add them to .gitignore",
+        },
+  );
   return items;
 }
 
