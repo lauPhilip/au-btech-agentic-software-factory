@@ -20,6 +20,9 @@ import { registerGitHub } from "./server/github.ts";
 import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classify.ts";
 import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
+import { IssuePoller } from "./server/poll.ts";
+import { TriggerRunner } from "./server/trigger-run.ts";
+import { githubAccess, leadClassifier } from "./server/trigger-deps.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerContext } from "./server/context.ts";
@@ -236,7 +239,7 @@ function start(repo: string): void {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || night.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || triggers.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
@@ -254,7 +257,24 @@ function start(repo: string): void {
   });
   hub.attach((e) => night.onEvent(e));
   registerMorning(hub, repo);
-  const nightTick = () => void (brake.stopped() ? undefined : night.tick());
+  const poller = new IssuePoller(gh, IssuePoller.fileFor(repo));
+  const triggers = new TriggerRunner({
+    ...githubAccess(gh),
+    look: () => poller.look(),
+    since: () => poller.seen().updated ?? new Date().toISOString(),
+    triggers: () => config.triggers ?? [],
+    classify: leadClassifier(leads, () => readProjects(repo)[0]?.name, () => readLogs(repo)),
+    modes: () => readModes(repo),
+    events: () => readLogs(repo),
+    stopped: () => brake.stopped(),
+    now: () => new Date(),
+    start: (prompt) => sessions.start(prompt),
+    check: (id) => sessions.check(id),
+    verify: (id) => sessions.verify(id),
+    log,
+  });
+  hub.attach((e) => triggers.onEvent(e));
+  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
   openWindow(hub);
