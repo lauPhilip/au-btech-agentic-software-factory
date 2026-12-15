@@ -21,3 +21,13 @@ This is the same line Zuul and Mergify use. Factory Wizard writes it for you whe
 - can't be read, for example a private repo the token can't see.
 
 It passes when every named pull request is merged, or when there are no Depends-On lines. In GitHub Actions you can leave out the URL: the check reads the pull request from the event. It needs `gh` and a token that can read the other repos.
+
+## Make GitHub refuse a wrong order
+
+Copier adds `.github/workflows/depends-on.yml`, which runs the check on every pull request and again when its body is edited. To block the merge, make its `depends-on` job a required check on `main`: Settings, Rules, add a branch rule, Require status checks, and pick `depends-on`. Do this in each repo of the change.
+
+Private repos need a `DEPENDS_ON_TOKEN` secret: a fine-grained token that can read their pull requests.
+
+## When a part merges
+
+While Factory Wizard is open, it notices when a part merges. It then re-runs the check on the parts that wait on it, so they turn green without a push. When the Wizard is closed, re-run the job from the pull request's Checks tab.
