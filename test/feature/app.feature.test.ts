@@ -3,9 +3,13 @@
 // With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
 // this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The Store build (FACTORY_WIZARD_STORE=1)
 // shows no Update button, even with a newer release, and About says the Store keeps it up to date. The other tests turn update checks off, so the installed app never asks GitHub in CI.
+// The installed app on Mac and Linux, started with a short PATH, finds node, npx and git through the login shell (SHELL), as from the Dock or a menu.
 // The page is safe: it loads from wizard://, has no Node, sees only send and onEvent from the preload, and its CSP blocks inline scripts and outside fetches.
 import { after, before, test } from "node:test";
 import { createServer } from "node:http";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import assert from "node:assert/strict";
 import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
@@ -176,5 +180,22 @@ test("the Store build never shows the Update button, and About says the Store up
     process.env.FACTORY_WIZARD_UPDATES = "off";
     await store.close();
     server.close();
+  }
+});
+
+test("the installed app on Mac or Linux finds tools on the login shell's PATH when it starts with a short one", { skip: !process.env.WIZARD_EXE || process.platform === "win32" }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "login-shell-"));
+  mkdirSync(join(dir, "bin"));
+  for (const tool of ["node", "npx", "git"]) writeFileSync(join(dir, "bin", tool), "#!/bin/sh\n", { mode: 0o755 });
+  const shell = join(dir, "shell");
+  writeFileSync(shell, `#!/bin/sh\necho "a shell banner"\necho __FACTORY_WIZARD_ENV__\necho "PATH=${join(dir, "bin")}"\necho __FACTORY_WIZARD_ENV__\n`);
+  chmodSync(shell, 0o755);
+  const short = await openWizard({ env: { PATH: "/nowhere", SHELL: shell } });
+  try {
+    const bar = short.page.getByRole("complementary", { name: "Setup" });
+    await bar.getByText("GitHub CLI:").waitFor();
+    for (const tool of ["Node:", "npx:", "git:"]) assert.equal(await bar.getByText(tool, { exact: true }).count(), 0, tool);
+  } finally {
+    await short.close();
   }
 });
