@@ -95,6 +95,8 @@ This writes `connectors:` in `factory/projects/<project>/project.yaml` and the t
 
 Without the Wizard, `npm run factory -- integrations add <name>` adds the connector to `.mcp.json` for the whole repo.
 
+For the test keys each built-in connector needs, see [Where to get your keys](connector-keys.md).
+
 ## Safety
 
 - **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
