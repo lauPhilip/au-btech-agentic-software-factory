@@ -1,6 +1,6 @@
 // Project context for the lead (src/context.ts): items are read from the project folder and context_files, and the check names files that are
 // missing, outside the repo or in a closed zone, and context that breaks the 8 KB per file or 24 KB in all caps. The lead's block (wizard/server/context.ts)
-// puts the brief first, and a restarted lead reads the files again.
+// puts the brief first, a restarted lead reads the files again, and a running lead hears when the context changed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -8,9 +8,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CONTEXT_CAP, contextProblems, FILE_CAP, kb, readContextItems } from "../src/context.ts";
 import { readProjectChecks } from "../src/checks/projects.ts";
-import { contextBlock, readsSystemPrompt } from "../wizard/server/context.ts";
+import { contextBlock, pickContext, readsSystemPrompt } from "../wizard/server/context.ts";
 import { readProject } from "../wizard/server/projects.ts";
-import { primer } from "../wizard/server/lead.ts";
+import { Leads, primer } from "../wizard/server/lead.ts";
+import { Hub } from "../wizard/server/hub.ts";
+import { DEFAULT_CONFIG } from "../wizard/server/sessions.ts";
+import * as acp from "@agentclientprotocol/sdk";
 
 function repo(): string {
   const ctx = mkdtempSync(join(tmpdir(), "context-"));
@@ -92,4 +95,58 @@ test("a project reads its context files, and a restarted lead's primer has the n
   );
   writeFileSync(join(ctx, "rules/code.md"), "Tiny PRs");
   assert.match(primer(readProject(ctx, "p")), /Tiny PRs/);
+});
+
+test("the lead picks context items for a thread by name; nothing else reaches it, and unknown names are refused", () => {
+  const source = {
+    context: "Brief",
+    notes: [{ path: "factory/projects/p/notes/release.md", text: "Release note" }],
+    files: [{ path: "AGENTS.md", text: "Rules\n" }],
+  };
+  assert.equal(pickContext(source, undefined), "");
+  assert.equal(pickContext(source, []), "");
+  assert.equal(
+    pickContext(source, ["AGENTS.md", "notes/release.md"]),
+    "\n\n## From the project context\n\n### AGENTS.md\n\nRules\n\n### factory/projects/p/notes/release.md\n\nRelease note",
+  );
+  assert.throws(() => pickContext(source, ["secrets.md"]), /no context item "secrets.md"; read_context lists them/);
+  assert.throws(() => pickContext(source, "AGENTS.md"), /a list of item names/);
+});
+
+test("a running lead hears once when the project context changed", async () => {
+  const ctx = repo();
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\n",
+  );
+  const prompts: string[] = [];
+  const agent = acp
+    .agent({ name: "fake-lead" })
+    .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
+    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "lead" }))
+    .onRequest(acp.methods.agent.session.prompt, ({ params }) => {
+      prompts.push(params.prompt.map((p) => (p.type === "text" ? p.text : "")).join(""));
+      return { stopReason: "end_turn" as const };
+    });
+  const hub = new Hub(() => ({ type: "hello" }));
+  hub.broadcast = () => undefined;
+  const gh = async () => ({ installed: true, signedIn: true, account: "lau" });
+  const leads = new Leads(
+    ctx,
+    hub,
+    DEFAULT_CONFIG,
+    () => ({ target: agent }),
+    () => undefined,
+    () => [],
+    gh,
+  );
+  const lead = leads.get(await leads.start("p"));
+  await lead.prompt("One");
+  writeFileSync(join(ctx, "factory/projects/p/notes/a.md"), "Freeze on Friday");
+  await lead.prompt("Two");
+  await lead.prompt("Three");
+  assert.doesNotMatch(prompts[0], /Project context changed/);
+  assert.match(prompts[1], /^Project context changed\. The new context:\n\nBrief\n\n## Notes[\s\S]*Freeze on Friday[\s\S]*Two$/);
+  assert.equal(prompts[2], "Three");
+  await leads.closeAll();
 });
