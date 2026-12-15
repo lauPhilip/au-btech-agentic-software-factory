@@ -1,0 +1,4 @@
+# Dead-code and duplicate findings we keep on purpose. See rules/code-health.md. `factory check health` checks this file.
+# One entry per finding: tool (knip, vulture, dotnet, duplicates), file, name, a reason of 4 words or more, evidence (the caller or entry point),
+# owner and review_by. No wildcards: an entry names one finding. Remove an entry once the code goes.
+exceptions: []
