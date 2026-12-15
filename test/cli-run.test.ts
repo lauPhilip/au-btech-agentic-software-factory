@@ -1,4 +1,4 @@
-// Feature tests for `factory export-events`, `factory metrics`, `factory integrations new`, `factory follow-up`, `factory deliver` and `factory lessons`: runs the
+// Feature tests for `factory export-events`, `factory metrics`, `factory health`, `factory integrations new`, `factory follow-up`, `factory deliver` and `factory lessons`: runs the
 // CLI as a command in a temp git repo and checks the output, the files it writes and exit codes. Split from cli.test.ts so they run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -110,4 +110,31 @@ test("factory format checks only the changed files, skips ignored ones, and --wr
   assert.equal(factory(dir, "format", "HEAD~1..HEAD", "--write").code, 0);
   assert.equal(readFileSync(join(dir, "src/a.ts"), "utf8"), "export const a = [1, 2];\n");
   assert.match(factory(dir, "format", "HEAD~1..HEAD").out, /✓ format: no violations/);
+});
+
+test("factory health fails new dead-code findings, keeps old ones in the baseline, and only shrinks it", () => {
+  const { dir } = repo();
+  const run = (...args: string[]) => factory(dir, "health", ...args);
+  assert.equal(run().code, 2);
+  mkdirSync(join(dir, "factory/health"), { recursive: true });
+  writeFileSync(join(dir, "factory/health/tools.yaml"), "tools:\n  - name: vulture\n    run: node tool.mjs\n");
+  const found = (...names: string[]) =>
+    writeFileSync(
+      join(dir, "tool.mjs"),
+      `console.log(${JSON.stringify(names.map((n) => `src/a.py:1: unused function '${n}' (60% confidence)`).join("\n"))}); process.exit(3);\n`,
+    );
+  found("old", "gone");
+  const first = run();
+  assert.equal(first.code, 1);
+  assert.match(first.err, /2 new finding\(s\)[\s\S]*vulture src\/a.py old/);
+  assert.match(run("--baseline").out, /baseline has 2 finding\(s\)/);
+  found("old", "added");
+  const later = run();
+  assert.equal(later.code, 1);
+  assert.match(later.err, /1 new finding\(s\)[\s\S]*vulture src\/a.py added/);
+  assert.match(later.out, /1 old finding\(s\) in the baseline[\s\S]*1 fixed since the baseline/);
+  found("old");
+  assert.match(run("--baseline").out, /baseline has 1 finding\(s\), 1 fewer/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "factory/health/baseline.json"), "utf8")), ["vulture:src/a.py:old"]);
+  assert.equal(run().code, 0);
 });

@@ -1,12 +1,12 @@
 // Verify findings as data: the verifier ends its answer with one "Finding:" line per problem, and the Wizard reads them into records and a
 // SARIF 2.1.0 file (.factory/results/<commit>-verify.sarif.json), the format SFF-RFC-0008 (structured review output) must convert to.
-// Line format: Finding: <severity> <category> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]
+// Line format: Finding: <severity> <category> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]. The duplicate category comes from the duplicate hunt.
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const SEVERITIES = ["info", "minor", "major", "blocker"] as const;
-export const CATEGORIES = ["bug", "security", "performance", "test", "docs", "style", "other"] as const;
+export const CATEGORIES = ["bug", "security", "performance", "test", "docs", "style", "duplicate", "other"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
 export interface Finding {
@@ -51,7 +51,13 @@ export function toSarif(commit: string, findings: Finding[]): object {
     version: "2.1.0",
     runs: [
       {
-        tool: { driver: { name: "factory-verify", informationUri: "https://github.com/lauPhilip/au-btech-agentic-software-factory/blob/main/skills/verify/SKILL.md", rules: CATEGORIES.map((id) => ({ id })) } },
+        tool: {
+          driver: {
+            name: "factory-verify",
+            informationUri: "https://github.com/lauPhilip/au-btech-agentic-software-factory/blob/main/skills/verify/SKILL.md",
+            rules: CATEGORIES.map((id) => ({ id })),
+          },
+        },
         versionControlProvenance: [{ repositoryUri: ".", revisionId: commit }],
         results: findings.map((f) => ({
           ruleId: f.category,

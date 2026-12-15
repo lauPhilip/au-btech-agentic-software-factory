@@ -1,6 +1,7 @@
 // Unit tests for Verify screenshots (wizard/server/screenshots.ts): the config and its defaults, which changes count as UI, and a full run
 // that starts a tiny app at the base commit and at the thread's commit with a fake capture. A new file because test/verify.test.ts is near
 // the 300-line limit. Also the data URLs the UI gets, and the thread state that keeps them.
+// The test app keeps its page in memory and is slow to stop, like a real dev server, so the after side must wait for the port to be free.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -12,7 +13,9 @@ import { readShots, touchesUi, verifyShots, withImages, type Capture } from "../
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const SERVE = `import { createServer } from "node:http"; import { readFileSync } from "node:fs";
-createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(Number(process.argv[2]));\n`;
+const page = readFileSync("web/index.html");
+createServer((_q, s) => s.end(page)).listen(Number(process.argv[2]));
+process.on("SIGTERM", () => setTimeout(() => process.exit(), 1500));\n`;
 
 function freePort(): Promise<number> {
   return new Promise((done) => {
