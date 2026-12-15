@@ -25,18 +25,30 @@ function repo(): string {
 test("context items: brief, notes and context files, each with its size; missing files are left out", () => {
   const ctx = repo();
   writeFileSync(join(ctx, "rules/code.md"), "Rule");
-  assert.deepEqual(readContextItems(ctx, "p", ["rules/code.md", "nope.md"]).map((i) => `${i.kind} ${i.name} ${i.size}`), ["brief context.md 5", "note notes/a.md 4", "file rules/code.md 4"]);
+  assert.deepEqual(
+    readContextItems(ctx, "p", ["rules/code.md", "nope.md"]).map((i) => `${i.kind} ${i.name} ${i.size}`),
+    ["brief context.md 5", "note notes/a.md 4", "file rules/code.md 4"],
+  );
 });
 
 test("context check: missing, outside and closed files, and the per file and total caps", () => {
   const ctx = repo();
   writeFileSync(join(ctx, "rules/code.md"), "x".repeat(9000));
   const problems = contextProblems(ctx, "p", ["rules/code.md", "nope.md", "../x.md", "a/secrets/k.md"]);
-  assert.deepEqual(problems.map((p) => p.rule), ["project-context-file", "project-context-file", "project-context-file", "project-context-size"]);
-  assert.deepEqual(problems.map((p) => p.detail), ["nope.md does not exist", "../x.md is outside the repo", "a/secrets/k.md is in a closed zone", "rules/code.md is 8.8 KB; keep each file under 8 KB"]);
+  assert.deepEqual(
+    problems.map((p) => p.rule),
+    ["project-context-file", "project-context-file", "project-context-file", "project-context-size"],
+  );
+  assert.deepEqual(
+    problems.map((p) => p.detail),
+    ["nope.md does not exist", "../x.md is outside the repo", "a/secrets/k.md is in a closed zone", "rules/code.md is 8.8 KB; keep each file under 8 KB"],
+  );
   for (const f of ["code", "big", "more"]) writeFileSync(join(ctx, `rules/${f}.md`), "x".repeat(8192));
   assert.deepEqual(contextProblems(ctx, "p", ["rules/code.md", "rules/big.md"]), []);
-  assert.deepEqual(contextProblems(ctx, "p", ["rules/code.md", "rules/big.md", "rules/more.md"]).map((p) => p.detail), ["the context is 24.0 KB; keep it under 24 KB in all"]);
+  assert.deepEqual(
+    contextProblems(ctx, "p", ["rules/code.md", "rules/big.md", "rules/more.md"]).map((p) => p.detail),
+    ["the context is 24.0 KB; keep it under 24 KB in all"],
+  );
 });
 
 test("the factory's own project passes the context check", () => {
@@ -44,9 +56,20 @@ test("the factory's own project passes the context check", () => {
 });
 
 test("context block: brief first, then notes, context files and my notes; the hash changes with the text; only claude-agent-acp reads the system prompt", () => {
-  const block = contextBlock({ context: "Brief\n", notes: [{ path: "notes/a.md", text: "Note" }], files: [{ path: "AGENTS.md", text: "Rules" }], mine: [{ path: "away.md", text: "Away" }] });
-  assert.equal(block.text, "Brief\n\n## Notes\n\n### notes/a.md\n\nNote\n\n## Context files\n\n### AGENTS.md\n\nRules\n\n## My notes (only on this PC)\n\n### away.md\n\nAway");
-  assert.deepEqual(block.items.map((i) => `${i.kind} ${i.name} ${i.size}`), ["brief context.md 6", "note notes/a.md 4", "file AGENTS.md 5", "mine away.md 4"]);
+  const block = contextBlock({
+    context: "Brief\n",
+    notes: [{ path: "notes/a.md", text: "Note" }],
+    files: [{ path: "AGENTS.md", text: "Rules" }],
+    mine: [{ path: "away.md", text: "Away" }],
+  });
+  assert.equal(
+    block.text,
+    "Brief\n\n## Notes\n\n### notes/a.md\n\nNote\n\n## Context files\n\n### AGENTS.md\n\nRules\n\n## My notes (only on this PC)\n\n### away.md\n\nAway",
+  );
+  assert.deepEqual(
+    block.items.map((i) => `${i.kind} ${i.name} ${i.size}`),
+    ["brief context.md 6", "note notes/a.md 4", "file AGENTS.md 5", "mine away.md 4"],
+  );
   assert.match(block.hash, /^[0-9a-f]{4}$/);
   assert.notEqual(contextBlock({ context: "Brief 2", notes: [] }).hash, block.hash);
   assert.equal(contextBlock({ context: "", notes: [] }).text, "");
@@ -56,18 +79,31 @@ test("context block: brief first, then notes, context files and my notes; the ha
 
 test("a project reads its context files, and a restarted lead's primer has the new text", () => {
   const ctx = repo();
-  writeFileSync(join(ctx, "factory/projects/p/project.yaml"), "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\ncontext_files: [rules/code.md]\n");
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\ncontext_files: [rules/code.md]\n",
+  );
   writeFileSync(join(ctx, "rules/code.md"), "Small PRs");
-  assert.match(primer(readProject(ctx, "p")), /Threads do not see the project context below[\s\S]*## Project context\n\nBrief\n\n## Notes[\s\S]*### rules\/code.md\n\nSmall PRs/);
+  assert.match(
+    primer(readProject(ctx, "p")),
+    /Threads do not see the project context below[\s\S]*## Project context\n\nBrief\n\n## Notes[\s\S]*### rules\/code.md\n\nSmall PRs/,
+  );
   writeFileSync(join(ctx, "rules/code.md"), "Tiny PRs");
   assert.match(primer(readProject(ctx, "p")), /Tiny PRs/);
 });
 
 test("the lead picks context items for a thread by name; nothing else reaches it, and unknown names are refused", () => {
-  const source = { context: "Brief", notes: [{ path: "factory/projects/p/notes/release.md", text: "Release note" }], files: [{ path: "AGENTS.md", text: "Rules\n" }] };
+  const source = {
+    context: "Brief",
+    notes: [{ path: "factory/projects/p/notes/release.md", text: "Release note" }],
+    files: [{ path: "AGENTS.md", text: "Rules\n" }],
+  };
   assert.equal(pickContext(source, undefined), "");
   assert.equal(pickContext(source, []), "");
-  assert.equal(pickContext(source, ["AGENTS.md", "notes/release.md"]), "\n\n## From the project context\n\n### AGENTS.md\n\nRules\n\n### factory/projects/p/notes/release.md\n\nRelease note");
+  assert.equal(
+    pickContext(source, ["AGENTS.md", "notes/release.md"]),
+    "\n\n## From the project context\n\n### AGENTS.md\n\nRules\n\n### factory/projects/p/notes/release.md\n\nRelease note",
+  );
   assert.throws(() => pickContext(source, ["secrets.md"]), /no context item "secrets.md"; read_context lists them/);
   assert.throws(() => pickContext(source, "AGENTS.md"), /a list of item names/);
 });

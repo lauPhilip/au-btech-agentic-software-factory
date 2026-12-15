@@ -3,8 +3,9 @@
 // pickContext gives the items the lead names on start_thread, word for word, to add under the thread's brief.
 // Agents on claude-agent-acp take it in the system prompt, which stays through compaction; other agents get it at the top of the first message.
 import { createHash } from "node:crypto";
-import type { ContextKind } from "../../src/context.ts";
 import type { AgentCommand } from "./runner.ts";
+
+type ContextKind = "brief" | "note" | "file" | "mine";
 
 export interface ContextSource {
   context: string;
@@ -27,7 +28,12 @@ export function contextBlock(source: ContextSource): ContextBlock {
     ["file", "Context files", source.files ?? []],
     ["mine", "My notes (only on this PC)", source.mine ?? []],
   ];
-  const parts = [source.context.trim(), ...groups.filter(([, , list]) => list.length > 0).map(([, title, list]) => `## ${title}\n\n${list.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n")}`)];
+  const parts = [
+    source.context.trim(),
+    ...groups
+      .filter(([, , list]) => list.length > 0)
+      .map(([, title, list]) => `## ${title}\n\n${list.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n")}`),
+  ];
   const text = parts.filter(Boolean).join("\n\n");
   const items = [
     ...(source.context.trim() ? [{ kind: "brief" as const, name: "context.md", size: size(source.context) }] : []),

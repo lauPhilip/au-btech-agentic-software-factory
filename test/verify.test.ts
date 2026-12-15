@@ -168,7 +168,7 @@ test("related tests are the ones that import a changed file, directly or through
   assert.deepEqual(changedFiles(dir, "HEAD").sort(), ["new.md", "src/a.ts"]);
 });
 
-test("in the inner loop a check runs only related tests, all of them when config changed, and none when nothing imports the change", async () => {
+test("in the inner loop a check runs only related tests, all of them when config changed, none when nothing imports the change, and stage pr checks wait", async () => {
   const { dir, git } = tempRepo();
   mkdirSync(join(dir, "test"));
   writeFileSync(join(dir, "test/a.test.ts"), 'import "../a.ts";\n');
@@ -187,6 +187,11 @@ test("in the inner loop a check runs only related tests, all of them when config
   assert.match(all.output, /full/);
   assert.equal(all.ok, false);
   assert.equal((await runChecks(dir, dir, base, steps)).scope, "full");
+  const slow = [{ name: "scan", run: node("console.log('scanned')"), stage: "pr" as const }];
+  const turn = await runChecks(dir, dir, base, slow, "related");
+  assert.deepEqual([turn.ok, turn.results[0].details, turn.output.includes("scanned")], [true, ["runs before a pull request only"], false]);
+  assert.match((await runChecks(dir, dir, base, slow)).output, /scanned/);
+  assert.throws(() => readChecks([{ name: "scan", run: "x", stage: "later" }]), /stage is turn or pr/);
 });
 
 test("the verdict is the last verdict line of the verifier's answer", () => {

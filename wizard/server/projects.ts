@@ -53,9 +53,14 @@ export function readProject(repo: string, name: string): Project {
   const context = existsSync(join(dir, "context.md")) ? readFileSync(join(dir, "context.md"), "utf8") : "";
   const notesDir = join(dir, "notes");
   const notes = existsSync(notesDir)
-    ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort().map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
+    ? readdirSync(notesDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort()
+        .map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
-  const files = readContextItems(repo, name, project.context_files ?? []).filter((i) => i.kind === "file").map((i) => ({ path: i.name, text: i.text }));
+  const files = readContextItems(repo, name, project.context_files ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => ({ path: i.name, text: i.text }));
   return { ...project, context, notes, ...(files.length > 0 && { files }) };
 }
 
@@ -107,13 +112,20 @@ export function createProject(repo: string, name: string, description: string, g
     "",
   ].join("\n");
   writeFileSync(join(dir, "project.yaml"), yaml);
-  writeFileSync(join(dir, "context.md"), `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`);
+  writeFileSync(
+    join(dir, "context.md"),
+    `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`,
+  );
   return readProject(repo, name);
 }
 
 export function originRepo(repo: string): string {
   try {
-    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim();
+    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    }).trim();
     return /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? "";
   } catch {
     return "";

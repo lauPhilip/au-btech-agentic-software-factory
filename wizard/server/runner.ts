@@ -31,9 +31,8 @@ export function track(child: ChildProcess): ChildProcess {
 }
 
 export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stream; child: ChildProcess } {
-  const [command, args] = process.platform === "win32"
-    ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", agent.command, ...agent.args]]
-    : [agent.command, agent.args];
+  const [command, args] =
+    process.platform === "win32" ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", agent.command, ...agent.args]] : [agent.command, agent.args];
   const child = spawn(command, args, { cwd, env: agentEnv(agent.env, cwd), stdio: ["pipe", "pipe", "inherit"] });
   track(child);
   child.stdin!.on("error", (err: NodeJS.ErrnoException) => {
@@ -68,7 +67,9 @@ export const UNTRUSTED_RULE = [
 ].join(" ");
 
 export function sessionMeta(repo: string, append = ""): Record<string, unknown> {
-  const closed = readGate(repo).map.zones.filter(isClosed).flatMap((z) => z.paths);
+  const closed = readGate(repo)
+    .map.zones.filter(isClosed)
+    .flatMap((z) => z.paths);
   const deny = closed.flatMap((p) => [`Read(${p})`, `Edit(${p})`]);
   const options = { settingSources: ["user"], ...(deny.length > 0 && { settings: { permissions: { deny } } }) };
   return { systemPrompt: { append: append ? `${UNTRUSTED_RULE}\n\n${append}` : UNTRUSTED_RULE }, claudeCode: { options } };
@@ -154,7 +155,10 @@ export class AgentRunner {
     const seconds = Math.round(this.quietLimit / 1000);
     const minutes = Math.round(seconds / 60);
     this.emit("agent.timeout", { minutes, seconds });
-    this.emit("error", `No answer from the agent in ${seconds >= 60 ? `${minutes} minutes` : `${seconds} seconds`}, so the Wizard stopped this turn. A local model may be too slow on this machine.`);
+    this.emit(
+      "error",
+      `No answer from the agent in ${seconds >= 60 ? `${minutes} minutes` : `${seconds} seconds`}, so the Wizard stopped this turn. A local model may be too slow on this machine.`,
+    );
     void this.cancel().catch(() => undefined);
   }
 
