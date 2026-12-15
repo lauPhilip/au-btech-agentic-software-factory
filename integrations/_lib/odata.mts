@@ -32,6 +32,11 @@ export function guid(value: unknown, name = "id"): string {
   return value;
 }
 
+export function quoted(value: unknown, name = "id"): string {
+  if (typeof value !== "string" || value === "" || value.length > 80) throw new Error(`"${name}" must be a text of at most 80 characters`);
+  return `'${encodeURIComponent(value.replaceAll("'", "''"))}'`;
+}
+
 export function page(body: unknown): unknown {
   const b = (body ?? {}) as { value?: unknown[]; d?: { results?: unknown[]; __next?: string }; "@odata.nextLink"?: string };
   const items = b.value ?? b.d?.results;
