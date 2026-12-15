@@ -2,7 +2,7 @@
 // commit. The first time, it fixes the thread's criteria (criteria.ts) and logs them as criteria.set. Then it starts the verifier
 // thread with a prompt that lists them, runs the change's tests on the base commit (redgreen.ts), and starts Verify screenshots
 // (screenshots.ts) when the thread changed UI files. The red then green result is kept on the thread as a promise for the proof checker,
-// and the verifier's commands are collected (RunLog) until its verdict. With screenshots set up, the verifier's storyboards can be played. A second start for the same commit returns the running verifier.
+// and the verifier's commands are collected (RunLog) until its verdict. With screenshots set up, the verifier's storyboards can be played. Opt-in mutation testing (mutation.ts) runs in the background too. A second start for the same commit returns the running verifier.
 import { isCurrent, type CheckRun } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
 import { threadCriteria, type Criteria, type IssueBody } from "./criteria.ts";
@@ -14,6 +14,8 @@ import { closesLine } from "./review.ts";
 import { proofSection, type ProofRecord } from "./proofrecord.ts";
 import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
 import { RunLog } from "./proof.ts";
+import { runMutation, type MutationResult } from "./mutation.ts";
+import { testStep } from "./redgreen.ts";
 import { playStory, type StoryRecord } from "./storyboard.ts";
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -32,6 +34,7 @@ export interface Thread {
   redgreen?: Promise<RedGreen>;
   verifying?: Verifying;
   proof?: ProofRecord;
+  mutation?: Promise<MutationResult>;
 }
 
 export function prText(s: Thread, checks: CheckRun, override?: string): { title: string; body: string } {
@@ -65,6 +68,7 @@ export async function startVerify(s: Thread, deps: VerifyDeps): Promise<string> 
   deps.log(s.id, "verify.started", { commit: run.commit, verifier: id });
   deps.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
   s.redgreen = checkRedGreen(s, run.commit, deps);
+  s.mutation = s.config.mutation && checkMutation(s, run.commit, deps);
   const { capture } = deps;
   const shots = s.config.screenshots;
   if (capture && shots) {
@@ -107,4 +111,19 @@ function storyPlayer(s: Thread, capture: Capture | undefined): Verifying["story"
     if (relative(tree, file).startsWith("..") || !existsSync(file)) return Promise.resolve(undefined);
     return playStory({ file, cwd: tree, config, folder, play });
   };
+}
+
+function checkMutation(s: Thread, commit: string, deps: VerifyDeps): Promise<MutationResult> {
+  const job = {
+    repo: s.repo,
+    worktrees: s.config.worktrees,
+    worktree: s.worktree,
+    base: s.base,
+    commit,
+    config: s.config.mutation!,
+    tests: testStep(s.config.checks)?.tests,
+  };
+  return runMutation(job)
+    .catch((err: Error): MutationResult => ({ commit, files: [], low: [], error: err.message }))
+    .then((result) => (deps.log(s.id, "mutation", result), deps.hub.broadcast({ type: "mutation", session: s.id, data: result }), result));
 }
