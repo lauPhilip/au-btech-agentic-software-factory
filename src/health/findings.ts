@@ -3,7 +3,17 @@
 // which are a cleanup list. The baseline may only shrink: once a finding is fixed it leaves the baseline and cannot come back unnoticed.
 import { findingKey, type Finding, type HealthException } from "../checks/health.js";
 
-const KNIP_KINDS = ["files", "dependencies", "devDependencies", "optionalPeerDependencies", "exports", "types", "enumMembers", "classMembers", "namespaceMembers"];
+const KNIP_KINDS = [
+  "files",
+  "dependencies",
+  "devDependencies",
+  "optionalPeerDependencies",
+  "exports",
+  "types",
+  "enumMembers",
+  "classMembers",
+  "namespaceMembers",
+];
 
 const names = (value: unknown): string[] => {
   if (Array.isArray(value)) return value.map((v) => String((v as { name?: unknown })?.name ?? "")).filter(Boolean);

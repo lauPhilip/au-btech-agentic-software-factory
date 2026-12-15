@@ -23,7 +23,13 @@ const output = (cmd: string, cwd: string): string => {
   } catch (err) {
     const out = (err as { stdout?: string }).stdout;
     if (out) return out;
-    throw new Error(`${cmd} failed: ${String((err as { stderr?: string }).stderr ?? (err as Error).message).trim().split("\n")[0]}`);
+    throw new Error(
+      `${cmd} failed: ${
+        String((err as { stderr?: string }).stderr ?? (err as Error).message)
+          .trim()
+          .split("\n")[0]
+      }`,
+    );
   }
 };
 
