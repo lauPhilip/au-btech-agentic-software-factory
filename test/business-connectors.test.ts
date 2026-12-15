@@ -1,7 +1,8 @@
 // Tests for the business connectors built on integrations/_lib (Business Central and the ones after it). Each connector has
 // test/answers.json: the calls an agent makes, the exact URL and headers the connector must send, the system's answer and what the
 // tool returns. The tests run each connector over MCP against those answers, check that refused inputs never reach the network, that a
-// missing key is named, and that connector.yaml lists exactly the tools the server offers. No test calls a real system.
+// missing key is named, that variants (another host or sign-in) send the right request, and that connector.yaml lists exactly the tools
+// the server offers. No test calls a real system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -21,7 +22,7 @@ type Answers = {
 };
 type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
-const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira"];
+const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira", "sap-s4"];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 
 async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {
@@ -66,6 +67,12 @@ for (const name of CONNECTORS) {
     for (const r of answers.refused) assert.match((await call(r.tool, r.args)).content[0]?.text ?? "", new RegExp(r.match), r.tool);
     assert.equal(sent.length, answers.calls.length, "refused calls never reach the network");
     await client.close();
+    for (const v of answers.variants ?? []) {
+      const other = await open(m, v.env, async (url, init) => (sent.push({ url, headers: init.headers }), new Response("{}")));
+      await other.call(answers.calls[0]!.tool, answers.calls[0]!.args);
+      assert.deepEqual(sent.at(-1), { url: v.url, headers: { accept: "application/json", ...v.headers } }, "a variant of the first call");
+      await other.client.close();
+    }
     const bare = await open(m, {}, fetcher);
     const first = answers.calls[0]!;
     assert.match((await bare.call(first.tool, first.args)).content[0]?.text ?? "", new RegExp(answers.missing));

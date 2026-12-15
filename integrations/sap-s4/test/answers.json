@@ -1,0 +1,40 @@
+{
+  "note": "Shaped from SAP's OData API docs on the Business Accelerator Hub, not recorded from a live system.",
+  "env": { "SAP_HOST": "sandbox.api.sap.com", "SAP_API_KEY": "test-key" },
+  "headers": { "APIKey": "test-key" },
+  "calls": [
+    {
+      "tool": "sap_list_business_partners",
+      "args": { "top": 2, "filter": "BusinessPartnerCategory eq '2'" },
+      "url": "https://sandbox.api.sap.com/s4hanacloud/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner?$top=2&$filter=BusinessPartnerCategory%20eq%20%272%27&$format=json",
+      "answer": { "d": { "results": [{ "BusinessPartner": "1000001", "BusinessPartnerFullName": "Inlandskunde DE 1" }] } },
+      "result": { "items": [{ "BusinessPartner": "1000001", "BusinessPartnerFullName": "Inlandskunde DE 1" }] }
+    },
+    {
+      "tool": "sap_get_sales_order",
+      "args": { "id": "1" },
+      "url": "https://sandbox.api.sap.com/s4hanacloud/sap/opu/odata/sap/API_SALES_ORDER_SRV/A_SalesOrder('1')?$format=json&$expand=to_Item",
+      "answer": { "d": { "SalesOrder": "1", "to_Item": { "results": [] } } },
+      "result": { "SalesOrder": "1", "to_Item": { "results": [] } }
+    },
+    {
+      "tool": "sap_list_journal_entry_items",
+      "args": { "skip": 20 },
+      "url": "https://sandbox.api.sap.com/s4hanacloud/sap/opu/odata/sap/API_JOURNALENTRYITEMBASIC_SRV/A_JournalEntryItemBasic?$top=20&$skip=20&$format=json",
+      "answer": { "d": { "results": [{ "GLAccount": "11001000" }], "__next": "x" } },
+      "result": { "items": [{ "GLAccount": "11001000" }], "more": true }
+    }
+  ],
+  "variants": [
+    {
+      "env": { "SAP_HOST": "s4.test.example.com", "SAP_USER": "COMM_USER", "SAP_PASSWORD": "pw" },
+      "headers": { "authorization": "Basic Q09NTV9VU0VSOnB3" },
+      "url": "https://s4.test.example.com/sap/opu/odata/sap/API_BUSINESS_PARTNER/A_BusinessPartner?$top=2&$filter=BusinessPartnerCategory%20eq%20%272%27&$format=json"
+    }
+  ],
+  "refused": [
+    { "tool": "sap_get_business_partner", "args": { "id": "" }, "match": "needs \"id\"" },
+    { "tool": "sap_list_products", "args": { "top": 5000 }, "match": "at most 1000" }
+  ],
+  "missing": "set SAP_HOST"
+}
