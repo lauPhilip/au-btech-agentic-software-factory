@@ -75,7 +75,10 @@ const busy = new Set<string>();
 
 export async function install(agents: AgentCommand[], dir: string, locks: Locks = {}): Promise<string[]> {
   const done: string[] = [];
-  const all = agents.map((a) => pinnedPackage(a, locks)).filter((p): p is Pinned => Boolean(p)).filter((p) => !binOf(dir, p));
+  const all = agents
+    .map((a) => pinnedPackage(a, locks))
+    .filter((p): p is Pinned => Boolean(p))
+    .filter((p) => !binOf(dir, p));
   const todo = [...new Map(all.map((p) => [folder(dir, p), p])).entries()];
   for (const [target, pinned] of todo.filter(([t]) => !busy.has(t))) {
     busy.add(target);
@@ -86,7 +89,9 @@ export async function install(agents: AgentCommand[], dir: string, locks: Locks 
       writeFileSync(join(temp, "package.json"), JSON.stringify({ private: true, dependencies: { [pinned.name]: pinned.spec.slice(pinned.name.length + 1) } }));
       writeFileSync(join(temp, "package-lock.json"), JSON.stringify(pinned.lock));
     }
-    const args = pinned.lock ? ["ci", "--no-audit", "--no-fund"] : ["install", "--prefix", temp, "--no-save", "--no-audit", "--no-fund", "--no-package-lock", pinned.spec];
+    const args = pinned.lock
+      ? ["ci", "--no-audit", "--no-fund"]
+      : ["install", "--prefix", temp, "--no-save", "--no-audit", "--no-fund", "--no-package-lock", pinned.spec];
     const ok = await npm(args, temp);
     busy.delete(target);
     if (!ok) {

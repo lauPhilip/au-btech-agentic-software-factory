@@ -27,7 +27,11 @@ export function classify(run: CheckRun, steps: CheckStep[], previous?: CheckRun,
   const needsPerson = failed.filter((f) => person.has(f));
   if (needsPerson.length > 0) return { kind: "person", gap: `${needsPerson.join(", ")} failed, which needs a person to decide.`, failed };
   if (base && run.commit === base && run.clean) {
-    return { kind: "person", gap: `${failed.join(", ")} already ${failed.length === 1 ? "fails" : "fail"} before any change. Fix ${failed.length === 1 ? "it" : "them"} in the repo, or remove ${failed.length === 1 ? "it" : "them"} from checks in factory/wizard.yaml.`, failed };
+    return {
+      kind: "person",
+      gap: `${failed.join(", ")} already ${failed.length === 1 ? "fails" : "fail"} before any change. Fix ${failed.length === 1 ? "it" : "them"} in the repo, or remove ${failed.length === 1 ? "it" : "them"} from checks in factory/wizard.yaml.`,
+      failed,
+    };
   }
   if (previous && !previous.ok && previous.commit === run.commit && names(previous.results).join() === failed.join()) {
     return { kind: "person", gap: `The last fix changed nothing: ${still(failed)}.`, failed };
@@ -40,9 +44,7 @@ function budgetGap(failed: string[], tries: number): string {
 }
 
 function repairPrompt(run: CheckRun, attempt: number, budget: number): string {
-  const text = run.results
-    .filter((r) => !r.ok)
-    .map((r) => [`✗ ${r.name}`, ...r.details.slice(-DETAIL_LINES).map((d) => `  ${d}`)].join("\n"));
+  const text = run.results.filter((r) => !r.ok).map((r) => [`✗ ${r.name}`, ...r.details.slice(-DETAIL_LINES).map((d) => `  ${d}`)].join("\n"));
   return [
     `The checks failed at commit ${run.commit.slice(0, 7)}. Read the output below, fix the cause (not the check), and commit.`,
     "",
@@ -63,7 +65,12 @@ export function nextStep(run: CheckRun, steps: CheckStep[], tries: number, budge
   if (budget === 0) return { kind: "none", tries };
   if (repair.kind === "retry" && tries < budget) {
     const attempt = tries + 1;
-    return { kind: "try", tries: attempt, prompt: repairPrompt(run, attempt, budget), data: { try: attempt, of: budget, commit: run.commit, failed: repair.failed } };
+    return {
+      kind: "try",
+      tries: attempt,
+      prompt: repairPrompt(run, attempt, budget),
+      data: { try: attempt, of: budget, commit: run.commit, failed: repair.failed },
+    };
   }
   const [reason, gap] = repair.kind === "person" ? (["person", repair.gap] as const) : (["budget", budgetGap(repair.failed, tries)] as const);
   return { kind: "stop", tries, data: { reason, gap, tries, commit: run.commit, failed: repair.failed } };
