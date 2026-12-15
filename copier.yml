@@ -38,6 +38,7 @@ _exclude:
   - .github/workflows/scorecard.yml
   - .github/workflows/guide.yml
   - .github/workflows/installer.yml
+  - .github/workflows/merge-order.yml
   - "factory/projects/factory"
   - "domain/refunds"
   - "integrations/economic"
