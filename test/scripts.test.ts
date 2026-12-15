@@ -1,5 +1,6 @@
 // Tests for script tools: tools.yaml checks, inputs that must match before a script runs, output and timeouts, and the feature test that
 // serves a script connector with `factory integrations serve` and calls its tool over MCP, and verifies it with `integrations verify`.
+// The Wizard starts a script connector on the factory CLI it ships with.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -11,6 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { fillArgs, inputSchema, readScriptTools, runScript, type ScriptTool } from "../src/scripts.ts";
 import { CLI } from "./cli-repo.ts";
+import { runOf } from "../wizard/server/connectors.ts";
 
 const ECHO = "console.log(JSON.stringify(process.argv.slice(1)))";
 const stock: ScriptTool = {
@@ -95,4 +97,14 @@ test("feature: factory integrations serve offers tools.yaml over MCP, and verify
   assert.match(verify(repo), /✓ contract erp: no violations/);
   const drift = connectorDir([stock], { tools: { read: ["erp_other"], write: [], irreversible: [], deny: [] } });
   assert.throws(() => verify(drift.repo), /tool "erp_stock_level" is offered but not in connector.yaml/);
+});
+
+test("the Wizard runs a script connector on its own factory CLI, and any other connector as written", () => {
+  const serve = runOf({ run: { command: "factory", args: ["integrations", "serve", "erp"] } }, "/app/factory.js");
+  assert.deepEqual(serve, {
+    command: process.execPath,
+    args: ["/app/factory.js", "integrations", "serve", "erp"],
+    env: [{ name: "ELECTRON_RUN_AS_NODE", value: "1" }],
+  });
+  assert.deepEqual(runOf({ run: { command: "npx", args: ["tsx", "server.mts"] } }), { command: "npx", args: ["tsx", "server.mts"], env: [] });
 });
