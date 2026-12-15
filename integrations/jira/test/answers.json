@@ -1,0 +1,48 @@
+{
+  "note": "Shaped from Atlassian's Jira v3 and Confluence API docs, not recorded from a live site.",
+  "env": { "ATLASSIAN_SITE": "acme", "ATLASSIAN_EMAIL": "bot@example.com", "ATLASSIAN_API_TOKEN": "test-token" },
+  "headers": { "authorization": "Basic Ym90QGV4YW1wbGUuY29tOnRlc3QtdG9rZW4=" },
+  "calls": [
+    {
+      "tool": "jira_list_projects",
+      "args": {},
+      "url": "https://acme.atlassian.net/rest/api/3/project/search?maxResults=50",
+      "answer": { "values": [{ "id": "10000", "key": "SHOP", "name": "Webshop", "self": "x" }] },
+      "result": [{ "key": "SHOP", "name": "Webshop" }]
+    },
+    {
+      "tool": "jira_search",
+      "args": { "jql": "project = SHOP AND status != Done", "maxResults": 2 },
+      "url": "https://acme.atlassian.net/rest/api/3/search/jql?jql=project+%3D+SHOP+AND+status+%21%3D+Done&maxResults=2&fields=summary%2Cstatus%2Cassignee%2Cpriority%2Cissuetype%2Cupdated",
+      "answer": { "issues": [{ "id": "1", "key": "SHOP-12", "fields": { "summary": "Invoice export fails" } }], "nextPageToken": "abc" },
+      "result": { "items": [{ "key": "SHOP-12", "summary": "Invoice export fails" }], "nextPageToken": "abc" }
+    },
+    {
+      "tool": "jira_get_issue",
+      "args": { "key": "SHOP-12" },
+      "url": "https://acme.atlassian.net/rest/api/3/issue/SHOP-12?fields=summary%2Cstatus%2Cassignee%2Cpriority%2Cissuetype%2Cupdated%2Cdescription%2Ccomment%2Clabels",
+      "answer": { "key": "SHOP-12", "fields": { "summary": "Invoice export fails" } },
+      "result": { "key": "SHOP-12", "fields": { "summary": "Invoice export fails" } }
+    },
+    {
+      "tool": "confluence_search",
+      "args": { "cql": "type = page AND text ~ \"invoice\"" },
+      "url": "https://acme.atlassian.net/wiki/rest/api/search?cql=type+%3D+page+AND+text+%7E+%22invoice%22&limit=20",
+      "answer": { "results": [{ "content": { "id": "65537", "type": "page" }, "title": "Invoice rules", "excerpt": "How we book" }] },
+      "result": [{ "id": "65537", "title": "Invoice rules", "excerpt": "How we book" }]
+    },
+    {
+      "tool": "confluence_get_page",
+      "args": { "id": "65537" },
+      "url": "https://acme.atlassian.net/wiki/api/v2/pages/65537?body-format=storage",
+      "answer": { "id": "65537", "title": "Invoice rules", "body": { "storage": { "value": "<p>Book on the 1st</p>" } } },
+      "result": { "id": "65537", "title": "Invoice rules", "body": { "storage": { "value": "<p>Book on the 1st</p>" } } }
+    }
+  ],
+  "refused": [
+    { "tool": "jira_get_issue", "args": { "key": "SHOP-1/../../x" }, "match": "must be an issue key" },
+    { "tool": "confluence_get_page", "args": { "id": "1?x" }, "match": "must be a page id" },
+    { "tool": "jira_search", "args": {}, "match": "needs \"jql\"" }
+  ],
+  "missing": "set ATLASSIAN_SITE, ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN"
+}
