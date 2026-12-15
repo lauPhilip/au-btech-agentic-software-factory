@@ -23,6 +23,8 @@ import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerContext } from "./server/context.ts";
+import { registerContextEdit } from "./server/context-edit.ts";
+import { setMineRoot } from "./server/mine.ts";
 import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
@@ -161,6 +163,7 @@ function start(repo: string): void {
   const later = (agent: AgentCommand) => void install([agent], packages, locks);
   const connect: Connect = (agent, cwd) => spawnConnect(direct({ ...agent, env: { ...agent.env, ...agentEnv } }, packages, later, locks), cwd);
   later(config.agents.profiles[config.agents.default]);
+  setMineRoot(app.getPath("userData"));
   const checkouts = new ProjectStore(join(app.getPath("userData"), "checkouts.json"));
   const states = (p: Pick<Project, "repos">) => repoStates(p, repo, checkouts.repos());
   const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: states({ repos }), threads, connectors }));
@@ -208,6 +211,7 @@ function start(repo: string): void {
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
   registerContext(hub, repo);
+  registerContextEdit(hub, repo);
   const folder = (title: string) => dialog.showOpenDialogSync({ title, properties: ["openDirectory", "createDirectory"] })?.[0];
   registerCheckouts(hub, checkouts, (name) => projects().find((p) => p.name === name), {
     checkout: (github) => folder(`Where is ${github} checked out?`),
