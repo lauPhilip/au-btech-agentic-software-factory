@@ -41,7 +41,7 @@ const idInput = (type: "integer" | "string") => ({
 
 const isList = (tool: Read) => !tool.id && tool.path !== "/self";
 
-export function pathFor(tool: Read, args: Record<string, unknown>): string {
+function pathFor(tool: Read, args: Record<string, unknown>): string {
   if (tool.id) {
     const id = args.number;
     const ok = tool.id === "integer" ? Number.isInteger(id) : typeof id === "string" && id !== "";

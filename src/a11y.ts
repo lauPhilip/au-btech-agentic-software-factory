@@ -4,7 +4,7 @@
 // test runs it on the Wizard window. SFF-RFC-0004 lists accessibility as part of design interchange.
 import type { Violation } from "./checks/commits.js";
 
-export const IMPACTS = ["minor", "moderate", "serious", "critical"] as const;
+const IMPACTS = ["minor", "moderate", "serious", "critical"] as const;
 export type Impact = (typeof IMPACTS)[number];
 
 interface AxeNode {
