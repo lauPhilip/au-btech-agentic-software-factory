@@ -167,6 +167,11 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
     ["proven", "C1", "seen, not replayed", { "red-green": 1, "always-green": 1 }],
   );
   assert.ok(readdirSync(join(wizard.repo, ".factory/results")).includes(`${record.commit}-proof.json`));
+  await checks()
+    .getByText(`Proof: proven at ${record.commit.slice(0, 7)}`, { exact: true })
+    .waitFor();
+  await checks().getByText("C1 proven: Example refunds/other account", { exact: false }).waitFor();
+  await checks().getByText("run npm test: seen, not replayed", { exact: true }).waitFor();
 });
 
 test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
