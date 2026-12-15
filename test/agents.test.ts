@@ -242,6 +242,9 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   assert.deepEqual([made.name, made.description, made.repos, made.threads.approval], ["invoices", "Invoice app for finance", [{ github: "acme/invoices", main: true }], "ask"]);
   assert.match(made.context, /## Goal\n\nInvoice app for finance/);
   assert.throws(() => createProject(repo, "invoices", "again", "acme/invoices"), /already exists/);
+  assert.equal(made.context_files, undefined);
+  writeFileSync(join(repo, "AGENTS.md"), "# Rules");
+  assert.deepEqual(createProject(repo, "billing", "Billing", "acme/billing").context_files, ["AGENTS.md"]);
   assert.throws(() => createProject(repo, "Bad Name", "x", "acme/x"), /small letters/);
   assert.throws(() => createProject(repo, "ok", "x", "not a repo"), /owner\/name/);
   assert.equal(originRepo(repo), "");

@@ -27,6 +27,7 @@ export interface Project {
   agent?: string;
   model?: string;
   review_by?: string;
+  context_files?: string[];
   repos: ProjectRepo[];
   connectors?: string[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
@@ -50,7 +51,10 @@ export function readProject(repo: string, name: string): Project {
   const context = existsSync(join(dir, "context.md")) ? readFileSync(join(dir, "context.md"), "utf8") : "";
   const notesDir = join(dir, "notes");
   const notes = existsSync(notesDir)
-    ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort().map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
+    ? readdirSync(notesDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort()
+        .map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
   return { ...project, context, notes };
 }
@@ -87,6 +91,7 @@ export function createProject(repo: string, name: string, description: string, g
   const yaml = [
     "# Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.",
     "# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.",
+    "# context_files: repo files the lead reads at every start. It passes a thread only the parts that thread needs.",
     "",
     "version: 1",
     `name: ${name}`,
@@ -94,6 +99,7 @@ export function createProject(repo: string, name: string, description: string, g
     "repos:",
     `  - github: ${github}`,
     "    main: true",
+    ...(existsSync(join(repo, "AGENTS.md")) ? ["context_files:", "  - AGENTS.md"] : []),
     "threads:",
     "  approval: ask",
     "  workspace: local",
@@ -101,13 +107,20 @@ export function createProject(repo: string, name: string, description: string, g
     "",
   ].join("\n");
   writeFileSync(join(dir, "project.yaml"), yaml);
-  writeFileSync(join(dir, "context.md"), `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`);
+  writeFileSync(
+    join(dir, "context.md"),
+    `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`,
+  );
   return readProject(repo, name);
 }
 
 export function originRepo(repo: string): string {
   try {
-    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim();
+    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    }).trim();
     return /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? "";
   } catch {
     return "";
