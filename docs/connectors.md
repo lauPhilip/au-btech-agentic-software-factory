@@ -55,7 +55,7 @@ For another language, copy the folder by hand and change `run`, for example to `
 
 ### Tokens from a client ID and secret
 
-Many systems sign in with OAuth client credentials. `factory token oauth` swaps a client ID and secret for a token that lives at most 60 minutes, so the connector never sees the secret. Its flags name environment variables, never values:
+Many systems sign in with OAuth client credentials. `factory token oauth` swaps a client ID and secret for a token. The token lives at most 60 minutes, and the connector never sees the secret. Its flags name environment variables, never values:
 
 ```yaml
 settings:

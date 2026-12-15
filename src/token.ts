@@ -43,7 +43,10 @@ export async function oauthToken(
   }
   const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
   if (flags.auth === "basic") headers.authorization = `Basic ${Buffer.from(`${id}:${secret}`).toString("base64")}`;
-  else (body.set("client_id", id), body.set("client_secret", secret));
+  else {
+    body.set("client_id", id);
+    body.set("client_secret", secret);
+  }
   const response = await post(flags.url!, { method: "POST", headers, body: body.toString() });
   const json = (await response.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
   if (!response.ok || !json.access_token)
