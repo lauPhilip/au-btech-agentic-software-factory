@@ -1,6 +1,7 @@
 // Simulated first agent task on eShopOnWeb (#904): opens the real Factory Wizard on a repo that already has the factory copied in, with the scripted
 // agent playing test/demo/eshop.json, and clicks through it like a person: ask the lead, start the thread, approve the proposal, allow the test edit
-// and dotnet test, then run all checks. It saves a screenshot per step in DEMO_SHOTS and fails if any step does not show up.
+// and dotnet test, then run all checks. It saves a screenshot per step in DEMO_SHOTS and fails if any step does not show up, printing what the
+// thread said (with the failing command's error lines) when dotnet test fails.
 // Usage: DEMO_REPO=<adopted eShopOnWeb repo> npx tsx test/demo/eshop.ts. Needs npm run wizard:build first, and the .NET 8 SDK for dotnet test.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

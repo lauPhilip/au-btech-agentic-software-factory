@@ -81,7 +81,8 @@ async function play(text, sessionId, client, update, say) {
       const r = spawnSync(step.run, { cwd, shell: true, encoding: "utf8", timeout: 15 * 60_000 });
       const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim().split("\n").slice(-15).join("\n");
       await update({ sessionUpdate: "tool_call_update", toolCallId: id, status: r.status === 0 ? "completed" : "failed", content: [{ type: "content", content: { type: "text", text: `${out}\nexit code ${r.status}` } }] });
-      await say(r.status === 0 ? `${step.run} passed.\n\n` : `${step.run} failed with exit code ${r.status}.\n\n`);
+      const errors = out.split("\n").filter((l) => /error|fail/i.test(l)).slice(-5).join("\n") || out.split("\n").slice(-5).join("\n");
+      await say(r.status === 0 ? `${step.run} passed.\n\n` : `${step.run} failed with exit code ${r.status}:\n${errors}\n\n`);
     }
     if (step.commit) {
       execFileSync("git", ["-C", cwd, "add", "--", ...step.files]);
