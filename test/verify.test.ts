@@ -266,6 +266,7 @@ test("a verifier thread checks the commit in its own worktree without the author
   const valid = new Ajv2020().compile(JSON.parse(readFileSync("factory/events.schema.json", "utf8")));
   assert.ok(logs.every((l) => valid(l)), JSON.stringify(valid.errors));
   assert.deepEqual(logs.filter((l) => l.type.startsWith("verify.")).map((l) => [l.type, l.session]), [["verify.started", author], ["verify.verdict", author]]);
+  assert.ok(logs.some((l) => l.type === "thread.state" && l.session === author && l.data.state === "working" && l.at >= logs.find((e) => e.type === "proposal.decision").at));
   const accepted = logs.find((l) => l.type === "acceptance");
   assert.equal(accepted.actor, "human");
   assert.deepEqual([accepted.data.what, accepted.data.decision, accepted.data.path, accepted.data.commit, accepted.data.clean], ["proposal", "approved", "specs/greet/proposal.md", run.commit, false]);
