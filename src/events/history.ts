@@ -38,7 +38,7 @@ function commits(repo: string, args: string[]): Commit[] {
 
 type ZoneMode = NonNullable<FactoryEvent["mode"]>;
 
-export function zoneMode(z: AutonomyZone): ZoneMode {
+function zoneMode(z: AutonomyZone): ZoneMode {
   return z.closed ? "closed" : modeOf(z);
 }
 

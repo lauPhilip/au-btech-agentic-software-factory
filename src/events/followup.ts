@@ -21,7 +21,7 @@ export function strictestZone(repo: string, files: string[]): { zone: string; mo
   return strictestMode(readAutonomyFile(repo), files);
 }
 
-export function pullRequestOf(repo: string, sha: string): number | undefined {
+function pullRequestOf(repo: string, sha: string): number | undefined {
   const subject = git(repo, ["log", "-1", "--format=%s", sha]).trim();
   const own = /\(#(\d+)\)$/.exec(subject) ?? /^Merge pull request #(\d+)/.exec(subject);
   if (own) return Number(own[1]);

@@ -41,11 +41,11 @@ export function pseudonymise(events: FactoryEvent[], withContent = false): (Fact
 
 const cell = (v: unknown) => (v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-export function toCsv(events: (FactoryEvent & { outcome: string })[]): string {
+function toCsv(events: (FactoryEvent & { outcome: string })[]): string {
   return [COLUMNS.join(","), ...events.map((e) => COLUMNS.map((c) => cell(e[c])).join(","))].join("\n") + "\n";
 }
 
-export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
+function toOcel(events: (FactoryEvent & { outcome: string })[]) {
   const objects = new Map<string, { id: string; type: string; attributes: [] }>();
   const link = (type: string, id: string | number | undefined) => {
     if (id === undefined || id === "") return [];
