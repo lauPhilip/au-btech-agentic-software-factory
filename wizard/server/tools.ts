@@ -14,6 +14,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station as Classify } from "./classify.ts";
 import { readConfig, type Station } from "./config.ts";
 import { trioBlock } from "./connectors.ts";
+import { contextBlock } from "./context.ts";
 
 export interface ToolDef {
   name: string;
@@ -87,7 +88,7 @@ export class ThreadTools {
         await (args.done === true ? this.sessions.done(text("id")) : this.sessions.close(text("id")));
         return args.done === true ? "done and closed" : "stopped";
       case "read_context":
-        return [this.project.context, ...this.project.notes.map((n) => `## ${n.path}\n\n${n.text}`)].join("\n\n");
+        return contextBlock(this.project).text;
       case "list_new_issues":
         return this.classifier ? this.classifier.newIssues() : "the Classify station is not set up";
       case "classify_issue":

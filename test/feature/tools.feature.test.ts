@@ -1,5 +1,5 @@
 // Feature test for the lead's thread tools: the fake lead calls each Wizard tool through the real MCP server, as a model would, and the
-// answers and the threads column must agree. It lists and reads a thread, sends it a follow-up, reads the project context and stops the thread as done.
+// answers and the threads column must agree. It lists and reads a thread, sends it a follow-up, reads the project context with its context file and stops the thread as done.
 // A thread started for the propose station runs on that station's agent.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,9 @@ let wizard: Wizard;
 let id = "";
 
 before(async () => {
-  wizard = await openWizard({ approval: "auto", files: { "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
+  const project = "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\ncontext_files: [rules/team.md]\nthreads: { approval: auto, workspace: local }\n";
+  const files = { "factory/projects/demo/project.yaml": project, "rules/team.md": "Team rule: small pull requests.\n" };
+  wizard = await openWizard({ approval: "auto", files: { ...files, "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
   await pickProject(wizard.page);
 });
 
@@ -45,7 +47,7 @@ test("message_thread sends a follow-up the thread's agent answers", async () => 
 });
 
 test("read_context gives the project context, and stop_thread with done closes the thread", async () => {
-  assert.match(await call("read_context"), /^Tool: Demo context\. /);
+  assert.match(await call("read_context"), /Team rule: small pull requests\. Done: call tool: read_context/);
   assert.match(await call("stop_thread", { id, done: true }), /^Tool: done and closed /);
   await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Tidy the readme/ }).getByText("done").waitFor();
 });
