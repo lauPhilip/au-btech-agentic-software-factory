@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export const EXCEPTIONS_FILE = "factory/health/exceptions.yaml";
+const EXCEPTIONS_FILE = "factory/health/exceptions.yaml";
 
 export interface Finding {
   tool: string;

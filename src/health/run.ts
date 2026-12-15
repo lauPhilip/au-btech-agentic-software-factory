@@ -8,8 +8,8 @@ import { parse } from "yaml";
 import { findingKey, readExceptions, type Finding } from "../checks/health.js";
 import { nextBaseline, parseKnip, parseLines, ratchet } from "./findings.js";
 
-export const TOOLS_FILE = "factory/health/tools.yaml";
-export const BASELINE_FILE = "factory/health/baseline.json";
+const TOOLS_FILE = "factory/health/tools.yaml";
+const BASELINE_FILE = "factory/health/baseline.json";
 
 interface Tool {
   name: string;
