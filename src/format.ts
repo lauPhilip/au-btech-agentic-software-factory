@@ -2,6 +2,7 @@
 // Each file is formatted the first time a change touches it; if it then passes 300 lines, the max-lines rule asks for a split in that change.
 // Reads the prettier key in package.json (printWidth 160) and .prettierignore. Only TypeScript and SCSS files are checked. Prettier is loaded from the repo's
 // node_modules at run time, not bundled into the CLI.
+import type * as Prettier from "prettier";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Violation } from "./checks/commits.js";
@@ -10,7 +11,7 @@ const FORMATTED = /\.(ts|mts|cts|scss)$/;
 
 export async function checkFormat(files: string[], root = ".", write = false): Promise<Violation[]> {
   const name = "prettier";
-  const prettier = (await import(name)) as typeof import("prettier");
+  const prettier = (await import(name)) as typeof Prettier;
   const ignore = join(root, ".prettierignore");
   const out: Violation[] = [];
   for (const file of files.filter((f) => FORMATTED.test(f))) {
