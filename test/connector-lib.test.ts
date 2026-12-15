@@ -1,5 +1,5 @@
 // Unit tests for what every connector shares: the GET-only client and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
-// server built from a tool table (server.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts). All calls go to fakes.
+// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts). All calls go to fakes.
 // New file because these are new modules used by every connector.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { makeGet, need, origin, query, type Fetch } from "../integrations/_lib/http.mts";
 import { readServer, type ReadTool } from "../integrations/_lib/server.mts";
+import { guid, list, page, quoted } from "../integrations/_lib/odata.mts";
 import { cookieSession } from "../integrations/_lib/session.mts";
 import { oauthToken, tokenFlags, type Post } from "../src/token.ts";
 import { CLI } from "./cli-repo.ts";
@@ -70,6 +71,21 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
   assert.equal((await call("x_delete", {})).isError, true);
   assert.deepEqual(paths, ["/things/a%2Fb"]);
   await client.close();
+});
+
+test("OData paging keeps $ in the query, ids are checked or quoted, and pages read v4 and v2 answers", () => {
+  assert.equal(list("Items", {}), "Items?$top=20");
+  assert.equal(
+    list("A_Product", { top: 5, skip: 10, filter: "Name eq 'A B'" }, { $format: "json" }),
+    "A_Product?$top=5&$skip=10&$filter=Name%20eq%20'A%20B'&$format=json",
+  );
+  assert.equal(guid("0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D"), "0A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D");
+  assert.throws(() => guid("1)/../x"), /must be an id/);
+  assert.equal(quoted("O'Brien/1"), "'O''Brien%2F1'");
+  assert.throws(() => quoted(""), /must be a text/);
+  assert.deepEqual(page({ value: [1], "@odata.nextLink": "x" }), { items: [1], more: true });
+  assert.deepEqual(page({ d: { results: [2] } }), { items: [2] });
+  assert.deepEqual(page({ d: { SalesOrder: "1" } }), { SalesOrder: "1" });
 });
 
 test("a cookie session logs in once, sends the cookie, and logs in again after a 401", async () => {

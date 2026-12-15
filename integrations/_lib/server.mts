@@ -5,8 +5,8 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { Get } from "./http.mts";
 
-type Args = Record<string, unknown>;
-type Input = { type: "string" | "integer"; description: string; required?: boolean; max?: number };
+export type Args = Record<string, unknown>;
+export type Input = { type: "string" | "integer"; description: string; required?: boolean; max?: number };
 
 export interface ReadTool {
   name: string;
