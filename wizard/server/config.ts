@@ -1,6 +1,6 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
 // sign-out, agent hosts, the thread limit, the check commands, the repair budget, the agent per station (stations: propose, implement, verify;
-// verify_agent still works), Verify screenshots and the night shift. Missing keys fall back to the defaults here.
+// verify_agent still works), Verify screenshots, the night shift and the issue triggers. Missing keys fall back to the defaults here.
 // In a project with several repos, a thread in another repo takes that repo's own worktrees, branch prefix, checks, repair budget, verifier and screenshots.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -12,6 +12,7 @@ import { readMax } from "./capacity.ts";
 import { readTries } from "./repair.ts";
 import { readShots, type ShotsConfig } from "./screenshots.ts";
 import { readNight, type NightConfig } from "./night.ts";
+import { readTriggers, type Trigger } from "./triggers.ts";
 
 export interface DeskConfig {
   agents: Agents;
@@ -29,6 +30,7 @@ export interface DeskConfig {
   verifyAgent?: string;
   screenshots?: ShotsConfig;
   night?: NightConfig;
+  triggers?: Trigger[];
   stations: Stations;
 }
 
@@ -77,6 +79,7 @@ export function readConfig(repo: string): DeskConfig {
     stations: readStations(raw.stations),
     screenshots: readShots(raw.screenshots),
     night: readNight(raw.night_shift),
+    triggers: readTriggers(raw.triggers, readNight(raw.night_shift)),
   };
 }
 

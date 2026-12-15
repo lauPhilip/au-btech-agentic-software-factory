@@ -31,6 +31,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [Factory Wizard feature map](wizard/feature-map.md): every screen and button, and what it does
 - [AGENTS.md](../AGENTS.md) and [rules/](../rules/): what agents and people must follow
 - [Review rules](../rules/review.md): what to check before you merge
+- [Keep the code healthy](code-health.md): dead code, duplicates, project rules and how to start in an old repo
 
 ## Knowing a legacy system
 

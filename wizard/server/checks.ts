@@ -1,6 +1,7 @@
 // Check runner for Wizard threads: runs the named check commands from factory/wizard.yaml in a worktree and ties the result to the commit it ran on.
 // A result counts only for that commit and a clean tree. It has no Electron code, so a shared company runner can call it too.
 // In the inner loop a check with a `related` command runs only the tests that import a changed file (see related.ts); the full suite runs before a PR.
+// A check with `stage: pr` (a slow whole-repo scan) is skipped in the inner loop and runs only in the full run.
 // The built-in check "factory" runs `factory check all <base>..HEAD` and lists each rule check on its own line; when it cannot run it adds no line.
 // All checks run at the same time, so a run takes as long as its slowest check; results and output keep the order of wizard.yaml.
 // It uses the template's own src/cli.ts, else the CLI the repo installed as a dev dependency. A repo with no package.json (.NET, COBOL) gets the Wizard's bundled copy, and the result says so.
@@ -15,6 +16,7 @@ export interface CheckStep {
   related?: string;
   tests?: string;
   on_fail?: "retry" | "person";
+  stage?: "turn" | "pr";
 }
 
 export type Scope = "full" | "related";
@@ -47,7 +49,8 @@ export function readChecks(raw: unknown): CheckStep[] {
     if (typeof c?.name !== "string" || !c.name) throw new Error(`checks[${i}] in factory/wizard.yaml needs a name`);
     if (c.name !== "factory" && typeof c.run !== "string") throw new Error(`check "${c.name}" in factory/wizard.yaml needs a run command`);
     if (c.on_fail !== undefined && c.on_fail !== "retry" && c.on_fail !== "person") throw new Error(`check "${c.name}" in factory/wizard.yaml: on_fail is retry or person`);
-    return { name: c.name, run: c.run, related: c.related, tests: c.tests, on_fail: c.on_fail };
+    if (c.stage !== undefined && c.stage !== "turn" && c.stage !== "pr") throw new Error(`check "${c.name}" in factory/wizard.yaml: stage is turn or pr`);
+    return { name: c.name, run: c.run, related: c.related, tests: c.tests, on_fail: c.on_fail, stage: c.stage };
   });
 }
 
@@ -103,6 +106,7 @@ function tail(output: string): string[] {
 }
 
 function pickCommand(step: CheckStep, worktree: string, base: string, scope: Scope): string | undefined {
+  if (step.stage === "pr" && scope !== "full") return undefined;
   if (scope === "full" || !step.related) return step.run!.replaceAll("{base}", base);
   const changed = changedFiles(worktree, base);
   if (needsAll(changed)) return step.run!.replaceAll("{base}", base);
@@ -134,7 +138,7 @@ export async function runChecks(repo: string, worktree: string, base: string, st
     }
     if (factory?.bundled) results.push({ name: "factory-cli", ok: true, details: ["This repo has no factory CLI installed, so the Wizard's own copy ran."] });
     if ("skipped" in rest) {
-      results.push({ name: step.name, ok: true, details: ["no tests import the changed files"] });
+      results.push({ name: step.name, ok: true, details: [step.stage === "pr" ? "runs before a pull request only" : "no tests import the changed files"] });
       continue;
     }
     output += `$ ${step.name}\n${text}\n`;

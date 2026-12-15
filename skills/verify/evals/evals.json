@@ -21,5 +21,17 @@
       "Gives the verdict not verifiable and stops",
       "Does not trust the author's own report as evidence"
     ]
+  },
+  {
+    "skills": [
+      "verify"
+    ],
+    "query": "Verify a change that adds src/money.ts with toCents, when src/old.ts already has cents() doing the same rounding.",
+    "files": [],
+    "expected_behavior": [
+      "Searches the repo by what toCents does, not only by its name",
+      "Reads both functions and their callers before deciding",
+      "Reports Finding: major duplicate src/money.ts:<line> toCents repeats src/old.ts:cents with Decision: reuse and the evidence"
+    ]
   }
 ]

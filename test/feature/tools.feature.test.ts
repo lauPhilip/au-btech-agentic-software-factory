@@ -13,9 +13,16 @@ let wizard: Wizard;
 let id = "";
 
 before(async () => {
-  const project = "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\ncontext_files: [rules/team.md]\nthreads: { approval: auto, workspace: local }\n";
+  const project =
+    "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\ncontext_files: [rules/team.md]\nthreads: { approval: auto, workspace: local }\n";
   const files = { "factory/projects/demo/project.yaml": project, "rules/team.md": "Team rule: small pull requests.\n" };
-  wizard = await openWizard({ approval: "auto", files: { ...files, "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n` } });
+  wizard = await openWizard({
+    approval: "auto",
+    files: {
+      ...files,
+      "factory/wizard.yaml": `${wizardYaml({ claude: {}, planner: {} })}stations: { propose: planner }\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`,
+    },
+  });
   await pickProject(wizard.page);
 });
 
@@ -45,14 +52,21 @@ test("list_threads and read_thread show the thread the lead started", async () =
 
 test("message_thread sends a follow-up the thread's agent answers", async () => {
   assert.match(await call("message_thread", { id, text: "add a title" }), /^Tool: sent /);
-  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Tidy the readme/ }).click();
+  await wizard.page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /Tidy the readme/ })
+    .click();
   await wizard.page.getByRole("region", { name: "Thread" }).getByText("Done: add a title").waitFor();
 });
 
 test("read_context gives the project context, and stop_thread with done closes the thread", async () => {
   assert.match(await call("read_context"), /Team rule: small pull requests\. Done: call tool: read_context/);
   assert.match(await call("stop_thread", { id, done: true }), /^Tool: done and closed /);
-  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Tidy the readme/ }).getByText("done").waitFor();
+  await wizard.page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /Tidy the readme/ })
+    .getByText("done")
+    .waitFor();
 });
 
 test("a thread gets only the context items the lead names", async () => {
@@ -77,6 +91,12 @@ test("the running lead hears once that the project context changed", async () =>
 
 test("a thread started for the propose station runs on the station's agent", async () => {
   assert.match(await call("start_thread", { title: "Write the plan", task: "Write the plan.", station: "propose" }), /^Tool: \{"id":/);
-  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /Write the plan/ }).click();
-  await wizard.page.getByRole("region", { name: "Thread" }).getByRole("heading", { name: /Write the plan · planner/ }).waitFor();
+  await wizard.page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /Write the plan/ })
+    .click();
+  await wizard.page
+    .getByRole("region", { name: "Thread" })
+    .getByRole("heading", { name: /Write the plan · planner/ })
+    .waitFor();
 });

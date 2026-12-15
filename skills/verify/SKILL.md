@@ -23,9 +23,12 @@ Verification means proving a change works by checking the real thing, not by tru
 4. Compare what you observed with each point of the proposal.
    If the prompt lists domain examples, report each one on its own line: `Example: <topic>/<case>: met|not met|not touched <evidence>`.
    A `never` example that the change makes possible is a blocker finding.
-5. List each problem on its own line, so the Wizard can show it next to the code and save it as SARIF:
-   `Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]`
-6. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence. End with the line `Verdict: <verdict>`.
+5. If the prompt lists new or changed functions, hunt for duplicates. Search the repo for code that already does the same thing, by what it does and not only by name. Use at most 10 searches. Read both pieces and their callers. Similar is not the same.
+   For each real duplicate, decide: reuse the old one, merge the two, or keep both for a clear reason.
+6. List each problem on its own line. The Wizard shows it next to the code and saves it as SARIF:
+   `Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|duplicate|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]`
+   A duplicate reads `<name> repeats <other file>:<other name>. Decision: <reuse|merge|keep>. Evidence: <why>`. Reuse or merge is major; keep is info.
+7. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence. End with the line `Verdict: <verdict>`.
 
 ## Rules
 

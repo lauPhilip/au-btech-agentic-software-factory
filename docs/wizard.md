@@ -65,6 +65,7 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 
 1. **Checks after each turn.** The Wizard runs the `checks:` commands from `factory/wizard.yaml` in the thread's worktree, for example lint, types, tests and `factory check all`. A result only counts for the commit it ran on. If the agent or you change a file afterwards, the tab says "Out of date". The commands come from your main checkout, so an agent cannot weaken its own checks. Each clean run is saved as CTRF in `.factory/results/<commit>-<scope>.json`. A step that failed and then passed on the same commit is marked flaky.
 2. **Related tests first.** After a turn, a check with a `related:` command runs only the tests that import a changed file. Changes to package or config files run everything. **Run all checks** and **Open draft PR** always run the full suite.
+   A check with `stage: pr`, such as a slow scan of the whole repo, skips the turns. It runs only with the full suite.
 3. **Repair loop.** When checks fail, the Wizard sends the failing output back to the agent, up to `repair_tries` times (default 3). It stops early and asks a person when:
    - a check could not run
    - a governance check (autonomy, connectors, projects) or a check with `on_fail: person` fails

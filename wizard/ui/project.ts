@@ -10,7 +10,8 @@ import "./context.ts";
 
 function repoActions(project: string, github: string, state: string): TemplateResult {
   const send = (type: string) => store.send({ type, data: { project, github } });
-  const button = (label: string, type: string) => html`<button class="button" type="button" aria-label="${label} ${github}" @click=${() => send(type)}>${label}</button>`;
+  const button = (label: string, type: string) =>
+    html`<button class="button" type="button" aria-label="${label} ${github}" @click=${() => send(type)}>${label}</button>`;
   return html`<div class="entry__actions">${state === "not linked" ? [button("Link folder", "repo.link"), button("Clone", "repo.clone")] : button("Unlink", "repo.unlink")}</div>`;
 }
 
@@ -49,12 +50,14 @@ export class ProjectDetails extends Light {
     return html`${this.newProject()}<div class="document">
       <p>${current.description}</p>
       <h3>Repos</h3>
-      <ul class="repos">${current.repos.map((r) => html`<li>
+      <ul class="repos">${current.repos.map(
+        (r) => html`<li>
         <b>${r.github}</b>${r.main ? " (main)" : ""}${r.state ? html` <span class="repos__state repos__state--${r.state.replace(" ", "-")}">${r.state}</span>` : ""}
         ${r.about ? html`<br><span class="repos__about">${r.about}</span>` : ""}
         ${r.state === "read only" ? html`<br><span class="repos__about">No factory/ folder, so the lead can read it but threads cannot start there.</span>` : ""}
         ${r.main || !r.state ? "" : repoActions(current.name, r.github, r.state)}
-      </li>`)}</ul>
+      </li>`,
+      )}</ul>
       <h3>Agent</h3>
       ${agentBox(current, store.state)}
       ${current.model ? html`<p>Model: <b>${current.model}</b>, fixed by this project. It wins over the model picked under the agent.</p>` : ""}
