@@ -9,7 +9,7 @@ import type { ProjectStore } from "./projects.ts";
 
 export type Clone = (github: string, dest: string) => Promise<void>;
 
-export const ghClone: Clone = (github, dest) =>
+const ghClone: Clone = (github, dest) =>
   new Promise((resolve, reject) =>
     execFile("gh", ["repo", "clone", github, dest], { shell: process.platform === "win32" }, (err, _out, stderr) =>
       err ? reject(new Error(`could not clone ${github}: ${String(stderr).trim().split("\n")[0] || err.message}`)) : resolve(),

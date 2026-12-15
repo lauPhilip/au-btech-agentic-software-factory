@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import type { Gh } from "../events/followup.js";
 
-export const TEST_FILE = /(^|\/)(test|tests|__tests__)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE = /(^|\/)(test|tests|__tests__)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 export interface Change {
   pr: number;

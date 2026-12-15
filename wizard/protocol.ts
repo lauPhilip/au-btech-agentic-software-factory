@@ -20,7 +20,7 @@ const TYPES: Record<string, string> = {
   ".ttf": "font/ttf",
 };
 
-export function uiPath(dir: string, path: string): string | undefined {
+function uiPath(dir: string, path: string): string | undefined {
   const file = resolve(dir, `.${path === "/" ? "/index.html" : decodeURIComponent(path)}`);
   if (!file.startsWith(dir + sep) || !existsSync(file) || !statSync(file).isFile()) return undefined;
   return file;
