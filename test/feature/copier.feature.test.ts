@@ -36,7 +36,7 @@ test("copier keeps the adopter's LICENSE, README, .gitignore and .gitattributes,
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
-test("copier leaves out this project's own licence, community files, specs and tooling, and adds the checks workflow", () => {
+test("copier leaves out this project's own licence, community files, specs and tooling, and adds the checks and depends-on workflows", () => {
   const dir = adopterRepo({});
   copy(dir);
   const ours = ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff", "CHANGELOG.md"];
@@ -47,6 +47,9 @@ test("copier leaves out this project's own licence, community files, specs and t
   const steps = checks.jobs.checks.steps;
   assert.equal(steps.at(-1).run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
   assert.equal(steps.at(-1).env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  const order = parseYaml(readFileSync(join(dir, ".github/workflows/depends-on.yml"), "utf8"));
+  assert.equal(order.jobs["depends-on"].steps.at(-1).run, "npm run factory -- depends-on");
+  assert.equal(order.concurrency.group, "depends-on-${{ github.event.pull_request.number }}");
   for (const folder of ["rules", "skills", "factory", "docs", "integrations"]) assert.ok(existsSync(join(dir, folder)), folder);
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
