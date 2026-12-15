@@ -2,7 +2,7 @@
 // starts on its own worktree, and its verdict and findings show in Diff and checks with the commit. An edit after that makes the verdict out of date.
 // Approving a proposal then logs an acceptance record with the commit, the checks and the verdict. A committed UI change gets real
 // screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
-// names refunds, so the verifier gets the domain examples from domain/refunds and reports each one. A thread that adds a function gets a
+// names refunds, so the verifier gets the domain examples from domain/refunds as criteria and reports each one. A thread that adds a function gets a
 // duplicate hunt in the Verify prompt; the duplicate it reports shows as a finding and holds Open draft PR.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
@@ -75,6 +75,7 @@ test("Verify starts a verifier thread and shows its verdict and findings with th
     .click();
   await pane().getByRole("tab", { name: "Agent" }).click();
   await pane().getByText("Example: refunds/other account: met in the fake run", { exact: false }).waitFor();
+  await pane().getByText("C1: Example refunds/other account (never): Refund to another account -> Refused [example]", { exact: false }).waitFor();
   await page
     .getByRole("list", { name: "Threads" })
     .getByRole("button", { name: /^verify the refunds work/ })
