@@ -90,7 +90,9 @@ async function integrations(action: string | undefined, name: string | undefined
     const problems = newIntegration(name, template);
     for (const p of problems) console.error(`✗ ${name}: ${p}`);
     if (problems.length > 0) process.exit(1);
-    console.log(`✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`);
+    console.log(
+      `✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`,
+    );
     return;
   }
   if (!existsSync(`integrations/${name}/connector.yaml`)) {
@@ -236,7 +238,8 @@ if (args[0] === "manifest") {
   const manifest = buildManifest(".");
   mkdirSync(".factory", { recursive: true });
   writeFileSync(".factory/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
-  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[]) console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
+  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[])
+    console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
   console.log("✓ manifest written to .factory/manifest.json");
   process.exit(0);
 }
@@ -253,7 +256,14 @@ if (args[0] === "health") {
   process.exit(r.code);
 }
 if (args[0] === "metrics") {
-  const approvals = args.includes("--github") ? approvalsFrom(ghApi("."), agentPulls(".").map((p) => p.pr).slice(0, 200)) : undefined;
+  const approvals = args.includes("--github")
+    ? approvalsFrom(
+        ghApi("."),
+        agentPulls(".")
+          .map((p) => p.pr)
+          .slice(0, 200),
+      )
+    : undefined;
   const metrics = computeMetrics(readLogs("."), ".", approvals);
   console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);
