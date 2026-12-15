@@ -185,6 +185,7 @@ export interface State {
   metrics?: MetricsView;
   replay?: ReplayState;
   morning?: MorningView | null;
+  triggers?: TriggersView;
   readiness?: ReadinessItemView[];
   context?: ContextView;
   readinessRunning?: boolean;
@@ -225,6 +226,26 @@ export interface DeliverState {
     reason?: string;
     steps: { name: string; command: string; ok: boolean; output: string }[];
   };
+}
+
+export interface TriggersView {
+  triggers: {
+    name: string;
+    enabled: boolean;
+    on: string;
+    from: string;
+    label: string;
+    then: string;
+    maxADay: number;
+    stopAt: string;
+    start?: string;
+    end?: string;
+    paused?: string;
+    today: number;
+  }[];
+  stages: { zone: string; mode: string; stage: string }[];
+  verified: string;
+  activity: { at: string; type: string; text: string }[];
 }
 
 export interface MorningView {
