@@ -17,9 +17,18 @@ export interface Palette {
 }
 
 export function readPalette(root = ROOT): Palette {
-  const tokens = JSON.parse(readFileSync(join(root, "brand/tokens/tokens.json"), "utf8")) as { color: Record<string, Record<string, { $value: { hex: string } }>> };
+  const tokens = JSON.parse(readFileSync(join(root, "brand/tokens/tokens.json"), "utf8")) as {
+    color: Record<string, Record<string, { $value: { hex: string } }>>;
+  };
   const c = (group: string, name: string) => hex(tokens.color[group][name].$value.hex);
-  return { face: c("surface", "face"), dark: c("surface", "dark"), factory: c("accent", "factory"), moss: c("accent", "moss"), glow: c("accent", "glow"), ink: c("accent", "ink") };
+  return {
+    face: c("surface", "face"),
+    dark: c("surface", "dark"),
+    factory: c("accent", "factory"),
+    moss: c("accent", "moss"),
+    glow: c("accent", "glow"),
+    ink: c("accent", "ink"),
+  };
 }
 
 function scanlines(canvas: Canvas, color: Rgb, from = 0): void {
