@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { RunLog } from "../wizard/server/proof.ts";
-import { autoVerify, makeRecord, proofHold, proofStatus, proveVerdict, saveProof, type ProofRecord } from "../wizard/server/proofrecord.ts";
+import { autoVerify, makeRecord, proofGate, proofHold, proofStatus, proveVerdict, saveProof, type ProofRecord } from "../wizard/server/proofrecord.ts";
 import type { CheckRun } from "../wizard/server/checks.ts";
 
 const ok = (id: string) => ({ id, text: id, source: "issue" as const, status: "proven" as const, evidence: [] });
@@ -43,6 +43,20 @@ test("the hold: no record or an old one, not proven, and gaps only in auto runs"
   assert.equal(proofHold(gaps, C, false), undefined);
   assert.equal(proofHold(gaps, C, true), "Proof: gaps at ccccccc: C2 no proof line");
   assert.equal(proofHold(makeRecord(C, "verified", "v", [ok("C1")]), C, true), undefined);
+});
+
+test("the gate throws the hold, and a reason opens it anyway with an override in the log", () => {
+  const logged: unknown[][] = [];
+  const log = (...args: unknown[]) => void logged.push(args);
+  assert.throws(() => proofGate({ id: "t", repo: "." }, C, undefined, log), /^Error: Proof: no Verify verdict/);
+  assert.throws(() => proofGate({ id: "t", repo: "." }, C, "  ", log), /Proof:/);
+  proofGate({ id: "t", repo: "." }, C, " docs only ", log);
+  assert.deepEqual(
+    logged.map(([id, type, data, who]) => [id, type, (data as { reason: string }).reason, who]),
+    [["t", "proof.override", "docs only", { actor: "human" }]],
+  );
+  proofGate({ id: "t", repo: ".", proof: makeRecord(C, "verified", "v", [ok("C1")]) }, C, undefined, log);
+  assert.equal(logged.length, 1);
 });
 
 test("Verify starts by itself only for a passing full run at a new commit with every change in an auto zone", () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory token oauth | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
 // | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url] | factory secrets [range]. Exits non-zero on failure.
@@ -15,6 +15,7 @@ import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decis
 import { readDomainCheck } from "./checks/domain.js";
 import { buildManifest } from "./manifest.js";
 import { addIntegration, newIntegration } from "./integrations.js";
+import { oauthToken } from "./token.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
@@ -61,19 +62,16 @@ const checks: Record<string, Check> = {
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
-  console.error("       factory integrations add|verify|new <name> [template]");
-  console.error("       factory export-events [--content]");
-  console.error("       factory follow-up [--no-github]");
+  console.error("       factory integrations add|verify|new <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>");
+  console.error("       factory export-events [--content] | factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory replay --plan [--count N] [--json]");
-  console.error("       factory init");
-  console.error("       factory format [range] [--write] | factory depends-on [pr-url]");
-  console.error("       factory conventions --test");
+  console.error("       factory init | factory format [range] [--write]");
+  console.error("       factory depends-on [pr-url] | factory conventions --test");
   console.error("       factory health [--baseline] | factory secrets [range]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
-  console.error("       factory readiness [--run] [--json]");
-  console.error("       factory lessons [--days N]");
+  console.error("       factory readiness [--run] [--json] | factory lessons [--days N]");
   console.error("       factory decisions | factory manifest");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
@@ -293,6 +291,10 @@ if (args[0] === "replay") {
   const count = Number(args[args.indexOf("--count") + 1]) || 10;
   const changes = pickChanges(".", args.includes("--count") ? count : 10);
   console.log(args.includes("--json") ? JSON.stringify(changes, null, 2) : formatPlan(changes));
+  process.exit(0);
+}
+if (args[0] === "token" && args[1] === "oauth") {
+  console.log(JSON.stringify(await oauthToken(args.slice(2))));
   process.exit(0);
 }
 if (args[0] === "integrations") {
