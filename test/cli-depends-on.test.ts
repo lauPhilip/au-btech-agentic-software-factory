@@ -39,8 +39,9 @@ test("Depends-On lines name pull requests; the check passes only when each is me
   const dir = mkdtempSync(join(tmpdir(), "depends-on-"));
   writeFileSync(join(dir, "event.json"), JSON.stringify({ pull_request: { html_url: C } }));
   assert.equal(eventPullUrl(join(dir, "event.json")), C);
-  assert.equal(eventPullUrl(undefined), undefined);
-  assert.match(readDependsOn(undefined, read)[0]?.detail ?? "", /name a pull request URL/);
+  assert.equal(eventPullUrl(""), undefined);
+  assert.match(readDependsOn(undefined, read, "")[0]?.detail ?? "", /name a pull request URL/);
+  assert.deepEqual(readDependsOn("https://github.com/acme/x/pull/9", read)[0].detail, "can't be read (HTTP 404: Not Found)");
   assert.deepEqual(
     readDependsOn(A, () => ({ merged: false, state: "open", body: `Depends-On: ${A.replace("1", "4")}` }))[0].detail,
     "is not merged yet; merge it first",

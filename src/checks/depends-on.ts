@@ -49,8 +49,12 @@ export function eventPullUrl(path = process.env.GITHUB_EVENT_PATH): string | und
   return event.pull_request?.html_url;
 }
 
-export function readDependsOn(url: string | undefined, read: ReadPull = ghPull): Violation[] {
-  const at = url ?? eventPullUrl();
+export function readDependsOn(url: string | undefined, read: ReadPull = ghPull, event = process.env.GITHUB_EVENT_PATH): Violation[] {
+  const at = url ?? eventPullUrl(event);
   if (!at) return [{ sha: "depends-on", rule: "depends-on", detail: "name a pull request URL, or run it on a pull_request event in GitHub Actions" }];
-  return checkDependsOn(read(at).body ?? "", read);
+  try {
+    return checkDependsOn(read(at).body ?? "", read);
+  } catch (err) {
+    return [{ sha: at, rule: "depends-on", detail: `can't be read (${(err as Error).message.split("\n")[0]})` }];
+  }
 }
