@@ -1,21 +1,17 @@
 // `factory health [--baseline]`: runs the dead-code tools listed in factory/health/tools.yaml, applies the exceptions file and the baseline
 // in factory/health/baseline.json, and fails on new findings only. --baseline writes the baseline the first time and after that only shrinks it.
 // Tools run through the shell in the repo root; their exit code is ignored, since tools like Vulture exit non-zero when they find something.
+// A tool's match keeps only the lines that match it, such as IDE0051 warnings in a dotnet build log.
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
 import { findingKey, readExceptions, type Finding } from "../checks/health.js";
 import { nextBaseline, parseKnip, parseLines, ratchet } from "./findings.js";
+import { keepLines, type HealthTool as Tool } from "./recipes.js";
 
 const TOOLS_FILE = "factory/health/tools.yaml";
 const BASELINE_FILE = "factory/health/baseline.json";
-
-interface Tool {
-  name: string;
-  run: string;
-  format?: "knip" | "lines";
-}
 
 const output = (cmd: string, cwd: string): string => {
   try {
@@ -43,7 +39,7 @@ export function health(root: string, writeBaseline: boolean): { out: string[]; e
   const findings = tools.flatMap((t) => {
     try {
       const text = output(t.run, root);
-      return t.format === "knip" ? parseKnip(text, t.name) : parseLines(text, t.name);
+      return t.format === "knip" ? parseKnip(text, t.name) : parseLines(keepLines(text, t.match), t.name);
     } catch (e) {
       broken.push(`✗ health: tool ${t.name} did not run: ${(e as Error).message}`);
       return [];

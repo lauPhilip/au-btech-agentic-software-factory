@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkException, findingKey, readExceptions, readHealthCheck } from "../src/checks/health.ts";
 import { nextBaseline, parseKnip, parseLines, ratchet } from "../src/health/findings.ts";
+import { keepLines, RECIPES, toolsFor, writeTools } from "../src/health/recipes.ts";
 
 const good = {
   tool: "knip",
@@ -89,4 +90,24 @@ test("the ratchet fails new findings, lists old ones and only shrinks the baseli
   assert.deepEqual(later.fixed, ["knip:src/a.ts:a"]);
   assert.deepEqual(later.stale.map(findingKey), ["knip:package.json:axe-core"]);
   assert.deepEqual(nextBaseline(later, base), ["knip:src/a.ts:b"]);
+});
+
+test("factory init picks dead-code tools by what is in the repo, and a match keeps only those lines", () => {
+  const root = mkdtempSync(join(tmpdir(), "recipes-"));
+  try {
+    assert.deepEqual(toolsFor(root), []);
+    assert.equal(writeTools(root), undefined);
+    for (const f of ["package.json", "pyproject.toml", "Shop.sln"]) writeFileSync(join(root, f), "");
+    assert.deepEqual(
+      toolsFor(root).map((t) => t.name),
+      ["knip", "vulture", "dotnet"],
+    );
+    assert.equal(writeTools(root), "factory/health/tools.yaml");
+    assert.equal(writeTools(root), undefined);
+    const log = "Web/Home.cs(4,5): warning IDE0051: Private member 'Home.Gone' is unused\nWeb/A.cs(1,1): warning CS8618: Non-nullable 'Name'";
+    assert.deepEqual(parseLines(keepLines(log, RECIPES.dotnet.match), "dotnet").map(findingKey), ["dotnet:Web/Home.cs:Home.Gone"]);
+    assert.equal(keepLines(log), log);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

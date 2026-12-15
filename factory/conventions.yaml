@@ -1,6 +1,7 @@
 # Project rules that no general linter knows. `factory check conventions` runs them on the files a change touches, in the Wizard and in CI.
-# Each rule: id, files (a regex on the path), detect (regex: { pattern, flags } for a line, or path: {} for any change to such a file),
-# message (what to do instead), and context (doc sections, like rules/code.md#why-no-function-comments) shown with the finding.
+# Each rule: id, files (a regex on the path), detect (regex: { pattern, flags } for a line, path: {} for any change to such a file,
+# or ast-grep: { pattern, lang } for a code shape), message (what to do instead), and context (doc sections) shown with the finding.
+# examples: a file name with a bad or a good snippet; `factory conventions --test` checks the rule flags the bad ones and only those.
 # Keep rules few and precise. Add one when an agent makes the same mistake twice. The format follows rulecast, see rules/code-health.md.
 rules:
   - id: wizard/no-inner-html
@@ -11,3 +12,24 @@ rules:
     message: Render with a Lit template instead. Raw HTML can run text from issues or agents as code.
     context:
       - AGENTS.md#boundaries
+    examples:
+      - file: wizard/ui/a.ts
+        bad: "el.innerHTML = text;"
+      - file: wizard/ui/a.ts
+        good: "render(html`<p>${text}</p>`, el);"
+      - file: src/a.ts
+        good: "el.innerHTML = text;"
+  - id: no-empty-catch
+    files: '^(src|wizard)/.*\.ts$'
+    detect:
+      ast-grep:
+        pattern: "try { $$$ } catch ($E) {}"
+        lang: typescript
+    message: Do not swallow an error. Log it, show it to the person, or let it throw.
+    context:
+      - rules/review.md
+    examples:
+      - file: src/a.ts
+        bad: "try { run(); } catch (err) {}"
+      - file: src/a.ts
+        good: "try { run(); } catch (err) { log(err); }"
