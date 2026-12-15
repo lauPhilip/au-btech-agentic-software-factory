@@ -133,6 +133,8 @@ jobs:
           npm pkg set scripts.factory=factory
           npm run factory -- init
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run factory -- health --baseline
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           git add -A
           git commit --quiet -m "(add): factory setup" -m "Co-authored-by: Demo <demo@example.com>"
 
