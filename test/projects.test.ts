@@ -13,7 +13,7 @@ import { checkProject } from "../src/checks/projects.ts";
 import { ProjectStore, readProject, repoStates } from "../wizard/server/projects.ts";
 import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
 import { afterRepos, changeName, changeSection, dependsOn, linkParts, tellParts } from "../wizard/server/changes.ts";
-import { MergeWatch } from "../wizard/server/merge-watch.ts";
+import { MergeWatch, WORKFLOW } from "../wizard/server/merge-watch.ts";
 import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
@@ -231,6 +231,8 @@ test("when a part that others wait on merges, the merge watch re-runs their depe
   assert.match(comments[0][1], /^acme\/db merged \(https:\/\/github.com\/acme\/db\/pull\/1\), so Factory Wizard re-ran the depends-on check\./);
   assert.match(comments[1][1], /found no depends-on run to re-run; push or edit the body/);
   assert.deepEqual(await watch.tick([db, api, web, other]), [], "a merge is acted on once");
+  for (const file of ["merge-order.yml", "depends-on.yml.jinja"])
+    assert.match(readFileSync(`.github/workflows/${file}`, "utf8"), new RegExp(`^name: ${WORKFLOW}$`, "m"), file);
 });
 
 test("stations pick the agent for propose, implement and verify; a thread with no station keeps the project's agent", async () => {
