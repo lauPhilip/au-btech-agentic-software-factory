@@ -15,6 +15,7 @@ Agents are good at adding code and bad at taking it away. A change can pass ever
 | A finding we keep on purpose has one entry in `factory/health/exceptions.yaml` | `factory check health` |
 | Each exception names one finding, a reason, the evidence, an owner and a review date | `factory check health` |
 | No wildcards in an exception | `factory check health` |
+| No new dead-code findings; old ones in the baseline only go down | `factory health` |
 | A duplicate Verify finds is reused or merged, or kept with an exception (`tool: duplicates`) | Verify station holds the draft PR |
 | A project rule has good and bad examples that pass | `factory conventions --test` |
 
@@ -36,5 +37,22 @@ exceptions:
 ```
 
 The evidence is where the real use is: the caller, the entry point or the config that loads it. Do not copy a whole report into the file. That makes the check quiet, but not useful.
+
+## Tools and the baseline
+
+List your dead-code tools in `factory/health/tools.yaml`. `format: knip` reads Knip's JSON. Any other tool prints one finding per line, like Vulture or `dotnet build`.
+
+```yaml
+tools:
+  - name: knip
+    run: npx knip --reporter json --no-exit-code
+    format: knip
+```
+
+`factory health` runs them, drops the exceptions and fails on new findings only.
+
+An old repo has many findings on day one. Run `factory health --baseline` once to save them in `factory/health/baseline.json`. From then on, only new findings fail. The old ones show as a cleanup list.
+
+The baseline can only shrink. When you fix an old finding, run `factory health --baseline` again to lock that in. A finding cannot be added back that way.
 
 The whole picture, with the tools per stack, is in [Keep the code healthy](../docs/code-health.md).
