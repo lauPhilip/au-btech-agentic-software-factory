@@ -27,6 +27,7 @@ export interface Project {
   agent?: string;
   model?: string;
   review_by?: string;
+  context_files?: string[];
   repos: ProjectRepo[];
   connectors?: string[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
@@ -87,6 +88,7 @@ export function createProject(repo: string, name: string, description: string, g
   const yaml = [
     "# Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.",
     "# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.",
+    "# context_files: repo files the lead reads at every start. It passes a thread only the parts that thread needs.",
     "",
     "version: 1",
     `name: ${name}`,
@@ -94,6 +96,7 @@ export function createProject(repo: string, name: string, description: string, g
     "repos:",
     `  - github: ${github}`,
     "    main: true",
+    ...(existsSync(join(repo, "AGENTS.md")) ? ["context_files:", "  - AGENTS.md"] : []),
     "threads:",
     "  approval: ask",
     "  workspace: local",
