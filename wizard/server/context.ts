@@ -1,5 +1,6 @@
 // The project context block the lead gets at every start: the brief, then notes, context files (context_files in project.yaml) and my notes,
 // with a short hash so the event log and the UI can tell versions apart. Threads never get the block; the lead passes them what they need.
+// pickContext gives the items the lead names on start_thread, word for word, to add under the thread's brief.
 // Agents on claude-agent-acp take it in the system prompt, which stays through compaction; other agents get it at the top of the first message.
 import { createHash } from "node:crypto";
 import type { AgentCommand } from "./runner.ts";
@@ -43,4 +44,16 @@ export function contextBlock(source: ContextSource): ContextBlock {
 
 export function readsSystemPrompt(agent: AgentCommand): boolean {
   return [agent.command, ...agent.args].some((part) => part.includes("claude-agent-acp"));
+}
+
+export function pickContext(source: ContextSource, names: unknown): string {
+  if (names === undefined) return "";
+  if (!Array.isArray(names) || names.some((n) => typeof n !== "string")) throw new Error("context is a list of item names from read_context");
+  const all = [{ path: "context.md", text: source.context }, ...source.notes, ...(source.files ?? []), ...(source.mine ?? [])];
+  const picked = (names as string[]).map((name) => {
+    const hit = all.find((i) => i.path === name || i.path.endsWith(`/${name}`));
+    if (!hit) throw new Error(`no context item "${name}"; read_context lists them`);
+    return `### ${hit.path}\n\n${hit.text.trim()}`;
+  });
+  return picked.length > 0 ? `\n\n## From the project context\n\n${picked.join("\n\n")}` : "";
 }

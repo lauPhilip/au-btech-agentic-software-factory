@@ -4,6 +4,7 @@
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
 // repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
+// start_thread may name context items (context.ts pickContext); only those reach the thread, under its brief. Threads get no other project context.
 // start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
 // For the Grill station the lead grills one issue against factory/intent.yaml; the Wizard posts the result and closes killed issues (see grill.ts).
 // A project whose connectors form the lethal trio without a decision record that accepts it starts no threads (see connectors.ts).
@@ -14,7 +15,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station as Classify } from "./classify.ts";
 import { readConfig, type Station } from "./config.ts";
 import { trioBlock } from "./connectors.ts";
-import { contextBlock } from "./context.ts";
+import { contextBlock, pickContext } from "./context.ts";
 
 export interface ToolDef {
   name: string;
@@ -37,6 +38,9 @@ export const TOOLS: ToolDef[] = [
         repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"),
         change: str("For work across repos: the same short change name, like new-checkout, on each repo's thread"),
         station: str("propose to write a proposal, implement to build an approved one; picks that station's agent"),
+        context: list(
+          "Project context items the thread needs, word for word, by the names read_context shows, like AGENTS.md or notes/release.md. Threads get no other project context.",
+        ),
       },
       required: ["title", "task"],
     },
@@ -141,6 +145,7 @@ export class ThreadTools {
           typeof args.repo === "string" ? args.repo : undefined,
           args.change,
           args.station === "propose" || args.station === "implement" ? args.station : undefined,
+          args.context,
         );
       case "list_threads": {
         const names = new Map(this.repos().map((r) => [r.path, r.github]));
@@ -187,12 +192,14 @@ export class ThreadTools {
     return { repo: repo.path, name: repo.github };
   }
 
-  private async start(title: string, task: string, name?: string, change?: unknown, station?: Station): Promise<string> {
+  private async start(title: string, brief: string, name?: string, change?: unknown, station?: Station, context?: unknown): Promise<string> {
     const stop = this.stopped();
     if (stop) return `not started: the factory is stopped, ${stop}`;
     let where: Where;
+    let task = brief;
     try {
       where = { ...this.where(name), change: changeName(change) };
+      task = brief + pickContext(this.project, context);
     } catch (err) {
       return `not started: ${(err as Error).message}`;
     }
@@ -201,7 +208,7 @@ export class ThreadTools {
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
     const trio = trioBlock(this.sessions.repo, this.project);
     if (trio) return `not started: ${trio}`;
-    const dup = await this.sessions.duplicate(`${title}\n\n${task}`, undefined, undefined, where.repo);
+    const dup = await this.sessions.duplicate(`${title}\n\n${brief}`, undefined, undefined, where.repo);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const agent = station ? readConfig(where.repo ?? this.sessions.repo).stations[station] : undefined;

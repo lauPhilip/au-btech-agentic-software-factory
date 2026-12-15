@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextProblems, readContextItems } from "../src/context.ts";
 import { readProjectChecks } from "../src/checks/projects.ts";
-import { contextBlock, readsSystemPrompt } from "../wizard/server/context.ts";
+import { contextBlock, pickContext, readsSystemPrompt } from "../wizard/server/context.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { primer } from "../wizard/server/lead.ts";
 
@@ -90,4 +90,20 @@ test("a project reads its context files, and a restarted lead's primer has the n
   );
   writeFileSync(join(ctx, "rules/code.md"), "Tiny PRs");
   assert.match(primer(readProject(ctx, "p")), /Tiny PRs/);
+});
+
+test("the lead picks context items for a thread by name; nothing else reaches it, and unknown names are refused", () => {
+  const source = {
+    context: "Brief",
+    notes: [{ path: "factory/projects/p/notes/release.md", text: "Release note" }],
+    files: [{ path: "AGENTS.md", text: "Rules\n" }],
+  };
+  assert.equal(pickContext(source, undefined), "");
+  assert.equal(pickContext(source, []), "");
+  assert.equal(
+    pickContext(source, ["AGENTS.md", "notes/release.md"]),
+    "\n\n## From the project context\n\n### AGENTS.md\n\nRules\n\n### factory/projects/p/notes/release.md\n\nRelease note",
+  );
+  assert.throws(() => pickContext(source, ["secrets.md"]), /no context item "secrets.md"; read_context lists them/);
+  assert.throws(() => pickContext(source, "AGENTS.md"), /a list of item names/);
 });

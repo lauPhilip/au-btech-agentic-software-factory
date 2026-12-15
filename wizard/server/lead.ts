@@ -32,7 +32,7 @@ export function primer(project: Project, repos: RepoStatus[] = [], today = new D
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
-    "Threads do not see the project context below. Put only what a thread needs into its task brief.",
+    "Threads do not see the project context below. Put only what a thread needs into its task brief, or name items in start_thread's context list.",
     'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
     ...(project.review_by && project.review_by < today
