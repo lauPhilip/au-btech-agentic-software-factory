@@ -1,8 +1,7 @@
 // Tests for the Wizard's plain-language UI text: approval cards say what the agent wants to do and why it needs a person, from the zone gate's verdict,
 // and the line a screen reader hears when something waits.
-// Also: the retro window buttons (minimize, maximize toggles, close), closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, first-run steps, the About window, the log label, the header's error text and the Terminal tab's commands.
-// And: the brand icon sprite, and the Desktop's pages: where the Wizard opens, opening, closing and moving pages, the Desktop icon order, page keys and arrow keys between icons,
-// where focus goes when a page opens or closes, and Tab wrapping inside the About window. And when the Update button shows, and what About says about updates.
+// Also: the retro window buttons (minimize, maximize toggles, close), closing an open thread, the retro scrollbars and two-column Workbench in the built styles, blocked reasons, what waits for a person, zoom keys, tab keys, the overview, the About window, the log label, the header's error text and the Terminal tab's commands.
+// And: the brand icon sprite. Desktop pages and first-run steps are in test/desktop.test.ts, the Update button in test/updates.test.ts.
 import { nothing } from "lit";
 import type { State } from "../wizard/ui/types.ts";
 import { test } from "node:test";
@@ -24,7 +23,6 @@ import { explain, projectPicker } from "../wizard/ui/header.ts";
 import { terminalText } from "../wizard/ui/commands.ts";
 import { compile } from "sass";
 import { readFileSync } from "node:fs";
-import { aboutText, notice } from "../wizard/ui/update.ts";
 
 test("approval cards explain the gate's verdict in plain words", () => {
   assert.equal(action("execute"), "run a command");
@@ -303,19 +301,4 @@ test("the Terminal tab shows only commands, each with its output and status", ()
     tool("c", "execute", "npm run lint", "", "failed"),
   ]);
   assert.equal(text, "\x1b[1m$ npm test\x1b[0m\r\n# pass 3\r\n# fail 0\r\n[completed]\r\n\r\n\x1b[1m$ npm run lint\x1b[0m\r\n[failed]\r\n");
-});
-
-test("the Update button shows for a newer version until it is skipped or put off, and About says where you stand", () => {
-  const latest = { version: "0.2.0", url: "https://github.com/o/r/releases/tag/v0.2.0", notes: ["Fixes"] };
-  const view = { current: "0.1.0", allowed: true, on: true, latest };
-  const state = reduce(initial, { type: "update", data: view });
-  assert.equal(notice(state.update)?.version, "0.2.0");
-  assert.equal(notice(state.update, "0.2.0"), undefined);
-  assert.equal(notice({ ...view, skipped: "0.2.0" }), undefined);
-  assert.equal(notice({ ...view, on: false }), undefined);
-  assert.equal(aboutText(view), "Version 0.2.0 is out.");
-  assert.equal(aboutText({ ...view, latest: undefined }), "You have the latest version.");
-  assert.equal(aboutText({ ...view, on: false }), "Update checks are off. Turn them on in Settings.");
-  assert.equal(aboutText({ ...view, allowed: false, on: false, why: "Checks run in the installed app." }), "Checks run in the installed app.");
-  assert.equal(aboutText(undefined), "");
 });
