@@ -14,7 +14,8 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions", "conventions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions", "conventions"])
+    assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
 });
 
 test("factory check fails with the broken rules and their commit", () => {
@@ -30,13 +31,26 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.equal(map.code, 1);
   assert.match(map.err, /\[autonomy-schema\]/);
 
-  const decision = (n: string, extra = "") => `---\nid: ADR-${n}\ntitle: "T"\nstatus: accepted\ndate: 2026-12-10\ndecision-makers: ["@ada"]\n${extra}---\n# ${n}\n`;
-  commit(`(add): two decisions${TRAILER}`, { "factory/decisions/0001-a.md": decision("0001"), "factory/decisions/0002-b.md": decision("0002", "supersedes: [ADR-0001]\n") });
-  const rule = "rules:\n  - { id: no-todo, files: '^src/', detect: { regex: { pattern: 'TODO' } }, message: Open an issue instead., context: [rules.md#todo] }\n";
-  commit(`(add): a convention${TRAILER}`, { "factory/conventions.yaml": rule, "rules.md": "# Rules\n\n## Todo\n\nTrack work in issues, not comments.\n", "src/c.ts": "export const c = 1; // TODO\n" });
+  const decision = (n: string, extra = "") =>
+    `---\nid: ADR-${n}\ntitle: "T"\nstatus: accepted\ndate: 2026-12-10\ndecision-makers: ["@ada"]\n${extra}---\n# ${n}\n`;
+  commit(`(add): two decisions${TRAILER}`, {
+    "factory/decisions/0001-a.md": decision("0001"),
+    "factory/decisions/0002-b.md": decision("0002", "supersedes: [ADR-0001]\n"),
+  });
+  const rule =
+    "rules:\n  - { id: no-todo, files: '^src/', detect: { regex: { pattern: 'TODO' } }, message: Open an issue instead., context: [rules.md#todo] }\n";
+  commit(`(add): a convention${TRAILER}`, {
+    "factory/conventions.yaml": rule,
+    "rules.md": "# Rules\n\n## Todo\n\nTrack work in issues, not comments.\n",
+    "src/c.ts": "export const c = 1; // TODO\n",
+  });
   const conventions = factory(dir, "check", "conventions", "HEAD~1..HEAD");
   assert.equal(conventions.code, 1);
   assert.match(conventions.err, /src\/c\.ts:1 \[no-todo\] Open an issue instead\. See rules\.md#todo: Track work in issues, not comments\./);
+  writeFileSync(join(dir, "factory/conventions.yaml"), rule.replace("context: [rules.md#todo]", "examples: [{ file: src/x.ts, good: '// TODO' }]"));
+  const examples = factory(dir, "conventions", "--test");
+  assert.equal(examples.code, 1);
+  assert.match(examples.err, /no-todo example 1 \[conventions-example\] the good example in src\/x\.ts is flagged/);
   const links = factory(dir, "check", "decisions");
   assert.equal(links.code, 1);
   assert.match(links.err, /0002-b\.md \[decision-link\] ADR-0001 must have status superseded/);
@@ -46,7 +60,10 @@ test("factory check fails with the broken rules and their commit", () => {
   assert.equal(JSON.parse(readFileSync(join(dir, ".factory/manifest.json"), "utf8")).kind, "FactoryManifest");
   const index = factory(dir, "decisions");
   assert.equal(index.code, 0, index.err);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".factory/decisions.json"), "utf8")).map((d: { id: string }) => d.id), ["ADR-0001", "ADR-0002"]);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(dir, ".factory/decisions.json"), "utf8")).map((d: { id: string }) => d.id),
+    ["ADR-0001", "ADR-0002"],
+  );
 });
 
 test("factory init fills in the Copier owner and mode, and says when it has no answers", () => {
@@ -70,7 +87,10 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   assert.doesNotMatch(map, /default_level/);
   const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"), "our own zones are gone");
-  assert.deepEqual(zones.find((z) => z.name === "factory"), undefined);
+  assert.deepEqual(
+    zones.find((z) => z.name === "factory"),
+    undefined,
+  );
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"), "agent cards get the owner");
   assert.equal(factory(dir, "check", "autonomy").code, 0);
   assert.match(factory(dir, "init").out, /nothing to change/);
@@ -86,9 +106,9 @@ test("factory check files covers C# and Python, and follows factory/files.yaml",
   assert.equal(run.code, 1);
   assert.match(run.err, /src\/Order.cs \[comment-placement\] line 4/);
   assert.match(run.err, /jobs\/run.py \[comment-placement\] line 4/);
-  writeFileSync(join(dir, "factory/files.yaml"), "languages:\n  c: [\".ts\"]\n");
+  writeFileSync(join(dir, "factory/files.yaml"), 'languages:\n  c: [".ts"]\n');
   assert.equal(factory(dir, "check", "files", "HEAD~1..HEAD").code, 0);
-  writeFileSync(join(dir, "factory/files.yaml"), "languages:\n  lisp: [\".el\"]\n");
+  writeFileSync(join(dir, "factory/files.yaml"), 'languages:\n  lisp: [".el"]\n');
   assert.match(factory(dir, "check", "files", "HEAD~1..HEAD").err, /\[files-config\] unknown comment style "lisp"/);
 });
 
@@ -105,7 +125,9 @@ test("factory check exempts a bot commit only on a PR the bot opened", () => {
 
 test("factory check passes an adopter's Copier setup commit, however many files it adds", () => {
   const { dir, commit } = repo();
-  const files = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`rules/r${i}.md`, "---\nowner: \"@acme\"\nstatus: active\nreview_by: 2099-01-01\n---\n# rule\n"]));
+  const files = Object.fromEntries(
+    Array.from({ length: 20 }, (_, i) => [`rules/r${i}.md`, '---\nowner: "@acme"\nstatus: active\nreview_by: 2099-01-01\n---\n# rule\n']),
+  );
   commit(`(add): factory setup${TRAILER}`, { ...files, ".copier-answers.yml": "owner: '@acme'\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
@@ -126,7 +148,10 @@ test("factory shows usage and exits 2 for an unknown command or a missing origin
 
 test("factory readiness lists blockers, runs checks with --run, and exits 1 until the repo is ready", () => {
   const { dir, commit } = repo();
-  commit(`(add): checks${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(1)\"\n    tests: test/*.js\n", ".env": "KEY=1\n" });
+  commit(`(add): checks${TRAILER}`, {
+    "factory/wizard.yaml": 'checks:\n  - name: tests\n    run: node -e "process.exit(1)"\n    tests: test/*.js\n',
+    ".env": "KEY=1\n",
+  });
   const first = factory(dir, "readiness", "--run");
   assert.equal(first.code, 1);
   assert.match(first.out, /✗ check tests: fails before any agent change/);
@@ -134,7 +159,10 @@ test("factory readiness lists blockers, runs checks with --run, and exits 1 unti
   assert.match(first.out, /2 thing\(s\) block agents\./);
 
   execFileSync("git", ["-C", dir, "rm", "-q", "--cached", ".env"]);
-  commit(`(fix): passing tests${TRAILER}`, { "factory/wizard.yaml": "checks:\n  - name: tests\n    run: node -e \"process.exit(0)\"\n    tests: test/*.js\n", ".gitignore": ".factory/\n.env\n" });
+  commit(`(fix): passing tests${TRAILER}`, {
+    "factory/wizard.yaml": 'checks:\n  - name: tests\n    run: node -e "process.exit(0)"\n    tests: test/*.js\n',
+    ".gitignore": ".factory/\n.env\n",
+  });
   const json = JSON.parse(factory(dir, "readiness", "--run", "--json").out) as { name: string; level: string }[];
   assert.equal(json.find((i) => i.name === "check tests")?.level, "ok");
   assert.equal(json.find((i) => i.name === "secrets")?.level, "ok");
@@ -143,7 +171,11 @@ test("factory readiness lists blockers, runs checks with --run, and exits 1 unti
 
 test("factory check writing scores plain English and flags new long sentences, but not code, tables or old lines", () => {
   assert.deepEqual(["cat", "table", "readable", "the"].map(syllables), [1, 2, 3, 1]);
-  assert.deepEqual(prose("# Title\n\n<!-- a\nlong note -->Run it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), ["Run it.", "Then stop.", "Docs help."]);
+  assert.deepEqual(prose("# Title\n\n<!-- a\nlong note -->Run it. Then stop.\n\n```\nlong code line here\n```\n| a | b |\n- [Docs](https://x.org) help."), [
+    "Run it.",
+    "Then stop.",
+    "Docs help.",
+  ]);
   assert.ok(ease(["The cat sat on the mat."]) > 100 && ease(["Organisational capability reconfiguration necessitates institutionalised deliberation."]) < 0);
   const { dir, commit } = repo();
   const long = "This sentence has far too many words in it because it keeps going on and on about one small thing without a stop.";
