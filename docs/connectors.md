@@ -24,6 +24,20 @@ integrations/<name>/
 | `hosts` | The only hosts it may call. `*.example.com` matches any subdomain |
 | `secrets` | Names of the environment variables it needs, never the values |
 | `tools` | Every tool, sorted into `read`, `write`, `irreversible` or `deny` |
+| `settings` | Plain values the user fills in once, such as a tenant or instance name. The connector gets them as environment variables |
+| `keys` | What the user types in, such as a client secret. Kept encrypted on the PC, never in the repo |
+| `check` | A read tool that tests the connection, such as listing companies |
+| `rotate_by` | For a key no mint can shorten, the date by which it must be replaced |
+
+`${NAME}` in `hosts` and `mint` is filled from `settings`, so one connector works for every company's own instance:
+
+```yaml
+settings:
+  SN_INSTANCE: { label: Instance name, help: The part before .service-now.com }
+hosts: ["${SN_INSTANCE}.service-now.com"]
+```
+
+A filled host must still be one plain host name. So a setting can never add a wildcard or a second host.
 
 ## Tool classes
 
@@ -85,7 +99,7 @@ Without the Wizard, `npm run factory -- integrations add <name>` adds the connec
 - **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
 - **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused.
 - **Secrets:** a connector gets only the secrets it names. When the Wizard starts, it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
-- **Short-lived tokens:** give a secret a `mint` command and the Wizard runs it each time the connector starts, instead of keeping a long-lived secret. The command prints `{"value": "...", "expires_at": "<ISO time>"}` or just the token, like AWS `credential_process`. Tokens may live at most 60 minutes. A reviewed connector must mint every secret; `factory check connectors` fails otherwise.
+- **Short-lived tokens:** give a secret a `mint` command instead of keeping a long-lived secret. The Wizard runs it each time the connector starts. The command prints `{"value": "...", "expires_at": "<ISO time>"}` or just the token, like AWS `credential_process`. Tokens may live at most 60 minutes. A reviewed connector must mint every secret. A static key may instead have a `rotate_by` date that has not passed. `factory check connectors` fails otherwise.
 
   ```yaml
   secrets: [ECONOMIC_AGREEMENT_GRANT_TOKEN]
