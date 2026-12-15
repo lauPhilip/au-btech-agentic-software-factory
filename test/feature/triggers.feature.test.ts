@@ -1,9 +1,11 @@
 // Feature test for issue triggers: the real Wizard opens a repo with one trigger on, a fake `gh` that lists two new issues, a log where
 // Verify accepted the last 10 threads, and the docs zone in auto. The issue from a teammate with write access is classified by a lead on the
-// fake agent and starts a thread, which then gets checks and Verify. The outsider's issue is skipped before any agent sees it.
+// fake agent and starts a thread, which then gets checks and Verify, and opens a draft PR that closes the issue. The outsider's issue is
+// skipped before any agent sees it.
 // Linux and macOS only. A new file because no feature test covers triggers.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -45,7 +47,7 @@ before(async () => {
   writeFileSync(join(bin, "issues.json"), JSON.stringify(ISSUES));
   writeFileSync(
     join(bin, "bin/gh"),
-    `#!/bin/sh\necho "$*" >> "${join(bin, "gh.log")}"\ncase "$*" in\n  "api -i "*) printf 'HTTP/1.1 200 OK\\r\\nETag: W/"1"\\r\\n\\r\\n'; cat "${join(bin, "issues.json")}" ;;\n  *collaborators/mia/permission*) echo write ;;\n  *collaborators/*/permission*) echo read ;;\n  "auth status"*) echo "Logged in to github.com account tester" ;;\n  "label create"*|"issue edit"*|"issue comment"*) ;;\n  *) echo "[]" ;;\nesac\nexit 0\n`,
+    `#!/bin/sh\necho "$*" >> "${join(bin, "gh.log")}"\ncase "$*" in\n  "api -i "*) printf 'HTTP/1.1 200 OK\\r\\nETag: W/"1"\\r\\n\\r\\n'; cat "${join(bin, "issues.json")}" ;;\n  *collaborators/mia/permission*) echo write ;;\n  *collaborators/*/permission*) echo read ;;\n  "auth status"*) echo "Logged in to github.com account tester" ;;\n  "label create"*|"issue edit"*|"issue comment"*) ;;\n  "pr create"*) echo https://github.com/o/r/pull/99 ;;\n  *) echo "[]" ;;\nesac\nexit 0\n`,
   );
   chmodSync(join(bin, "bin/gh"), 0o755);
   path = process.env.PATH;
@@ -57,6 +59,8 @@ before(async () => {
     ".factory/wizard/history.jsonl": `${Array.from({ length: 10 }, (_, i) => verdict(i)).join("\n")}\n`,
   };
   wizard = await openWizard({ files });
+  execFileSync("git", ["init", "-q", "--bare", join(bin, "origin.git")]);
+  execFileSync("git", ["-C", wizard.repo, "remote", "add", "origin", join(bin, "origin.git")]);
 });
 
 after(async () => {
@@ -82,7 +86,7 @@ async function until(type: string, ok: (e: { session: string; data: Record<strin
   return events(type).filter(ok);
 }
 
-test("a teammate's issue starts a thread with checks and Verify; an outsider's is skipped unread", { skip: !unix }, async () => {
+test("a teammate's issue starts a thread with checks, Verify and a draft PR; an outsider's is skipped unread", { skip: !unix }, async () => {
   const [fired] = await until("trigger.fired", (e) => e.data.issue === 21);
   assert.deepEqual([fired.data.trigger, fired.data.via, fired.data.outcome, fired.data.zones], ["Team issues", "mia has write access", "started", ["docs"]]);
   const [skipped] = await until("trigger.skipped", (e) => e.data.issue === 22);
@@ -94,7 +98,9 @@ test("a teammate's issue starts a thread with checks and Verify; an outsider's i
     .waitFor();
   const [verify] = await until("verify.started", (e) => e.session === fired.data.session);
   assert.ok(verify);
+  await until("pr.opened", (e) => e.session === fired.data.session);
   const gh = readFileSync(join(bin, "gh.log"), "utf8");
+  assert.match(gh, /pr create --draft .*--body Closes #21\./);
   assert.match(gh, /issue edit 21 --add-label docs,factory/);
   assert.doesNotMatch(gh, /issue edit 22/);
 });
