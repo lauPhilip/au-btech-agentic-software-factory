@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { duration, median } from "./latency.js";
 
-export interface Change {
+interface Change {
   pr: number;
   merged: number;
   first: number;
@@ -28,7 +28,7 @@ const DAY = 86_400;
 const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64_000_000 });
 const lines = (stat: string) => [...stat.matchAll(/(\d+) (?:insertion|deletion)/g)].reduce((n, m) => n + Number(m[1]), 0);
 
-export function changes(repo: string): { changes: Change[]; reverts: number[] } {
+function changes(repo: string): { changes: Change[]; reverts: number[] } {
   const log = git(repo, ["log", "--first-parent", "--format=%H%x09%P%x09%at%x09%ct%x09%s"]).split("\n").filter(Boolean);
   const out: Change[] = [];
   const reverts: number[] = [];
@@ -49,7 +49,7 @@ export function changes(repo: string): { changes: Change[]; reverts: number[] } 
 
 const day = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 
-export function period(all: Change[], reverts: number[], from: number, to: number): Period {
+function period(all: Change[], reverts: number[], from: number, to: number): Period {
   const mine = all.filter((c) => c.merged >= from && c.merged < to);
   const back = reverts.filter((t) => t >= from && t < to).length;
   const weeks = Math.max(1, Math.round((to - from) / (7 * DAY)));
