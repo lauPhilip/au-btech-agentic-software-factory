@@ -49,6 +49,8 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
       {
         saved: state.connectorKeys,
         save,
+        tested: state.connectorTest,
+        test: (connector) => send({ type: "connector.test", data: { connector } }),
       },
     );
   }
