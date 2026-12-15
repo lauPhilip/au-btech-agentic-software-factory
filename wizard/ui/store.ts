@@ -35,6 +35,7 @@ function field(c: Connector, name: string, f: ConnectField, value: string, secre
   const hint = secret ? (saved ? "saved; type a new one to replace it" : "not saved yet") : (f.default ?? "");
   return html`<label class="store__field">${f.label}
     <input class="field" name=${name} id=${`${c.name}-${name}`} type=${secret ? "password" : "text"} autocomplete="off" .value=${secret ? "" : value} placeholder=${hint} />
+    ${secret && saved ? html`<span class="label">Saved. Type a new one to replace it.</span>` : nothing}
     ${f.help ? html`<span class="label">${f.help}</span>` : nothing}</label>`;
 }
 

@@ -126,7 +126,7 @@ test("Connect saves the host as text and the password only through the OS secure
   assert.ok(!file || !readFileSync(file, "utf8").includes("pw-test-secret-9"), "the password is never written as plain text");
   if (/Keys saved/.test(text)) {
     assert.match(readFileSync(file!, "utf8"), /"SAP_HOST": "s4.test.example"/);
-    assert.match(await wizard.waitFor(/saved; type a new one/), /SAP host/);
+    assert.match(await wizard.waitFor(/Saved\. Type a new one/), /SAP host/);
   }
   const logs = join(repo, ".factory/wizard");
   const lines = readdirSync(logs)
