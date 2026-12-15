@@ -8,7 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { makeGet, need, origin, query, type Fetch } from "../integrations/_lib/http.mts";
 import { readServer, type ReadTool } from "../integrations/_lib/server.mts";
-import { guid, list, page, quoted } from "../integrations/_lib/odata.mts";
+import { guid, list, page, PAGE, quoted } from "../integrations/_lib/odata.mts";
 import { cookieSession } from "../integrations/_lib/session.mts";
 import { oauthToken, tokenFlags, type Post } from "../src/token.ts";
 import { CLI } from "./cli-repo.ts";
@@ -74,6 +74,7 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
 });
 
 test("OData paging keeps $ in the query, ids are checked or quoted, and pages read v4 and v2 answers", () => {
+  assert.deepEqual(Object.keys(PAGE), ["top", "skip", "filter"]);
   assert.equal(list("Items", {}), "Items?$top=20");
   assert.equal(
     list("A_Product", { top: 5, skip: 10, filter: "Name eq 'A B'" }, { $format: "json" }),

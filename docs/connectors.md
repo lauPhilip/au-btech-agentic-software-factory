@@ -51,6 +51,7 @@ For another language, copy the folder by hand and change `run`, for example to `
 
 - `http.mts`: a GET-only JSON client that only calls the one host it was started for.
 - `server.mts`: a read-only MCP server built from a table of tools, with input checks.
+- `odata.mts`: paging inputs (`top`, `skip`, `filter`), id checks and page shapes for OData systems such as SAP and Business Central.
 - `session.mts`: sign-in for systems that give a session cookie, such as SAP Business One.
 
 ### Tokens from a client ID and secret
