@@ -1,5 +1,5 @@
 // Commit check from rules/commits.md: 2 to 3 files per commit, a tag prefix, and a Co-authored-by trailer. Trusted bots are exempt from the first and last, but only on a pull request the same bot opened.
-// A Copier commit (one that adds or changes .copier-answers.yml) is exempt from the file count, since Copier writes the whole factory at once.
+// A Copier commit (one that adds or changes .copier-answers.yml) is exempt from the file count, since Copier writes the whole factory at once. A moved file counts once, as in the PR size check.
 import { execFileSync } from "node:child_process";
 
 export interface Commit {
@@ -72,6 +72,6 @@ export function readCommits(range: string, opener = process.env.PR_OPENER || und
     message: git(["log", "-1", "--format=%B", sha]).trim(),
     author: git(["log", "-1", "--format=%an", sha]).trim(),
     opener,
-    files: git(["diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean),
+    files: git(["diff-tree", "-M", "--no-commit-id", "--name-only", "-r", "--root", sha]).split("\n").filter(Boolean),
   }));
 }

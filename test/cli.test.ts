@@ -15,6 +15,11 @@ test("factory check all passes a commit that follows every rule", () => {
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
   for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  mkdirSync(join(dir, "lib"));
+  for (const f of ["a", "b"]) execFileSync("git", ["-C", dir, "mv", `src/${f}.ts`, `lib/${f}.ts`], { stdio: "ignore" });
+  commit(`(refactor): move two files${TRAILER}`, {});
+  const moved = factory(dir, "check", "commits", "HEAD~1..HEAD");
+  assert.equal(moved.code, 0, moved.err);
 });
 
 test("factory check fails with the broken rules and their commit", () => {
