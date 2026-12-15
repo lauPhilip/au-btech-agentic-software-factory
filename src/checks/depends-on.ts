@@ -36,7 +36,7 @@ export function checkDependsOn(body: string, read: ReadPull): Violation[] {
   });
 }
 
-export const ghPull: ReadPull = (url) => {
+const ghPull: ReadPull = (url) => {
   const [, owner, repo, number] = PULL.exec(url) ?? [];
   if (!owner) throw new Error(`${url} is not a pull request URL`);
   const out = execFileSync("gh", ["api", `repos/${owner}/${repo}/pulls/${number}`], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
