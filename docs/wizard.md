@@ -135,7 +135,7 @@ With `stop_at: review`, a verified thread opens a draft pull request that says "
 - A clean round ends the loop.
 - After `review_rounds` rounds, the loop stops, adds the `needs-human` label and says why.
 
-The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events.
+The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events. The Today window on the Desktop says which triggers are on or paused.
 
 ## Settings
 
