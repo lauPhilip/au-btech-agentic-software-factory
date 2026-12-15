@@ -1,22 +1,35 @@
 # Weekly dependency updates for npm packages and pinned GitHub Actions.
+# Minor and patch updates come as one grouped PR; each major comes alone, so one hard upgrade can't block the rest.
+# A new version waits 3 days (cooldown) before Dependabot offers it. Our lock file must follow the same rule: npm resolves the whole tree with
+# that cutoff, so a locked version younger than 3 days fails the run (it did on 2026-12-09). Install with npm install --before=<3 days ago>.
+# TypeScript majors wait until typescript-eslint supports them (its peer range ends below 6.1 today).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: "(chore):"
     ignore:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
       npm:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: "(chore):"
+    groups:
+      actions:
+        patterns: ["*"]

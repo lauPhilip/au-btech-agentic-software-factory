@@ -4,6 +4,10 @@ What changed in each version of the template and Factory Wizard. Newest first. E
 
 ## Unreleased
 
+Wizard upkeep (#893):
+
+- Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
+
 Merge order across repos (#931):
 
 - Proposal: a part of a linked change can't merge before the parts it needs (`specs/merge-order/proposal.md`).
