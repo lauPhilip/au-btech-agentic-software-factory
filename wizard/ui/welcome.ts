@@ -8,7 +8,11 @@ import type { AgentStatusView, LocalModelsView } from "./types.ts";
 import { waiting } from "./attention.ts";
 import type { ConversationView, State } from "./types.ts";
 
-export const STARTERS = ["Explain this repo to me in plain words", "Find a small, safe first task for an agent", "Add a README section on how to run the tests"];
+export const STARTERS = [
+  "Explain this repo to me in plain words",
+  "Find a small, safe first task for an agent",
+  "Add a README section on how to run the tests",
+];
 
 export interface Step {
   label: string;
@@ -64,14 +68,20 @@ export function todayBody(state: State, open: (thread?: string) => void, go?: (p
   const need = waiting(state);
   const threads = todayThreads(state);
   return html`<div class="today">
-    ${need.count > 0
-      ? html`<p class="today__need"><b>${need.count} waiting for you.</b> ${need.text}. <button class="button" type="button" @click=${() => open(need.thread)}>Open it</button></p>`
-      : html`<p>Nothing waits for you.</p>`}
+    ${
+      need.count > 0
+        ? html`<p class="today__need"><b>${need.count} waiting for you.</b> ${need.text}. <button class="button" type="button" @click=${() => open(need.thread)}>Open it</button></p>`
+        : html`<p>Nothing waits for you.</p>`
+    }
     ${triggersLine(state, go)}
     <h3>Open threads</h3>
-    ${threads.length === 0 ? html`<p>No open threads.</p>` : html`<ul class="list" aria-label="Open threads">
+    ${
+      threads.length === 0
+        ? html`<p>No open threads.</p>`
+        : html`<ul class="list" aria-label="Open threads">
       ${threads.map((t) => html`<li><button type="button" @click=${() => open(t.id)}>${t.title || t.branch}</button> <span class="badge">${t.state}</span></li>`)}
-    </ul>`}
+    </ul>`
+    }
     ${Object.keys(state.leads).length === 0 ? welcome(state, go) : nothing}
   </div>`;
 }
