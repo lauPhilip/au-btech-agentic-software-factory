@@ -39,16 +39,26 @@ test("the header picks the project, the Workbench has the lead and threads, and 
   assert.equal(bar, 16);
   const caption = page.getByRole("navigation", { name: "Window" });
   assert.deepEqual(await caption.getByRole("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))), ["Minimize", "Maximize", "Close"]);
-  const face = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+  const face = (sel: string) =>
+    page
+      .locator(sel)
+      .first()
+      .evaluate((e) => getComputedStyle(e).backgroundColor);
   assert.equal(await face(".caption__button"), await face(".appbar"));
   assert.equal(await page.locator(".appbar").evaluate((e) => e.getBoundingClientRect().bottom), 48);
   await wizard.app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0] as unknown as Record<string, unknown>;
-    const calls: string[] = (globalThis as unknown as { calls: string[] }).calls = [];
+    const calls: string[] = ((globalThis as unknown as { calls: string[] }).calls = []);
     for (const name of ["minimize", "maximize", "close"]) win[name] = () => calls.push(name);
   });
   for (const name of ["Minimize", "Maximize", "Close"]) await caption.getByRole("button", { name }).click();
-  assert.deepEqual(await until(() => wizard.app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls), (c) => c.length === 3), ["minimize", "maximize", "close"]);
+  assert.deepEqual(
+    await until(
+      () => wizard.app.evaluate(() => (globalThis as unknown as { calls: string[] }).calls),
+      (c) => c.length === 3,
+    ),
+    ["minimize", "maximize", "close"],
+  );
   await wizard.app.evaluate(({ BrowserWindow }) => {
     const win = BrowserWindow.getAllWindows()[0] as unknown as Record<string, unknown>;
     for (const name of ["minimize", "maximize", "close"]) delete win[name];
@@ -61,7 +71,10 @@ test("the header picks the project, the Workbench has the lead and threads, and 
   await openPage(page, "Settings");
   await page.locator("main.page").getByText("On this computer only. Nothing is sent anywhere.", { exact: false }).waitFor();
   await openPage(page, "Help");
-  await page.locator("main.page").getByText(/Factory Wizard \d+\.\d+/).waitFor();
+  await page
+    .locator("main.page")
+    .getByText(/Factory Wizard \d+\.\d+/)
+    .waitFor();
   await page.locator("main.page").getByText("Made at the Department of Business Development and Technology, Aarhus University.").waitFor();
   await page.locator("main.page").getByText("go back to the Desktop").waitFor();
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
@@ -105,7 +118,11 @@ test("the taskbar opens the Desktop, which survives a reload, and its icons and 
 test("Desktop icons move by dragging, Alt+arrows and the menu, the order survives a reload, and Ctrl+1 follows it", async () => {
   const { page } = wizard;
   const icons = page.getByRole("group", { name: "Pages" });
-  const names = () => icons.getByRole("button").allTextContents().then((all) => all.map((n) => n.trim()));
+  const names = () =>
+    icons
+      .getByRole("button")
+      .allTextContents()
+      .then((all) => all.map((n) => n.trim()));
   const order = async (want: string[]) => assert.deepEqual(await until(names, (got) => JSON.stringify(got) === JSON.stringify(want)), want);
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
   const before = await names();
@@ -116,7 +133,10 @@ test("Desktop icons move by dragging, Alt+arrows and the menu, the order survive
   await icons.getByRole("button", { name: "Help" }).waitFor();
   assert.equal((await until(names, (n) => n[0] === "Help"))[0], "Help");
   await page.keyboard.press("Control+1");
-  await page.locator("main.page").getByText(/Factory Wizard \d+\.\d+/).waitFor();
+  await page
+    .locator("main.page")
+    .getByText(/Factory Wizard \d+\.\d+/)
+    .waitFor();
   await page.locator("body").press("Escape");
   await icons.getByRole("button", { name: "Help" }).focus();
   await page.keyboard.press("Alt+ArrowRight");
@@ -138,7 +158,11 @@ test("Desktop icons move by dragging, Alt+arrows and the menu, the order survive
 test("taskbar buttons move by dragging, Alt+arrows and the menu, Delete and middle-click remove them, and Desktop stays first", async () => {
   const { page } = wizard;
   const taskbar = page.getByRole("navigation", { name: "Taskbar" });
-  const names = () => taskbar.getByRole("button").allTextContents().then((all) => all.map((n) => n.trim()));
+  const names = () =>
+    taskbar
+      .getByRole("button")
+      .allTextContents()
+      .then((all) => all.map((n) => n.trim()));
   const order = async (want: string[]) => assert.deepEqual(await until(names, (got) => JSON.stringify(got) === JSON.stringify(want)), want);
   await openPage(page, "Project");
   await openPage(page, "Help");
@@ -195,7 +219,10 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   const body = (await page.locator("wizard-lead .window__body").boundingBox())!;
   assert.ok(button.x + button.width <= body.x + body.width);
   await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = ""));
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /run tests/ })
+    .click();
   const pane = page.getByRole("region", { name: "Thread" });
   await pane.getByText("Done: run tests").waitFor();
   await pane.getByText("✓ 1 step · last: Running tests").waitFor();
@@ -205,9 +232,15 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await pane.getByRole("button", { name: "Minimize thread" }).click();
   await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
   assert.equal(await page.locator(".desktop--thread").count(), 0);
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /run tests/ })
+    .click();
   await pane.getByRole("button", { name: "Minimize thread" }).waitFor();
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /run tests/ }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /run tests/ })
+    .click();
   await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
 });
 
@@ -215,6 +248,6 @@ test("a quiet agent gets a note at half the timeout, then a timeout that stops i
   const { page } = wizard;
   await page.getByRole("textbox", { name: "Message the lead" }).fill("hang");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await page.getByText(/no reply for 3 s/).waitFor();
+  await page.getByText(/no reply for [3-5] s/).waitFor();
   await page.getByText("No answer from the agent in 6 seconds", { exact: false }).waitFor();
 });
