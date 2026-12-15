@@ -1,0 +1,41 @@
+{
+  "note": "Shaped from HubSpot's CRM API v3 docs, not recorded from a live account.",
+  "env": { "HUBSPOT_SERVICE_KEY": "test-key" },
+  "headers": { "authorization": "Bearer test-key" },
+  "calls": [
+    {
+      "tool": "hubspot_list_contacts",
+      "args": {},
+      "url": "https://api.hubapi.com/crm/v3/objects/contacts?limit=20",
+      "answer": { "results": [{ "id": "51", "properties": { "email": "anna@example.com" } }], "paging": { "next": { "after": "52", "link": "x" } } },
+      "result": { "items": [{ "id": "51", "properties": { "email": "anna@example.com" } }], "next": "52" }
+    },
+    {
+      "tool": "hubspot_list_deals",
+      "args": { "limit": 5, "after": "52", "properties": "dealname,amount" },
+      "url": "https://api.hubapi.com/crm/v3/objects/deals?limit=5&after=52&properties=dealname%2Camount",
+      "answer": { "results": [{ "id": "9", "properties": { "dealname": "Renewal", "amount": "1000" } }] },
+      "result": { "items": [{ "id": "9", "properties": { "dealname": "Renewal", "amount": "1000" } }] }
+    },
+    {
+      "tool": "hubspot_get_object",
+      "args": { "type": "companies", "id": "1234" },
+      "url": "https://api.hubapi.com/crm/v3/objects/companies/1234",
+      "answer": { "id": "1234", "properties": { "name": "Adatum" } },
+      "result": { "id": "1234", "properties": { "name": "Adatum" } }
+    },
+    {
+      "tool": "hubspot_list_properties",
+      "args": { "type": "tickets" },
+      "url": "https://api.hubapi.com/crm/v3/properties/tickets",
+      "answer": { "results": [{ "name": "subject", "label": "Ticket name", "type": "string", "fieldType": "text" }] },
+      "result": [{ "name": "subject", "label": "Ticket name", "type": "string" }]
+    }
+  ],
+  "refused": [
+    { "tool": "hubspot_get_object", "args": { "type": "users", "id": "1" }, "match": "must be one of" },
+    { "tool": "hubspot_get_object", "args": { "type": "contacts", "id": "1/../../x" }, "match": "must be a number" },
+    { "tool": "hubspot_list_contacts", "args": { "limit": 500 }, "match": "at most 100" }
+  ],
+  "missing": "set HUBSPOT_SERVICE_KEY"
+}
