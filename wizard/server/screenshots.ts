@@ -4,6 +4,8 @@
 // sessions.ts calls shootLater when a person presses Verify.
 // The UI gets each shot as a data URL; the log keeps only the paths.
 // A side starts the app only once nothing answers at the URL, so it never shoots the other side's app while that one still stops.
+// Every wait has a limit (wait_seconds, and at most 15 s for the old app to stop), and so does each capture, so a stuck page or a hidden
+// window that never paints ends as an error in the record, never as a silent hang.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
@@ -79,7 +81,7 @@ async function answers(url: string): Promise<boolean> {
 }
 
 async function waitFree(url: string, seconds: number): Promise<void> {
-  const until = Date.now() + seconds * 1000;
+  const until = Date.now() + Math.min(seconds, 15) * 1000;
   while (await answers(url)) {
     if (Date.now() > until) throw new Error(`something else still answers at ${url}`);
     await pause(300);
@@ -97,6 +99,14 @@ async function waitUp(url: string, seconds: number): Promise<void> {
     }
   }
   throw new Error(`the app did not answer at ${url} within ${seconds}s`);
+}
+
+function limit<T>(work: Promise<T>, seconds: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>(
+    (_, reject) => (timer = setTimeout(() => reject(new Error(`the capture of ${what} did not finish within ${seconds}s`)), seconds * 1000)),
+  );
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
 function serve(command: string, cwd: string): () => void {
@@ -124,7 +134,7 @@ async function shootSide(side: Shot["side"], cwd: string, job: ShotsJob, folder:
     const shots: Shot[] = [];
     for (const page of job.config.pages) {
       for (const width of job.config.widths) {
-        const { png, console } = await job.capture(job.config.url + page, width);
+        const { png, console } = await limit(job.capture(job.config.url + page, width), job.config.waitSeconds, `${page} at ${width}px`);
         const path = join(folder, `${side}-${slug(page)}-${width}.png`);
         writeFileSync(path, png);
         shots.push({ side, page, width, path, console });
