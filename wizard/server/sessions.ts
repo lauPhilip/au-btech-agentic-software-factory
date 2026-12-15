@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner } from "./runner.ts";
-import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
+import { addWorktree, branchName, said, spawnConnect, TRANSCRIPT, type Connect } from "./worktree.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { readGate, threadGate } from "./gate.ts";
@@ -33,8 +33,6 @@ import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
-
-const TRANSCRIPT = 4000;
 
 export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
 
