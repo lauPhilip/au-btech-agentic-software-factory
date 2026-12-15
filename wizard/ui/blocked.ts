@@ -3,7 +3,8 @@
 import type { ConversationView } from "./types.ts";
 
 export const BUDGET_GAP = "Budget used";
-export const budgetText = (h: Record<string, unknown>) => `${BUDGET_GAP}: ${String(h.used)} of ${String(h.cap)} ${h.limit === "tokens" ? "tokens" : "agent minutes"}. Add more or stop the thread.`;
+export const budgetText = (h: Record<string, unknown>) =>
+  `${BUDGET_GAP}: ${String(h.used)} of ${String(h.cap)} ${h.limit === "tokens" ? "tokens" : "agent minutes"}. Add more or stop the thread.`;
 
 const MISSING = /MODULE_NOT_FOUND|Cannot find (module|package)|ERR_MODULE_NOT_FOUND|command not found|is not recognized/;
 

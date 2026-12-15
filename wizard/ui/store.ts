@@ -48,18 +48,26 @@ function card(c: Connector, open: boolean, toggle: (name: string) => void, proje
     </button>
     <p class="label">${c.description}</p>
     <p class="store__meta">${counts(c)}</p>
-    ${open
-      ? html`<div class="store__details">
+    ${
+      open
+        ? html`<div class="store__details">
           <p>Owner ${c.owner}. Runs against: ${c.environment}. Calls: ${c.hosts?.join(", ") || "no hosts"}.</p>
           ${c.status === "draft" ? html`<p class="warn">Draft: not reviewed yet. Use it in the sandbox only.</p>` : nothing}
           <table class="grid"><tbody>${(Object.keys(CLASS) as (keyof typeof CLASS)[]).map((k) => html`<tr><th>${CLASS[k]}</th><td>${c.tools[k]?.join(", ") || "none"}</td></tr>`)}</tbody></table>
           ${addButton(c, project, added, set)}
         </div>`
-      : nothing}
+        : nothing
+    }
   </li>`;
 }
 
-export function storeView(factory: FactoryView | undefined, state: StoreState, change: (next: StoreState) => void, project?: ProjectView, set: Toggle = () => undefined): TemplateResult {
+export function storeView(
+  factory: FactoryView | undefined,
+  state: StoreState,
+  change: (next: StoreState) => void,
+  project?: ProjectView,
+  set: Toggle = () => undefined,
+): TemplateResult {
   const list = filterConnectors(factory?.connectors ?? [], state.query, state.shelf, project?.connectors);
   const toggle = (name: string) => change({ ...state, open: state.open === name ? undefined : name });
   const trio = project && !project.allow_trio ? lethalTrio((factory?.connectors ?? []).filter((c) => project.connectors?.includes(c.name))) : undefined;
