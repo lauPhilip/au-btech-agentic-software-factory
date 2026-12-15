@@ -13,6 +13,10 @@ A new company's first run works (#750):
 - Try each check on the Project page runs every check once and says what to fix.
 - The lead shows starter tasks and keeps one report line per thread.
 
+Safer agent installs (#301):
+
+- The Wizard installs pinned agents with `npm ci` from `factory/agents.lock.json`, so every package is checked by hash.
+
 Docs:
 
 - The Wizard feature map lists Verify, related tests, the duplicate check and the Deliver page (#426).

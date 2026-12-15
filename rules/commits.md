@@ -9,7 +9,7 @@ review_by: 2027-06-11
 
 | Rule | Enforced by |
 | --- | --- |
-| Each commit touches 2 to 3 files | `factory check commits` in CI |
+| Each commit touches 2 to 3 files (a moved file counts once) | `factory check commits` in CI |
 | A pull request changes at most 8 files | `factory check pr-size` in CI |
 | A commit message starts with a tag in parentheses, such as `(add):` | `factory check commits` in CI |
 | Every commit has a `Co-authored-by:` trailer naming the accountable human | `factory check commits` in CI |
