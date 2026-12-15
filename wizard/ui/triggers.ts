@@ -24,12 +24,14 @@ export function triggersPage(t: TriggersView | undefined, morning: MorningView |
   if (!t) return html`<p>Reading the triggers…</p>${report}`;
   return html`<div class="document">
       <h3>Triggers</h3>
-      ${t.triggers.length === 0
-        ? html`<p>No triggers yet. Add one under <code>triggers</code> in <code>factory/wizard.yaml</code>.</p>`
-        : html`<table class="grid" aria-label="Triggers">
+      ${
+        t.triggers.length === 0
+          ? html`<p>No triggers yet. Add one under <code>triggers</code> in <code>factory/wizard.yaml</code>.</p>`
+          : html`<table class="grid" aria-label="Triggers">
             <thead><tr><th>Name</th><th>When</th><th>Then</th><th>Today</th><th>State</th><th></th></tr></thead>
             <tbody>${t.triggers.map((r) => row(r, send))}</tbody>
-          </table>`}
+          </table>`
+      }
       <h3>Trust</h3>
       <p>Verify passed ${t.verified}. A trigger starts threads only in zones at the factory stage. Other zones get a label and a reason.</p>
       <table class="grid" aria-label="Trust stages">
@@ -37,9 +39,11 @@ export function triggersPage(t: TriggersView | undefined, morning: MorningView |
         <tbody>${t.stages.map((s) => html`<tr><td>${s.zone}</td><td>${s.mode}</td><td>${s.stage}</td></tr>`)}</tbody>
       </table>
       <h3>Latest</h3>
-      ${t.activity.length === 0
-        ? html`<p>Nothing yet.</p>`
-        : html`<ul aria-label="Trigger activity">${t.activity.map((a) => html`<li>${time(a.at)}: ${a.text}</li>`)}</ul>`}
+      ${
+        t.activity.length === 0
+          ? html`<p>Nothing yet.</p>`
+          : html`<ul aria-label="Trigger activity">${t.activity.map((a) => html`<li>${time(a.at)}: ${a.text}</li>`)}</ul>`
+      }
       <button class="button" type="button" @click=${() => send({ type: "triggers.get" })}>Refresh</button>
     </div>
     ${report}`;

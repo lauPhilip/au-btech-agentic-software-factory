@@ -33,7 +33,8 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
   if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {
     return storeView(state.factory, shop, setShop, current, (connector, on) =>
-      send({ type: "project.connector", data: { name: current?.name, connector, on } }));
+      send({ type: "project.connector", data: { name: current?.name, connector, on } }),
+    );
   }
   return undefined;
 }
