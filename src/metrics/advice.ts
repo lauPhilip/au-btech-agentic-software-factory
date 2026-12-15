@@ -32,7 +32,14 @@ export function agentPulls(repo: string, prefix = "wizard/"): { pr: number; file
     if (!m) return [];
     const authors = git(repo, ["log", "--format=%an %ae", `${sha}^1..${sha}^2`]);
     if (!m[2].startsWith(prefix) && !AGENT.test(authors)) return [];
-    return [{ pr: Number(m[1]), files: git(repo, ["diff", "--name-only", `${sha}^1`, sha]).split("\n").filter(Boolean) }];
+    return [
+      {
+        pr: Number(m[1]),
+        files: git(repo, ["diff", "--name-only", `${sha}^1`, sha])
+          .split("\n")
+          .filter(Boolean),
+      },
+    ];
   });
 }
 
@@ -46,7 +53,11 @@ export function autonomyAdvice(repo = ".", approvals?: Map<number, boolean>): Zo
   const map = parse(readFileSync(path, "utf8")) as { zones?: AutonomyZone[] };
   const wizard = existsSync(join(repo, "factory/wizard.yaml")) ? (parse(readFileSync(join(repo, "factory/wizard.yaml"), "utf8")) ?? {}) : {};
   const pulls = agentPulls(repo, String(wizard.branch_prefix ?? "wizard/"));
-  const reverted = new Set(revertHistory(repo).map((e) => Number((e.data as { pr?: number }).pr)).filter(Boolean));
+  const reverted = new Set(
+    revertHistory(repo)
+      .map((e) => Number((e.data as { pr?: number }).pr))
+      .filter(Boolean),
+  );
   return (map.zones ?? []).map((z) => {
     const mine = pulls.filter((p) => p.files.some((f) => (z.paths ?? []).some((g) => matchesGlob(f, g))));
     const recent = mine.slice(0, MIN_PRS);
@@ -57,11 +68,20 @@ export function autonomyAdvice(repo = ".", approvals?: Map<number, boolean>): Zo
     const mode = z.closed ? ("closed" as const) : modeOf(z);
     const base = { zone: z.name, mode, merged: mine.length, reverted: reverts, approval };
     if (mode === "closed") return { ...base, advice: "keep" as const, reason: "closed to agents" };
-    if (reverts > 0) return { ...base, advice: mode === "auto" ? ("back to manual" as const) : ("keep" as const), reason: `${reverts} of its last ${recent.length} agent PRs were reverted` };
+    if (reverts > 0)
+      return {
+        ...base,
+        advice: mode === "auto" ? ("back to manual" as const) : ("keep" as const),
+        reason: `${reverts} of its last ${recent.length} agent PRs were reverted`,
+      };
     if (mode === "auto") return { ...base, advice: "keep" as const, reason: "already auto, no revert" };
     if (mine.length < MIN_PRS) return { ...base, advice: "keep" as const, reason: `${mine.length} of ${MIN_PRS} merged agent PRs so far` };
     if (rate === undefined) return { ...base, advice: "keep" as const, reason: "enough PRs; run factory metrics --github for the approval rate" };
     if (rate < MIN_APPROVAL) return { ...base, advice: "keep" as const, reason: `approval ${approval} is below ${MIN_APPROVAL * 100}%` };
-    return { ...base, advice: "switch to auto" as const, reason: `${MIN_PRS}+ agent PRs, approval ${approval}, no revert: record a decision to switch to auto` };
+    return {
+      ...base,
+      advice: "switch to auto" as const,
+      reason: `${MIN_PRS}+ agent PRs, approval ${approval}, no revert: record a decision to switch to auto`,
+    };
   });
 }
