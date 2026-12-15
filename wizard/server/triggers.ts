@@ -4,10 +4,10 @@
 // factory/wizard.yaml. The old `night_shift` block still loads as a schedule trigger named Night, so existing setups keep working.
 import type { NightConfig } from "./night.ts";
 
-export const ONS = ["issue.opened", "issue.labeled", "schedule"] as const;
-export const FROMS = ["write", "triage", "label"] as const;
-export const THENS = ["classify", "start"] as const;
-export const STOPS = ["verify", "review"] as const;
+const ONS = ["issue.opened", "issue.labeled", "schedule"] as const;
+const FROMS = ["write", "triage", "label"] as const;
+const THENS = ["classify", "start"] as const;
+const STOPS = ["verify", "review"] as const;
 
 export interface Trigger {
   name: string;
@@ -25,7 +25,15 @@ export interface Trigger {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const DEFAULT_TRIGGER: Omit<Trigger, "name" | "on"> = { enabled: false, from: "write", label: "factory", then: "start", maxADay: 5, stopAt: "review", reviewRounds: 3 };
+const DEFAULT_TRIGGER: Omit<Trigger, "name" | "on"> = {
+  enabled: false,
+  from: "write",
+  label: "factory",
+  then: "start",
+  maxADay: 5,
+  stopAt: "review",
+  reviewRounds: 3,
+};
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T, key: string, name: string): T {
   if (value === undefined) return fallback;
@@ -40,7 +48,7 @@ function count(value: unknown, fallback: number, key: string, name: string): num
   return n;
 }
 
-export function readTrigger(raw: unknown, index: number): Trigger {
+function readTrigger(raw: unknown, index: number): Trigger {
   const r = (raw ?? {}) as Record<string, unknown>;
   const name = typeof r.name === "string" && r.name.trim() ? r.name.trim() : `Trigger ${index + 1}`;
   const on = pick(r.on, ONS, "issue.opened", "on", name);
@@ -62,8 +70,17 @@ export function readTrigger(raw: unknown, index: number): Trigger {
   return { ...trigger, start, end };
 }
 
-export function nightTrigger(night: NightConfig): Trigger {
-  return { ...DEFAULT_TRIGGER, name: "Night", on: "schedule", enabled: night.enabled, maxADay: night.maxIssues, stopAt: "verify", start: night.start, end: night.end };
+function nightTrigger(night: NightConfig): Trigger {
+  return {
+    ...DEFAULT_TRIGGER,
+    name: "Night",
+    on: "schedule",
+    enabled: night.enabled,
+    maxADay: night.maxIssues,
+    stopAt: "verify",
+    start: night.start,
+    end: night.end,
+  };
 }
 
 export function readTriggers(raw: unknown, night: NightConfig): Trigger[] {
