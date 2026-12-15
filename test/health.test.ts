@@ -1,11 +1,13 @@
 // Tests for the health check in src/checks/health.ts: each entry in factory/health/exceptions.yaml names one finding, with a reason,
-// evidence, an owner and a review date that has not passed. Wildcards and repeats are refused. This repo passes.
+// evidence, an owner and a review date that has not passed. Wildcards and repeats are refused. This repo passes. Also the tool output
+// parsers and the ratchet in src/health/findings.ts: new findings fail, old ones are listed, and the baseline only shrinks.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkException, findingKey, readExceptions, readHealthCheck } from "../src/checks/health.ts";
+import { nextBaseline, parseKnip, parseLines, ratchet } from "../src/health/findings.ts";
 
 const good = { tool: "knip", file: "package.json", name: "axe-core", reason: "Loaded by path, not imported", evidence: "src/a11y.ts", owner: "@a", review_by: "2027-06-15" };
 const rules = (entry: Record<string, unknown>) => checkException(entry, "x", "2026-12-15").map((v) => v.rule);
@@ -41,4 +43,25 @@ test("factory check health reads the exceptions file from a repo", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("Knip JSON and Vulture or dotnet lines become findings", () => {
+  const knip = JSON.stringify({ issues: [{ file: "src/a.ts", exports: [{ name: "x" }], types: [{ name: "T" }], unlisted: [{ name: "u" }], files: [] }, { file: "src/b.ts", files: [{ name: "src/b.ts" }], classMembers: { C: [{ name: "m" }] } }] });
+  assert.deepEqual(parseKnip(knip).map(findingKey), ["knip:src/a.ts:x", "knip:src/a.ts:T", "knip:src/b.ts:src/b.ts", "knip:src/b.ts:m"]);
+  const lines = "src/app.py:12: unused function 'old' (60% confidence)\r\n.\\Web\\Home.cs(40,17): warning IDE0051: Private member 'Home.Gone' is unused\nnoise";
+  assert.deepEqual(parseLines(lines, "x").map(findingKey), ["x:src/app.py:old", "x:Web/Home.cs:Home.Gone"]);
+});
+
+test("the ratchet fails new findings, lists old ones and only shrinks the baseline", () => {
+  const f = (name: string) => ({ tool: "knip", file: "src/a.ts", name });
+  const first = ratchet([f("a"), f("b"), f("axe-core")], [{ ...good, file: "src/a.ts", name: "axe-core" }], undefined);
+  assert.deepEqual(first.fresh.map((x) => x.name), ["a", "b"]);
+  const base = nextBaseline(first, undefined);
+  assert.deepEqual(base, ["knip:src/a.ts:a", "knip:src/a.ts:b"]);
+  const later = ratchet([f("b"), f("c")], [good], base);
+  assert.deepEqual(later.fresh.map((x) => x.name), ["c"]);
+  assert.deepEqual(later.old.map((x) => x.name), ["b"]);
+  assert.deepEqual(later.fixed, ["knip:src/a.ts:a"]);
+  assert.deepEqual(later.stale.map(findingKey), ["knip:package.json:axe-core"]);
+  assert.deepEqual(nextBaseline(later, base), ["knip:src/a.ts:b"]);
 });
