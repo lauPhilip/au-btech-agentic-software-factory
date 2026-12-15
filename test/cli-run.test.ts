@@ -1,4 +1,4 @@
-// Feature tests for `factory export-events`, `factory metrics`, `factory integrations new`, `factory follow-up`, `factory deliver` and `factory lessons`: runs the
+// Feature tests for `factory export-events`, `factory metrics`, `factory health`, `factory integrations new`, `factory follow-up`, `factory deliver` and `factory lessons`: runs the
 // CLI as a command in a temp git repo and checks the output, the files it writes and exit codes. Split from cli.test.ts so they run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -20,7 +20,10 @@ test("factory metrics reads the Wizard log and git, as text or JSON", () => {
   const { dir } = repo();
   mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
   const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
-  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  writeFileSync(
+    join(dir, ".factory/wizard/t1.jsonl"),
+    [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"),
+  );
   const run = factory(dir, "metrics");
   assert.equal(run.code, 0, run.err);
   assert.match(run.out, /Factory metrics from 1 Wizard threads/);
@@ -82,7 +85,10 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   const at = new Date().toISOString();
   for (const s of ["a", "b", "c"]) {
     const result = { name: "types", ok: false, details: [`src/${s}.ts:4:2 - error TS2322: Type 'string' is not assignable to type 'number'.`] };
-    writeFileSync(join(dir, `.factory/wizard/${s}.jsonl`), JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }));
+    writeFileSync(
+      join(dir, `.factory/wizard/${s}.jsonl`),
+      JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }),
+    );
   }
   const run = factory(dir, "lessons", "--days", "7");
   assert.equal(run.code, 0, run.err);
@@ -91,4 +97,31 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
   assert.match(run.out, /- Threads: a, b, c/);
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
+});
+
+test("factory health fails new dead-code findings, keeps old ones in the baseline, and only shrinks it", () => {
+  const { dir } = repo();
+  const run = (...args: string[]) => factory(dir, "health", ...args);
+  assert.equal(run().code, 2);
+  mkdirSync(join(dir, "factory/health"), { recursive: true });
+  writeFileSync(join(dir, "factory/health/tools.yaml"), "tools:\n  - name: vulture\n    run: node tool.mjs\n");
+  const found = (...names: string[]) =>
+    writeFileSync(
+      join(dir, "tool.mjs"),
+      `console.log(${JSON.stringify(names.map((n) => `src/a.py:1: unused function '${n}' (60% confidence)`).join("\n"))}); process.exit(3);\n`,
+    );
+  found("old", "gone");
+  const first = run();
+  assert.equal(first.code, 1);
+  assert.match(first.err, /2 new finding\(s\)[\s\S]*vulture src\/a.py old/);
+  assert.match(run("--baseline").out, /baseline has 2 finding\(s\)/);
+  found("old", "added");
+  const later = run();
+  assert.equal(later.code, 1);
+  assert.match(later.err, /1 new finding\(s\)[\s\S]*vulture src\/a.py added/);
+  assert.match(later.out, /1 old finding\(s\) in the baseline[\s\S]*1 fixed since the baseline/);
+  found("old");
+  assert.match(run("--baseline").out, /baseline has 1 finding\(s\), 1 fewer/);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "factory/health/baseline.json"), "utf8")), ["vulture:src/a.py:old"]);
+  assert.equal(run().code, 0);
 });
