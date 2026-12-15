@@ -35,12 +35,18 @@ export function checkConnector(connector: unknown, schema: object, source: strin
   const repeated = new Set(tools.filter((t, i) => tools.indexOf(t) !== i));
   const unknown = Object.keys(c.mint ?? {}).filter((n) => !c.secrets.includes(n));
   const lasting = c.status === "reviewed" ? longLived(c.secrets, c.mint) : [];
-  const untagged = Object.values(c.tags ?? {}).flat().filter((t) => !tools.includes(t));
+  const untagged = Object.values(c.tags ?? {})
+    .flat()
+    .filter((t) => !tools.includes(t));
   return [
     ...[...repeated].map((t) => ({ sha: source, rule: "connector-tool-class", detail: `tool "${t}" is listed in more than one class` })),
     ...unknown.map((n) => ({ sha: source, rule: "connector-mint", detail: `mint names ${n}, which is not in secrets` })),
     ...untagged.map((t) => ({ sha: source, rule: "connector-tag", detail: `tag names tool "${t}", which is not in tools` })),
-    ...lasting.map((n) => ({ sha: source, rule: "connector-long-lived-secret", detail: `${n} has no mint command; a reviewed connector only gets short-lived tokens` })),
+    ...lasting.map((n) => ({
+      sha: source,
+      rule: "connector-long-lived-secret",
+      detail: `${n} has no mint command; a reviewed connector only gets short-lived tokens`,
+    })),
   ];
 }
 
