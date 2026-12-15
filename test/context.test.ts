@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextProblems, readContextItems } from "../src/context.ts";
+import { CONTEXT_CAP, contextProblems, FILE_CAP, kb, readContextItems } from "../src/context.ts";
 import { readProjectChecks } from "../src/checks/projects.ts";
 import { contextBlock, readsSystemPrompt } from "../wizard/server/context.ts";
 import { readProject } from "../wizard/server/projects.ts";
@@ -43,7 +43,9 @@ test("context check: missing, outside and closed files, and the per file and tot
     problems.map((p) => p.detail),
     ["nope.md does not exist", "../x.md is outside the repo", "a/secrets/k.md is in a closed zone", "rules/code.md is 8.8 KB; keep each file under 8 KB"],
   );
-  for (const f of ["code", "big", "more"]) writeFileSync(join(ctx, `rules/${f}.md`), "x".repeat(8192));
+  assert.equal(CONTEXT_CAP, 3 * FILE_CAP);
+  assert.equal(kb(FILE_CAP + 1536), "9.5 KB");
+  for (const f of ["code", "big", "more"]) writeFileSync(join(ctx, `rules/${f}.md`), "x".repeat(FILE_CAP));
   assert.deepEqual(contextProblems(ctx, "p", ["rules/code.md", "rules/big.md"]), []);
   assert.deepEqual(
     contextProblems(ctx, "p", ["rules/code.md", "rules/big.md", "rules/more.md"]).map((p) => p.detail),
