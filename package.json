@@ -31,6 +31,10 @@
     "brand:art": "tsx src/brand/art.ts dist/brand",
     "wizard:dist": "npm run wizard:build && npm run brand:art && electron-builder --publish never"
   },
+  "prettier": {
+    "printWidth": 160,
+    "embeddedLanguageFormatting": "off"
+  },
   "devDependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
@@ -48,6 +52,7 @@
     "lit": "^3.3.3",
     "monaco-editor": "^0.58.0",
     "playwright-core": "^1.65.2",
+    "prettier": "^3.10.3",
     "sass": "^1.109.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
