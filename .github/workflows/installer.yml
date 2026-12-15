@@ -3,7 +3,8 @@
 # The linux job builds the .deb and AppImage on Ubuntu, installs the .deb, runs the same feature test on the installed app (also with a short PATH,
 # as from a desktop menu), checks the AppImage holds the app and ripgrep, removes the .deb, and keeps both files as factory-wizard-linux for 7 days.
 # The mac job builds the Apple silicon .dmg on macOS, copies the app out of it into ~/Applications, checks its ad-hoc signature and ripgrep, runs
-# the feature test on it, deletes it, and keeps the .dmg as factory-wizard-mac for 7 days. macOS runners are free for public repos.
+# the feature test on it, deletes it, and keeps the .dmg as factory-wizard-mac for 7 days. electron-builder skips signing on pull requests, so
+# CSC_FOR_PULL_REQUEST turns the ad-hoc signature on there too (it uses no secret); an unsigned Apple silicon app does not start. macOS runners are free for public repos.
 # release.yml calls it and publishes what it keeps.
 name: Installer
 
@@ -166,6 +167,8 @@ jobs:
       - run: npm ci
       - name: Build the .dmg
         run: npm run wizard:dist
+        env:
+          CSC_FOR_PULL_REQUEST: "true"
 
       - name: Copy the app out of the .dmg, as people do
         run: |

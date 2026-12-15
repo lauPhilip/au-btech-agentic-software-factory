@@ -85,7 +85,13 @@ test("Mac gets an ad-hoc signed Apple silicon .dmg with ripgrep and the same ico
   );
   assert.deepEqual([config.mac.identity, config.mac.notarize, config.mac.icon], ["-", false, config.linux.icon]);
   assert.match(config.mac.extraResources[0].from, /ripgrep-darwin-arm64\/bin$/);
-  const flow = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { jobs: Record<string, { "runs-on": string; steps: { run?: string }[] }> };
+  const flow = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as {
+    jobs: Record<string, { "runs-on": string; steps: { run?: string; env?: Record<string, string> }[] }>;
+  };
+  assert.ok(
+    flow.jobs.mac.steps.some((s) => s.run === "npm run wizard:dist" && s.env?.CSC_FOR_PULL_REQUEST === "true"),
+    "ad-hoc signed on pull requests too",
+  );
   const steps = flow.jobs.mac.steps.map((s) => s.run ?? "").join("\n");
   assert.equal(flow.jobs.mac["runs-on"], "macos-latest");
   for (const part of ["hdiutil attach", "codesign --verify", "WIZARD_EXE", "app.feature.test.ts", "rm -rf"]) assert.ok(steps.includes(part), part);
