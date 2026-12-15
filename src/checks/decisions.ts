@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export const STATUSES = ["proposed", "accepted", "rejected", "deprecated", "superseded"] as const;
+const STATUSES = ["proposed", "accepted", "rejected", "deprecated", "superseded"] as const;
 const REQUIRED = ["id", "title", "status", "date", "decision-makers"] as const;
 const LINKS = ["supersedes", "superseded-by", "related"] as const;
 
