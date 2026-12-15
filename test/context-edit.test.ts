@@ -1,12 +1,15 @@
 // Tests for changing a project's context from the Context box (wizard/server/context-edit.ts) and for my notes (wizard/server/mine.ts):
-// save, add and remove items, keep project.yaml comments, refuse what breaks the caps or the file rules, and Mark reviewed.
+// save, add and remove items, keep project.yaml comments, refuse what breaks the caps or the file rules, and Mark reviewed. Share
+// (wizard/server/context-share.ts) runs real git against a bare origin with a fake gh, and must leave the user's branch and index alone.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { addItem, markReviewed, removeItem, saveItem } from "../wizard/server/context-edit.ts";
 import { contextView } from "../wizard/server/context.ts";
+import { chunks, execIn, shareContext, type Exec } from "../wizard/server/context-share.ts";
 import { mineDir, readMine, setMineRoot } from "../wizard/server/mine.ts";
 
 function repo(): string {
@@ -84,4 +87,51 @@ test("Mark reviewed sets review_by 90 days out and keeps comments", () => {
   const dir = repo();
   assert.equal(markReviewed(dir, "p", new Date("2026-12-15T12:00:00Z")), "2027-03-15");
   assert.match(readFileSync(join(dir, "factory/projects/p/project.yaml"), "utf8"), /^# Keep me[\s\S]*review_by: 2027-03-15/);
+});
+
+test("Share commits only the context changes on the default branch, in 2 to 3 file commits, and opens an issue and a draft PR", async () => {
+  const dir = repo();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "main");
+  git("config", "user.name", "Ann");
+  git("config", "user.email", "ann@example.com");
+  git("add", ".");
+  git("commit", "-qm", "init");
+  const origin = mkdtempSync(join(tmpdir(), "context-origin-"));
+  execFileSync("git", ["clone", "-q", "--bare", dir, origin]);
+  git("remote", "add", "origin", origin);
+  git("checkout", "-qb", "work");
+  writeFileSync(join(dir, "other.txt"), "not context\n");
+  git("add", "other.txt");
+  git("commit", "-qm", "local work");
+  const gh: string[][] = [];
+  const real = execIn(dir);
+  const exec: Exec = async (cmd, args, env) => {
+    if (cmd === "git") return real(cmd, args, env);
+    gh.push(args);
+    return { code: 0, out: args[0] === "issue" ? "https://github.com/a/b/issues/7" : "https://github.com/a/b/pull/8" };
+  };
+  await assert.rejects(shareContext(dir, "p", exec), /no changes since the last commit/);
+  saveItem(dir, "p", "context.md", "New brief");
+  await assert.rejects(shareContext(dir, "p", exec), /only factory\/projects\/p\/context.md changed/);
+  addItem(dir, "p", "note", "Release");
+  const shared = await shareContext(dir, "p", exec);
+  assert.deepEqual(shared, {
+    issue: "https://github.com/a/b/issues/7",
+    pr: "https://github.com/a/b/pull/8",
+    files: ["factory/projects/p/context.md", "factory/projects/p/notes/release.md"],
+  });
+  const remote = (...args: string[]) => execFileSync("git", ["--git-dir", origin, ...args], { encoding: "utf8" }).trim();
+  assert.match(remote("log", "-1", "--format=%B", "context/p-7"), /^\(docs\): p project context \(#7\)\n\nCo-authored-by: Ann <ann@example.com>$/);
+  assert.equal(remote("rev-parse", "context/p-7~1"), remote("rev-parse", "main"));
+  assert.deepEqual(remote("diff", "--name-only", "main", "context/p-7").split("\n"), shared.files);
+  assert.equal(git("branch", "--show-current"), "work");
+  assert.match(git("status", "--porcelain", "-uall"), /^M factory\/projects\/p\/context.md\n\?\? factory\/projects\/p\/notes\/release.md$/);
+  assert.deepEqual(gh[0].slice(0, 4), ["issue", "create", "--title", "Project context: p"]);
+  assert.deepEqual(gh[1].slice(0, 7), ["pr", "create", "--draft", "--base", "main", "--head", "context/p-7"]);
+  assert.match(gh[1].at(-1) ?? "", /^Closes #7\n/);
+  assert.deepEqual(
+    [2, 4, 5, 7, 8].map((n) => chunks(Array.from({ length: n }, (_, i) => i)).map((c) => c.length)),
+    [[2], [2, 2], [3, 2], [3, 2, 2], [3, 3, 2]],
+  );
 });

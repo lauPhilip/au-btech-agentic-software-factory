@@ -70,7 +70,7 @@ The Project page shows what is in `project.yaml`:
 
 ## Context (P17)
 
-Code: `wizard/ui/context.ts`, `wizard/server/context.ts`, `wizard/server/context-edit.ts`, `wizard/server/mine.ts`, `src/context.ts`
+Code: `wizard/ui/context.ts`, `wizard/server/context.ts`, `wizard/server/context-edit.ts`, `wizard/server/context-share.ts`, `wizard/server/mine.ts`, `src/context.ts`
 
 The Context box holds what the lead must know about the project. The lead reads it at every start and restart. Threads do not get it. The lead gives each thread only what it needs, so threads stay small (see [the lead](lead.md#project-context-l10)).
 
@@ -89,7 +89,7 @@ The meter shows the size against the cap: 24 KB in all, 8 KB per item. It turns 
 
 **Mark reviewed** sets `review_by` in `project.yaml` 90 days out. After that date, the lead asks you once whether the context is still right.
 
-Edits to the brief, notes and context files change files in your checkout. Commit them in a small pull request to share them with the team. My notes never go into git.
+Edits to the brief, notes and context files change files in your checkout. **Share** puts them up for review with your git and `gh` sign-in. It opens a small issue. It commits the changed files on top of the default branch, 2 to 3 files per commit. Then it pushes a `context/<project>-<issue>` branch and opens a draft pull request that closes the issue. Your own branch and staged files stay as they are. Share needs 2 to 8 changed files: with one, change another item or Mark reviewed first. My notes never go into git.
 
 New projects list `AGENTS.md` as a context file when the repo has one.
 
@@ -144,11 +144,12 @@ Each agent keeps its login in the Wizard's own folder, apart from the CLI and ot
 
 **Sign-out (P12):** when nobody has used the computer for `sign_out_after_minutes` (30 by default), or the screen locks (`sign_out_on_lock`), the Wizard closes idle agents, deletes its own agent logins and forgets typed API keys. It warns two minutes before, in the header. It never signs out while the lead or a thread runs; the clock starts when the last one stops. Code: `wizard/server/signout.ts`.
 
-## Night page (P15)
+## Triggers page (P15)
 
-Code: `wizard/ui/morning.ts`, `wizard/server/night.ts`
+Code: `wizard/ui/triggers.ts`, `wizard/ui/morning.ts`, `wizard/server/triggers-view.ts`, `wizard/server/night.ts`
 
-The last night shift's morning report. It lists each night thread with its issue, state, checks and verdict, and the skipped issues.
+It lists each trigger from `factory/wizard.yaml` with a Turn on or Turn off button. It shows how many issues each took today, and why one paused.
+Below are the trust stage per zone and the latest trigger and review events. Last comes the night shift's morning report. See [Triggers](../wizard.md#triggers).
 
 ## Rules page (P9)
 
@@ -193,7 +194,7 @@ The animations each show a real state:
 - Checks show a pixel bar while they run. Working threads tick.
 - The lead chat has a block caret. A Verify verdict lands like a stamp.
 - Plan steps tick off. The open thread has a budget meter.
-- A taskbar light shows the connection. The Night page fades to dusk.
+- A taskbar light shows the connection. The Triggers page fades to dusk.
 
 See `specs/motion/proposal.md` for the full list.
 
@@ -207,7 +208,7 @@ Help shows the version, the licence, links to the docs and the changelog, and th
 - Feature: `window.feature` covers the taskbar, Desktop keys, header picker and the Project, Settings and Help pages.
 - Feature: `approvals.feature` sees a waiting card in Today and opens it. `review.feature` opens the Rules page.
 - Feature: `agents`, `project-model`, `agent-signout`, `agent-check`, `agent-home`, `github` and `store`.
-- Feature: `numbers`, `deliver` and `night`.
+- Feature: `numbers`, `deliver`, `night` and `triggers`.
 - Several repos (P16): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
 - Context (P17): `test/context.test.ts`, `test/context-edit.test.ts`, `test/feature/context.feature.test.ts`
 - No feature test yet for API keys (P6) or local models (P7)

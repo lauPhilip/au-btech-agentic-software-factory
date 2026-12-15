@@ -9,6 +9,6 @@ One pull request per issue. Every feature has unit tests in `test/` and a featur
 - [x] #832 A running lead hears about context changes
 - [x] #833 Context window on the Project page
 - [x] #834 Add, edit and remove items, my notes, Mark reviewed
-- [ ] #835 Share as an issue and draft pull request, and docs (docs done in #846; Share is not built yet)
+- [x] #835 Share as an issue and draft pull request, and docs
 - [x] #847 The factory's own project lists AGENTS.md
 - [x] #863 Share the context caps with the Wizard

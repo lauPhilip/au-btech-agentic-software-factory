@@ -1,7 +1,7 @@
 // Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
-// Threads that share a change name are parts of one change across repos; their pull requests link each other (see changes.ts).
+// Threads that share a change name are parts of one change across repos; their pull requests link each other and carry the merge order (see changes.ts).
 // Verify starts in handover.ts, with the thread's criteria and Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -11,7 +11,7 @@ import { addWorktree, branchName, said, spawnConnect, type Connect } from "./wor
 import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { readGate, threadGate } from "./gate.ts";
-import { changes, closesLine, openDraftPr } from "./review.ts";
+import { changes, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
@@ -24,10 +24,11 @@ import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
-import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
+import { ghComment, linkParts, tellParts, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
-import { startVerify } from "./handover.ts";
+import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
+import { afterPr, autoVerify, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -35,13 +36,14 @@ export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
 const TRANSCRIPT = 4000;
 
-export type Where = { repo?: string; name?: string; change?: string };
+export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
 
 interface Session {
   id: string;
   repo: string;
   name: string;
   change?: string;
+  after?: string[];
   url?: string;
   config: DeskConfig;
   branch: string;
@@ -59,6 +61,8 @@ interface Session {
   verifies?: string;
   verdict?: VerdictRecord;
   criteria?: Criteria;
+  verifying?: Verifying;
+  proof?: ProofRecord;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -106,7 +110,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; change?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, change, branch, worktree, state }) => ({ id, repo, change, branch, worktree, state }));
+  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, branch, worktree, state }) => ({ id, repo, name, change, after, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -157,7 +161,7 @@ export class Sessions {
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const guard = new Guard(this.budget, (text) => runner.prompt(text), () => runner.cancel(), emit);
-    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
+    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, after: verifies ? undefined : where.after, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -236,6 +240,7 @@ export class Sessions {
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
+    if (!s.verifies && autoVerify(s.repo, s.worktree, s.base, result, s.verifying?.commit)) void this.verify(s.id).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     return result;
   }
 
@@ -247,12 +252,11 @@ export class Sessions {
     const held = heldBy(s.repo, s.verdict, checks.commit);
     if (held) throw new Error(held);
     await this.unique(s.prompt, "No new pull request", s);
-    const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `${closesLine(s.prompt)}Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
-    const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
-    const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
-    const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);
+    const { title, body } = prText(s, checks);
+    const { parts, section } = linkParts(s, [...this.sessions.values()]);
+    const url = await openDraftPr(s.worktree, s.branch, title, section ? `${body}\n\n${section}` : body);
     s.url = url;
+    await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     this.log(s.id, "pr.opened", { url });
     this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
@@ -293,6 +297,7 @@ export class Sessions {
     const data = { commit: verifier.base, verdict, verifier: verifier.id, findings, counts: countFindings(findings) };
     const author = this.sessions.get(verifier.verifies);
     if (author) author.verdict = data;
+    if (author) void proveVerdict(author, verifier, data, { log: this.log, hub: this.hub }).catch((err: Error) => this.hub.broadcast({ type: "error", session: author.id, data: err.message }));
     this.log(verifier.verifies, "verify.verdict", data);
     this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
   }
