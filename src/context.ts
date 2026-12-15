@@ -27,7 +27,11 @@ export function readContextItems(repo: string, name: string, files: string[] = [
   const dir = join(repo, "factory/projects", name);
   const brief = join(dir, "context.md");
   const notesDir = join(dir, "notes");
-  const notes = existsSync(notesDir) ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort() : [];
+  const notes = existsSync(notesDir)
+    ? readdirSync(notesDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort()
+    : [];
   return [
     ...(existsSync(brief) ? [item("brief", "context.md", readFileSync(brief, "utf8"))] : []),
     ...notes.map((f) => item("note", `notes/${f}`, readFileSync(join(notesDir, f), "utf8"))),
