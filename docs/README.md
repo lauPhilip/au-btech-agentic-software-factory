@@ -14,6 +14,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 
 ## Setting up the factory
 
+- [Code signing policy](code-signing.md): how builds are signed, and what the Wizard sends over the network
 - [Getting started](getting-started-windows.md): clean Windows machine to your first agent proposal, with macOS and Linux notes
 - [Adoption guide](adoption-guide.md): copy the template, map your zones, write rules
 - [Roles](roles.md): who decides what at each step
