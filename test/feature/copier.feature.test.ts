@@ -26,12 +26,13 @@ function copy(dir: string, ...data: string[]): void {
   execFileSync("uvx", [...COPIER, "copy", "--defaults", "--overwrite", "--quiet", "--vcs-ref", "HEAD", ...answers, ROOT, dir], { stdio: "pipe" });
 }
 
-test("copier keeps the adopter's LICENSE, README and .gitignore, even with --overwrite", () => {
-  const dir = adopterRepo({ LICENSE: "MIT\n", "README.md": "# Shop\n", ".gitignore": "bin/\n" });
+test("copier keeps the adopter's LICENSE, README, .gitignore and .gitattributes, even with --overwrite", () => {
+  const dir = adopterRepo({ LICENSE: "MIT\n", "README.md": "# Shop\n", ".gitignore": "bin/\n", ".gitattributes": "* text=auto\n" });
   copy(dir);
   assert.equal(readFileSync(join(dir, "LICENSE"), "utf8"), "MIT\n");
   assert.equal(readFileSync(join(dir, "README.md"), "utf8"), "# Shop\n");
   assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "bin/\n");
+  assert.equal(readFileSync(join(dir, ".gitattributes"), "utf8"), "* text=auto\n");
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
@@ -65,11 +66,18 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
   assert.deepEqual(checks, [{ name: "factory" }], "no checks for npm scripts the adopter does not have");
   const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
-  assert.deepEqual(zones.find((z) => z.name === "src"), { name: "src", paths: ["src/**"], mode: "auto", owner: "@acme/platform", gates: ["ci", "human-review"] });
+  assert.deepEqual(
+    zones.find((z) => z.name === "src"),
+    { name: "src", paths: ["src/**"], mode: "auto", owner: "@acme/platform", gates: ["ci", "human-review"] },
+  );
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
   assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
   execFileSync("git", ["add", "."], { cwd: dir });
-  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "(add): factory setup\n\nCo-authored-by: A <a@example.com>"], { cwd: dir });
+  execFileSync(
+    "git",
+    ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "(add): factory setup\n\nCo-authored-by: A <a@example.com>"],
+    { cwd: dir },
+  );
   execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "check", "writing", "HEAD~1..HEAD"], { cwd: dir, stdio: "pipe" });
 });

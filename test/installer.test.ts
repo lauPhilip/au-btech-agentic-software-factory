@@ -19,7 +19,16 @@ interface BuilderConfig {
   directories: { buildResources: string };
   win: { target: { target: string }[]; icon: string };
   appx: { identityName: string; displayName: string; publisher: string; publisherDisplayName: string; artifactName: string };
-  nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean; include: string; installerSidebar: string; installerHeader: string };
+  electronFuses: Record<string, boolean>;
+  nsis: {
+    oneClick: boolean;
+    perMachine: boolean;
+    allowElevation: boolean;
+    createStartMenuShortcut: boolean;
+    include: string;
+    installerSidebar: string;
+    installerHeader: string;
+  };
 }
 
 const config = parse(readFileSync("electron-builder.yml", "utf8")) as BuilderConfig;
@@ -27,7 +36,10 @@ const scripts = (JSON.parse(readFileSync("package.json", "utf8")) as { scripts: 
 
 test("the installer is a per-user NSIS setup with a Start menu shortcut and no admin prompt", () => {
   assert.deepEqual([config.productName, config.extraMetadata.name], ["Factory Wizard", "factory-wizard"]);
-  assert.deepEqual(config.win.target.map((t) => t.target), ["nsis", "appx"]);
+  assert.deepEqual(
+    config.win.target.map((t) => t.target),
+    ["nsis", "appx"],
+  );
   assert.deepEqual([config.nsis.perMachine, config.nsis.allowElevation, config.nsis.createStartMenuShortcut], [false, false, true]);
   assert.ok(existsSync(config.win.icon), config.win.icon);
   assert.match(scripts["wizard:dist"], /electron-builder --publish never/);
@@ -48,7 +60,10 @@ test("the Store package has the Partner Center identity and takes its tiles from
 test("the package starts the built main bundle and holds only the built app, with its packages bundled and no node_modules", () => {
   assert.ok(scripts["wizard:build"].includes(`--outfile=${config.extraMetadata.main}`));
   const included = config.files.filter((f) => !f.startsWith("!"));
-  assert.ok(included.every((f) => f === "package.json" || f.startsWith("dist/wizard")), included.join(", "));
+  assert.ok(
+    included.every((f) => f === "package.json" || f.startsWith("dist/wizard")),
+    included.join(", "),
+  );
   assert.ok(config.files.includes("!node_modules/**"));
   for (const out of ["main.js", "mcp.js", "factory.js"]) {
     const build = scripts["wizard:build"].split(" && ").find((step) => step.includes(`--outfile=dist/wizard/${out}`)) ?? "";
@@ -89,20 +104,44 @@ test("release notes take the version's changelog section, so its list lines come
   assert.equal(changelogSection(changelog, "0.2"), undefined);
   const notes = releaseNotes(changelog, "0.2.0", "o/r");
   assert.ok(notes.startsWith("![Factory Wizard 0.2.0](https://github.com/o/r/releases/download/v0.2.0/banner.png)"));
-  assert.deepEqual(notes.split("\n").filter((l) => l.startsWith("- ")).slice(0, 2), ["- Faster start", "- Fewer clicks"]);
+  assert.deepEqual(
+    notes
+      .split("\n")
+      .filter((l) => l.startsWith("- "))
+      .slice(0, 2),
+    ["- Faster start", "- Fewer clicks"],
+  );
   assert.throws(() => releaseNotes(changelog, "0.3.0", "o/r"), /no "## 0.3.0" section/);
   assert.throws(() => releaseNotes(changelog, "0.2.0|x", "o/r"), /not a version/);
   assert.ok(changelogSection(readFileSync("CHANGELOG.md", "utf8"), (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version));
 });
 
 test("the Release workflow is started by hand, reuses the installer build and test, and publishes the exe, checksums and banner", () => {
-  const flow = parse(readFileSync(".github/workflows/release.yml", "utf8")) as { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, { uses?: string; needs?: string; permissions?: Record<string, string>; steps?: { run?: string }[] }> };
+  const flow = parse(readFileSync(".github/workflows/release.yml", "utf8")) as {
+    on: Record<string, unknown>;
+    permissions: Record<string, string>;
+    jobs: Record<string, { uses?: string; needs?: string; permissions?: Record<string, string>; steps?: { run?: string }[] }>;
+  };
   assert.deepEqual(Object.keys(flow.on), ["workflow_dispatch"]);
   assert.equal(flow.permissions.contents, "read");
   assert.equal(flow.jobs.installer.uses, "./.github/workflows/installer.yml");
   assert.deepEqual([flow.jobs.publish.needs, flow.jobs.publish.permissions?.contents], ["installer", "write"]);
   const publish = flow.jobs.publish.steps?.map((s) => s.run ?? "").join("\n") ?? "";
-  for (const part of ["gh release create", "Factory-Wizard-Setup-$VERSION.exe", "SHA256SUMS.txt", "banner.png", "src/release/notes.ts"]) assert.ok(publish.includes(part), part);
+  for (const part of ["gh release create", "Factory-Wizard-Setup-$VERSION.exe", "SHA256SUMS.txt", "banner.png", "src/release/notes.ts"])
+    assert.ok(publish.includes(part), part);
   const installer = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { on: Record<string, unknown> };
   assert.ok("workflow_call" in installer.on);
+});
+
+test("Electron fuses lock the packaged app, but keep run-as-node for the tool server and CLI, and --inspect for the packaged app test", () => {
+  assert.deepEqual(config.electronFuses, {
+    runAsNode: true,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: true,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    grantFileProtocolExtraPrivileges: false,
+  });
+  assert.match(readFileSync("wizard/main.ts", "utf8"), /ELECTRON_RUN_AS_NODE/);
 });
