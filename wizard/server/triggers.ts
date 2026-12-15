@@ -1,0 +1,95 @@
+// Issue triggers for the Wizard (ADR-0006): each trigger says when the factory acts (a new issue, a label added, or a nightly window), whose
+// issues count (write access, triage access, or anyone once a teammate adds the label), what it does (classify only, or start a thread)
+// and how far a thread goes (stop after Verify, or a draft PR plus up to review_rounds review rounds). Read from `triggers:` in
+// factory/wizard.yaml. The old `night_shift` block still loads as a schedule trigger named Night, so existing setups keep working.
+import type { NightConfig } from "./night.ts";
+
+const ONS = ["issue.opened", "issue.labeled", "schedule"] as const;
+const FROMS = ["write", "triage", "label"] as const;
+const THENS = ["classify", "start"] as const;
+const STOPS = ["verify", "review"] as const;
+
+export interface Trigger {
+  name: string;
+  enabled: boolean;
+  on: (typeof ONS)[number];
+  from: (typeof FROMS)[number];
+  label: string;
+  then: (typeof THENS)[number];
+  maxADay: number;
+  stopAt: (typeof STOPS)[number];
+  reviewRounds: number;
+  start?: string;
+  end?: string;
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const DEFAULT_TRIGGER: Omit<Trigger, "name" | "on"> = {
+  enabled: false,
+  from: "write",
+  label: "factory",
+  then: "start",
+  maxADay: 5,
+  stopAt: "review",
+  reviewRounds: 3,
+};
+
+function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T, key: string, name: string): T {
+  if (value === undefined) return fallback;
+  if (!allowed.includes(value as T)) throw new Error(`trigger "${name}": ${key} is one of ${allowed.join(", ")}`);
+  return value as T;
+}
+
+function count(value: unknown, fallback: number, key: string, name: string): number {
+  if (value === undefined) return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`trigger "${name}": ${key} is a whole number of 1 or more`);
+  return n;
+}
+
+function readTrigger(raw: unknown, index: number): Trigger {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const name = typeof r.name === "string" && r.name.trim() ? r.name.trim() : `Trigger ${index + 1}`;
+  const on = pick(r.on, ONS, "issue.opened", "on", name);
+  const trigger: Trigger = {
+    name,
+    enabled: r.enabled !== false,
+    on,
+    from: pick(r.from, FROMS, DEFAULT_TRIGGER.from, "from", name),
+    label: typeof r.label === "string" && r.label.trim() ? r.label.trim() : DEFAULT_TRIGGER.label,
+    then: pick(r.then, THENS, DEFAULT_TRIGGER.then, "then", name),
+    maxADay: count(r.max_a_day, DEFAULT_TRIGGER.maxADay, "max_a_day", name),
+    stopAt: pick(r.stop_at, STOPS, DEFAULT_TRIGGER.stopAt, "stop_at", name),
+    reviewRounds: count(r.review_rounds, DEFAULT_TRIGGER.reviewRounds, "review_rounds", name),
+  };
+  if (on !== "schedule") return trigger;
+  const start = String(r.start ?? "22:00");
+  const end = String(r.end ?? "06:00");
+  if (!TIME.test(start) || !TIME.test(end)) throw new Error(`trigger "${name}": start and end are times like 22:00`);
+  return { ...trigger, start, end };
+}
+
+function nightTrigger(night: NightConfig): Trigger {
+  return {
+    ...DEFAULT_TRIGGER,
+    name: "Night",
+    on: "schedule",
+    enabled: night.enabled,
+    maxADay: night.maxIssues,
+    stopAt: "verify",
+    start: night.start,
+    end: night.end,
+  };
+}
+
+export function readTriggers(raw: unknown, night: NightConfig): Trigger[] {
+  if (raw !== undefined && !Array.isArray(raw)) throw new Error("triggers in factory/wizard.yaml is a list");
+  const list = ((raw ?? []) as unknown[]).map(readTrigger);
+  const names = new Set<string>();
+  for (const t of list) {
+    if (names.has(t.name)) throw new Error(`two triggers are named "${t.name}"`);
+    names.add(t.name);
+  }
+  return list.some((t) => t.on === "schedule") ? list : [...list, nightTrigger(night)];
+}
