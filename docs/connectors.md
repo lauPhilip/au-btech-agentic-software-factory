@@ -85,4 +85,4 @@ Without the Wizard, `npm run factory -- integrations add <name>` adds the connec
 
 ## Event log
 
-The Wizard logs `connector.added` and `connector.removed` (by a person, from the Store) and `connector.blocked` (by the host proxy). See [Event log](wizard.md#event-log).
+The Wizard logs `connector.added`, `connector.removed` and `connector.connected` (by a person, from the Store) and `connector.blocked` (by the host proxy). `connector.connected` names the settings and keys that were saved, never their values. See [Event log](wizard.md#event-log).
