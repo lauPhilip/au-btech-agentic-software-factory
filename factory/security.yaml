@@ -1,0 +1,7 @@
+# Security checks that the Wizard runs on your PC and CI runs as a backstop. See rules/security.md.
+# secrets: `factory secrets [range]` scans every line a commit in the range adds with secretlint's recommended rules.
+# tool pins the secretlint version, so a review sees every upgrade. skip lists paths to leave out; a path ending in / skips a folder.
+# To keep one line that only looks like a key, add the comment `secretlint-disable-line` to it, so a reviewer sees it.
+secrets:
+  tool: secretlint@14.1.0
+  skip: []
