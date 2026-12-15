@@ -9,6 +9,7 @@
 // the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding, a major duplicate finding per listed new function, a met line per domain example
 // and "Verdict: verified" as its last line. One whose last line says "context news" says whether the prompt starts with "Project context changed". One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
+// A trigger's Classify prompt calls classify_issue for its issue with the verdict, zones and reason in FAKE_CLASSIFY (JSON), when that is set.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -110,6 +111,8 @@ const app = acp
       const why = repo && result.startsWith("not") ? ` (${result})` : "";
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}${why}. ` } });
     }
+    const triggered = /^Classify issue #(\d+) now with classify_issue/.exec(last);
+    if (triggered && process.env.FAKE_CLASSIFY) await callWizard("classify_issue", { ...JSON.parse(process.env.FAKE_CLASSIFY), issue: Number(triggered[1]) });
     const call = /^call tool: (\S+) (.*)$/.exec(last);
     if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
