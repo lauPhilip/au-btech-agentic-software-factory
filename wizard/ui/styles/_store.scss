@@ -1,4 +1,4 @@
-// Factory Wizard connector store: search bar, shelf buttons and connector cards drawn as small bevelled windows.
+// Factory Wizard connector store: search bar, shelf buttons and connector cards drawn as small bevelled windows, and a card's Connect form.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -75,6 +75,23 @@
 
     .grid { table-layout: fixed; }
     .grid td { overflow-wrap: anywhere; }
+  }
+
+  &__connect {
+    @include fds-etched;
+    display: grid;
+    gap: map.get($fds-space, 1);
+    margin: map.get($fds-space, 2) 0;
+    padding: map.get($fds-space, 2);
+
+    h3 { margin: 0; font: 600 16px $fds-font-ui; }
+    .button { justify-self: start; }
+  }
+
+  &__field {
+    display: grid;
+    gap: 2px;
+    max-width: 420px;
   }
 }
 
