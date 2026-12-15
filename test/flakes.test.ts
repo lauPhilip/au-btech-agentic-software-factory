@@ -4,7 +4,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { failedTests, flakeTable, formatFlakes, type Run } from "./bench/flakes.ts";
 
-const run = (id: number, sha: string, branch: string, conclusion: string | null, at = `2026-12-1${id}T10:00:00Z`): Run => ({ id, sha, branch, attempt: 1, conclusion, at });
+const run = (id: number, sha: string, branch: string, conclusion: string | null, at = `2026-12-1${id}T10:00:00Z`): Run => ({
+  id,
+  sha,
+  branch,
+  attempt: 1,
+  conclusion,
+  at,
+});
 
 test("failed test names come from not ok lines, with GitHub's time stamps and skip notes removed, once each", () => {
   const log = [
@@ -19,7 +26,13 @@ test("failed test names come from not ok lines, with GitHub's time stamps and sk
 });
 
 test("a failure on a commit that later went green counts as flaky, and failures on many branches rank high", () => {
-  const runs = [run(1, "a", "x", "failure"), run(2, "a", "x", "success"), run(3, "b", "y", "failure"), run(4, "c", "z", "failure"), run(5, "d", "w", "failure")];
+  const runs = [
+    run(1, "a", "x", "failure"),
+    run(2, "a", "x", "success"),
+    run(3, "b", "y", "failure"),
+    run(4, "c", "z", "failure"),
+    run(5, "d", "w", "failure"),
+  ];
   const rows = flakeTable(
     [
       { test: "real bug", job: "checks", run: runs[4] },

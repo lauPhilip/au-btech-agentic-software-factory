@@ -65,7 +65,9 @@ export function flakeTable(failures: Failure[], runs: Run[]): FlakeRow[] {
 export function formatFlakes(rows: FlakeRow[], runs: number): string {
   if (rows.length === 0) return `No failed tests in the last ${runs} CI runs.`;
   const cell = (n: number, width: number) => String(n).padStart(width);
-  const lines = rows.map((r) => `${cell(r.flaky, 5)}  ${cell(r.branches, 8)}  ${cell(r.failed, 6)}  ${r.last.slice(0, 10)}  ${r.jobs.join(",").padEnd(16)}  ${r.test}`);
+  const lines = rows.map(
+    (r) => `${cell(r.flaky, 5)}  ${cell(r.branches, 8)}  ${cell(r.failed, 6)}  ${r.last.slice(0, 10)}  ${r.jobs.join(",").padEnd(16)}  ${r.test}`,
+  );
   const head = `Failed tests in the last ${runs} CI runs. Flaky: failed on a commit that later went green. Branches: how many branches it failed on.`;
   return [head, "flaky  branches  failed  last        jobs              test", ...lines].join("\n");
 }
@@ -106,7 +108,9 @@ function readFailures(repo: string, runs: Run[]): Failure[] {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { runs: { type: "string", default: "200" }, workflow: { type: "string", default: "ci.yml" }, repo: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { runs: { type: "string", default: "200" }, workflow: { type: "string", default: "ci.yml" }, repo: { type: "string" } },
+  });
   const repo = values.repo ?? originRepo();
   const runs = readRuns(repo, values.workflow, Number(values.runs));
   console.log(formatFlakes(flakeTable(readFailures(repo, runs), runs), runs.length));
