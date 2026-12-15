@@ -39,7 +39,8 @@ test("screenshots config needs start and url, and fills in pages, widths and UI 
 
 test("a UI change gets before and after shots at each width with console lines; other changes get none", async () => {
   const repo = mkdtempSync(join(tmpdir(), "shots-"));
-  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
   mkdirSync(join(repo, "web"));
   writeFileSync(join(repo, "serve.mjs"), SERVE);
   writeFileSync(join(repo, "web/index.html"), "<p>Before</p>");
@@ -51,7 +52,12 @@ test("a UI change gets before and after shots at each width with console lines; 
   const worktree = join(repo, ".factory/worktrees/thread");
   git(repo, "worktree", "add", "-q", "-b", "t", worktree);
   const port = await freePort();
-  const config = readShots({ start: `"${process.execPath}" serve.mjs ${port}`, url: `http://127.0.0.1:${port}`, pages: ["/", "/orders"], widths: [1280, 375] })!;
+  const config = readShots({
+    start: `"${process.execPath}" serve.mjs ${port}`,
+    url: `http://127.0.0.1:${port}`,
+    pages: ["/", "/orders"],
+    widths: [1280, 375],
+  })!;
   const seen: string[] = [];
   const capture: Capture = async (url, width) => {
     const body = await (await fetch(url)).text();
@@ -65,18 +71,24 @@ test("a UI change gets before and after shots at each width with console lines; 
   git(worktree, "commit", "-qam", "change");
   const record = (await verifyShots({ ...job, commit: git(worktree, "rev-parse", "HEAD") }))!;
   assert.deepEqual(record.errors, []);
-  assert.deepEqual(record.shots.map((s) => `${s.side} ${s.page} ${s.width}`), ["before / 1280", "before / 375", "before /orders 1280", "before /orders 375", "after / 1280", "after / 375", "after /orders 1280", "after /orders 375"]);
+  assert.deepEqual(
+    record.shots.map((s) => `${s.side} ${s.page} ${s.width}`),
+    ["before / 1280", "before / 375", "before /orders 1280", "before /orders 375", "after / 1280", "after / 375", "after /orders 1280", "after /orders 375"],
+  );
   assert.ok(seen.slice(0, 4).every((s) => s.startsWith("<p>Before</p>")) && seen.slice(4).every((s) => s.startsWith("<p>After</p>")));
   assert.equal(readFileSync(join(record.folder, "after-orders-375.png"), "utf8"), "<p>After</p>");
   assert.deepEqual(record.shots.at(-1)!.console, ["error: boom"]);
   assert.ok(!existsSync(join(repo, ".factory/worktrees", `shots-${base.slice(0, 7)}-thread`)));
   const ui = withImages(record);
   assert.equal(ui.shots[0].src, `data:image/png;base64,${Buffer.from("<p>Before</p>").toString("base64")}`);
-  const state = reduce({ ...initial, threads: { "thread-1": { id: "thread-1", items: [] } as never } }, { type: "verify.screenshots", session: "thread-1", data: ui });
+  const state = reduce(
+    { ...initial, threads: { "thread-1": { id: "thread-1", items: [] } as never } },
+    { type: "verify.screenshots", session: "thread-1", data: ui },
+  );
   assert.equal(state.threads["thread-1"].shots?.shots.length, 8);
 });
 
-test("an app that never answers is reported as an error, not a hang", async () => {
+test("an app that never answers, or a capture that never ends, is reported as an error, not a hang", async () => {
   const repo = mkdtempSync(join(tmpdir(), "shots-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
   writeFileSync(join(repo, "index.html"), "<p>x</p>");
@@ -87,8 +99,32 @@ test("an app that never answers is reported as an error, not a hang", async () =
   writeFileSync(join(repo, "index.html"), "<p>y</p>");
   const port = await freePort();
   const config = readShots({ start: `"${process.execPath}" -e ""`, url: `http://127.0.0.1:${port}`, wait_seconds: 1 })!;
-  const record = (await verifyShots({ repo, worktrees: ".factory/worktrees", config, base, commit: base, worktree: repo, thread: "t2", capture: async () => ({ png: Buffer.from(""), console: [] }) }))!;
+  const record = (await verifyShots({
+    repo,
+    worktrees: ".factory/worktrees",
+    config,
+    base,
+    commit: base,
+    worktree: repo,
+    thread: "t2",
+    capture: async () => ({ png: Buffer.from(""), console: [] }),
+  }))!;
   assert.deepEqual(record.shots, []);
   assert.equal(record.errors.length, 2);
   assert.match(record.errors[1], /^after: the app did not answer at .+ within 1s$/);
+
+  const up = `"${process.execPath}" -e "require('http').createServer((q, s) => s.end('x')).listen(${port})"`;
+  const stuck = { ...config, start: up, wait_seconds: 1, waitSeconds: 1 };
+  const hung = (await verifyShots({
+    repo,
+    worktrees: ".factory/worktrees",
+    config: stuck,
+    base,
+    commit: base,
+    worktree: repo,
+    thread: "t3",
+    capture: () => new Promise(() => {}),
+  }))!;
+  assert.deepEqual(hung.shots, []);
+  assert.match(hung.errors.join("\n"), /after: the capture of \/ at 1280px did not finish within 1s/);
 });
