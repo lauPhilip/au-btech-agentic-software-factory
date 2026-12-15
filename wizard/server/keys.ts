@@ -1,6 +1,7 @@
 // The Wizard's vault for connectors: secrets taken out of its own environment at start (src/credentials.ts takeSecrets), plus what a person
 // typed in a Store card's Connect form. Settings (tenant, instance) are saved as plain text; keys are encrypted with the OS secure store
-// before they are written to connector-keys.json in the Wizard's own folder, never in the repo. With no secure store a key is not saved.
+// before they are written to connector-keys.json in the Wizard's own folder, never in the repo. With no secure store a key is not saved,
+// but the settings typed with it are.
 // values() gives one connector what it may use: only the names its connector.yaml lists under settings, keys and secrets.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -43,10 +44,11 @@ export class Vault {
       else if (value === "") delete saved.settings[name];
     }
     const typed = Object.keys(c.keys ?? {}).filter((name) => keys[name]);
-    if (typed.length > 0 && !this.store?.isEncryptionAvailable()) throw new Error(NO_KEY_STORE);
-    for (const name of typed) saved.keys[name] = this.store!.encryptString(keys[name] as string).toString("base64");
+    const locked = typed.length > 0 && !this.store?.isEncryptionAvailable();
+    if (!locked) for (const name of typed) saved.keys[name] = this.store!.encryptString(keys[name] as string).toString("base64");
     all[c.name] = saved;
     this.write(all);
+    if (locked) throw new Error(NO_KEY_STORE);
   }
 
   forget(name: string): void {
