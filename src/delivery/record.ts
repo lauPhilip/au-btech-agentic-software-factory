@@ -14,7 +14,7 @@ function parents(repo: string, sha: string): string[] {
   }
 }
 
-export function acceptanceFor(repo: string, sha: string): object | null {
+function acceptanceFor(repo: string, sha: string): object | null {
   const dir = join(repo, ".factory/wizard");
   if (!existsSync(dir)) return null;
   const up = parents(repo, sha);
