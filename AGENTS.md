@@ -37,7 +37,7 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 - `npm test`: unit tests for the checks and Factory Wizard
 - `npm run test:feature`: feature tests that open Factory Wizard with a fake agent
 - `npm run lint` and `npm run typecheck`
-- `npm run bench`: times agent start, checks, the CLI and the Wizard, for before and after numbers in a speed PR
+- `npm run bench`: times agent start, checks, the CLI and the Wizard, for before and after numbers in a speed PR. `npm run bench -- soak` checks memory over a long session.
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
 - `npm run factory -- health` and `npm run factory -- format --write`: dead code past the baseline, and Prettier on the files you changed
 - `npm run factory -- secrets` and `npm run factory -- packages`: keys in your commits, and the npm packages you added

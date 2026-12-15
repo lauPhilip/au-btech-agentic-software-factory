@@ -148,7 +148,7 @@ export class AgentRunner {
   private check(watch: ReturnType<typeof setInterval>, every: number): void {
     const quiet = Date.now() - this.heard;
     if (quiet < this.quietLimit) {
-      if (quiet >= every) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
+      if (quiet >= every * 0.9) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
       return;
     }
     clearInterval(watch);

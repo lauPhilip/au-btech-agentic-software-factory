@@ -26,12 +26,13 @@ function copy(dir: string, ...data: string[]): void {
   execFileSync("uvx", [...COPIER, "copy", "--defaults", "--overwrite", "--quiet", "--vcs-ref", "HEAD", ...answers, ROOT, dir], { stdio: "pipe" });
 }
 
-test("copier keeps the adopter's LICENSE, README and .gitignore, even with --overwrite", () => {
-  const dir = adopterRepo({ LICENSE: "MIT\n", "README.md": "# Shop\n", ".gitignore": "bin/\n" });
+test("copier keeps the adopter's LICENSE, README, .gitignore and .gitattributes, even with --overwrite", () => {
+  const dir = adopterRepo({ LICENSE: "MIT\n", "README.md": "# Shop\n", ".gitignore": "bin/\n", ".gitattributes": "* text=auto\n" });
   copy(dir);
   assert.equal(readFileSync(join(dir, "LICENSE"), "utf8"), "MIT\n");
   assert.equal(readFileSync(join(dir, "README.md"), "utf8"), "# Shop\n");
   assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "bin/\n");
+  assert.equal(readFileSync(join(dir, ".gitattributes"), "utf8"), "* text=auto\n");
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
