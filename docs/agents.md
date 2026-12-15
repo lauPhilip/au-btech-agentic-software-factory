@@ -39,6 +39,18 @@ An API key works for all three and is the safest choice for company use. Type it
 
 The setup bar at the top of the Wizard shows GitHub while `gh` is not signed in. Press **Sign in to GitHub** there to run `gh auth login`. The Wizard does not sign GitHub out on its own.
 
+## Agent packages are checked by hash
+
+The Wizard installs each pinned agent once in its own folder. `factory/agents.lock.json` holds an npm lockfile for each pin, with a hash for every package. The Wizard installs a locked agent with `npm ci`, which stops if a package does not match its hash. Until the install is done, the agent starts through `npx` as written.
+
+When you change a version in `factory/wizard.yaml`, update the lock and commit it:
+
+```sh
+npx tsx wizard/agents-lock.ts
+```
+
+An agent with no lock still installs, but nothing checks its hashes.
+
 ## Sign out after idle time
 
 The Wizard signs you out of its agents after 30 idle minutes with no agent running. It also signs out when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working. It also waits while a [night shift](wizard.md#night-shift) runs or has ready issues for tonight. The idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
