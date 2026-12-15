@@ -19,6 +19,7 @@ A maintainer approves the proposal before work starts.
 - A pull request changes at most 8 files. Split larger work into several PRs.
 - Commit messages start with a tag in parentheses, such as `(add):`, `(fix):`, `(docs):`, `(refactor):`, `(test):` or `(chore):`.
 - Every commit names the accountable human with a `Co-authored-by:` trailer. When an agent writes the commit, that is the person who directed it.
+- Run `npm run hooks` once. Then each `git push` runs the rule, format and dead-code checks that CI runs, in a few seconds.
 
 ## Code rules
 
