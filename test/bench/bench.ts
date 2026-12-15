@@ -113,17 +113,21 @@ async function soak(): Promise<void> {
 async function agent(): Promise<void> {
   const config = readConfig(ROOT);
   const profile = config.agents.profiles[config.agents.default];
-  await timed(`agent: ${config.agents.default} answers initialize`, () => new Promise<void>((done, fail) => {
-    const child = spawn(profile.command, profile.args ?? [], { cwd: ROOT, stdio: ["pipe", "pipe", "ignore"], shell: process.platform === "win32" });
-    const stop = setTimeout(() => (child.kill(), fail(new Error("the agent did not answer in 2 minutes"))), 120_000);
-    child.stdout.on("data", (chunk: Buffer) => {
-      if (!chunk.toString().includes('"result"')) return;
-      clearTimeout(stop);
-      child.kill();
-      done();
-    });
-    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1, clientCapabilities: {} } })}\n`);
-  }));
+  await timed(
+    `agent: ${config.agents.default} answers initialize`,
+    () =>
+      new Promise<void>((done, fail) => {
+        const child = spawn(profile.command, profile.args ?? [], { cwd: ROOT, stdio: ["pipe", "pipe", "ignore"], shell: process.platform === "win32" });
+        const stop = setTimeout(() => (child.kill(), fail(new Error("the agent did not answer in 2 minutes"))), 120_000);
+        child.stdout.on("data", (chunk: Buffer) => {
+          if (!chunk.toString().includes('"result"')) return;
+          clearTimeout(stop);
+          child.kill();
+          done();
+        });
+        child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: 1, clientCapabilities: {} } })}\n`);
+      }),
+  );
 }
 
 const benches: Record<string, () => Promise<void>> = { cli, checks, app, agent, soak };
