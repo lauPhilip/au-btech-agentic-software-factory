@@ -44,8 +44,11 @@ test("copier leaves out this project's own licence, community files, specs and t
   for (const file of [...ours, ...tooling, ...workflows]) assert.ok(!existsSync(join(dir, file)), file);
   const checks = parseYaml(readFileSync(join(dir, ".github/workflows/factory.yml"), "utf8"));
   const steps = checks.jobs.checks.steps;
-  assert.equal(steps.at(-1).run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
-  assert.equal(steps.at(-1).env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  const step = (name: string) => steps.find((s: { name?: string }) => s.name === name);
+  assert.equal(step("Rule checks").run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
+  assert.equal(step("Rule checks").env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  assert.equal(step("Secret scan (every commit in the PR)").run, 'npm run factory -- secrets "origin/${BASE_REF}..HEAD"');
+  assert.equal(step("New packages").run, 'npm run factory -- packages "origin/${BASE_REF}..HEAD"');
   for (const folder of ["rules", "skills", "factory", "docs", "integrations"]) assert.ok(existsSync(join(dir, folder)), folder);
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
@@ -65,11 +68,18 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
   assert.deepEqual(checks, [{ name: "factory" }], "no checks for npm scripts the adopter does not have");
   const zones = parseYaml(map).zones as { name: string; paths: string[]; mode: string }[];
-  assert.deepEqual(zones.find((z) => z.name === "src"), { name: "src", paths: ["src/**"], mode: "auto", owner: "@acme/platform", gates: ["ci", "human-review"] });
+  assert.deepEqual(
+    zones.find((z) => z.name === "src"),
+    { name: "src", paths: ["src/**"], mode: "auto", owner: "@acme/platform", gates: ["ci", "human-review"] },
+  );
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
   assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
   execFileSync("git", ["add", "."], { cwd: dir });
-  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "(add): factory setup\n\nCo-authored-by: A <a@example.com>"], { cwd: dir });
+  execFileSync(
+    "git",
+    ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "(add): factory setup\n\nCo-authored-by: A <a@example.com>"],
+    { cwd: dir },
+  );
   execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "check", "writing", "HEAD~1..HEAD"], { cwd: dir, stdio: "pipe" });
 });
