@@ -25,6 +25,7 @@ import { baseline, formatBaseline } from "./metrics/baseline.js";
 import { readDeliveryCheck } from "./delivery/config.js";
 import { readCardsCheck } from "./checks/cards.js";
 import { readIntentCheck } from "./checks/intent.js";
+import { readConventionsCheck } from "./checks/conventions.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
@@ -48,6 +49,7 @@ const checks: Record<string, Check> = {
   domain: () => readDomainCheck(),
   intent: () => readIntentCheck(),
   cards: () => readCardsCheck(),
+  conventions: (range) => readConventionsCheck(changedFiles(range)),
 };
 
 function usage(): never {
