@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextProblems, readContextItems } from "../src/context.ts";
 import { readProjectChecks } from "../src/checks/projects.ts";
-import { contextBlock, pickContext, readsSystemPrompt } from "../wizard/server/context.ts";
+import { contextBlock, contextView, pickContext, readsSystemPrompt } from "../wizard/server/context.ts";
 import { readProject } from "../wizard/server/projects.ts";
 import { Leads, primer } from "../wizard/server/lead.ts";
 import { Hub } from "../wizard/server/hub.ts";
@@ -100,4 +100,14 @@ test("a running lead hears once when the project context changed", async () => {
   assert.match(prompts[1], /^Project context changed\. The new context:\n\nBrief\n\n## Notes[\s\S]*Freeze on Friday[\s\S]*Two$/);
   assert.equal(prompts[2], "Three");
   await leads.closeAll();
+});
+
+test("the Context box view has each item with its text, the total, the caps, the review date and problems", () => {
+  const ctx = repo();
+  writeFileSync(join(ctx, "factory/projects/p/project.yaml"), "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nreview_by: 2027-03-11\nthreads: { approval: ask, workspace: local }\ncontext_files: [gone.md]\n");
+  const view = contextView(ctx, "p");
+  assert.deepEqual([view.project, view.total, view.cap, view.fileCap, view.review_by], ["p", 9, 24 * 1024, 8 * 1024, "2027-03-11"]);
+  assert.deepEqual(view.items.map((i) => [i.kind, i.text]), [["brief", "Brief"], ["note", "Note"]]);
+  assert.deepEqual(view.problems, ["gone.md does not exist"]);
+  assert.equal(view.hash, contextBlock(readProject(ctx, "p")).hash);
 });

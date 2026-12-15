@@ -22,6 +22,7 @@ import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue 
 import { readLogs } from "../src/events/export.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
+import { registerContext } from "./server/context.ts";
 import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
@@ -206,6 +207,7 @@ function start(repo: string): void {
   registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
+  registerContext(hub, repo);
   const folder = (title: string) => dialog.showOpenDialogSync({ title, properties: ["openDirectory", "createDirectory"] })?.[0];
   registerCheckouts(hub, checkouts, (name) => projects().find((p) => p.name === name), {
     checkout: (github) => folder(`Where is ${github} checked out?`),
