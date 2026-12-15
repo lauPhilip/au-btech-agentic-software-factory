@@ -22,7 +22,7 @@ export interface Criteria {
 }
 export type IssueBody = (repo: string, issue: number) => Promise<{ body: string; labels: string[] }>;
 
-export const ghIssue: IssueBody = (repo, issue) =>
+const ghIssue: IssueBody = (repo, issue) =>
   new Promise((done) => {
     execFile("gh", ["api", `repos/{owner}/{repo}/issues/${issue}`], { cwd: repo, timeout: 15_000, windowsHide: true }, (err, stdout) => {
       if (err) return done({ body: "", labels: [] });
@@ -46,11 +46,11 @@ export function doneList(body: string): string[] {
   return doneWhen(`## Done when\n${rest.slice(0, end < 0 ? undefined : end).join("\n")}`);
 }
 
-export function proposalCriteria(worktree: string, paths: string[]): string[] {
+function proposalCriteria(worktree: string, paths: string[]): string[] {
   return paths.filter((p) => existsSync(join(worktree, p))).flatMap((p) => doneList(readFileSync(join(worktree, p), "utf8")));
 }
 
-export function exampleCriteria(topics: TopicExamples[]): string[] {
+function exampleCriteria(topics: TopicExamples[]): string[] {
   return topics.flatMap((t) => t.examples.map((e) => `Example ${t.topic}/${e.case} (${e.kind}): ${e.input} -> ${e.expected}`));
 }
 
