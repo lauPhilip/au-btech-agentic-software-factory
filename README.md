@@ -19,7 +19,7 @@ Every change starts with a plan. Agents open draft pull requests only. People OK
 
 ## Start
 
-![Factory Wizard: projects on the left, the lead chat in the middle, and a thread asking for an OK on the right](docs/images/factory-wizard.png)
+![Factory Wizard demo. You ask the lead for a change, OK the thread and its test run, then run checks and Verify](docs/images/wizard-demo.gif)
 
 1. **Add the factory to your repo.** With [uv](https://docs.astral.sh/uv/), Node 22+ and git, run `uvx copier copy --vcs-ref HEAD gh:lauPhilip/au-btech-agentic-software-factory .` in your repo. Then follow what it prints.
 2. **Install Factory Wizard.** Get the Windows setup file from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest).
