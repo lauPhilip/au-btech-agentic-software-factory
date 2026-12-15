@@ -1,6 +1,7 @@
 // Verify start for Wizard threads, kept out of sessions.ts so that file stays short. startVerify needs all checks to pass at the latest
 // commit. The first time, it fixes the thread's criteria (criteria.ts) and logs them as criteria.set. Then it starts the verifier
-// thread with a prompt that lists them, and starts Verify screenshots (screenshots.ts) when the thread changed UI files.
+// thread with a prompt that lists them, runs the change's tests on the base commit (redgreen.ts), and starts Verify screenshots
+// (screenshots.ts) when the thread changed UI files. The red then green result is kept on the thread as a promise for the proof checker.
 import { isCurrent, type CheckRun } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
 import { threadCriteria, type Criteria, type IssueBody } from "./criteria.ts";
@@ -8,6 +9,7 @@ import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { verifyPrompt } from "./verify.ts";
+import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
 
 export interface Thread {
   id: string;
@@ -18,6 +20,7 @@ export interface Thread {
   config: DeskConfig;
   checks?: CheckRun;
   criteria?: Criteria;
+  redgreen?: Promise<RedGreen>;
 }
 
 export interface VerifyDeps {
@@ -41,6 +44,7 @@ export async function startVerify(s: Thread, deps: VerifyDeps): Promise<string> 
   const id = await deps.start(prompt);
   deps.log(s.id, "verify.started", { commit: run.commit, verifier: id });
   deps.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
+  s.redgreen = checkRedGreen(s, run.commit, deps);
   const { capture } = deps;
   const shots = s.config.screenshots;
   if (capture && shots) {
@@ -51,4 +55,17 @@ export async function startVerify(s: Thread, deps: VerifyDeps): Promise<string> 
     );
   }
   return id;
+}
+
+function checkRedGreen(s: Thread, commit: string, deps: VerifyDeps): Promise<RedGreen> {
+  const job = { repo: s.repo, worktrees: s.config.worktrees, worktree: s.worktree, base: s.base, commit, checks: s.config.checks };
+  const failed = (err: Error): RedGreen => ({ commit, base: s.base, tests: [], skipped: [], error: err.message });
+  return redGreen(job)
+    .catch(failed)
+    .then((result) => {
+      if (result.tests.length > 0) saveRedGreen(s.repo, result);
+      deps.log(s.id, "redgreen", result);
+      deps.hub.broadcast({ type: "redgreen", session: s.id, data: result });
+      return result;
+    });
 }

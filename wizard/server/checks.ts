@@ -48,7 +48,8 @@ export function readChecks(raw: unknown): CheckStep[] {
   return raw.map((c: Partial<CheckStep>, i) => {
     if (typeof c?.name !== "string" || !c.name) throw new Error(`checks[${i}] in factory/wizard.yaml needs a name`);
     if (c.name !== "factory" && typeof c.run !== "string") throw new Error(`check "${c.name}" in factory/wizard.yaml needs a run command`);
-    if (c.on_fail !== undefined && c.on_fail !== "retry" && c.on_fail !== "person") throw new Error(`check "${c.name}" in factory/wizard.yaml: on_fail is retry or person`);
+    if (c.on_fail !== undefined && c.on_fail !== "retry" && c.on_fail !== "person")
+      throw new Error(`check "${c.name}" in factory/wizard.yaml: on_fail is retry or person`);
     if (c.stage !== undefined && c.stage !== "turn" && c.stage !== "pr") throw new Error(`check "${c.name}" in factory/wizard.yaml: stage is turn or pr`);
     return { name: c.name, run: c.run, related: c.related, tests: c.tests, on_fail: c.on_fail, stage: c.stage };
   });
@@ -75,7 +76,7 @@ export function isCurrent(run: CheckRun | undefined, worktree: string): boolean 
   return run.clean && now.clean && run.commit === now.commit;
 }
 
-function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
+export function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
   return new Promise((done) => {
     let output = "";
     const child = spawn(command, { cwd, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -96,7 +97,14 @@ export function factoryCommand(repo: string, base: string, bundled = BUNDLED_CLI
   const own = join(repo, "src/cli.ts");
   const tsx = join(repo, "node_modules/tsx/dist/cli.mjs");
   const noPackage = !existsSync(join(repo, "package.json"));
-  const cli = existsSync(own) && existsSync(tsx) ? [tsx, own] : existsSync(join(repo, PACKAGE)) ? [join(repo, PACKAGE)] : noPackage && existsSync(bundled) ? [bundled] : undefined;
+  const cli =
+    existsSync(own) && existsSync(tsx)
+      ? [tsx, own]
+      : existsSync(join(repo, PACKAGE))
+        ? [join(repo, PACKAGE)]
+        : noPackage && existsSync(bundled)
+          ? [bundled]
+          : undefined;
   if (!cli) return undefined;
   return { command: [process.execPath, ...cli, ...args].map(quote).join(" "), bundled: cli[0] === bundled };
 }
@@ -114,21 +122,31 @@ function pickCommand(step: CheckStep, worktree: string, base: string, scope: Sco
   return tests.length === 0 ? undefined : step.related.replaceAll("{base}", base).replaceAll("{files}", tests.map((t) => JSON.stringify(t)).join(" "));
 }
 
-export async function runChecks(repo: string, worktree: string, base: string, steps: CheckStep[] = DEFAULT_CHECKS, scope: Scope = "full", bundled = BUNDLED_CLI): Promise<CheckRun> {
+export async function runChecks(
+  repo: string,
+  worktree: string,
+  base: string,
+  steps: CheckStep[] = DEFAULT_CHECKS,
+  scope: Scope = "full",
+  bundled = BUNDLED_CLI,
+): Promise<CheckRun> {
   const before = headOf(worktree);
   const started = new Date().toISOString();
   const durations: Record<string, number> = {};
-  const ran = await Promise.all(steps.map(async (step) => {
-    const builtIn = step.name === "factory" && !step.run;
-    const factory = builtIn ? factoryCommand(repo, base, bundled) : undefined;
-    if (builtIn && !factory) return { step, builtIn, factory, missing: true, ok: false, output: "Cannot find module agentic-software-factory: run npm ci in the repo once.\n" };
-    const command = factory ? factory.command : pickCommand(step, worktree, base, scope);
-    if (command === undefined) return { step, builtIn, factory, skipped: true, ok: true, output: "" };
-    const t0 = Date.now();
-    const result = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
-    durations[step.name] = Date.now() - t0;
-    return { step, builtIn, factory, ...result };
-  }));
+  const ran = await Promise.all(
+    steps.map(async (step) => {
+      const builtIn = step.name === "factory" && !step.run;
+      const factory = builtIn ? factoryCommand(repo, base, bundled) : undefined;
+      if (builtIn && !factory)
+        return { step, builtIn, factory, missing: true, ok: false, output: "Cannot find module agentic-software-factory: run npm ci in the repo once.\n" };
+      const command = factory ? factory.command : pickCommand(step, worktree, base, scope);
+      if (command === undefined) return { step, builtIn, factory, skipped: true, ok: true, output: "" };
+      const t0 = Date.now();
+      const result = await shell(command, worktree, builtIn ? { ...process.env, ELECTRON_RUN_AS_NODE: "1" } : process.env);
+      durations[step.name] = Date.now() - t0;
+      return { step, builtIn, factory, ...result };
+    }),
+  );
   const results: CheckResult[] = [];
   let output = "";
   for (const { step, builtIn, factory, ok, output: text, ...rest } of ran) {

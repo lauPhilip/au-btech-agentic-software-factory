@@ -4,6 +4,7 @@
 // screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
 // names refunds, so the verifier gets the domain examples from domain/refunds as criteria and reports each one. A thread that adds a function gets a
 // duplicate hunt in the Verify prompt; the duplicate it reports shows as a finding and holds Open draft PR.
+// A changed test runs on the base commit too, to show it goes red then green.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +19,11 @@ const DOMAIN = {
     "| Case | Input | Expected | Kind |\n| --- | --- | --- | --- |\n| other account | Refund to another account | Refused | never |\n",
 };
 const PORT = 20000 + Math.floor(Math.random() * 20000);
-const CHECKS = `max_threads: 6\nchecks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`;
+const NOOP = JSON.stringify(`"${process.execPath}" -e ""`);
+const RELATED = JSON.stringify(`"${process.execPath}" --test {files}`);
+const CHECKS = `max_threads: 6\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
+const TOTAL = (n: number) =>
+  `import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.mjs";\ntest("total", () => assert.equal(total, ${n}));\n`;
 const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n`;
 const SERVE = `import { createServer } from "node:http"; import { readFileSync } from "node:fs";
 createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(${PORT});\n`;
@@ -27,7 +32,13 @@ let wizard: Wizard;
 before(async () => {
   wizard = await openWizard({
     approval: "auto",
-    files: { "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS, "serve.mjs": SERVE, "web/index.html": "<h1>Before</h1>", ...DOMAIN },
+    files: {
+      "factory/wizard.yaml": wizardYaml() + CHECKS + SHOTS,
+      "serve.mjs": SERVE,
+      "web/index.html": "<h1>Before</h1>",
+      "src/total.mjs": "export const total = 1;\n",
+      ...DOMAIN,
+    },
   });
   await pickProject(wizard.page);
 });
@@ -111,6 +122,37 @@ test("approving a proposal records who accepted which commit, with the checks an
   assert.equal(event.data.checks.commit, event.data.commit);
 });
 
+test("Verify runs the changed tests on the base commit: a real test goes red then green, a weak one stays green", async () => {
+  const tree = join(wizard.repo, ".factory/worktrees", author());
+  mkdirSync(join(tree, "test"), { recursive: true });
+  writeFileSync(join(tree, "src/total.mjs"), "export const total = 2;\n");
+  writeFileSync(join(tree, "test/total.test.mjs"), TOTAL(2));
+  writeFileSync(join(tree, "test/weak.test.mjs"), TOTAL(2).replace("assert.equal(total, 2)", "assert.ok(true)"));
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "total is 2"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks()
+    .getByText(/^At commit [0-9a-f]{7}$/)
+    .waitFor();
+  await pane().getByRole("button", { name: "Verify", exact: true }).click();
+  const log = join(wizard.repo, ".factory/wizard");
+  const runs = () =>
+    readdirSync(log)
+      .filter((f) => f.endsWith(".jsonl"))
+      .flatMap((f) =>
+        readFileSync(join(log, f), "utf8")
+          .split("\n")
+          .filter((l) => l.includes('"type":"redgreen"')),
+      )
+      .map((l) => JSON.parse(l).data)
+      .filter((d) => d.tests.length > 0);
+  for (let i = 0; i < 240 && runs().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  const kinds = Object.fromEntries(runs()[0].tests.map((t: { file: string; kind: string }) => [t.file, t.kind]));
+  assert.deepEqual(kinds, { "test/total.test.mjs": "red-green", "test/weak.test.mjs": "always-green" });
+  assert.ok(readdirSync(join(wizard.repo, ".factory/results")).some((f) => f.endsWith("-redgreen.json")));
+});
+
 test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
   const tree = join(wizard.repo, ".factory/worktrees", author());
   writeFileSync(join(tree, "web/index.html"), "<h1>After</h1><script>console.error('broken button')</script>");
@@ -118,9 +160,8 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ui change"]);
   await pane().getByRole("tab", { name: "Diff and checks" }).click();
   await pane().getByRole("button", { name: "Run all checks" }).click();
-  await checks()
-    .getByText(/^At commit [0-9a-f]{7}$/)
-    .waitFor();
+  const head = execFileSync("git", ["-C", tree, "rev-parse", "--short=7", "HEAD"], { encoding: "utf8" }).trim();
+  await checks().getByText(`At commit ${head}`, { exact: true }).waitFor();
   await pane().getByRole("button", { name: "Verify", exact: true }).click();
   const log = join(wizard.repo, ".factory/wizard");
   const shots = () =>
