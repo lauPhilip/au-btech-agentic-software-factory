@@ -5,32 +5,48 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { admit, blockedZone, paused, trustStage, type AdmitDeps, type Permission } from "../wizard/server/admit.ts";
-import { readTrigger } from "../wizard/server/triggers.ts";
+import { readTriggers } from "../wizard/server/triggers.ts";
+import { DEFAULT_NIGHT } from "../wizard/server/night.ts";
 import type { PolledIssue } from "../wizard/server/poll.ts";
 
 const SINCE = "2030-01-01T09:00:00Z";
-const issue = (author: string, labels: string[] = [], created = "2030-01-01T10:00:00Z"): PolledIssue =>
-  ({ number: 7, title: "Fix it", body: "", author, association: "NONE", labels, created, updated: created });
+const issue = (author: string, labels: string[] = [], created = "2030-01-01T10:00:00Z"): PolledIssue => ({
+  number: 7,
+  title: "Fix it",
+  body: "",
+  author,
+  association: "NONE",
+  labels,
+  created,
+  updated: created,
+});
 const ev = (type: string, d: Record<string, unknown>, session = "s1", at = "2030-01-01T10:00:00Z"): FactoryEvent =>
   ({ schema: 1, at, session, type, actor: "wizard", data: d }) as FactoryEvent;
 const PERMS: Record<string, Permission> = { mia: "write", tom: "triage", eve: "read" };
 
 function deps(events: FactoryEvent[] = [], labeler?: string, stop?: string): AdmitDeps {
-  return { permission: async (l) => PERMS[l] ?? "none", labeler: async () => labeler, events: () => events, stopped: () => stop, now: () => new Date("2030-01-01T12:00:00Z") };
+  return {
+    permission: async (l) => PERMS[l] ?? "none",
+    labeler: async () => labeler,
+    events: () => events,
+    stopped: () => stop,
+    now: () => new Date("2030-01-01T12:00:00Z"),
+  };
 }
-const team = readTrigger({ name: "Team" }, 0);
+const trigger = (raw: Record<string, unknown>) => readTriggers([raw], DEFAULT_NIGHT)[0];
+const team = trigger({ name: "Team" });
 
 test("an author with write access gets in; an outsider does not", async () => {
   assert.deepEqual(await admit(issue("mia"), team, SINCE, deps()), { ok: true, via: "mia has write access" });
   assert.deepEqual(await admit(issue("eve"), team, SINCE, deps()), { ok: false, reason: "eve has no write access and no teammate added the factory label" });
   assert.equal((await admit(issue("tom"), team, SINCE, deps())).ok, false);
-  assert.equal((await admit(issue("tom"), readTrigger({ name: "T", from: "triage" }, 0), SINCE, deps())).ok, true);
+  assert.equal((await admit(issue("tom"), trigger({ name: "T", from: "triage" }), SINCE, deps())).ok, true);
 });
 
 test("an outsider's issue gets in once a teammate adds the label, not when the outsider does", async () => {
   assert.deepEqual(await admit(issue("eve", ["factory"]), team, SINCE, deps([], "tom")), { ok: true, via: "tom added the factory label" });
   assert.equal((await admit(issue("eve", ["factory"]), team, SINCE, deps([], "eve"))).ok, false);
-  const label = readTrigger({ name: "L", on: "issue.labeled", from: "label" }, 0);
+  const label = trigger({ name: "L", on: "issue.labeled", from: "label" });
   assert.deepEqual(await admit(issue("mia", ["factory"]), label, SINCE, deps([], "eve")), { ok: false, reason: "no teammate added the factory label" });
   assert.deepEqual(await admit(issue("mia"), label, SINCE, deps()), { ok: false, reason: "no factory label" });
 });
@@ -40,7 +56,7 @@ test("every skip reason is named", async () => {
     const r = await admit(i, t, SINCE, d);
     return r.ok ? "" : r.reason;
   };
-  assert.equal(await reason(deps(), readTrigger({ name: "T", enabled: false }, 0)), "trigger is off");
+  assert.equal(await reason(deps(), trigger({ name: "T", enabled: false })), "trigger is off");
   assert.equal(await reason(deps([], undefined, "factory/STOP is in the repo")), "factory/STOP is in the repo");
   assert.equal(await reason(deps([ev("trigger.fired", { trigger: "Other", issue: 7 })])), "already handled; edits do not restart it");
   assert.equal(await reason(deps(), team, issue("mia", [], "2030-01-01T08:00:00Z")), "not new since the last look");
@@ -63,7 +79,10 @@ test("a trigger pauses itself after two Verify rejects in a row or a revert", ()
 });
 
 test("trust stages: low, high after 8 of the last 10 verified, factory when also auto", async () => {
-  const verdicts = (ok: number, total = 10) => Array.from({ length: total }, (_, i) => ev("verify.verdict", { verdict: i < ok ? "verified" : "not verified" }, `t${i}`, `2030-01-01T10:${String(i).padStart(2, "0")}:00Z`));
+  const verdicts = (ok: number, total = 10) =>
+    Array.from({ length: total }, (_, i) =>
+      ev("verify.verdict", { verdict: i < ok ? "verified" : "not verified" }, `t${i}`, `2030-01-01T10:${String(i).padStart(2, "0")}:00Z`),
+    );
   assert.equal(trustStage(verdicts(9, 9), "auto"), "low");
   assert.equal(trustStage(verdicts(7), "auto"), "low");
   assert.equal(trustStage(verdicts(8), "manual"), "high");

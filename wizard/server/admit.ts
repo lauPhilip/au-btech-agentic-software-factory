@@ -21,19 +21,26 @@ export interface AdmitDeps {
 }
 
 const RANK: Record<Permission, number> = { none: 0, read: 1, triage: 2, write: 3, maintain: 4, admin: 5 };
-export const TRUST_WINDOW = 10;
-export const TRUST_PASS = 8;
+const TRUST_WINDOW = 10;
+const TRUST_PASS = 8;
 
 const data = (e: FactoryEvent) => (e.data ?? {}) as Record<string, unknown>;
 const fired = (events: FactoryEvent[]) => events.filter((e) => e.type === "trigger.fired");
 
-export function sessionsOf(trigger: string, events: FactoryEvent[]): Set<string> {
-  return new Set(fired(events).filter((e) => data(e).trigger === trigger && typeof data(e).session === "string").map((e) => String(data(e).session)));
+function sessionsOf(trigger: string, events: FactoryEvent[]): Set<string> {
+  return new Set(
+    fired(events)
+      .filter((e) => data(e).trigger === trigger && typeof data(e).session === "string")
+      .map((e) => String(data(e).session)),
+  );
 }
 
 export function paused(trigger: string, events: FactoryEvent[]): string | undefined {
   const mine = sessionsOf(trigger, events);
-  const verdicts = events.filter((e) => e.type === "verify.verdict" && mine.has(e.session)).sort((a, b) => a.at.localeCompare(b.at)).slice(-2);
+  const verdicts = events
+    .filter((e) => e.type === "verify.verdict" && mine.has(e.session))
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-2);
   if (verdicts.length === 2 && verdicts.every((e) => data(e).verdict !== "verified")) return "two Verify rejects in a row";
   const prs = new Set(events.filter((e) => e.type === "pr.opened" && mine.has(e.session)).map((e) => Number(/\/pull\/(\d+)/.exec(String(data(e).url))?.[1])));
   const revert = events.find((e) => e.type === "change.reverted" && prs.has(Number(data(e).pr)));
@@ -41,7 +48,10 @@ export function paused(trigger: string, events: FactoryEvent[]): string | undefi
 }
 
 export function trustStage(events: FactoryEvent[], mode: Mode | undefined): Stage {
-  const last = events.filter((e) => e.type === "verify.verdict").sort((a, b) => a.at.localeCompare(b.at)).slice(-TRUST_WINDOW);
+  const last = events
+    .filter((e) => e.type === "verify.verdict")
+    .sort((a, b) => a.at.localeCompare(b.at))
+    .slice(-TRUST_WINDOW);
   const high = last.length === TRUST_WINDOW && last.filter((e) => data(e).verdict === "verified").length >= TRUST_PASS;
   return !high ? "low" : mode === "auto" ? "factory" : "high";
 }
@@ -63,7 +73,13 @@ async function who(issue: PolledIssue, trigger: Trigger, deps: AdmitDeps): Promi
     const by = await deps.labeler(issue.number, trigger.label);
     if (by && RANK[await deps.permission(by)] >= RANK.triage) return { ok: true, via: `${by} added the ${trigger.label} label` };
   }
-  return { ok: false, reason: trigger.from === "label" ? `no teammate added the ${trigger.label} label` : `${issue.author} has no ${trigger.from} access and no teammate added the ${trigger.label} label` };
+  return {
+    ok: false,
+    reason:
+      trigger.from === "label"
+        ? `no teammate added the ${trigger.label} label`
+        : `${issue.author} has no ${trigger.from} access and no teammate added the ${trigger.label} label`,
+  };
 }
 
 export async function admit(issue: PolledIssue, trigger: Trigger, since: string, deps: AdmitDeps): Promise<Admit> {
