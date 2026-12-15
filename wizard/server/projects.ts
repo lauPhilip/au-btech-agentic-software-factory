@@ -1,5 +1,6 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
 // the UI (keeping the file's comments), creates a new project from the UI (its GitHub repo filled in from the git remote origin), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// readProject also reads the project's context files and my notes (mine.ts).
 // Each project repo has a state: linked (checked out here, with a factory/ folder), not linked (no checkout known), or read only (no factory/ folder, so threads cannot start there).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -8,6 +9,7 @@ import { parse, parseDocument } from "yaml";
 import type { Hub } from "./hub.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { readContextItems } from "../../src/context.ts";
+import { readMine } from "./mine.ts";
 
 export interface ProjectRepo {
   github: string;
@@ -35,6 +37,7 @@ export interface Project {
   context: string;
   notes: { path: string; text: string }[];
   files?: { path: string; text: string }[];
+  mine?: { path: string; text: string }[];
 }
 
 const DIR = "factory/projects";
@@ -56,7 +59,8 @@ export function readProject(repo: string, name: string): Project {
     ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort().map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
   const files = readContextItems(repo, name, project.context_files ?? []).filter((i) => i.kind === "file").map((i) => ({ path: i.name, text: i.text }));
-  return { ...project, context, notes, ...(files.length > 0 && { files }) };
+  const mine = readMine(repo, name);
+  return { ...project, context, notes, ...(files.length > 0 && { files }), ...(mine.length > 0 && { mine }) };
 }
 
 export function setProjectAgent(repo: string, name: string, agent: string, agents: string[]): void {
