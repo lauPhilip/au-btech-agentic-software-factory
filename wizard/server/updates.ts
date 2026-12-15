@@ -7,8 +7,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Hub } from "./hub.ts";
 
-export const RELEASES = "https://api.github.com/repos/lauPhilip/au-btech-agentic-software-factory/releases/latest";
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const RELEASES = "https://api.github.com/repos/lauPhilip/au-btech-agentic-software-factory/releases/latest";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_NOTES = 5;
 
 export interface Release {

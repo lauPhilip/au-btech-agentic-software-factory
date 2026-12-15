@@ -10,7 +10,7 @@ import type { State } from "./types.ts";
 const logo = new URL("../../brand/logo/twin-stacks.svg", import.meta.url).href;
 
 export type Phase = "full" | "short" | "done";
-export type Mark = "wait" | "ok" | "warn";
+type Mark = "wait" | "ok" | "warn";
 
 export interface BootLine {
   name: string;
@@ -57,7 +57,7 @@ export function bootLines(s: State, probe: boolean): BootLine[] {
   return [...lines, { name: "FINDING AGENTS", ...agentsLine(s) }, { name: "GITHUB", ...githubLine(s) }];
 }
 
-export function firstPhase(booted: boolean, on: boolean): Phase {
+function firstPhase(booted: boolean, on: boolean): Phase {
   if (!booted) return "full";
   return on ? "short" : "done";
 }
