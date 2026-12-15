@@ -16,6 +16,8 @@ Agents are good at adding code and bad at taking it away. A change can pass ever
 | Each exception names one finding, a reason, the evidence, an owner and a review date | `factory check health` |
 | No wildcards in an exception | `factory check health` |
 | No new dead-code findings; old ones in the baseline only go down | `factory health` |
+| A duplicate Verify finds is reused or merged, or kept with an exception (`tool: duplicates`) | Verify station holds the draft PR |
+| A project rule has good and bad examples that pass | `factory conventions --test` |
 
 ## Exceptions
 
@@ -52,3 +54,5 @@ tools:
 An old repo has many findings on day one. Run `factory health --baseline` once to save them in `factory/health/baseline.json`. From then on, only new findings fail. The old ones show as a cleanup list.
 
 The baseline can only shrink. When you fix an old finding, run `factory health --baseline` again to lock that in. A finding cannot be added back that way.
+
+The whole picture, with the tools per stack, is in [Keep the code healthy](../docs/code-health.md).
