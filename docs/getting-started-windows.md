@@ -92,7 +92,7 @@ Open a pull request on GitHub and let a colleague review it.
 
 ## 7. Install and start Factory Wizard
 
-Download `Factory-Wizard-Setup-<version>.exe` from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest) and run it. [Install](install.md) has the details, such as the Windows warning for an unsigned file.
+Download `Factory-Wizard-Setup-<version>.exe` from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest) and run it. [Install](install.md) has the details, such as what to do if Windows warns you.
 
 Start Factory Wizard from the Start menu. The first time, a Welcome window opens. Press **Open a factory repo** and pick your repository folder.
 
