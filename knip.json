@@ -1,0 +1,21 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/cli.ts",
+    "src/brand/art.ts",
+    "src/release/notes.ts",
+    "wizard/main.ts",
+    "wizard/preload.ts",
+    "wizard/mcp.ts",
+    "wizard/dev.ts",
+    "wizard/agents-lock.ts",
+    "integrations/*/src/server.mts",
+    "test/**/*.ts"
+  ],
+  "project": [
+    "src/**/*.ts",
+    "wizard/**/*.ts",
+    "integrations/**/*.{ts,mts}",
+    "test/**/*.ts"
+  ]
+}
