@@ -64,15 +64,13 @@ function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error("       factory integrations add|verify|new <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>");
   console.error("       factory export-events [--content] | factory follow-up [--no-github]");
-  console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
-  console.error("       factory replay --plan [--count N] [--json]");
+  console.error("       factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json]");
   console.error("       factory init | factory format [range] [--write]");
   console.error("       factory depends-on [pr-url] | factory conventions --test");
   console.error("       factory health [--baseline] | factory secrets [range]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
-  console.error("       factory signals pull [--dry-run]");
   console.error("       factory readiness [--run] [--json] | factory lessons [--days N]");
-  console.error("       factory decisions | factory manifest");
+  console.error("       factory decisions | factory manifest | factory signals pull [--dry-run]");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
 }
