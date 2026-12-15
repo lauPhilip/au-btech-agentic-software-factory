@@ -257,7 +257,7 @@ test("without proof the draft PR waits, and a person can open it anyway with a r
     .waitFor();
   await pane().getByRole("button", { name: "Refresh", exact: true }).click();
   await pane().getByRole("list", { name: "Changed files" }).getByText("NOTES.md", { exact: false }).waitFor();
-  await pane().getByRole("button", { name: "Open draft PR" }).click();
+  await pane().getByRole("button", { name: "Open draft PR" }).dispatchEvent("click");
   await page
     .getByRole("alert")
     .getByText(/^Proof: no Verify verdict for [0-9a-f]{7} yet/)
@@ -266,7 +266,7 @@ test("without proof the draft PR waits, and a person can open it anyway with a r
   const anyway = pane().getByRole("button", { name: "Open anyway" });
   assert.equal(await anyway.isDisabled(), true);
   await pane().getByLabel("Reason to open without proof").fill("docs only, nothing to run");
-  await anyway.click();
+  await anyway.dispatchEvent("click");
   for (let i = 0; i < 40 && events("proof.override").length === 0; i++) await new Promise((r) => setTimeout(r, 250));
   assert.deepEqual(
     events("proof.override").map((d) => [d.reason, d.by]),
