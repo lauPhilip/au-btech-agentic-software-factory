@@ -18,7 +18,7 @@
         "change.reverted", "issue.reopened",
         "deploy.started", "deploy.finished", "deploy.rolled_back",
         "duplicate.found",
-        "trigger.fired", "trigger.skipped", "trigger.paused"
+        "trigger.fired", "trigger.skipped", "trigger.paused", "review.round", "review.done"
       ]
     },
     "actor": { "enum": ["human", "agent", "gate", "config", "wizard"] },
