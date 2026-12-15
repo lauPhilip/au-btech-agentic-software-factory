@@ -124,7 +124,7 @@ Don't automate a bad loop. A trigger starts work only where the factory has prov
 - The Wizard asks GitHub every 2 minutes while it is open. Unchanged answers cost nothing.
 - Only issues from people with write access count. With `from: label`, someone with triage access adds the label.
 - Edits to an issue never start it again. `max_a_day` caps the work, and the STOP file stops all.
-- Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed.
+- Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed with full proof.
 - Factory means high and the zone is auto. Only zones at the factory stage start threads.
 - Other issues only get Classify's labels and a reason.
 - A trigger pauses itself after 2 Verify rejects in a row, or when a triggered pull request is reverted.
