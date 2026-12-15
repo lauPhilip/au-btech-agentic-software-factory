@@ -3,7 +3,7 @@
 import { freemem, totalmem } from "node:os";
 import type { Hub } from "./hub.ts";
 
-export interface LocalModel {
+interface LocalModel {
   server: "ollama" | "lmstudio";
   id: string;
   bytes?: number;

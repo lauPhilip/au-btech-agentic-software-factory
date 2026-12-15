@@ -4,9 +4,9 @@
 import type { Gh } from "./classify.ts";
 import type { Log } from "./log.ts";
 
-export const GRILL_VERDICTS = ["go", "reshape", "kill"] as const;
-export type GrillVerdict = (typeof GRILL_VERDICTS)[number];
-export const KILLED = "killed";
+const GRILL_VERDICTS = ["go", "reshape", "kill"] as const;
+type GrillVerdict = (typeof GRILL_VERDICTS)[number];
+const KILLED = "killed";
 
 const HEAD: Record<GrillVerdict, string> = { go: "Grill: go", reshape: "Grill: reshape", kill: "Grill: kill" };
 

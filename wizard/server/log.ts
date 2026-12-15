@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Verdict } from "./gate.ts";
 import type { Hub } from "./hub.ts";
 
-export type Actor = "human" | "agent" | "gate" | "config" | "wizard";
+type Actor = "human" | "agent" | "gate" | "config" | "wizard";
 export type Who = { actor?: Actor; source?: string; on_behalf_of?: string; zone?: string; mode?: string; repo?: string };
 export type Log = (session: string, type: string, data: unknown, who?: Who) => void;
 export type LogMode = "off" | "local" | "research";
@@ -25,7 +25,7 @@ const ACTORS: Record<string, Actor> = {
   "lead.report": "agent",
 };
 
-export function gateWho(type: string, data: unknown): Who {
+function gateWho(type: string, data: unknown): Who {
   const d = data as Partial<Verdict> & { verdict?: Partial<Verdict> | string };
   const v = type === "permission.auto" ? d : type === "permission.request" && typeof d?.verdict === "object" ? d.verdict : undefined;
   if (!v?.rule) return {};
@@ -61,7 +61,7 @@ export function saveConsent(repo: string, research: Research): void {
   writeFileSync(consentFile(repo), `${JSON.stringify({ ...research, at: new Date().toISOString() })}\n`);
 }
 
-export function fileLog(repo: string, base: Who = {}): Log {
+function fileLog(repo: string, base: Who = {}): Log {
   const dir = join(repo, ".factory/wizard");
   mkdirSync(dir, { recursive: true });
   return (session, type, data, who) => {
@@ -69,7 +69,7 @@ export function fileLog(repo: string, base: Who = {}): Log {
   };
 }
 
-export const noLog: Log = () => undefined;
+const noLog: Log = () => undefined;
 
 export function openLog(repo: string, mode: LogMode, research?: Research): Log {
   if (mode === "off") return noLog;
