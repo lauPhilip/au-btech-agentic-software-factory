@@ -80,6 +80,8 @@ checks:
     tests: test/*.test.ts
   - name: architecture
     run: npm run -s architecture
+  - name: format
+    run: npm run -s factory -- format {base}..HEAD
   - name: deadcode
     run: npm run -s factory -- health
   - name: factory
