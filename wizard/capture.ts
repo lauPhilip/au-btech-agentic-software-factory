@@ -5,7 +5,12 @@ import { BrowserWindow } from "electron";
 import type { Capture } from "./server/screenshots.ts";
 
 export const electronCapture: Capture = async (url, width) => {
-  const win = new BrowserWindow({ show: false, width, height: 900, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const win = new BrowserWindow({
+    show: false,
+    width,
+    height: 900,
+    webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
   const lines: string[] = [];
   win.webContents.on("console-message", (e) => {
     if (e.level === "error" || e.level === "warning") lines.push(`${e.level}: ${e.message}`);

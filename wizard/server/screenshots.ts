@@ -103,7 +103,9 @@ async function waitUp(url: string, seconds: number): Promise<void> {
 
 function limit<T>(work: Promise<T>, seconds: number, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`the capture of ${what} did not finish within ${seconds}s`)), seconds * 1000)));
+  const late = new Promise<never>(
+    (_, reject) => (timer = setTimeout(() => reject(new Error(`the capture of ${what} did not finish within ${seconds}s`)), seconds * 1000)),
+  );
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
