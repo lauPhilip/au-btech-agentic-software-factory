@@ -170,6 +170,7 @@ test("Verify hunts duplicates of the new functions, shows each one as a finding,
   await checks().getByText("major duplicate: toCents repeats src/old.ts:cents.", { exact: false }).waitFor();
   await pane().getByRole("button", { name: "Open draft PR" }).click();
   await page
+    .getByRole("alert")
     .getByText(/Verify found code that already exists: src\/money\.ts:1 toCents repeats src\/old\.ts:cents\. Decision: reuse/)
     .first()
     .waitFor();
