@@ -153,10 +153,19 @@ test("a running lead hears once when the project context changed", async () => {
 
 test("the Context box view has each item with its text, the total, the caps, the review date and problems", () => {
   const ctx = repo();
-  writeFileSync(join(ctx, "factory/projects/p/project.yaml"), "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nreview_by: 2027-03-11\nthreads: { approval: ask, workspace: local }\ncontext_files: [gone.md]\n");
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nreview_by: 2027-03-11\nthreads: { approval: ask, workspace: local }\ncontext_files: [gone.md]\n",
+  );
   const view = contextView(ctx, "p");
   assert.deepEqual([view.project, view.total, view.cap, view.fileCap, view.review_by], ["p", 9, 24 * 1024, 8 * 1024, "2027-03-11"]);
-  assert.deepEqual(view.items.map((i) => [i.kind, i.text]), [["brief", "Brief"], ["note", "Note"]]);
+  assert.deepEqual(
+    view.items.map((i) => [i.kind, i.text]),
+    [
+      ["brief", "Brief"],
+      ["note", "Note"],
+    ],
+  );
   assert.deepEqual(view.problems, ["gone.md does not exist"]);
   assert.equal(view.hash, contextBlock(readProject(ctx, "p")).hash);
 });

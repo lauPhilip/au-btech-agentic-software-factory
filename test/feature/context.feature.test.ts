@@ -7,8 +7,13 @@ import { openPage, openWizard, pickProject, type Wizard } from "./wizard.ts";
 let wizard: Wizard;
 
 before(async () => {
-  const project = "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\nreview_by: 2027-03-11\ncontext_files: [rules/team.md, rules/gone.md]\nthreads: { approval: ask, workspace: local }\n";
-  const files = { "factory/projects/demo/project.yaml": project, "factory/projects/demo/notes/release.md": "Release on Friday.\n", "rules/team.md": "Team rule: small pull requests.\n" };
+  const project =
+    "version: 1\nname: demo\ndescription: A demo project for feature tests.\nrepos: [{ github: example/demo, main: true }]\nreview_by: 2027-03-11\ncontext_files: [rules/team.md, rules/gone.md]\nthreads: { approval: ask, workspace: local }\n";
+  const files = {
+    "factory/projects/demo/project.yaml": project,
+    "factory/projects/demo/notes/release.md": "Release on Friday.\n",
+    "rules/team.md": "Team rule: small pull requests.\n",
+  };
   wizard = await openWizard({ files });
   await pickProject(wizard.page);
   await openPage(wizard.page, "Project");
