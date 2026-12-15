@@ -3,7 +3,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { icon } from "./desktop.ts";
 
-export const CAPTION = [
+const CAPTION = [
   { type: "window.minimize", name: "Minimize", icon: "min" },
   { type: "window.maximize", name: "Maximize", icon: "max" },
   { type: "window.exit", name: "Close", icon: "x" },

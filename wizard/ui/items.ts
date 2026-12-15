@@ -43,7 +43,7 @@ function approval(card: ApprovalCard | undefined, answers: Answers): TemplateRes
   </li>`;
 }
 
-export function item(i: Row, answers: Answers): TemplateResult | typeof nothing {
+function item(i: Row, answers: Answers): TemplateResult | typeof nothing {
   switch (i.kind) {
     case "steps":
       return html`<li class="entry entry--steps"><details>

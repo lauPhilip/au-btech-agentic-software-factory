@@ -12,14 +12,14 @@ import { agentLabel, leadBlocker, stateLabel } from "./state.ts";
 import { loadAgents } from "./agents.ts";
 import { STARTERS } from "./welcome.ts";
 
-export const CLASSIFY = [
+const CLASSIFY = [
   "Run the Classify station. Call list_new_issues. For each issue, call classify_issue with a verdict: ready only when it is clear,",
   "small, in scope and has done_when criteria; needs-info when you need an answer or criteria first, with your question as the reason;",
   "out-of-scope otherwise. Add labels from the list and the zones the work would touch. Do not start threads for them yet.",
   "Then tell me what you classified, in a short list.",
 ].join("\n");
 
-export const GRILL = [
+const GRILL = [
   "Run the Grill station on the issue I name next (or the newest open issue if I name none). Read factory/intent.yaml and follow",
   "skills/grill/SKILL.md: ask me its questions one at a time, then call grill_issue with go, reshape or kill, the goals it serves",
   "and the result as the reason. Kill only when it fits no goal or meets a kill criterion. Then tell me the verdict in one line.",
