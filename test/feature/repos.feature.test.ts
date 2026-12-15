@@ -3,7 +3,7 @@
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
 // issues from every linked repo and labels the one in the repo the lead names. Two threads with one change name open pull requests that link
-// each other, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
+// each other; the API part waits on the web part, so its body has a Depends-On line, and an order that loops is refused, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -176,24 +176,28 @@ async function openPr(task: string, repo: string): Promise<void> {
   await pane.getByText("Draft PR opened").waitFor();
 }
 
-test("two threads with one change name open pull requests that link each other", { skip: process.platform === "win32" }, async () => {
+test("two threads with one change name open pull requests that link each other, in merge order", { skip: process.platform === "win32" }, async () => {
   const { page, repo } = wizard;
   await tellLead(page, "start thread in example/web as checkout: add the checkout button");
   await page
     .getByRole("list", { name: "Threads" })
     .getByRole("button", { name: /checkout button/ })
     .waitFor();
-  await tellLead(page, "start thread in example/demo as checkout: add the checkout api");
+  await tellLead(page, "start thread in example/demo as checkout after example/web: add the checkout api");
   await page
     .getByRole("list", { name: "Threads" })
     .getByRole("button", { name: /checkout api/ })
     .waitFor();
+  await tellLead(page, "start thread in example/web as checkout after example/demo: add a loop");
+  await page.getByText("that order makes a loop back to example/web", { exact: false }).waitFor();
   await openPr("add the checkout button", web);
   await openPr("add the checkout api", repo);
   const log = readFileSync(join(bin, "gh.log"), "utf8");
   const creates = log.split(/^(?=\S+ pr create)/m).filter((l) => l.includes(" pr create "));
   assert.equal(creates.length, 2);
   assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/pr\/1/);
+  assert.match(creates[1], /Depends-On: https:\/\/github.com\/example\/pr\/1/);
+  assert.doesNotMatch(creates[0], /Depends-On/);
   const events = readdirSync(join(repo, ".factory/wizard"))
     .filter((f) => f.endsWith(".jsonl"))
     .flatMap((f) =>

@@ -1,7 +1,7 @@
 // Wizard threads: gives each agent session its own git worktree and branch, wires the UI's messages to the agent runner,
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
-// Threads that share a change name are parts of one change across repos; their pull requests link each other (see changes.ts).
+// Threads that share a change name are parts of one change across repos; their pull requests link each other and carry the merge order (see changes.ts).
 // Verify starts in handover.ts, with the thread's criteria and Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -24,7 +24,7 @@ import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
-import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
+import { ghComment, linkParts, tellParts, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
 import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
@@ -36,13 +36,14 @@ export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
 const TRANSCRIPT = 4000;
 
-export type Where = { repo?: string; name?: string; change?: string };
+export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
 
 interface Session {
   id: string;
   repo: string;
   name: string;
   change?: string;
+  after?: string[];
   url?: string;
   config: DeskConfig;
   branch: string;
@@ -109,7 +110,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; change?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, change, branch, worktree, state }) => ({ id, repo, change, branch, worktree, state }));
+  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, branch, worktree, state }) => ({ id, repo, name, change, after, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -160,7 +161,7 @@ export class Sessions {
     const local = isLocal(agent.profile);
     const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
     const guard = new Guard(this.budget, (text) => runner.prompt(text), () => runner.cancel(), emit);
-    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
+    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, after: verifies ? undefined : where.after, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
     this.sessions.set(id, s);
     const slot = this.slots.take(id);
     const launch = slot.ready.then(async (waited) => {
@@ -253,9 +254,8 @@ export class Sessions {
     proofGate(s, checks.commit, reason, this.log);
     await this.unique(s.prompt, "No new pull request", s);
     const { title, body } = prText(s, checks);
-    const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
-    const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
-    const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);
+    const { parts, section } = linkParts(s, [...this.sessions.values()]);
+    const url = await openDraftPr(s.worktree, s.branch, title, section ? `${body}\n\n${section}` : body);
     s.url = url;
     await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
