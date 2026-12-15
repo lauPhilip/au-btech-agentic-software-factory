@@ -28,7 +28,7 @@ import { ghComment, linkParts, tellParts, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
 import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
-import { afterPr, autoVerify, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
+import { afterPr, autoVerify, proofGate, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -104,7 +104,7 @@ export class Sessions {
     handle("checks.run", (e) => this.check(e.session));
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
-    handle("pr.open", (e) => this.openPr(e.session));
+    handle("pr.open", (e) => this.openPr(e.session, text(e, "reason") || undefined));
     handle("verify.start", (e) => this.verify(e.session));
   }
 
@@ -228,6 +228,7 @@ export class Sessions {
     this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
     this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
     this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
+    this.track(s, "session.prompt");
     const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
     await s.guard.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
   }
@@ -244,13 +245,14 @@ export class Sessions {
     return result;
   }
 
-  async openPr(session: string | undefined): Promise<string> {
+  async openPr(session: string | undefined, reason?: string): Promise<string> {
     const s = this.get(session);
     const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
     if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
     if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
     const held = heldBy(s.repo, s.verdict, checks.commit);
     if (held) throw new Error(held);
+    proofGate(s, checks.commit, reason, this.log);
     await this.unique(s.prompt, "No new pull request", s);
     const { title, body } = prText(s, checks);
     const { parts, section } = linkParts(s, [...this.sessions.values()]);
@@ -304,7 +306,7 @@ export class Sessions {
 
   private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
     const s = this.sessions.get(id);
-    if (!s) return;
+    if (!s || s.state === "working" || s.state === "waiting") return;
     const step = nextStep(run, s.config.checks, s.tries, s.config.repairTries ?? DEFAULT_TRIES, previous, s.base);
     s.tries = step.tries;
     if (step.kind === "none") return;
