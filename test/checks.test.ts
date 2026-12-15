@@ -240,6 +240,7 @@ test("wizard serves only files inside the built UI folder, each with a strict CS
   assert.equal(status("/../package.json"), 404);
   assert.equal(status("/%2e%2e/package.json"), 404);
   assert.doesNotMatch(CSP, /script-src[^;]*unsafe/);
+  for (const rule of ["object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'"]) assert.ok(CSP.includes(rule), rule);
 });
 
 test("Wizard UI state folds a thread's events into its transcript, review and checks", () => {
