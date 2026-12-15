@@ -1,7 +1,7 @@
 // Feature test for duplicate work: the real Wizard runs with a fake `gh` first on PATH that lists one open pull request for issue #12.
 // Starting a thread on #12 is refused with a line that names that pull request; a thread on another issue starts and is refused a second
-// time. Only the lead starts threads, so the test asks the fake lead to start them. Open draft PR on the started thread pushes its branch to
-// origin and runs `gh pr create --draft` with the checks in the body. Linux and macOS only (sh script).
+// time. Only the lead starts threads, so the test asks the fake lead to start them. Open draft PR on the started thread is held for proof, opened anyway with a
+// reason, pushes its branch to origin and runs `gh pr create --draft` with the checks in the body. Linux and macOS only (sh script).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -15,7 +15,8 @@ let repo: string;
 let home: string;
 let wizard: Wizard;
 let created: string;
-const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -23,13 +24,18 @@ before(async () => {
   cpSync("factory", join(repo, "factory"), { recursive: true });
   const bin = join(home, "bin");
   mkdirSync(bin);
-  const list = JSON.stringify([{ number: 40, title: "(fix): dates", body: "Closes #12", html_url: "https://github.com/o/r/pull/40", head: { ref: "fix-dates" } }]);
+  const list = JSON.stringify([
+    { number: 40, title: "(fix): dates", body: "Closes #12", html_url: "https://github.com/o/r/pull/40", head: { ref: "fix-dates" } },
+  ]);
   created = join(home, "pr-create.txt");
   const pr = `if [ "$1" = "pr" ]; then printf '%s\\n' "$@" > "${created}"; echo https://github.com/o/r/pull/41; exit 0; fi`;
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nif [ "$1" = "api" ]; then echo '${list}'; exit 0; fi\n${pr}\nexit 1\n`);
   chmodSync(join(bin, "gh"), 0o755);
   const ok = JSON.stringify(`"${process.execPath}" -e ""`);
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`);
+  writeFileSync(
+    join(repo, "factory/wizard.yaml"),
+    `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`,
+  );
   git(repo, "init", "-q");
   git(repo, "commit", "-qm", "init", "--allow-empty");
   git(home, "init", "-q", "--bare", "origin.git");
@@ -45,7 +51,9 @@ after(() => {
 
 test("a thread on an issue with an open pull request or thread is refused and says which", { skip: process.platform === "win32" }, async () => {
   await wizard.tellLead("start thread: Fix the date format, closes #12");
-  await wizard.waitFor(/Not started: pull request #40 already works on #12 \(https:\/\/github\.com\/o\/r\/pull\/40\); continue on its branch fix-dates instead\./);
+  await wizard.waitFor(
+    /Not started: pull request #40 already works on #12 \(https:\/\/github\.com\/o\/r\/pull\/40\); continue on its branch fix-dates instead\./,
+  );
   await wizard.waitFor(/Thread: not started\./);
   await wizard.startThread("Add a currency field, closes #13");
   await wizard.tellLead("start thread: Currency field again #13");
@@ -66,6 +74,9 @@ test("Open draft PR pushes the thread's branch and opens a draft with its checks
   assert.ok(await wizard.click("Run all checks"));
   await wizard.waitFor(/Ready for a draft PR/);
   assert.ok(await wizard.click("Open draft PR"));
+  await wizard.waitFor(/Proof: no Verify verdict/);
+  await wizard.eval(`(() => { const i = document.querySelector("#proof-reason"); i.value = "docs only"; i.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Open anyway"));
   await wizard.waitFor(/Draft PR opened/);
   const branch = git(tree, "branch", "--show-current").trim();
   assert.equal(git(join(home, "origin.git"), "branch", "--list", "--format=%(refname:short)", branch).trim(), branch);
