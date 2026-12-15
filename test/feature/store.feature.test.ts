@@ -1,13 +1,15 @@
 // Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests open the
 // Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
 // connector to the project with its button, which writes project.yaml and the event log and shows it under Added. The sap connector alone
-// forms the lethal trio, so adding it shows a warning until it is removed. Its Connect form saves a host and a password the way a person would.
+// forms the lethal trio, so adding it shows a warning until it is removed. Its Connect form saves a host and a password the way a person would,
+// and Test connection starts a small fake sap connector and shows its answer.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Wizard } from "./cdp.ts";
 
 const fake = resolve("test/feature/fake-agent.mjs");
@@ -16,13 +18,24 @@ description: SAP S/4HANA, read only
 owner: "@lauPhilip"
 environment: sandbox
 status: reviewed
-run: { command: node, args: [integrations/sap/src/server.js] }
+run: { command: node, args: [integrations/sap/server.mjs] }
 hosts: [my.s4hana.example.com]
 secrets: []
 tools: { read: [sap_list_orders, sap_read_notes], write: [sap_post_order], irreversible: [], deny: [] }
 tags: { private_data: [sap_list_orders], untrusted_input: [sap_read_notes] }
 settings: { SAP_HOST: { label: SAP host, help: Your test system } }
 keys: { SAP_PASSWORD: { label: Password } }
+check: sap_list_orders
+`;
+const sdk = pathToFileURL(resolve("node_modules/@modelcontextprotocol/sdk/dist/esm")).href;
+const server = `import { Server } from "${sdk}/server/index.js";
+import { StdioServerTransport } from "${sdk}/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "${sdk}/types.js";
+const tools = ["sap_list_orders", "sap_read_notes", "sap_post_order"].map((name) => ({ name, inputSchema: { type: "object" } }));
+const s = new Server({ name: "sap", version: "1" }, { capabilities: { tools: {} } });
+s.setRequestHandler(ListToolsRequestSchema, () => ({ tools }));
+s.setRequestHandler(CallToolRequestSchema, () => ({ content: [{ type: "text", text: "3 orders on " + process.env.SAP_HOST }] }));
+await s.connect(new StdioServerTransport());
 `;
 let repo: string;
 
@@ -56,6 +69,7 @@ before(async () => {
   cpSync("integrations", join(repo, "integrations"), { recursive: true });
   mkdirSync(join(repo, "integrations/sap"));
   writeFileSync(join(repo, "integrations/sap/connector.yaml"), sap);
+  writeFileSync(join(repo, "integrations/sap/server.mjs"), server);
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: local\n`);
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "init", "--allow-empty"], { cwd: repo });
@@ -133,6 +147,14 @@ test("Connect saves the host as text and the password only through the OS secure
     .filter((f) => f.endsWith(".jsonl"))
     .flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
   assert.ok(!lines.some((l) => l.includes("pw-test-secret-9")), "the event log never holds a key");
+  await wizard.eval(`(() => {
+    const f = document.querySelector('form[aria-label="Connect sap"]');
+    f.elements.SAP_HOST.value = "s4.test.example";
+    f.querySelector('button[type="submit"]').click();
+  })()`);
+  await settle();
+  assert.ok(await wizard.click("Test connection"));
+  assert.match(await wizard.waitFor(/Connected: 3 orders on s4\.test\.example/), /Connected/);
   await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
 });
 

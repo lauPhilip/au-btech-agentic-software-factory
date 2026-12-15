@@ -2,7 +2,8 @@
 // Opening a card shows what each of its tools may do, and adds it to or removes it from the current project. Drafts carry a warning. Connectors are our own code; nothing here fetches from outside.
 // When the project's connectors form the lethal trio (src/trio.ts) and project.yaml has no allow_trio, the Store warns that threads will not start.
 // A connector with settings or keys gets a Connect form: settings are shown as saved, keys only as "saved", never their value. Saving sends
-// connector.save; the Wizard keeps keys encrypted on this PC (wizard/server/keys.ts).
+// connector.save; the Wizard keeps keys encrypted on this PC (wizard/server/keys.ts). Test connection sends connector.test, which runs the
+// connector's check tool, and shows what came back.
 import { html, nothing, type TemplateResult } from "lit";
 import { lethalTrio, trioText } from "../../src/trio.ts";
 import type { ConnectField, Connector, ConnectorKeys, FactoryView, ProjectView } from "./types.ts";
@@ -25,6 +26,8 @@ type Toggle = (connector: string, on: boolean) => void;
 export interface Connect {
   saved?: ConnectorKeys;
   save: (connector: string, settings: Record<string, string>, keys: Record<string, string>) => void;
+  test?: (connector: string) => void;
+  tested?: { connector: string; ok: boolean; text: string };
 }
 
 function formValues(form: HTMLFormElement, names: string[]): Record<string, string> {
@@ -36,6 +39,12 @@ function field(c: Connector, name: string, f: ConnectField, value: string, secre
   return html`<label class="store__field">${f.label}
     <input class="field" name=${name} id=${`${c.name}-${name}`} type=${secret ? "password" : "text"} autocomplete="off" .value=${secret ? "" : value} placeholder=${hint} />
     ${f.help ? html`<span class="label">${f.help}</span>` : nothing}</label>`;
+}
+
+function tested(c: Connector, connect: Connect): TemplateResult | typeof nothing {
+  const t = connect.tested;
+  if (t?.connector !== c.name) return nothing;
+  return html`<span class=${t.ok ? "" : "warn"}>${t.ok ? "Connected" : "Not connected"}: ${t.text || "no answer"}</span>`;
 }
 
 function connectForm(c: Connector, connect: Connect): TemplateResult | typeof nothing {
@@ -65,8 +74,11 @@ function connectForm(c: Connector, connect: Connect): TemplateResult | typeof no
     <p class="label">Use a test or sandbox account. Keys stay on this PC, encrypted, and never go in the repo.</p>
     ${settings.map(([n, f]) => field(c, n, f, saved?.settings[n] ?? "", false, false))}
     ${keys.map(([n, f]) => field(c, n, f, "", true, saved?.keys.includes(n) ?? false))}
-    <button type="submit" class="button">Save</button>
-    <span role="status">${done ? "Keys saved on this PC." : nothing}</span>
+    <div>
+      <button type="submit" class="button">Save</button>
+      ${c.check && connect.test ? html`<button type="button" class="button" @click=${() => connect.test!(c.name)}>Test connection</button>` : nothing}
+    </div>
+    <span role="status">${done ? "Keys saved on this PC." : nothing} ${tested(c, connect)}</span>
   </form>`;
 }
 
