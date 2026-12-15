@@ -40,6 +40,10 @@ _exclude:
   - "factory/projects/factory"
   - "domain/refunds"
   - "integrations/economic"
+  - knip.json
+  - "factory/health/tools.yaml"
+  - "factory/health/exceptions.yaml"
+  - "factory/health/baseline.json"
 
 _skip_if_exists:
   - README.md
