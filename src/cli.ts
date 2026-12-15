@@ -63,21 +63,16 @@ function usage(): never {
   console.error(
     "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
   );
-  console.error("       factory export-events [--content]");
-  console.error("       factory follow-up [--no-github]");
+  console.error("       factory export-events [--content] | factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory replay --plan [--count N] [--json]");
-  console.error("       factory init");
-  console.error("       factory format [range] [--write]");
-  console.error("       factory depends-on [pr-url]");
-  console.error("       factory conventions --test");
+  console.error("       factory init | factory format [range] [--write]");
+  console.error("       factory depends-on [pr-url] | factory conventions --test");
   console.error("       factory health [--baseline]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
-  console.error("       factory readiness [--run] [--json]");
-  console.error("       factory lessons [--days N]");
-  console.error("       factory decisions");
-  console.error("       factory manifest");
+  console.error("       factory readiness [--run] [--json] | factory lessons [--days N]");
+  console.error("       factory decisions | factory manifest");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
 }
