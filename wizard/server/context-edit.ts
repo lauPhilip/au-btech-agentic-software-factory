@@ -14,7 +14,12 @@ const DIR = "factory/projects";
 type Kind = "brief" | "note" | "file" | "mine";
 
 function slug(name: string): string {
-  const s = name.trim().toLowerCase().replace(/\.md$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const s = name
+    .trim()
+    .toLowerCase()
+    .replace(/\.md$/, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   if (!s) throw new Error("give the note a name");
   return `${s}.md`;
 }
@@ -35,7 +40,8 @@ function withYaml(repo: string, project: string, change: (doc: ReturnType<typeof
   writeFileSync(file, doc.toString());
 }
 
-const files = (repo: string, project: string): string[] => (parseDocument(readFileSync(join(repo, DIR, project, "project.yaml"), "utf8")).toJS().context_files ?? []) as string[];
+const files = (repo: string, project: string): string[] =>
+  (parseDocument(readFileSync(join(repo, DIR, project, "project.yaml"), "utf8")).toJS().context_files ?? []) as string[];
 
 export function saveItem(repo: string, project: string, name: string, text: string): void {
   const it = item(repo, project, name);

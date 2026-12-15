@@ -9,9 +9,13 @@ import type { ContextView } from "./types.ts";
 
 const CELLS = 12;
 const KIND = { brief: "Brief", note: "Note", file: "Context file", mine: "My note" } as const;
-const ADD = [["note", "Note (in git)"], ["mine", "My note (only on this PC)"], ["file", "Context file (repo path)"]] as const;
+const ADD = [
+  ["note", "Note (in git)"],
+  ["mine", "My note (only on this PC)"],
+  ["file", "Context file (repo path)"],
+] as const;
 
-export const kb = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
+const kb = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 const bytes = (text: string) => new TextEncoder().encode(text.endsWith("\n") ? text : `${text}\n`).length;
 
 function meter(view: ContextView): TemplateResult {
@@ -46,7 +50,12 @@ export class ContextBox extends Light {
     if (!it) return "";
     const size = bytes(this.draft);
     const total = view.total - it.size + size;
-    const over = size > view.fileCap ? `This would be ${kb(size)}; keep each item under 8 KB.` : total > view.cap ? `The context would be ${kb(total)}; keep it under 24 KB.` : "";
+    const over =
+      size > view.fileCap
+        ? `This would be ${kb(size)}; keep each item under 8 KB.`
+        : total > view.cap
+          ? `The context would be ${kb(total)}; keep it under 24 KB.`
+          : "";
     return html`<div class="form" aria-label="Edit ${it.name}">
       ${it.kind === "file" ? html`<p>A repo file. Edit it in your editor; the lead reads it at the next start.</p>` : ""}
       <textarea class="field" rows="8" aria-label="Text of ${it.name}" ?readonly=${it.kind === "file"} .value=${live(this.draft)}

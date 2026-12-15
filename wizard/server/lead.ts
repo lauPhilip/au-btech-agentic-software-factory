@@ -21,7 +21,8 @@ import type { Connect, DeskConfig } from "./sessions.ts";
 
 function repoLines(repos: RepoStatus[]): string {
   if (repos.length <= 1) return "";
-  const line = (r: RepoStatus) => `- ${r.github}${r.main ? " (main)" : ""}: ${r.state}${r.path && !r.main ? `, at ${r.path}` : ""}.${r.about ? ` ${r.about}` : ""}`;
+  const line = (r: RepoStatus) =>
+    `- ${r.github}${r.main ? " (main)" : ""}: ${r.state}${r.path && !r.main ? `, at ${r.path}` : ""}.${r.about ? ` ${r.about}` : ""}`;
   return `\n## Repos\n\nName the repo in start_thread. Only linked repos take threads; you may read read-only ones.\n\n${repos.map(line).join("\n")}`;
 }
 
@@ -35,7 +36,11 @@ export function primer(project: Project, repos: RepoStatus[] = [], today = new D
     "Threads do not see the project context below. Put only what a thread needs into its task brief, or name items in start_thread's context list.",
     'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
-    ...(project.review_by && project.review_by < today ? [`The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`] : []),
+    ...(project.review_by && project.review_by < today
+      ? [
+          `The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`,
+        ]
+      : []),
     "",
     "## Project context",
     "",
@@ -81,7 +86,13 @@ export class Lead {
     await this.runner.start(target, this.mcpServers, this.inPrompt ? "" : primer(this.project, this.repos()));
     const { hash, items } = contextBlock(this.project);
     this.hash = hash;
-    this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local, context: { hash, items: items.map((i) => i.name) } });
+    this.emit("lead.started", {
+      project: this.project.name,
+      repo: this.repo,
+      agent: agent.name,
+      local: this.local,
+      context: { hash, items: items.map((i) => i.name) },
+    });
   }
 
   get working(): boolean {
@@ -98,7 +109,8 @@ export class Lead {
       const note = line !== this.github ? `${line}\n\n` : "";
       this.github = line;
       const changed = this.primed || !this.inPrompt ? this.changed() : "";
-      const full = this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
+      const full =
+        this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
       this.primed = true;
       return await this.runner.prompt(full);
     } finally {
@@ -203,10 +215,12 @@ export class Leads {
   register(): void {
     const field = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const on = (type: string, work: (e: DeskEvent) => unknown) =>
-      this.hub.on(type, (e, reply) =>
-        void Promise.resolve()
-          .then(() => work(e))
-          .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message })),
+      this.hub.on(
+        type,
+        (e, reply) =>
+          void Promise.resolve()
+            .then(() => work(e))
+            .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message })),
       );
     on("lead.start", (e) => this.start(field(e, "project")));
     on("lead.prompt", (e) => this.get(e.session).prompt(field(e, "text")));
@@ -216,7 +230,9 @@ export class Leads {
 
   async start(name: string): Promise<string> {
     const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () => this.repos(project));
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () =>
+      this.repos(project),
+    );
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;

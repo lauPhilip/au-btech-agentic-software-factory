@@ -14,7 +14,10 @@ function repo(): string {
   mkdirSync(join(dir, "factory/projects/p"), { recursive: true });
   mkdirSync(join(dir, "rules"));
   writeFileSync(join(dir, "factory/autonomy.yaml"), "zones:\n  - name: secrets\n    paths: ['**/secrets/**']\n    closed: true\n");
-  writeFileSync(join(dir, "factory/projects/p/project.yaml"), "# Keep me\nversion: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\n");
+  writeFileSync(
+    join(dir, "factory/projects/p/project.yaml"),
+    "# Keep me\nversion: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\n",
+  );
   writeFileSync(join(dir, "factory/projects/p/context.md"), "Brief\n");
   writeFileSync(join(dir, "rules/code.md"), "Small PRs\n");
   return dir;
@@ -68,7 +71,10 @@ test("my notes stay in the Wizard's folder, apart per repo, and count in the vie
   assert.ok(!existsSync(join(dir, "factory/projects/p/notes")));
   assert.deepEqual(readMine(dir, "p"), [{ path: "away.md", text: "Away 20 to 27 Dec\n" }]);
   assert.deepEqual(readMine(repo(), "p"), []);
-  assert.deepEqual(contextView(dir, "p").items.map((i) => `${i.kind} ${i.name}`), ["brief context.md", "mine away.md"]);
+  assert.deepEqual(
+    contextView(dir, "p").items.map((i) => `${i.kind} ${i.name}`),
+    ["brief context.md", "mine away.md"],
+  );
   removeItem(dir, "p", "away.md");
   assert.deepEqual(readMine(dir, "p"), []);
   setMineRoot(undefined);
