@@ -176,6 +176,7 @@ test("desk sessions run an ACP agent in its own worktree and route permission re
   assert.equal(branchName("desk/", "  ", "abcdef12"), "desk/session-abcdef");
   assert.ok(events.some((e) => e.type === "thread.state" && (e.data as { state: string }).state === "working"));
   assert.equal(nextState("idle", { type: "checks", data: { ok: false } }), "blocked");
+  assert.equal(nextState("working", { type: "checks", data: { ok: false } }), "working");
   assert.equal(nextState("blocked", { type: "checks", data: { ok: true } }), "idle");
   assert.equal(nextState("working", { type: "agent.stop", pending: 1 }), "waiting");
   assert.equal(nextState("idle", { type: "pr.opened" }), "review");
