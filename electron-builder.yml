@@ -6,6 +6,7 @@
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
 # Linux gets a .deb (sets up the Chromium sandbox, the pick on Ubuntu) and an AppImage, x64, with the 1024 px icon from npm run brand:art (specs/mac-linux-installers/proposal.md).
+# Mac gets a .dmg for Apple silicon, ad-hoc signed (identity "-") and not notarized, since Apple charges for that; people use Open Anyway once (docs/install.md).
 appId: io.github.lauphilip.factory-wizard
 productName: Factory Wizard
 copyright: Apache-2.0
@@ -55,6 +56,19 @@ appx:
   backgroundColor: "#3F5F3A"
   languages: [en-US]
   artifactName: Factory-Wizard-Store-${version}.${ext}
+mac:
+  extraResources:
+    - from: node_modules/@vscode/ripgrep-darwin-arm64/bin
+      to: ripgrep
+  target:
+    - target: dmg
+      arch: [arm64]
+  icon: dist/brand/icon.png
+  category: public.app-category.developer-tools
+  identity: "-"
+  hardenedRuntime: false
+  notarize: false
+  artifactName: Factory-Wizard-${version}-mac-${arch}.${ext}
 linux:
   extraResources:
     - from: node_modules/@vscode/ripgrep-linux-x64/bin
