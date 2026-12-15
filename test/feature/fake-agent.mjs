@@ -6,7 +6,7 @@
 // the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change>: <task>" names the repo and a linked change, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
-// the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding, a major duplicate finding per listed new function, a met line per domain example
+// the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt runs "npm test" and gets one minor finding, a major duplicate finding per listed new function, a met line per domain example, a "run npm test" proof line per criterion
 // and "Verdict: verified" as its last line. One whose last line says "context news" says whether the prompt starts with "Project context changed". One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
 // A trigger's Classify prompt calls classify_issue for its issue with the verdict, zones and reason in FAKE_CLASSIFY (JSON), when that is set.
@@ -123,7 +123,13 @@ const app = acp
     const done = `Done: ${last}${context}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}${tools}`;
     const examples = [...text.matchAll(/^- (\S+\/[^(\n]+) \(\w+\):/gm)].map((m) => `\nExample: ${m[1]}: met in the fake run`).join("");
     const dupes = [...text.matchAll(/^- (\S+):(\d+) (\w+)$/gm)].map((m) => `\nFinding: major duplicate ${m[1]}:${m[2]} ${m[3]} repeats src/old.ts:cents. Decision: reuse. Evidence: same rounding`).join("");
-    const verdict = text.includes("You are the Verify station") ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}\nVerdict: verified` : "";
+    const verifying = text.includes("You are the Verify station");
+    if (verifying) {
+      await update({ sessionUpdate: "tool_call", toolCallId: "v1", title: "npm test", kind: "execute", status: "in_progress", rawInput: { command: "npm test" } });
+      await update({ sessionUpdate: "tool_call_update", toolCallId: "v1", status: "completed" });
+    }
+    const proofs = [...text.matchAll(/^(C\d+): /gm)].map((m) => `\nProof: ${m[1]} run npm test`).join("");
+    const verdict = verifying ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}${proofs}\nVerdict: verified` : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
