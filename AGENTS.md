@@ -35,7 +35,7 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 
 - `npm test`: unit tests for the checks and Factory Wizard
 - `npm run test:feature`: feature tests that open Factory Wizard with a fake agent
-- `npm run lint` and `npm run typecheck`
+- `npm run lint` and `npm run typecheck`; after you fix an old size finding, `npx eslint . --prune-suppressions`
 - `npm run bench`: times agent start, checks, the CLI and the Wizard, for before and after numbers in a speed PR
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
 - `npm run factory -- health` and `npm run factory -- format --write`: dead code past the baseline, and Prettier on the files you changed

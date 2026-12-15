@@ -40,7 +40,7 @@ npm run factory -- health --baseline
 
 From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller.
 
-The size rules in ESLint work the same way. `eslint-suppressions.json` holds the old functions that are too complex (over 15), too long (over 60 lines) or take more than 5 arguments. A new one fails. When you fix an old one, `npm run lint` fails until you shrink the file:
+The size rules in ESLint work the same way. They catch functions that are too complex (over 15), too long (over 60 lines), or take more than 5 arguments. The old ones are listed in `eslint-suppressions.json`. A new one fails. When you fix an old one, `npm run lint` fails until you shrink the file:
 
 ```sh
 npx eslint . --prune-suppressions
