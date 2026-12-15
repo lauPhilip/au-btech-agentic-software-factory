@@ -1,5 +1,5 @@
 // Tests for our ESLint setup in eslint.config.js: the top-comments rule from src/lint/top-comments.ts on its own (RuleTester),
-// and the real config run on a file the way the editor and `npm run lint` see it.
+// and the real config run on a file the way the editor and `npm run lint` see it, with a few of the general rules we turned on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -40,7 +40,8 @@ test("top-comments allows the file header and directives, and flags comments aft
   });
 });
 
-test("feature: npm run lint flags a function comment with our rule, and a header comment passes", () => {
+test("feature: npm run lint flags a function comment with our rule, loose equality and let that never changes, and a header comment passes", () => {
   assert.deepEqual(lint("// Header.\nexport const a = 1;\n"), []);
+  assert.deepEqual(lint("// Header.\nexport function f(a: number) {\n  let b = a;\n  return b == 1;\n}\n"), ["3 prefer-const", "4 eqeqeq"]);
   assert.deepEqual(lint("// Header.\nexport const a = 1;\n// Says what b is.\nexport const b = a;\n"), ["3 factory/top-comments"]);
 });
