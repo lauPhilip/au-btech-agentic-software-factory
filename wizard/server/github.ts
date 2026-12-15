@@ -18,7 +18,7 @@ export type Open = (command: string, args: string[]) => Promise<void>;
 const HOST = ["--hostname", "github.com"];
 export const LOGIN = ["auth", "login", "--web", ...HOST, "--git-protocol", "https"];
 
-export const runGh: Run = (args) =>
+const runGh: Run = (args) =>
   new Promise((done) => {
     execFile("gh", args, { timeout: 15_000, windowsHide: true }, (err, stdout, stderr) => {
       const code = (err as NodeJS.ErrnoException | null)?.code;

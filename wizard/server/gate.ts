@@ -61,7 +61,7 @@ export function zoneFor(map: AutonomyMap, path: string): { zone: string; mode: M
   return { zone: pick.name, mode: modeOf(pick) };
 }
 
-export function sensitive(map: AutonomyMap, label: string): string | undefined {
+function sensitive(map: AutonomyMap, label: string): string | undefined {
   return (map.sensitive_commands ?? []).find((c) => label.includes(c));
 }
 
@@ -105,7 +105,7 @@ export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpda
   return { verdict: "ask", rule: "autonomy", reason: `${kind} needs a person, zone ${zone} is manual`, zone, mode };
 }
 
-export const WIZARD_TOOLS = "mcp__wizard__";
+const WIZARD_TOOLS = "mcp__wizard__";
 
 export function judgeLead(call: acp.ToolCallUpdate): Verdict {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;

@@ -7,8 +7,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { findingKey, readExceptions } from "../../src/checks/health.ts";
 
-export const SEVERITIES = ["info", "minor", "major", "blocker"] as const;
-export const CATEGORIES = ["bug", "security", "performance", "test", "docs", "style", "duplicate", "other"] as const;
+const SEVERITIES = ["info", "minor", "major", "blocker"] as const;
+const CATEGORIES = ["bug", "security", "performance", "test", "docs", "style", "duplicate", "other"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
 export interface Finding {
