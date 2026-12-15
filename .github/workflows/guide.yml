@@ -1,6 +1,8 @@
 # Smoke test for docs/getting-started-windows.md: on a clean Windows runner, copy the template into a small existing repo with Copier,
 # install the factory CLI, run the checks, commit the setup and check it like its pull request will, and build Factory Wizard, the way
-# the guide tells adopters to. readiness must name no check the repo can't run. Signing in and clicking through the Wizard stay manual (#109).
+# the guide tells adopters to. readiness must name no check the repo can't run. Signing in stays manual (#109).
+# The eshop job simulates the first agent task (#904): the same setup on eShopOnWeb, then npm run demo:eshop clicks through the real Wizard with
+# the scripted agent, runs dotnet test, and uploads a screenshot per step.
 name: Guide
 
 on:
@@ -11,6 +13,7 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/guide.yml
+      - test/demo/**
   schedule:
     - cron: "0 5 * * 1"
   workflow_dispatch:
@@ -89,3 +92,67 @@ jobs:
           npm ci
           if ($LASTEXITCODE -ne 0) { exit 1 }
           npm run wizard:build
+
+  eshop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: template
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install uv, show the .NET SDKs
+        run: |
+          python -m pip install --user uv==0.9.*
+          dotnet --list-sdks
+
+      - name: Get eShopOnWeb at the commit the worked example uses
+        run: |
+          git config --global user.name "Demo"
+          git config --global user.email "demo@example.com"
+          git clone --quiet --filter=blob:none https://github.com/dotnet-architecture/eShopOnWeb eshop
+          git -C eshop checkout --quiet -b factory-setup 4da8212117e87d808d4bbc7da6286fd2147ce606
+
+      - name: Copy the factory in and install its CLI, as the guide says
+        working-directory: eshop
+        run: |
+          python -m uv tool run copier copy --vcs-ref HEAD --defaults --overwrite `
+            --data organisation=eShop --data owner=@eshop-owner --data starting_mode=manual `
+            "$env:GITHUB_WORKSPACE/template" .
+          $pack = npm pack --silent --pack-destination $env:RUNNER_TEMP "$env:GITHUB_WORKSPACE/template"
+          npm install --save-dev "$env:RUNNER_TEMP/$pack"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm pkg set scripts.factory=factory
+          npm run factory -- init
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          git add -A
+          git commit --quiet -m "(add): factory setup" -m "Co-authored-by: Demo <demo@example.com>"
+
+      - name: Build Factory Wizard
+        working-directory: template
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run wizard:build
+
+      - name: Click through the first agent task
+        working-directory: template
+        env:
+          DEMO_REPO: ${{ github.workspace }}/eshop
+          DEMO_SHOTS: ${{ runner.temp }}/eshop-shots
+        run: npm run demo:eshop
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: eshop-simulated-run
+          path: ${{ runner.temp }}/eshop-shots
+          retention-days: 30
