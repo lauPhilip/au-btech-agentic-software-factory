@@ -47,6 +47,8 @@ Track the metrics in `docs/metrics.md`. When a zone meets the threshold in your 
 
 A project in Factory Wizard can span several repos, like a web app, an API and a billing system. Copy the factory into each repo that agents may change (step 1). Each team then keeps its own zones, rules and checks. List the repos in the project's `project.yaml`, each with a short `about:` line. Then link or clone each one in the Wizard's Project page. A repo without the factory stays read only: the lead can read it to plan, but no thread changes it. See [Several repos](wizard/projects.md#several-repos-p16).
 
+When one change spans repos, the parts must merge in order. Copier adds a `depends-on` workflow that stays red while a pull request named in a `Depends-On:` line is not merged. Make it a required check in each repo: Settings, Rules, add a branch rule for `main`, Require status checks, and pick `depends-on`. Then GitHub refuses a merge in the wrong order. Private repos need a `DEPENDS_ON_TOKEN` secret: a fine-grained token that can read their pull requests. See [Merge order across repos](merge-order.md).
+
 ## Rollout plan
 
 Start small, with one team and one zone, and grow on evidence. The weeks are a guide; move on when the exit test is met, not when the calendar says so.

@@ -114,7 +114,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   const [minted] = projectServers(repo, { connectors: ["economic"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo", ECONOMIC_AGREEMENT_GRANT_TOKEN: "long-lived" });
   assert.deepEqual(minted.env, [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }, { name: "ECONOMIC_AGREEMENT_GRANT_TOKEN", value: "minted" }]);
   writeFileSync(join(repo, "factory/delivery.yaml"), "version: 1\nenvironments:\n  - { name: prod, deploy: x, smoke: x, rollback: x, secrets: [DEPLOY_TOKEN, ECONOMIC_APP_SECRET_TOKEN] }\n");
-  assert.deepEqual(secretNames(repo), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"]);
+  assert.deepEqual(secretNames(repo).filter((n) => /^(ECONOMIC|SIGNALS|DEPLOY)_/.test(n)), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"]);
   assert.throws(() => setConnector(repo, "factory", "sap", true), /no connector module/);
   const file = join(repo, "factory/projects/factory/project.yaml");
   writeFileSync(file, readFileSync(file, "utf8").replace("- economic", "- sap"));

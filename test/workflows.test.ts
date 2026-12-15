@@ -1,6 +1,7 @@
 // Tests for the gh-aw agent workflows in .github/workflows/factory-*.md: each one checks for factory/STOP before the agent runs,
 // gates the run on that check, and its compiled lock file carries the same step. The check's script runs here against a fake GitHub.
 // Also: the pre-push hook in .githooks runs the same factory commands as the CI checks job, so a push fails the same way CI would.
+// The depends-on workflow, ours and the Copier copy, runs on body edits too, reads only, and runs `factory depends-on`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -49,4 +50,17 @@ test("the pre-push hook runs the same rule, format and dead-code commands as CI,
   assert.match(hook, /^#!\/bin\/sh/);
   assert.equal(JSON.parse(readFileSync("package.json", "utf8")).scripts.hooks, "git config core.hooksPath .githooks");
   assert.ok(parse(readFileSync("copier.yml", "utf8"))._exclude.includes(".githooks"));
+});
+
+test("the depends-on workflow runs on body edits with read-only rights, in our repo and in the Copier copy", () => {
+  const ours = parse(readFileSync(`${dir}/merge-order.yml`, "utf8"));
+  const copy = parse(readFileSync(`${dir}/depends-on.yml.jinja`, "utf8").replace(/\{%-? (end)?raw %\}\n?/g, ""));
+  for (const flow of [ours, copy]) {
+    assert.deepEqual(flow.on.pull_request.types, ["opened", "edited", "synchronize", "reopened"]);
+    assert.deepEqual(flow.permissions, { contents: "read", "pull-requests": "read" });
+    assert.equal(flow.jobs["depends-on"].steps.at(-1).env.GH_TOKEN, "${{ secrets.DEPENDS_ON_TOKEN || github.token }}");
+  }
+  assert.equal(ours.jobs["depends-on"].steps.at(-1).run, "npx tsx src/cli.ts depends-on");
+  assert.equal(copy.jobs["depends-on"].steps.at(-1).run, "npm run factory -- depends-on");
+  assert.match(readFileSync("copier.yml", "utf8"), /^ {2}- \.github\/workflows\/merge-order\.yml$/m);
 });
