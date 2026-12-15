@@ -1,18 +1,6 @@
 // Thread states for the Wizard: one visible state per thread, derived from the thread's events, so the thread list and the lead agent
 // can tell at a glance what each thread is doing. A done thread is closed to keep its context window small.
-export const STATES = ["queued", "working", "waiting", "review", "blocked", "idle", "done", "stopped"] as const;
-export type ThreadState = (typeof STATES)[number];
-
-export const LABELS: Record<ThreadState, string> = {
-  queued: "queued",
-  working: "working",
-  waiting: "waiting for you",
-  review: "review ready",
-  blocked: "blocked",
-  idle: "idle",
-  done: "done",
-  stopped: "stopped",
-};
+export type ThreadState = "queued" | "working" | "waiting" | "review" | "blocked" | "idle" | "done" | "stopped";
 
 export interface StateEvent {
   type: string;

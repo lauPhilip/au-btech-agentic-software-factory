@@ -17,7 +17,7 @@ import { spawnConnect, type Connect } from "./worktree.ts";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 
-export interface ReplayDeps {
+interface ReplayDeps {
   connect: Connect;
   related: string;
   gh?: Gh;
@@ -44,7 +44,7 @@ function denyQuestions(repo: string, worktree: string): Decide {
   };
 }
 
-export async function testsPassed(worktree: string, related: string, tests: string[]): Promise<number> {
+async function testsPassed(worktree: string, related: string, tests: string[]): Promise<number> {
   let passed = 0;
   for (const file of tests) {
     const ok = await run(related.replaceAll("{files}", JSON.stringify(file)), { cwd: worktree }).then(() => true, () => false);
@@ -53,7 +53,7 @@ export async function testsPassed(worktree: string, related: string, tests: stri
   return passed;
 }
 
-export async function attempt(repo: string, change: Change, agent: AgentCommand, deps: ReplayDeps): Promise<Attempt> {
+async function attempt(repo: string, change: Change, agent: AgentCommand, deps: ReplayDeps): Promise<Attempt> {
   const worktree = join(repo, ".factory/replay/worktrees", `pr-${change.pr}-${Date.now()}`);
   git(repo, "worktree", "add", "--detach", worktree, change.parent);
   const { target, stop } = deps.connect(agent, worktree);
@@ -78,7 +78,7 @@ export async function attempt(repo: string, change: Change, agent: AgentCommand,
   }
 }
 
-export async function runReplay(repo: string, changes: Change[], name: string, agent: AgentCommand, deps: ReplayDeps, model?: string): Promise<ReplayRun & { file: string }> {
+async function runReplay(repo: string, changes: Change[], name: string, agent: AgentCommand, deps: ReplayDeps, model?: string): Promise<ReplayRun & { file: string }> {
   const results: ReplayRun["changes"] = [];
   for (const change of changes) {
     const result = await attempt(repo, change, agent, deps).then(
@@ -96,7 +96,7 @@ export async function runReplay(repo: string, changes: Change[], name: string, a
   return { ...replay, file };
 }
 
-export function formatRun(replay: ReplayRun & { file: string }): string {
+function formatRun(replay: ReplayRun & { file: string }): string {
   const rows = replay.changes.map((c) => `#${c.pr} (issue #${c.issue}): ${c.solved ? "solved" : "not solved"}, tests ${Math.round(c.passRate * 100)}%, size ${c.sizeRatio}x, ${c.minutes} min${c.tokens ? `, ${c.tokens} tokens` : ""}${c.error ? ` (${c.error})` : ""}`);
   return [...rows, `${replay.agent}${replay.model ? ` (${replay.model})` : ""} solved ${replay.solved} of ${replay.changes.length}. Saved to ${replay.file}`].join("\n");
 }
