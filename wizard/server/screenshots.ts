@@ -3,6 +3,7 @@
 // is passed in (a hidden Electron window in the Wizard), so this file has no Electron code and a shared runner could pass its own.
 // sessions.ts calls shootLater when a person presses Verify.
 // The UI gets each shot as a data URL; the log keeps only the paths.
+// A side starts the app only once nothing answers at the URL, so it never shoots the other side's app while that one still stops.
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
@@ -68,6 +69,23 @@ export const touchesUi = (files: string[], ui: string[]) => files.some((f) => ui
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const slug = (page: string) => page.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "home";
 
+async function answers(url: string): Promise<boolean> {
+  try {
+    await fetch(url, { signal: AbortSignal.timeout(2000) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitFree(url: string, seconds: number): Promise<void> {
+  const until = Date.now() + seconds * 1000;
+  while (await answers(url)) {
+    if (Date.now() > until) throw new Error(`something else still answers at ${url}`);
+    await pause(300);
+  }
+}
+
 async function waitUp(url: string, seconds: number): Promise<void> {
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
@@ -95,6 +113,11 @@ function serve(command: string, cwd: string): () => void {
 }
 
 async function shootSide(side: Shot["side"], cwd: string, job: ShotsJob, folder: string): Promise<{ shots: Shot[]; error?: string }> {
+  try {
+    await waitFree(job.config.url, job.config.waitSeconds);
+  } catch (err) {
+    return { shots: [], error: `${side}: ${(err as Error).message}` };
+  }
   const stop = serve(job.config.start, cwd);
   try {
     await waitUp(job.config.url, job.config.waitSeconds);
