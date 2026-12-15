@@ -6,7 +6,7 @@ import type { ContextView } from "./types.ts";
 const CELLS = 12;
 const KIND = { brief: "Brief", note: "Note", file: "Context file", mine: "My note" } as const;
 
-export const kb = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
+const kb = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`);
 
 function meter(view: ContextView): TemplateResult {
   const used = Math.min(CELLS, Math.ceil((view.total / view.cap) * CELLS));

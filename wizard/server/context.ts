@@ -78,7 +78,16 @@ export function contextView(repo: string, name: string): ContextView {
   const project = readProject(repo, name);
   const { hash, items } = contextBlock(project);
   const problems = contextProblems(repo, name, project.context_files ?? []).map((p) => p.detail);
-  return { project: name, hash, total: items.reduce((sum, i) => sum + i.size, 0), cap: CONTEXT_CAP, fileCap: FILE_CAP, review_by: project.review_by, items, problems };
+  return {
+    project: name,
+    hash,
+    total: items.reduce((sum, i) => sum + i.size, 0),
+    cap: CONTEXT_CAP,
+    fileCap: FILE_CAP,
+    review_by: project.review_by,
+    items,
+    problems,
+  };
 }
 
 export function registerContext(hub: Hub, repo: string): void {
