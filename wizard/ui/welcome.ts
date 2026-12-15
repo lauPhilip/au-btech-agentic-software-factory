@@ -2,6 +2,7 @@
 // that wait first), and until the first lead starts the Get started steps: four steps from a fresh install to the first task, each ticked
 // from the app's own state, so a newcomer sees what is left without reading the docs first. A step ticks only on a sure state: an agent whose
 // sign-in is unknown, or GitHub not signed in, is not done. A step with a page is a button that opens it. STARTERS are the lead chat's first-run tasks.
+// A line on the triggers that are on says how many issues they took today and which paused, with a button to the Triggers page.
 import { html, nothing, type TemplateResult } from "lit";
 import type { AgentStatusView, LocalModelsView } from "./types.ts";
 import { waiting } from "./attention.ts";
@@ -50,6 +51,15 @@ export function todayThreads(state: State): ConversationView[] {
     .sort((a, b) => Number(b.pending > 0) - Number(a.pending > 0));
 }
 
+function triggersLine(state: State, go?: (page: string) => void): TemplateResult | typeof nothing {
+  const on = (state.triggers?.triggers ?? []).filter((t) => t.enabled);
+  if (on.length === 0) return nothing;
+  const today = on.reduce((n, t) => n + t.today, 0);
+  const paused = on.filter((t) => t.paused).map((t) => t.name);
+  const button = go ? html` <button class="button" type="button" @click=${() => go("night")}>Open Triggers</button>` : nothing;
+  return html`<p class="today__triggers">Triggers: ${on.length} on, ${today} issue(s) today${paused.length ? `, paused: ${paused.join(", ")}` : ""}.${button}</p>`;
+}
+
 export function todayBody(state: State, open: (thread?: string) => void, go?: (page: string) => void): TemplateResult {
   const need = waiting(state);
   const threads = todayThreads(state);
@@ -57,6 +67,7 @@ export function todayBody(state: State, open: (thread?: string) => void, go?: (p
     ${need.count > 0
       ? html`<p class="today__need"><b>${need.count} waiting for you.</b> ${need.text}. <button class="button" type="button" @click=${() => open(need.thread)}>Open it</button></p>`
       : html`<p>Nothing waits for you.</p>`}
+    ${triggersLine(state, go)}
     <h3>Open threads</h3>
     ${threads.length === 0 ? html`<p>No open threads.</p>` : html`<ul class="list" aria-label="Open threads">
       ${threads.map((t) => html`<li><button type="button" @click=${() => open(t.id)}>${t.title || t.branch}</button> <span class="badge">${t.state}</span></li>`)}

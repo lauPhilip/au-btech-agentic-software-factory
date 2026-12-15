@@ -94,6 +94,8 @@ test("the night shift starts only safe ready issues, parks questions, then check
 test("the Triggers page shows the Night trigger, trust stages and the morning report", { skip: !unix }, async () => {
   const { page } = wizard;
   await pickProject(page);
+  await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Desktop" }).click();
+  await page.getByText(/Triggers: 1 on, \d+ issue\(s\) today/).waitFor();
   await openPage(page, "Triggers");
   await page.getByRole("table", { name: "Triggers" }).getByRole("row", { name: /Night/ }).getByText("00:00–23:59").waitFor();
   await page.getByRole("button", { name: "Turn off Night" }).waitFor();

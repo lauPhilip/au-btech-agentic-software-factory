@@ -12,7 +12,12 @@ import { helpBody } from "./about.ts";
 import { aboutLine } from "./update.ts";
 import type { DeskEvent, State } from "./types.ts";
 
-export const LOADS: Record<string, string[]> = { numbers: ["metrics.get", "replay.list"], deliver: ["deliver.get"], night: ["triggers.get", "morning.get"] };
+export const LOADS: Record<string, string[]> = {
+  desktop: ["triggers.get"],
+  numbers: ["metrics.get", "replay.list"],
+  deliver: ["deliver.get"],
+  night: ["triggers.get", "morning.get"],
+};
 
 export interface PageContext {
   state: State;
