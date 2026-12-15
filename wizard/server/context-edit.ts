@@ -2,11 +2,13 @@
 // file listed under context_files in project.yaml, keeping the file's comments); remove any item but the brief; and Mark reviewed, which sets
 // review_by 90 days out. Context files are repo files, so they are edited in an editor, not here. A save or add that breaks the caps
 // (8 KB per file, 24 KB in all) or names a missing, outside or closed file is refused. Each change answers with the new context view.
+// Share hands the changes to context-share.ts, which opens an issue and a draft pull request.
 import { existsSync, mkdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseDocument } from "yaml";
 import { CONTEXT_CAP, contextProblems, FILE_CAP, kb } from "../../src/context.ts";
 import { contextView } from "./context.ts";
+import { execIn, shareContext, type Exec } from "./context-share.ts";
 import type { Hub } from "./hub.ts";
 import { mineDir } from "./mine.ts";
 
@@ -87,7 +89,7 @@ export function markReviewed(repo: string, project: string, today = new Date()):
   return date;
 }
 
-export function registerContextEdit(hub: Hub, repo: string): void {
+export function registerContextEdit(hub: Hub, repo: string, exec: Exec = execIn(repo)): void {
   const on = (type: string, work: (d: Record<string, string>) => unknown) =>
     hub.on(type, (e, reply) => {
       const d = (e.data ?? {}) as Record<string, string>;
@@ -103,4 +105,12 @@ export function registerContextEdit(hub: Hub, repo: string): void {
   on("context.add", (d) => addItem(repo, d.project, String(d.kind), String(d.name ?? "")));
   on("context.remove", (d) => removeItem(repo, d.project, String(d.name)));
   on("context.reviewed", (d) => void markReviewed(repo, d.project));
+  hub.on("context.share", (e, reply) => {
+    const project = String((e.data as Record<string, string> | undefined)?.project);
+    if (!/^[a-z0-9-]+$/.test(project)) return reply({ type: "error", data: `Not shared: bad project name "${project}".` });
+    shareContext(repo, project, exec).then(
+      (shared) => reply({ type: "context", data: { ...contextView(repo, project), shared } }),
+      (err: Error) => reply({ type: "context", data: { ...contextView(repo, project), shareError: `Not shared: ${err.message}.` } }),
+    );
+  });
 }
