@@ -56,9 +56,20 @@ test("the factory's own project passes the context check", () => {
 });
 
 test("context block: brief first, then notes, context files and my notes; the hash changes with the text; only claude-agent-acp reads the system prompt", () => {
-  const block = contextBlock({ context: "Brief\n", notes: [{ path: "notes/a.md", text: "Note" }], files: [{ path: "AGENTS.md", text: "Rules" }], mine: [{ path: "away.md", text: "Away" }] });
-  assert.equal(block.text, "Brief\n\n## Notes\n\n### notes/a.md\n\nNote\n\n## Context files\n\n### AGENTS.md\n\nRules\n\n## My notes (only on this PC)\n\n### away.md\n\nAway");
-  assert.deepEqual(block.items.map((i) => `${i.kind} ${i.name} ${i.size}`), ["brief context.md 6", "note notes/a.md 4", "file AGENTS.md 5", "mine away.md 4"]);
+  const block = contextBlock({
+    context: "Brief\n",
+    notes: [{ path: "notes/a.md", text: "Note" }],
+    files: [{ path: "AGENTS.md", text: "Rules" }],
+    mine: [{ path: "away.md", text: "Away" }],
+  });
+  assert.equal(
+    block.text,
+    "Brief\n\n## Notes\n\n### notes/a.md\n\nNote\n\n## Context files\n\n### AGENTS.md\n\nRules\n\n## My notes (only on this PC)\n\n### away.md\n\nAway",
+  );
+  assert.deepEqual(
+    block.items.map((i) => `${i.kind} ${i.name} ${i.size}`),
+    ["brief context.md 6", "note notes/a.md 4", "file AGENTS.md 5", "mine away.md 4"],
+  );
   assert.match(block.hash, /^[0-9a-f]{4}$/);
   assert.notEqual(contextBlock({ context: "Brief 2", notes: [] }).hash, block.hash);
   assert.equal(contextBlock({ context: "", notes: [] }).text, "");
@@ -68,9 +79,15 @@ test("context block: brief first, then notes, context files and my notes; the ha
 
 test("a project reads its context files, and a restarted lead's primer has the new text", () => {
   const ctx = repo();
-  writeFileSync(join(ctx, "factory/projects/p/project.yaml"), "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\ncontext_files: [rules/code.md]\n");
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\ncontext_files: [rules/code.md]\n",
+  );
   writeFileSync(join(ctx, "rules/code.md"), "Small PRs");
-  assert.match(primer(readProject(ctx, "p")), /Threads do not see the project context below[\s\S]*## Project context\n\nBrief\n\n## Notes[\s\S]*### rules\/code.md\n\nSmall PRs/);
+  assert.match(
+    primer(readProject(ctx, "p")),
+    /Threads do not see the project context below[\s\S]*## Project context\n\nBrief\n\n## Notes[\s\S]*### rules\/code.md\n\nSmall PRs/,
+  );
   writeFileSync(join(ctx, "rules/code.md"), "Tiny PRs");
   assert.match(primer(readProject(ctx, "p")), /Tiny PRs/);
 });
