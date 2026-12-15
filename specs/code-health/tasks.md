@@ -16,7 +16,7 @@ One pull request per issue. Every feature has unit tests in `test/` and a featur
 - [ ] #794 Agent hunts near-duplicates in Verify
 - [ ] #795 Verify records reuse, merge or keep apart
 - [ ] #796 Project rules in YAML (regex and path)
-- [ ] #797 ast-grep detector and rule examples
+- [ ] #797 ast-grep detector and rule examples (the issue triggers review loop drafts rules in this format)
 - [ ] #798 Type-aware promise lint rules
 - [ ] #799 Prettier on changed files
 - [ ] #800 Docs

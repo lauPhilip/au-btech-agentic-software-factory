@@ -60,6 +60,10 @@ Option 1, in two phases. Start with the ratchet, since no check can be switched 
 8. **Project rules in YAML.** `factory/conventions.yaml` with regex, path and ast-grep detectors. The finding shows the `rules/*.md` section it cites.
 9. **Formatter and promise rules.** Prettier on changed files only. typescript-eslint `no-floating-promises` and `no-misused-promises`.
 
+### Link with issue triggers
+
+The issue triggers work (`specs/issue-triggers`) owns the review loop: reviewer agents, at most 3 review rounds, then a person. When a review finding repeats, it is logged so `factory lessons` finds it. That loop then drafts a `factory/conventions.yaml` entry or an ESLint rule as a draft PR in the governance zone. A person approves it; nothing is applied by itself. It builds on #796 and #797.
+
 ### Defaults
 
 - New findings block; old findings are a list that may only shrink.
