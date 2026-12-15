@@ -41,9 +41,14 @@ export class LeadChat extends Light {
       const start = () => store.send({ type: "lead.start", data: { project } });
       if (!store.state.agents) loadAgents();
       const blocker = leadBlocker(store.state, project);
-      return win("Lead", html`
+      return win(
+        "Lead",
+        html`
         <button class="button" type="button" ?disabled=${!connected || !project || !!blocker} @click=${start}>Start lead for ${project ?? "a project"}</button>
-        ${blocker ? html`<p class="lead__blocker">${blocker}</p>` : ""}`, "", false);
+        ${blocker ? html`<p class="lead__blocker">${blocker}</p>` : ""}`,
+        "",
+        false,
+      );
     }
     const answers = {
       permission: (requestId: string, optionId?: string) => {
@@ -62,11 +67,14 @@ export class LeadChat extends Light {
       this.requestUpdate();
     };
     const github = store.state.github?.signedIn === true;
-    const starters = lead.items.length === 0 && !busy
-      ? html`<div class="lead__starters" aria-label="Starter tasks"><p>Not sure where to start? Try one:</p>
+    const starters =
+      lead.items.length === 0 && !busy
+        ? html`<div class="lead__starters" aria-label="Starter tasks"><p>Not sure where to start? Try one:</p>
           ${STARTERS.map((t) => html`<button class="button" type="button" @click=${() => send(t)}>${t}</button>`)}</div>`
-      : "";
-    return win(`Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`, html`
+        : "";
+    return win(
+      `Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`,
+      html`
       ${transcript(lead.items, answers)}${starters}
       <div class="lead__caret" aria-hidden="true"><span class="caret ${busy ? "" : "caret--idle"}"></span></div>
       <div class="composer">
@@ -74,9 +82,14 @@ export class LeadChat extends Light {
           @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
           @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
         <button class="button" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
-        ${github ? html`<button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
-        <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>` : ""}
-      </div>`);
+        ${
+          github
+            ? html`<button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
+        <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>`
+            : ""
+        }
+      </div>`,
+    );
   }
 }
 
