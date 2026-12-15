@@ -74,7 +74,11 @@ export class Boot {
   private readonly start: number;
   private all?: number;
 
-  constructor(booted: boolean, readonly on: boolean, now: number) {
+  constructor(
+    booted: boolean,
+    readonly on: boolean,
+    now: number,
+  ) {
     this.phase = firstPhase(booted, on);
     this.probe = this.phase === "full";
     this.start = now;
@@ -123,9 +127,8 @@ function line(l: BootLine): TemplateResult {
 export function bootView(boot: Boot, s: State): TemplateResult | typeof nothing {
   if (boot.phase === "done") return nothing;
   const lines = bootLines(s, boot.probe).slice(0, boot.shown);
-  const text = boot.phase === "short"
-    ? html`FACTORY WIZARD READY `
-    : html`FACTORY WIZARD STARTING\n\n${lines.map(line)}${boot.ready ? html`\nREADY.` : nothing}`;
+  const text =
+    boot.phase === "short" ? html`FACTORY WIZARD READY ` : html`FACTORY WIZARD STARTING\n\n${lines.map(line)}${boot.ready ? html`\nREADY.` : nothing}`;
   return html`<div class="boot ${boot.folded !== undefined ? "boot--off" : ""}" aria-hidden="true">
     <img class="boot__logo" src=${logo} width="48" height="48" alt="" />
     <pre class="boot__text">${text}${boot.ready ? nothing : html`<span class="boot__caret"></span>`}</pre>
