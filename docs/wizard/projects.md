@@ -65,7 +65,33 @@ The Project page shows what is in `project.yaml`:
 - **Agent:** one dropdown with every agent from `factory/wizard.yaml` and its state, like `claude (default) · signed in`. Any agent can be picked, and its setup shows under it. Your pick is written to `project.yaml`, so commit it to share it. Start lead stays off until the agent is ready.
 - **Model:** shown only when the project fixes one with `model:`. It wins over the model picked under the agent.
 - **Threads:** whether new threads ask you first or the lead decides, where they run, and how many may be open
+- **Context:** what the lead reads at every start (P17, see below)
 - **Check readiness:** what in this repo would block an agent (P14)
+
+## Context (P17)
+
+Code: `wizard/ui/context.ts`, `wizard/server/context.ts`, `wizard/server/context-edit.ts`, `wizard/server/mine.ts`, `src/context.ts`
+
+The Context box holds what the lead must know about the project. The lead reads it at every start and restart. Threads do not get it. The lead gives each thread only what it needs, so threads stay small (see [the lead](lead.md#project-context-l10)).
+
+There are four kinds of items:
+
+| Item | Where it lives | Who sees it |
+| --- | --- | --- |
+| Brief | `factory/projects/<name>/context.md` | The team, in git |
+| Notes | `factory/projects/<name>/notes/*.md` | The team, in git |
+| Context files | Repo files listed under `context_files` in `project.yaml`, such as `AGENTS.md` | The team, in git |
+| My notes | The Wizard's own folder on this PC | Only you |
+
+Pick an item to read it. Brief, notes and my notes can be edited and saved here. Context files are repo files, so edit them in your editor. **Add** makes a note, a my note or a new context file. **Remove** takes an item away. The brief always stays.
+
+The meter shows the size against the cap: 24 KB in all, 8 KB per item. It turns amber at 75%. Save is off when a change would break a cap, and says why. `factory check projects` fails on the same limits. It also fails when a context file is missing, outside the repo, or in a closed zone.
+
+**Mark reviewed** sets `review_by` in `project.yaml` 90 days out. After that date, the lead asks you once whether the context is still right.
+
+Edits to the brief, notes and context files change files in your checkout. Commit them in a small pull request to share them with the team. My notes never go into git.
+
+New projects list `AGENTS.md` as a context file when the repo has one.
 
 ## Several repos (P16)
 
@@ -183,4 +209,5 @@ Help shows the version, the licence, links to the docs and the changelog, and th
 - Feature: `agents`, `project-model`, `agent-signout`, `agent-check`, `agent-home`, `github` and `store`.
 - Feature: `numbers`, `deliver` and `night`.
 - Several repos (P16): `test/projects.test.ts`, `test/feature/repos.feature.test.ts`
+- Context (P17): `test/context.test.ts`, `test/context-edit.test.ts`, `test/feature/context.feature.test.ts`
 - No feature test yet for API keys (P6) or local models (P7)

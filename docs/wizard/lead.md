@@ -10,7 +10,7 @@ Code: `wizard/ui/lead.ts`, `wizard/server/lead.ts`
 
 Before it starts, the column says what the lead does and shows **Start lead for &lt;project&gt;**. The button needs a picked project.
 
-The lead runs in the project's main repo, on the project's agent and model, with the project's connectors. Its first message carries the project context from `factory/projects/<name>/`. The title bar then shows the project, the agent and the lead's state (working or idle).
+The lead runs in the project's main repo, on the project's agent and model, with the project's connectors. It gets the project context at every start (see [Project context](#project-context-l10)). The title bar then shows the project, the agent and the lead's state (working or idle).
 
 ## Chat (L2)
 
@@ -45,12 +45,25 @@ The lead gets these tools through a small MCP server that the Wizard starts for 
 
 | Tool | What it does |
 | --- | --- |
-| `start_thread` | Starts a thread for one small task, on the project's agent, model and connectors. Refused when `max_parallel` threads are open. With several repos it needs `repo`; `change` links it to threads in other repos. |
+| `start_thread` | Starts a thread for one small task, on the project's agent, model and connectors. Refused when `max_parallel` threads are open. With several repos it needs `repo`; `change` links it to threads in other repos. `context` names project context items to add to the brief, word for word. |
 | `list_threads` | Lists threads with repo, change, branch and state. |
 | `read_thread` | Reads a thread's state and what its agent said last. |
 | `message_thread` | Sends a thread a follow-up. |
 | `stop_thread` | Stops a thread, or marks it done and closes it. |
-| `read_context` | Reads the project context and notes. |
+| `read_context` | Reads the project context: brief, notes, context files and my notes. |
+
+## Project context (L10)
+
+Code: `wizard/server/lead.ts`, `wizard/server/context.ts`, `wizard/server/tools.ts`
+
+You set the context on the Project page (see [Context](projects.md#context-p17)). The Wizard reads it from disk each time the lead starts, so a restart always gets the newest text.
+
+- On Claude agents it goes in the system prompt. It then stays when a long chat is compacted.
+- Other agents get it at the top of the first message.
+- When the context changes while the lead runs, its next message starts with "Project context changed" and the new text.
+- The event log records the context's short hash on `lead.started` and `lead.context`.
+
+Threads never get the whole context. That keeps them free of text they do not need. The lead writes what a thread needs into its brief. It can also name items in `start_thread`'s `context` list, like `["AGENTS.md"]`. The Wizard then adds those items word for word.
 
 ## "Start a thread?" card (L5)
 
@@ -82,6 +95,7 @@ The Classify station lists new issues from every linked repo, each with that rep
 
 ## Tests
 
+- Unit: `test/context.test.ts` covers the context block, picks and the change notice.
 - Unit: `test/wizard.test.ts` (lead starts with the project context and its GitHub state; the lead's gate; thread tools; MCP server; approval card; UI folds the lead chat), `test/properties.test.ts` (folding; Markdown)
 - Feature: `test/feature/agents.feature.test.ts` (lead runs on the project's agent; steps fold; Markdown)
 - No feature test yet for the lead gate, thread tools, approval cards or reports (tracked in #182)
