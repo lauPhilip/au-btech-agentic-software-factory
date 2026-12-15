@@ -49,6 +49,7 @@ _exclude:
 _skip_if_exists:
   - README.md
   - .gitignore
+  - .gitattributes
   - .github/dependabot.yml
 
 _message_after_copy: |
