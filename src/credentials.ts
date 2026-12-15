@@ -1,7 +1,7 @@
 // Short-lived credentials for connectors and deploy commands. A secret can name a mint command, in the style of AWS credential_process: it
 // prints {"value": "...", "expires_at": "<ISO time>"} or just the token. The value goes only to the process that needs it and is never
 // written to disk. A token may live at most MAX_MINUTES; a plain token counts as living that long. Secrets without a mint command are
-// long-lived and allowed only while a connector is a draft.
+// long-lived and allowed only while a connector is a draft, or with a rotate_by date that has not passed.
 import { execSync } from "node:child_process";
 
 export const MAX_MINUTES = 60;
@@ -39,7 +39,14 @@ export function mintSecret(name: string, command: string, cwd: string, run: Run 
   }
 }
 
-export function resolveSecrets(names: string[], mint: Mint | undefined, vault: NodeJS.ProcessEnv, cwd: string, run: Run = runShell, now = new Date()): { env: Record<string, string>; expiresAt?: Date } {
+export function resolveSecrets(
+  names: string[],
+  mint: Mint | undefined,
+  vault: NodeJS.ProcessEnv,
+  cwd: string,
+  run: Run = runShell,
+  now = new Date(),
+): { env: Record<string, string>; expiresAt?: Date } {
   const env: Record<string, string> = {};
   let expiresAt: Date | undefined;
   for (const name of names) {
@@ -55,8 +62,13 @@ export function resolveSecrets(names: string[], mint: Mint | undefined, vault: N
   return { env, ...(expiresAt ? { expiresAt } : {}) };
 }
 
-export function longLived(names: string[], mint: Mint | undefined): string[] {
-  return names.filter((n) => !mint?.[n]);
+export function longLived(
+  names: string[],
+  mint: Mint | undefined,
+  rotateBy: Record<string, string> = {},
+  today = new Date().toISOString().slice(0, 10),
+): string[] {
+  return names.filter((n) => !mint?.[n] && !((rotateBy[n] ?? "") >= today));
 }
 
 export function takeSecrets(names: string[], env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {

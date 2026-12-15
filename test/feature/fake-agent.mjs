@@ -3,7 +3,7 @@
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and, when the prompt says "settings",
 // the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
-// the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change>: <task>" names the repo and a linked change, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
+// the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change> after <owner/name>: <task>" names the repo, a linked change and the part it waits on, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt runs "npm test" and gets one minor finding, a major duplicate finding per listed new function, a met line per domain example, a "run npm test" proof line per criterion
@@ -104,10 +104,10 @@ const app = acp
         await tools.close();
       }
     };
-    const start = /^start thread(?: in (\S+))?(?: as (\S+))?: (.*)$/.exec(last);
+    const start = /^start thread(?: in (\S+))?(?: as (\S+))?(?: after (\S+))?: (.*)$/.exec(last);
     if (start) {
-      const [, repo, change, task] = start;
-      const result = await callWizard("start_thread", { title: task, task, ...(repo ? { repo } : {}), ...(change ? { change } : {}) });
+      const [, repo, change, after, task] = start;
+      const result = await callWizard("start_thread", { title: task, task, ...(repo ? { repo } : {}), ...(change ? { change } : {}), ...(after ? { after: [after] } : {}) });
       const why = repo && result.startsWith("not") ? ` (${result})` : "";
       await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Thread: ${result.startsWith("not") ? "not started" : "started"}${why}. ` } });
     }
