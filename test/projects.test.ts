@@ -2,7 +2,7 @@
 // this machine (linked, not linked, or read only when it has no factory/ folder). A thread in another repo uses that repo's own config and
 // worktrees, a repo with no factory/ folder takes no threads, and the Project tab links, clones and unlinks checkouts. Threads with one change
 // name are parts of a change across repos whose pull requests link each other, and duplicate checks stay within one repo. A thread started
-// for a station gets that station's agent from stations in factory/wizard.yaml. A new file because test/checks.test.ts is at the size limit.
+// for a station gets that station's agent from stations in factory/wizard.yaml. Also: the Wizard UI folds projects, the lead chat, approval cards and threads.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -36,16 +36,25 @@ test("the main repo is the one the Wizard opened, others are linked, not linked,
   const legacy = mkdtempSync(join(tmpdir(), "legacy-"));
   mkdirSync(join(home, "factory"));
   mkdirSync(join(web, "factory"));
-  const repos = [{ github: "acme/home", main: true }, { github: "acme/web", about: "Storefront." }, { github: "acme/legacy" }, { github: "acme/api" }, { github: "acme/gone" }];
+  const repos = [
+    { github: "acme/home", main: true },
+    { github: "acme/web", about: "Storefront." },
+    { github: "acme/legacy" },
+    { github: "acme/api" },
+    { github: "acme/gone" },
+  ];
   const paths = { "acme/web": web, "acme/legacy": legacy, "acme/gone": join(tmpdir(), "no-such-checkout-here") };
   const states = repoStates({ repos }, home, paths);
-  assert.deepEqual(states.map((r) => [r.github, r.state]), [
-    ["acme/home", "linked"],
-    ["acme/web", "linked"],
-    ["acme/legacy", "read only"],
-    ["acme/api", "not linked"],
-    ["acme/gone", "not linked"],
-  ]);
+  assert.deepEqual(
+    states.map((r) => [r.github, r.state]),
+    [
+      ["acme/home", "linked"],
+      ["acme/web", "linked"],
+      ["acme/legacy", "read only"],
+      ["acme/api", "not linked"],
+      ["acme/gone", "not linked"],
+    ],
+  );
   assert.deepEqual([states[0].path, states[1].path, states[1].about, states[3].path], [home, web, "Storefront.", undefined]);
   assert.equal(repoStates({ repos: [{ github: "acme/one" }] }, home, {})[0].state, "linked", "a single repo is the main one");
 });
@@ -64,9 +73,22 @@ function gitRepo(files: Record<string, string>): string {
 }
 
 test("the lead names the repo, threads there use its own branch prefix, worktrees and checks, and read-only repos take none", async () => {
-  const project = ["version: 1", "name: shop", "description: Shop.", "repos:", "  - { github: acme/home, main: true }", "  - { github: acme/web, about: Storefront. }", "  - { github: acme/billing }", "  - { github: acme/api }", "threads: { approval: auto, workspace: local }", ""];
+  const project = [
+    "version: 1",
+    "name: shop",
+    "description: Shop.",
+    "repos:",
+    "  - { github: acme/home, main: true }",
+    "  - { github: acme/web, about: Storefront. }",
+    "  - { github: acme/billing }",
+    "  - { github: acme/api }",
+    "threads: { approval: auto, workspace: local }",
+    "",
+  ];
   const home = gitRepo({ "factory/wizard.yaml": "agent: claude\n", "factory/projects/shop/project.yaml": project.join("\n") });
-  const web = gitRepo({ "factory/wizard.yaml": `branch_prefix: agents/\nworktrees: .wt\nchecks:\n  - { name: web-lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n` });
+  const web = gitRepo({
+    "factory/wizard.yaml": `branch_prefix: agents/\nworktrees: .wt\nchecks:\n  - { name: web-lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`,
+  });
   const billing = gitRepo({ "README.md": "# Billing\n" });
   const quiet = acp
     .agent({ name: "quiet" })
@@ -76,7 +98,15 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   const sessions = new Sessions(home, new Hub(() => ({ type: "hello" })), { ...DEFAULT_CONFIG, eventLog: "off" }, () => ({ target: quiet }));
   const shop = readProject(home, "shop");
   const states = () => repoStates(shop, home, { "acme/web": web, "acme/billing": billing });
-  const tools = new ThreadTools(sessions, shop, async () => true, () => [], () => false, undefined, states);
+  const tools = new ThreadTools(
+    sessions,
+    shop,
+    async () => true,
+    () => [],
+    () => false,
+    undefined,
+    states,
+  );
   const start = (args: Record<string, string>) => tools.call("start_thread", { title: "Fix the footer", task: "Fix it.", ...args });
   assert.match(await start({}), /^not started: say which repo: acme\/home, acme\/web, acme\/billing, acme\/api$/);
   assert.match(await start({ repo: "acme/shop" }), /acme\/shop is not one of this project's repos/);
@@ -85,12 +115,18 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   await assert.rejects(sessions.start("Fix billing", undefined, [], undefined, undefined, { repo: billing }), /no factory\/ folder, so it is read only/);
   assert.match(await start({ repo: "acme/web", change: "New Checkout!" }), /not started: a change name uses small letters/);
   const { id } = JSON.parse(await start({ repo: "ACME/web", change: "footer" }));
-  assert.deepEqual(JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string; change: string }) => [t.repo, t.change]), [["acme/web", "footer"]]);
+  assert.deepEqual(
+    JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string; change: string }) => [t.repo, t.change]),
+    [["acme/web", "footer"]],
+  );
   const [thread] = sessions.list();
   assert.match(thread.branch, /^agents\/fix-the-footer/);
   assert.ok(thread.worktree.startsWith(join(web, ".wt")));
   const run = await sessions.check(id);
-  assert.deepEqual(run.results.map((r) => [r.name, r.ok]), [["web-lint", true]]);
+  assert.deepEqual(
+    run.results.map((r) => [r.name, r.ok]),
+    [["web-lint", true]],
+  );
   await sessions.closeAll();
   const intro = primer(shop, states());
   assert.match(intro, /- acme\/web: linked, at .+\. Storefront\./);
@@ -131,7 +167,10 @@ test("the Project tab links a picked checkout, clones with gh into a picked fold
 test("parts of a linked change list each other, and a new pull request is commented on the parts that have one", async () => {
   assert.deepEqual([changeName(undefined), changeName(" Footer-2 ")], [undefined, "footer-2"]);
   assert.throws(() => changeName("a".repeat(41)), /at most 40/);
-  const parts = [{ repo: "acme/web", branch: "wizard/a", url: "https://github.com/acme/web/pull/3" }, { repo: "acme/api", branch: "wizard/b" }];
+  const parts = [
+    { repo: "acme/web", branch: "wizard/a", url: "https://github.com/acme/web/pull/3" },
+    { repo: "acme/api", branch: "wizard/b" },
+  ];
   const body = changeSection("footer", parts);
   assert.match(body, /^## Linked change: footer\n/);
   assert.match(body, /- acme\/web: https:\/\/github.com\/acme\/web\/pull\/3\n- acme\/api: branch wizard\/b, no pull request yet$/);
@@ -148,11 +187,95 @@ test("stations pick the agent for propose, implement and verify; a thread with n
   assert.equal(readConfig(repo).verifyAgent, "checker");
   assert.deepEqual(readConfig(repo).stations, { propose: "planner", verify: "checker" });
   const started: unknown[][] = [];
-  const sessions = { repo, list: () => [], duplicate: async () => undefined, start: async (...args: unknown[]) => (started.push(args), `t${started.length}`) } as unknown as Sessions;
+  const sessions = {
+    repo,
+    list: () => [],
+    duplicate: async () => undefined,
+    start: async (...args: unknown[]) => (started.push(args), `t${started.length}`),
+  } as unknown as Sessions;
   const project = { ...readProject(".", "factory"), agent: "claude", model: "big", threads: { approval: "auto" as const, workspace: "local" as const } };
   const tools = new ThreadTools(sessions, project);
   await tools.call("start_thread", { title: "Write a proposal", task: "For #1.", station: "propose" });
   await tools.call("start_thread", { title: "Build it", task: "For #1.", station: "implement" });
   await tools.call("start_thread", { title: "Fix a typo", task: "In the readme." });
-  assert.deepEqual(started.map((a) => [a[1], a[3]]), [["planner", undefined], ["claude", "big"], ["claude", "big"]]);
+  assert.deepEqual(
+    started.map((a) => [a[1], a[3]]),
+    [
+      ["planner", undefined],
+      ["claude", "big"],
+      ["claude", "big"],
+    ],
+  );
+});
+
+test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
+  const { agentLabel, agentReady, reduce, initial, signInText, stateLabel, Store } = await import("../wizard/ui/state.ts");
+  const events: DeskEvent[] = [
+    {
+      type: "hello",
+      data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] },
+    },
+    { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
+    { type: "lead.prompt", session: "lead-1", data: { text: "Plan the installer" } },
+    { type: "lead.agent.update", session: "lead-1", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "On it" } } },
+    { type: "thread.approval", session: "factory", data: { id: "a1", title: "Add installer", task: "t" } },
+    { type: "thread.approved", data: { id: "a1", ok: true } },
+    { type: "session.started", session: "t1", data: { branch: "wizard/add-installer-1", prompt: "Add installer\n\nt", agent: "local", local: true } },
+    { type: "thread.state", session: "t1", data: { state: "working" } },
+    { type: "lead.report", session: "lead-1", data: { text: "Thread t1 is now review." } },
+    { type: "lead.agent.stop", session: "lead-1", data: "end_turn" },
+  ];
+  const state = events.reduce(reduce, initial);
+  assert.equal(state.project, "factory");
+  assert.equal(state.lead, "lead-1");
+  const lead = state.leads["lead-1"];
+  assert.deepEqual(
+    lead.items.map((i) => i.kind),
+    ["message", "message", "approval", "report"],
+  );
+  assert.equal(lead.state, "idle");
+  assert.deepEqual(state.approvals, [{ id: "a1", project: "factory", title: "Add installer", task: "t", answer: true }]);
+  assert.equal(state.threads.t1.title, "Add installer");
+  assert.equal(state.threads.t1.state, "working");
+  assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
+  const quiet = [
+    { type: "agent.waiting", session: "t1", data: { seconds: 180 } },
+    { type: "agent.timeout", session: "t1", data: { minutes: 10 } },
+  ];
+  assert.equal(stateLabel(reduce(state, quiet[0]).threads.t1), "working, no reply for 3 min");
+  assert.equal(stateLabel(reduce(state, { ...quiet[0], data: { seconds: 3 } }).threads.t1), "working, no reply for 3 s");
+  const claude = { name: "claude", local: false, state: "authenticated", accounts: ["a@b.dk"], methods: [] };
+  const agents = [
+    { type: "agents.signin", data: { name: "claude" } },
+    { type: "agents", data: [claude] },
+    { type: "models", data: { ollama: false, lmstudio: false, models: [] } },
+  ].reduce(reduce, state);
+  assert.deepEqual([reduce(state, { type: "agents.signin", data: { name: "claude" } }).signingIn, agents.signingIn], ["claude", undefined]);
+  assert.equal(signInText(claude), "Signed in as a@b.dk.");
+  assert.deepEqual(
+    [agentReady(claude), agentReady({ ...claude, state: "unauthenticated" }), agentReady({ ...claude, local: true }, agents.models)],
+    [true, false, false],
+  );
+  assert.equal(reduce(state, { type: "project.agent", data: { name: "factory", agent: "codex" } }).projects[0].agent, "codex");
+  assert.deepEqual(
+    [signInText({ ...claude, state: "unauthenticated" }), signInText({ ...claude, local: true }, agents.models)],
+    ["Not signed in.", "No model server found. Install Ollama from ollama.com."],
+  );
+  const stopped = quiet.reduce(reduce, state).threads.t1;
+  assert.deepEqual([stopped.quiet, stopped.items.at(-1)?.kind], [undefined, "report"]);
+
+  const sent: DeskEvent[] = [];
+  let listener: (e: DeskEvent) => void = () => undefined;
+  const store = new Store({ send: (e) => void sent.push(e), onEvent: (l) => (listener = l) });
+  let renders = 0;
+  store.subscribe(() => renders++);
+  listener({ type: "hello", data: { repo: "/r" } });
+  store.send({ type: "select", session: "t1" });
+  store.send({ type: "lead.prompt", session: "lead-1", data: { text: "hi" } });
+  assert.equal(store.state.selected, "t1");
+  assert.deepEqual(
+    sent.map((e) => e.type),
+    ["lead.prompt"],
+  );
+  assert.equal(renders, 2);
 });
