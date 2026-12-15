@@ -3,7 +3,7 @@ name: verify
 description: Independently check that a change does what its proposal says, using evidence from the real artifact. Use at the Verify station or before calling any task done.
 metadata:
   owner: "@lauPhilip"
-  version: "1"
+  version: "2"
   status: active
   review_by: "2027-06-11"
 ---
@@ -28,10 +28,16 @@ Verification means proving a change works by checking the real thing, not by tru
 6. List each problem on its own line. The Wizard shows it next to the code and saves it as SARIF:
    `Finding: <info|minor|major|blocker> <bug|security|performance|test|docs|style|duplicate|other> <file>[:<line>] <what is wrong> [Fix: <suggested fix>]`
    A duplicate reads `<name> repeats <other file>:<other name>. Decision: <reuse|merge|keep>. Evidence: <why>`. Reuse or merge is major; keep is info.
-7. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence. End with the line `Verdict: <verdict>`.
+7. Give proof for each criterion the prompt lists (C1, C2 and so on), one line each:
+   - `Proof: C1 test <test file>`: a test that shows the criterion. The Wizard checks it fails on the base commit and passes now.
+   - `Proof: C2 run <command>`: a command you ran yourself, exactly as you ran it. The Wizard checks it ran and ended well.
+   - `Proof: C3 shot <file>`: a screenshot or other file you saved in this worktree.
+   - `Proof: C4 gap <why>`: say so when you found no way to prove it. A named gap is better than weak proof.
+8. Write the verdict: **verified**, **not verified** or **not verifiable**, followed by one line per proposal point with its evidence. End with the line `Verdict: <verdict>`.
 
 ## Rules
 
 - A self-report, "it compiles" or a cached result is not evidence. Re-run it.
+- Name only commands you ran and files you saved. The Wizard checks every proof line, and one it cannot match becomes a gap.
 - When a check fails, suspect your observation first: re-run it before reporting.
 - If the same problem shows up in several pull requests, recommend turning it into a check in `src/checks/` instead of another rule in prose.
