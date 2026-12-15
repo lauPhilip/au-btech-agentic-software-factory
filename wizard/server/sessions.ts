@@ -26,8 +26,9 @@ import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./dup
 import { readMax, Slots } from "./capacity.ts";
 import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
-import { startVerify } from "./handover.ts";
+import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
+import { afterPr, autoVerify, proofGate, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -59,6 +60,8 @@ interface Session {
   verifies?: string;
   verdict?: VerdictRecord;
   criteria?: Criteria;
+  verifying?: Verifying;
+  proof?: ProofRecord;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -100,7 +103,7 @@ export class Sessions {
     handle("checks.run", (e) => this.check(e.session));
     this.hub.on("factory.get", (e, reply) => safely(() => reply({ type: "factory", data: readFactory(this.repo) }))(e, reply));
     handle("proposal.decide", (e) => this.decide(e.session, text(e, "path"), text(e, "status"), text(e, "note")));
-    handle("pr.open", (e) => this.openPr(e.session));
+    handle("pr.open", (e) => this.openPr(e.session, text(e, "reason") || undefined));
     handle("verify.start", (e) => this.verify(e.session));
   }
 
@@ -236,23 +239,25 @@ export class Sessions {
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
+    if (!s.verifies && autoVerify(s.repo, s.worktree, s.base, result, s.verifying?.commit)) void this.verify(s.id).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     return result;
   }
 
-  async openPr(session: string | undefined): Promise<string> {
+  async openPr(session: string | undefined, reason?: string): Promise<string> {
     const s = this.get(session);
     const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
     if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
     if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
     const held = heldBy(s.repo, s.verdict, checks.commit);
     if (held) throw new Error(held);
+    proofGate(s, checks.commit, reason, this.log);
     await this.unique(s.prompt, "No new pull request", s);
-    const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
+    const { title, body } = prText(s, checks);
     const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
     const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
     const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);
     s.url = url;
+    await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     this.log(s.id, "pr.opened", { url });
     this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
@@ -293,6 +298,7 @@ export class Sessions {
     const data = { commit: verifier.base, verdict, verifier: verifier.id, findings, counts: countFindings(findings) };
     const author = this.sessions.get(verifier.verifies);
     if (author) author.verdict = data;
+    if (author) void proveVerdict(author, verifier, data, { log: this.log, hub: this.hub }).catch((err: Error) => this.hub.broadcast({ type: "error", session: author.id, data: err.message }));
     this.log(verifier.verifies, "verify.verdict", data);
     this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
   }

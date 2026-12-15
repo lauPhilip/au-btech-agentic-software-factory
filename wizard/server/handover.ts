@@ -1,7 +1,8 @@
-// Verify start for Wizard threads, kept out of sessions.ts so that file stays short. startVerify needs all checks to pass at the latest
+// Verify start and the draft PR's title and body for Wizard threads, kept out of sessions.ts so that file stays short. startVerify needs all checks to pass at the latest
 // commit. The first time, it fixes the thread's criteria (criteria.ts) and logs them as criteria.set. Then it starts the verifier
 // thread with a prompt that lists them, runs the change's tests on the base commit (redgreen.ts), and starts Verify screenshots
-// (screenshots.ts) when the thread changed UI files. The red then green result is kept on the thread as a promise for the proof checker.
+// (screenshots.ts) when the thread changed UI files. The red then green result is kept on the thread as a promise for the proof checker,
+// and the verifier's commands are collected (RunLog) until its verdict. A second start for the same commit returns the running verifier.
 import { isCurrent, type CheckRun } from "./checks.ts";
 import type { DeskConfig } from "./config.ts";
 import { threadCriteria, type Criteria, type IssueBody } from "./criteria.ts";
@@ -10,6 +11,9 @@ import type { Log } from "./log.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { verifyPrompt } from "./verify.ts";
 import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
+import { RunLog } from "./proof.ts";
+import type { Verifying } from "./proofrecord.ts";
+import type * as acp from "@agentclientprotocol/sdk";
 
 export interface Thread {
   id: string;
@@ -21,6 +25,13 @@ export interface Thread {
   checks?: CheckRun;
   criteria?: Criteria;
   redgreen?: Promise<RedGreen>;
+  verifying?: Verifying;
+}
+
+export function prText(s: Thread, checks: CheckRun): { title: string; body: string } {
+  const passed = checks.results.map((r) => `- ✓ ${r.name}`).join("\n");
+  const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${passed}`;
+  return { title: s.prompt.split("\n")[0].slice(0, 72), body };
 }
 
 export interface VerifyDeps {
@@ -40,8 +51,11 @@ export async function startVerify(s: Thread, deps: VerifyDeps): Promise<string> 
     deps.log(s.id, "criteria.set", s.criteria);
     deps.hub.broadcast({ type: "criteria.set", session: s.id, data: s.criteria });
   }
+  if (s.verifying?.commit === run.commit && !s.verifying.done) return s.verifying.id;
   const prompt = verifyPrompt(s.repo, { base: s.base, commit: run.commit, task: s.prompt, proposals: deps.proposals, criteria: s.criteria });
-  const id = await deps.start(prompt);
+  const watch = watchRuns(deps.hub);
+  const id = await deps.start(prompt).catch((err: Error) => (watch.stop(), Promise.reject(err)));
+  s.verifying = { commit: run.commit, id, runs: watch.runs(id), stop: watch.stop };
   deps.log(s.id, "verify.started", { commit: run.commit, verifier: id });
   deps.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
   s.redgreen = checkRedGreen(s, run.commit, deps);
@@ -68,4 +82,11 @@ function checkRedGreen(s: Thread, commit: string, deps: VerifyDeps): Promise<Red
       deps.hub.broadcast({ type: "redgreen", session: s.id, data: result });
       return result;
     });
+}
+
+function watchRuns(hub: Hub): { runs: (id: string) => RunLog; stop: () => void } {
+  const logs = new Map<string, RunLog>();
+  const runs = (id: string) => logs.get(id) ?? logs.set(id, new RunLog()).get(id)!;
+  const client = hub.attach((e) => (e.type === "agent.update" && e.session ? runs(e.session).add(e.data as acp.SessionUpdate) : undefined));
+  return { runs, stop: () => client.detach() };
 }
