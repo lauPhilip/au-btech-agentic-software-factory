@@ -1,12 +1,12 @@
 // Project context for the Factory Wizard lead: the brief (context.md), notes (notes/*.md) and context files (context_files in project.yaml)
 // of factory/projects/<name>/, each with its size in bytes. contextProblems gives what breaks the caps (24 KB in all, 8 KB per file),
-// and context files that are missing, outside the repo or in a closed zone of factory/autonomy.yaml.
+// and context files that are missing, outside the repo or in a closed zone of factory/autonomy.yaml. The Wizard's Context box shares the caps and kb.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join, matchesGlob, normalize } from "node:path";
 import { readAutonomyFile } from "./autonomy.js";
 
-const CONTEXT_CAP = 24 * 1024;
-const FILE_CAP = 8 * 1024;
+export const CONTEXT_CAP = 24 * 1024;
+export const FILE_CAP = 8 * 1024;
 
 type ContextKind = "brief" | "note" | "file" | "mine";
 export interface ContextItem {
@@ -61,6 +61,6 @@ export function contextProblems(repo: string, name: string, files: string[] = []
   return problems;
 }
 
-function kb(bytes: number): string {
+export function kb(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} KB`;
 }
