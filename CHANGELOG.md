@@ -13,6 +13,10 @@ A new company's first run works (#750):
 - Try each check on the Project page runs every check once and says what to fix.
 - The lead shows starter tasks and keeps one report line per thread.
 
+Docs:
+
+- The Wizard feature map lists Verify, related tests, the duplicate check and the Deliver page (#426).
+
 ## 0.1.0
 
 The first release, with a Windows installer.
