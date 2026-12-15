@@ -1,10 +1,11 @@
 // Page capture for Verify screenshots: opens a URL in a hidden, sandboxed Electron window at the given width, waits for it to load,
 // and returns a PNG plus the page's console warnings and errors. Nothing is downloaded; it uses the Chromium the Wizard already ships.
+// Background throttling is off, since Chromium may stop painting a hidden window and then capturePage never returns (seen on Windows CI).
 import { BrowserWindow } from "electron";
 import type { Capture } from "./server/screenshots.ts";
 
 export const electronCapture: Capture = async (url, width) => {
-  const win = new BrowserWindow({ show: false, width, height: 900, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const win = new BrowserWindow({ show: false, width, height: 900, webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false } });
   const lines: string[] = [];
   win.webContents.on("console-message", (e) => {
     if (e.level === "error" || e.level === "warning") lines.push(`${e.level}: ${e.message}`);
