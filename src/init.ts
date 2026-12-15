@@ -3,10 +3,11 @@
 // It also trims the checks in factory/wizard.yaml to npm scripts the adopter's package.json has, since ours (lint, typecheck, architecture)
 // would fail every first thread; the test check loses our tsx inner loop (related, tests), so it runs the adopter's own npm test.
 // Our own zones (tooling, wizard) go, and each top folder of the adopter's code gets a manual zone, so their code never starts in auto.
-// The agent cards in factory/wizard.yaml get the Copier owner too.
+// The agent cards in factory/wizard.yaml get the Copier owner too, and factory/health/tools.yaml gets the dead-code tools for the stack (recipes.ts).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
+import { writeTools } from "./health/recipes.js";
 
 export interface Answers {
   owner: string;
@@ -29,10 +30,12 @@ function keepEol(text: string, change: (lf: string) => string): string {
 }
 
 export function setCodeowners(text: string, owner: string): string {
-  return keepEol(text, (lf) => lf
-    .split("\n")
-    .map((line) => (line.trim() === "" || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0].padEnd(20)} ${owner}`))
-    .join("\n"));
+  return keepEol(text, (lf) =>
+    lf
+      .split("\n")
+      .map((line) => (line.trim() === "" || line.trimStart().startsWith("#") ? line : `${line.trim().split(/\s+/)[0].padEnd(20)} ${owner}`))
+      .join("\n"),
+  );
 }
 
 const OURS = new Set(["tooling", "wizard"]);
@@ -57,7 +60,9 @@ function setAutonomyLf(text: string, answers: Answers, folders: string[]): strin
   if (zones instanceof YAMLSeq) {
     zones.items = zones.items.filter((z) => !(z instanceof YAMLMap && OURS.has(String(z.get("name")))));
     const names = new Set(zones.items.map((z) => (z instanceof YAMLMap ? String(z.get("name")) : "")));
-    const added = folders.filter((f) => !names.has(f)).map((f) => doc.createNode({ name: f, paths: [`${f}/**`], mode: answers.mode, owner: answers.owner, gates: ["ci", "human-review"] }));
+    const added = folders
+      .filter((f) => !names.has(f))
+      .map((f) => doc.createNode({ name: f, paths: [`${f}/**`], mode: answers.mode, owner: answers.owner, gates: ["ci", "human-review"] }));
     zones.items.unshift(...added);
     for (const zone of zones.items) if (zone instanceof YAMLMap) zone.set("owner", answers.owner);
   }
@@ -127,5 +132,6 @@ export function initFactory(dir: string): string[] | string {
   update(".github/CODEOWNERS", (text) => setCodeowners(text, answers.owner));
   update("factory/autonomy.yaml", (text) => setAutonomy(text, answers, codeFolders(dir)));
   update("factory/wizard.yaml", (text) => setCardOwners(setChecks(text, readScripts(dir)), answers.owner));
-  return changed;
+  const tools = writeTools(dir);
+  return tools ? [...changed, tools] : changed;
 }
