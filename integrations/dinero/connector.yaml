@@ -1,0 +1,44 @@
+# Dinero connector: Danish accounting for small firms, read only, for one organisation, through a personal integration.
+# The Wizard swaps the client ID, secret and the organisation's API key for a one-hour token; the connector never sees them.
+name: dinero
+description: Dinero accounting (accounts, contacts, products, invoices, entries), read only, for one organisation
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/dinero/src/server.mts"]
+hosts:
+  - api.dinero.dk
+settings:
+  DINERO_ORG_ID: { label: Organisation number, help: "Shown in Dinero under Settings, Organisation" }
+keys:
+  DINERO_CLIENT_ID: { label: Client ID, help: "Dinero, Integrations, API keys, Personal integration" }
+  DINERO_CLIENT_SECRET: { label: Client secret }
+  DINERO_API_KEY: { label: API key, help: "An API key for this organisation" }
+secrets:
+  - DINERO_TOKEN
+mint:
+  DINERO_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://authz.dinero.dk/dineroapi/oauth/token --auth basic --grant password
+    --client-id DINERO_CLIENT_ID --client-secret DINERO_CLIENT_SECRET --username DINERO_API_KEY --password DINERO_API_KEY --scope read
+check: dinero_list_accounts
+
+tools:
+  read:
+    - dinero_list_accounts
+    - dinero_list_contacts
+    - dinero_list_products
+    - dinero_list_invoices
+    - dinero_get_invoice
+    - dinero_list_entries
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - dinero_list_contacts
+    - dinero_list_invoices
+    - dinero_get_invoice
+    - dinero_list_entries
