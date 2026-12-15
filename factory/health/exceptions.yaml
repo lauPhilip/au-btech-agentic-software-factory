@@ -23,3 +23,59 @@ exceptions:
     evidence: src/integrations.ts (newIntegration) and test/cli-run.test.ts
     owner: "@lauPhilip"
     review_by: 2027-06-15
+  - tool: knip
+    file: wizard/server/poll.ts
+    name: POLL_MINUTES
+    reason: Lands in steps; the Triggers page shows the poll interval
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: ONS
+    reason: Lands in steps; the Triggers page builds its form from it
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: FROMS
+    reason: Lands in steps; the Triggers page builds its form from it
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: THENS
+    reason: Lands in steps; the Triggers page builds its form from it
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: STOPS
+    reason: Lands in steps; the Triggers page builds its form from it
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: DEFAULT_TRIGGER
+    reason: Lands in steps; the Triggers page builds its form from it
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: readTrigger
+    reason: Lands in steps; the trigger runner reads one trigger at a time
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15
+  - tool: knip
+    file: wizard/server/triggers.ts
+    name: nightTrigger
+    reason: Lands in steps; the trigger runner turns the night shift into a trigger
+    evidence: Issue triggers tracking #805, the runner and page PRs not merged yet
+    owner: "@lauPhilip"
+    review_by: 2027-01-15

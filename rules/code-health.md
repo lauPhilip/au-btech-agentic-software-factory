@@ -36,6 +36,8 @@ exceptions:
 
 The evidence is where the real use is: the caller, the entry point or the config that loads it. Do not copy a whole report into the file. That makes the check quiet, but not useful.
 
+Some features land in several PRs, so an early PR can export code that a later one uses. Add an exception with the tracking issue as evidence and a review date a month out. The PR that uses the code removes the entry.
+
 ## Tools and the baseline
 
 List your dead-code tools in `factory/health/tools.yaml`. `format: knip` reads Knip's JSON. Any other tool prints one finding per line, like Vulture or `dotnet build`.
