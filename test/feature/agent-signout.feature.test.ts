@@ -31,12 +31,15 @@ before(async () => {
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
   const slow = join(home, "slow-agent.mjs");
-  writeFileSync(slow, `import { spawn } from "node:child_process";
+  writeFileSync(
+    slow,
+    `import { spawn } from "node:child_process";
 const child = spawn(process.execPath, [${JSON.stringify(fake)}], { stdio: ["pipe", "pipe", "inherit"] });
 process.stdin.pipe(child.stdin);
 let late = false;
 child.stdout.on("data", (d) => { late ||= String(d).includes("Done:"); setTimeout(() => process.stdout.write(d), late ? 25000 : 0); });
-`);
+`,
+  );
   const agent = `{ command: node, args: [${JSON.stringify(slow)}], home_env: FAKE_HOME }`;
   const settings = "event_log: off\nsign_out_after_minutes: 0.25\nsign_out_on_lock: false\n";
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent}\n${settings}`);
@@ -56,7 +59,11 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   await wizard.waitFor(/Not signed in\./);
   const login = join(find(home, "agent-homes")!, "claude", "login.json");
   writeFileSync(login, "{}");
-  assert.ok(await wizard.eval<boolean>(`(() => { const b = [...document.querySelectorAll(".agent button")].find((x) => x.textContent.trim() === "Check again"); b?.click(); return !!b; })()`));
+  assert.ok(
+    await wizard.eval<boolean>(
+      `(() => { const b = [...document.querySelectorAll(".agent button")].find((x) => x.textContent.trim() === "Check again"); b?.click(); return !!b; })()`,
+    ),
+  );
   await wizard.waitFor(/Signed in as test@example.com/);
 
   assert.ok(await wizard.openPage("Workbench"));
@@ -65,7 +72,9 @@ test("the Wizard never signs out while the lead works, and signs out and deletes
   await wizard.waitFor(/Lead · /);
   const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-  await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "take your time"; t.dispatchEvent(new Event("input")); })()`);
+  await wizard.eval(
+    `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "take your time"; t.dispatchEvent(new Event("input")); })()`,
+  );
   assert.ok(await wizard.click("Send"));
   await new Promise((r) => setTimeout(r, Math.max(0, opened + 20_000 - Date.now())));
   assert.doesNotMatch(await wizard.text(), /Signed out/);

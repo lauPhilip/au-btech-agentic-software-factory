@@ -56,7 +56,7 @@ An agent with no lock still installs, but nothing checks its hashes.
 The Wizard signs you out of its agents after 30 idle minutes with no agent running. It also signs out when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working. It also waits while a [night shift](wizard.md#night-shift) runs or has ready issues for tonight. The idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
 
 ```yaml
-sign_out_after_minutes: 30   # 0 turns off the idle sign-out
+sign_out_after_minutes: 30   # 0 turns off the idle sign-out; a fraction such as 0.5 works too
 sign_out_on_lock: true
 ```
 
