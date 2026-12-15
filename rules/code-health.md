@@ -15,6 +15,8 @@ Agents are good at adding code and bad at taking it away. A change can pass ever
 | A finding we keep on purpose has one entry in `factory/health/exceptions.yaml` | `factory check health` |
 | Each exception names one finding, a reason, the evidence, an owner and a review date | `factory check health` |
 | No wildcards in an exception | `factory check health` |
+| A duplicate Verify finds is reused or merged, or kept with an exception (`tool: duplicates`) | Verify station holds the draft PR |
+| A project rule has good and bad examples that pass | `factory conventions --test` |
 
 ## Exceptions
 
@@ -34,3 +36,5 @@ exceptions:
 ```
 
 The evidence is where the real use is: the caller, the entry point or the config that loads it. Do not copy a whole report into the file. That makes the check quiet, but not useful.
+
+The whole picture, with the tools per stack, is in [Keep the code healthy](../docs/code-health.md).
