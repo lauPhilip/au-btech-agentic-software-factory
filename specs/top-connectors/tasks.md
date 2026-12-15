@@ -2,8 +2,8 @@
 
 One pull request per task, each with its own issue under #911.
 
-- [ ] #912 Proposal in `specs/top-connectors/`
-- [ ] #913 `connector.yaml`: settings, keys, check, rotate_by and host placeholders
+- [x] #912 Proposal in `specs/top-connectors/`
+- [x] #913 `connector.yaml`: settings, keys, check, rotate_by and host placeholders
 - [ ] #914 Wizard: Connect dialog and encrypted key store
 - [ ] #915 Wizard: Test connection
 - [x] #916 Shared sign-in helpers in `integrations/_lib/` and `factory token oauth`
