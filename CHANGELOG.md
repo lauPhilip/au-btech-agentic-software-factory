@@ -8,6 +8,10 @@ Wizard upkeep (#893):
 
 - Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
 
+Merge order across repos (#931):
+
+- Proposal: a part of a linked change can't merge before the parts it needs (`specs/merge-order/proposal.md`).
+
 A new company's first run works (#750):
 
 - `factory init` keeps only the checks your repo can run, and gives each top folder of your code its own zone in your starting mode (manual by default). Our own zones and samples stay out of your repo.

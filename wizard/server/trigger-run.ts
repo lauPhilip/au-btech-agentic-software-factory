@@ -3,7 +3,8 @@
 // issue. A ready issue whose zones are all at the factory trust stage starts a thread, if the trigger may start; otherwise it is logged as
 // classify only, for a person to start. Gate skips that say something (not "already handled" or "not new") are logged as trigger.skipped,
 // and a trigger that pauses itself logs trigger.paused once. When a triggered thread goes idle it gets all checks, then Verify. With
-// stop_at: review, a thread that Verify accepts opens a draft pull request that closes its issue (#79); with stop_at: verify it stops there.
+// stop_at: review, a thread that Verify accepts opens a draft pull request that closes its issue (#79), and the review loop (rounds.ts)
+// takes over; with stop_at: verify it stops there.
 import type { FactoryEvent } from "../../src/events/history.ts";
 import type { DeskEvent } from "./hub.ts";
 import type { Log } from "./log.ts";
@@ -11,6 +12,7 @@ import type { Mode } from "./gate.ts";
 import { admit, blockedZone, paused, type AdmitDeps } from "./admit.ts";
 import type { PolledIssue } from "./poll.ts";
 import type { Trigger } from "./triggers.ts";
+import type { ReviewLoop, Verdict } from "./rounds.ts";
 
 export interface Classified {
   verdict: string;
@@ -27,6 +29,7 @@ export interface RunDeps extends AdmitDeps {
   check(session: string): Promise<{ ok: boolean }>;
   verify(session: string): Promise<string>;
   openPr(session: string): Promise<string>;
+  loop?: ReviewLoop;
   log: Log;
 }
 
@@ -76,7 +79,7 @@ export class TriggerRunner {
   }
 
   busy(): boolean {
-    return this.looking || this.working.size > 0 || this.threads.size > this.checked.size;
+    return this.looking || this.working.size > 0 || this.threads.size > this.checked.size || (this.deps.loop?.busy() ?? false);
   }
 
   private notePause(trigger: Trigger, events: FactoryEvent[]): void {
@@ -119,17 +122,20 @@ export class TriggerRunner {
   onEvent(e: DeskEvent): void {
     const trigger = e.session ? this.threads.get(e.session) : undefined;
     if (!e.session || !trigger) return;
-    const { state, verdict } = (e.data ?? {}) as { state?: string; verdict?: string };
-    if (e.type === "verify.verdict" && verdict === "verified" && trigger.stopAt === "review") {
-      const id = e.session;
-      void this.deps.openPr(id).catch((err: Error) => this.deps.log(id, "trigger.skipped", { reason: `no draft PR: ${err.message}` }));
-    }
-    if (e.type !== "thread.state" || state !== "idle" || this.checked.has(e.session)) return;
-    this.checked.add(e.session);
     const id = e.session;
+    const loop = this.deps.loop;
+    const data = (e.data ?? {}) as { state?: string; verdict?: string };
+    const fail = (what: string) => (err: Error) => this.deps.log(id, "trigger.skipped", { reason: `${what}: ${err.message}` });
+    if (e.type === "pr.opened" && trigger.stopAt === "review" && loop) return loop.start(id, trigger.reviewRounds);
+    if (e.type === "verify.verdict" && loop?.has(id)) return void loop.onVerdict(id, e.data as Verdict).catch(fail("review loop"));
+    if (e.type === "verify.verdict" && data.verdict === "verified" && trigger.stopAt === "review") return void this.deps.openPr(id).catch(fail("no draft PR"));
+    if (e.type !== "thread.state" || data.state !== "idle") return;
+    if (loop?.fixing(id)) return void loop.onIdle(id).catch(fail("review loop"));
+    if (this.checked.has(id)) return;
+    this.checked.add(id);
     void this.deps
       .check(id)
       .then((run) => (run.ok ? this.deps.verify(id) : undefined))
-      .catch((err: Error) => this.deps.log(id, "trigger.skipped", { reason: err.message }));
+      .catch(fail("checks"));
   }
 }
