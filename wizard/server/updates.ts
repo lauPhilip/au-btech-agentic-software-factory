@@ -2,6 +2,7 @@
 // version. It only tells: Download opens the release page in the browser, and nothing is downloaded or installed here (auto-update is #195).
 // It runs in the installed app, or wherever FACTORY_WIZARD_UPDATE_URL points it at another server (feature tests). FACTORY_WIZARD_UPDATES=off,
 // or the switch on the Settings page, turns it off. The switch and a skipped version are kept in updates.json in the app's data folder.
+// The Microsoft Store build never checks, since the Store updates it (process.windowsStore, or FACTORY_WIZARD_STORE=1 in feature tests).
 // Drafts, pre-releases and tags that are not x.y.z are ignored. Offline, blocked or rate-limited checks say nothing and keep the last answer.
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Hub } from "./hub.ts";
@@ -29,6 +30,7 @@ export interface UpdateSource {
   url?: string;
   env?: string;
   packaged: boolean;
+  store?: boolean;
 }
 
 interface Saved {
@@ -78,6 +80,7 @@ export async function latestRelease(get: Fetch, url: string): Promise<Release | 
 }
 
 export function checkAllowed(source: UpdateSource): { allowed: boolean; why?: string } {
+  if (source.store) return { allowed: false, why: "The Microsoft Store keeps this app up to date." };
   if (source.env === "off") return { allowed: false, why: "Turned off on this computer (FACTORY_WIZARD_UPDATES=off)." };
   if (!source.packaged && !source.url) return { allowed: false, why: "Checks run in the installed app. From a checkout, update with git pull." };
   return { allowed: true };

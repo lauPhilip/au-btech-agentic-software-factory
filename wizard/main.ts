@@ -5,7 +5,7 @@
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
-// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server.
+// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
@@ -218,7 +218,7 @@ function start(repo: string): void {
   registerSetup(hub, repo);
   registerDeliver(hub, repo, undefined, vault);
   registerNotes(hub, log);
-  const source = { url: process.env.FACTORY_WIZARD_UPDATE_URL, env: process.env.FACTORY_WIZARD_UPDATES, packaged: app.isPackaged };
+  const source = { url: process.env.FACTORY_WIZARD_UPDATE_URL, env: process.env.FACTORY_WIZARD_UPDATES, packaged: app.isPackaged, store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1" };
   registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
