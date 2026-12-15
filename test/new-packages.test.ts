@@ -117,10 +117,10 @@ function fake(): Promise<{ url: string; close: () => void; hits: string[] }> {
       req.on("data", (c) => (body += c));
       req.on("end", () => {
         const { queries } = JSON.parse(body) as { queries: { package: { name: string } }[] };
-        send(200, { results: queries.map((q) => (q.package.name === "evil-pkg" ? { vulns: [{ id: "MAL-2026-1" }] } : {})) });
+        send(200, { results: queries.map((q) => (q.package.name === "@evil/pkg" ? { vulns: [{ id: "MAL-2026-1" }] } : {})) });
       });
     } else if (req.url?.startsWith("/downloads/")) send(200, { downloads: 5 });
-    else if (req.url === "/evil-pkg") send(200, { time: { "1.0.0": new Date(Date.now() - 2.5 * 86_400_000).toISOString() } });
+    else if (req.url === "/@evil%2Fpkg") send(200, { time: { "1.0.0": new Date(Date.now() - 2.5 * 86_400_000).toISOString() } });
     else send(404, {});
   });
   return new Promise((done) =>
@@ -147,15 +147,15 @@ test("factory packages checks the packages a range adds, and makes no call when 
     assert.equal((await run(dir, env, "packages", "HEAD~1..HEAD")).code, 0);
     assert.deepEqual(server.hits, []);
     commit(`(add): evil${TRAILER}`, {
-      "package.json": '{"dependencies":{"evil-pkg":"1.0.0"}}',
-      "package-lock.json": lock({ "node_modules/evil-pkg": entry("evil-pkg", "1.0.0") }),
+      "package.json": '{"dependencies":{"@evil/pkg":"1.0.0"}}',
+      "package-lock.json": lock({ "node_modules/@evil/pkg": entry("@evil/pkg", "1.0.0") }),
     });
     const out = await run(dir, env, "packages", "HEAD~1..HEAD");
     assert.equal(out.code, 1, out.err);
     assert.match(out.err, /✗ packages: 3 violation\(s\)/);
-    assert.match(out.err, /package-lock\.json \[package-hole\] evil-pkg@1\.0\.0 has known holes: https:\/\/osv\.dev\/vulnerability\/MAL-2026-1/);
-    assert.match(out.err, /\[package-age\] evil-pkg@1\.0\.0 was published 2 day\(s\) ago/);
-    assert.match(out.err, /\[package-downloads\] evil-pkg@1\.0\.0 had 5 downloads last week/);
+    assert.match(out.err, /package-lock\.json \[package-hole\] @evil\/pkg@1\.0\.0 has known holes: https:\/\/osv\.dev\/vulnerability\/MAL-2026-1/);
+    assert.match(out.err, /\[package-age\] @evil\/pkg@1\.0\.0 was published 2 day\(s\) ago/);
+    assert.match(out.err, /\[package-downloads\] @evil\/pkg@1\.0\.0 had 5 downloads last week/);
     assert.match(out.err, /add a reviewed allow entry in factory\/security\.yaml/);
     const down = await run(dir, { ...env, FACTORY_OSV_URL: "http://127.0.0.1:9" }, "packages", "HEAD~1..HEAD");
     assert.equal(down.code, 2);

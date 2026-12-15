@@ -49,11 +49,19 @@ export function webLookup(env: NodeJS.ProcessEnv = process.env): Lookup {
       return out;
     },
     async published(name, version) {
-      if (!docs.has(name)) docs.set(name, json<{ time?: Record<string, string> }>(`${npm}/${name.replace("/", "%2F")}`, undefined, {}));
+      if (!docs.has(name)) docs.set(name, json<{ time?: Record<string, string> }>(`${npm}/${encodeURIComponent(name).replace(/^%40/, "@")}`, undefined, {}));
       return (await docs.get(name)!).time?.[version];
     },
     async downloads(name) {
-      return (await json<{ downloads?: number }>(`${dl}/downloads/point/last-week/${name}`, undefined, {})).downloads ?? 0;
+      return (
+        (
+          await json<{ downloads?: number }>(
+            `${dl}/downloads/point/last-week/${name.split("/").map(encodeURIComponent).join("/").replace(/^%40/, "@")}`,
+            undefined,
+            {},
+          )
+        ).downloads ?? 0
+      );
     },
   };
 }
