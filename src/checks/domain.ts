@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export const KINDS = ["good", "exception", "never"] as const;
+const KINDS = ["good", "exception", "never"] as const;
 const HEAD = ["case", "input", "expected", "kind"];
 
 export interface Example {
@@ -18,7 +18,7 @@ export interface Example {
 
 const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
 
-export function readTable(text: string): { head: string[]; rows: string[][] } | undefined {
+function readTable(text: string): { head: string[]; rows: string[][] } | undefined {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((l, i) => l.trim().startsWith("|") && /^\s*\|?\s*:?-{3,}/.test(lines[i + 1] ?? ""));
   if (start < 0) return undefined;

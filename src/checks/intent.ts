@@ -5,7 +5,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export interface Intent {
+interface Intent {
   owner: string;
   approved_by: string;
   review_by: string;
@@ -31,10 +31,6 @@ export function checkIntent(raw: unknown, schema: object, source = "factory/inte
     .map((b) => ({ sha: source, rule: "intent-goal", detail: `bet "${b.name}" names goal "${b.goal}", which is not under goals` }));
   if (intent.review_by < now) violations.push({ sha: source, rule: "intent-review", detail: `review_by ${intent.review_by} has passed; the owner should look at it again` });
   return violations;
-}
-
-export function readIntent(path = "factory/intent.yaml"): Intent | undefined {
-  return existsSync(path) ? (parse(readFileSync(path, "utf8")) as Intent) : undefined;
 }
 
 export function readIntentCheck(path = "factory/intent.yaml", schemaPath = "factory/intent.schema.json"): Violation[] {
