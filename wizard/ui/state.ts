@@ -206,7 +206,7 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
   }
 }
 
-const STORED: Record<string, keyof State | undefined> = { models: "models", setup: "setup", choices: "choices", factory: "factory", metrics: "metrics", morning: "morning", update: "update" };
+const STORED: Record<string, keyof State | undefined> = { models: "models", setup: "setup", choices: "choices", factory: "factory", metrics: "metrics", morning: "morning", update: "update", context: "context" };
 
 export function reduce(state: State, event: DeskEvent): State {
   const data = (event.data ?? {}) as Data;

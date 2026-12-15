@@ -1,5 +1,6 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
 // the UI (keeping the file's comments), creates a new project from the UI (its GitHub repo filled in from the git remote origin), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
+// readProject also reads the project's context files and my notes (mine.ts).
 // Each project repo has a state: linked (checked out here, with a factory/ folder), not linked (no checkout known), or read only (no factory/ folder, so threads cannot start there).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -7,6 +8,8 @@ import { dirname, join, resolve } from "node:path";
 import { parse, parseDocument } from "yaml";
 import type { Hub } from "./hub.ts";
 import { isFactoryRepo } from "./repos.ts";
+import { readContextItems } from "../../src/context.ts";
+import { readMine } from "./mine.ts";
 
 export interface ProjectRepo {
   github: string;
@@ -27,11 +30,14 @@ export interface Project {
   agent?: string;
   model?: string;
   review_by?: string;
+  context_files?: string[];
   repos: ProjectRepo[];
   connectors?: string[];
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   context: string;
   notes: { path: string; text: string }[];
+  files?: { path: string; text: string }[];
+  mine?: { path: string; text: string }[];
 }
 
 const DIR = "factory/projects";
@@ -50,9 +56,16 @@ export function readProject(repo: string, name: string): Project {
   const context = existsSync(join(dir, "context.md")) ? readFileSync(join(dir, "context.md"), "utf8") : "";
   const notesDir = join(dir, "notes");
   const notes = existsSync(notesDir)
-    ? readdirSync(notesDir).filter((f) => f.endsWith(".md")).sort().map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
+    ? readdirSync(notesDir)
+        .filter((f) => f.endsWith(".md"))
+        .sort()
+        .map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
-  return { ...project, context, notes };
+  const files = readContextItems(repo, name, project.context_files ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => ({ path: i.name, text: i.text }));
+  const mine = readMine(repo, name);
+  return { ...project, context, notes, ...(files.length > 0 && { files }), ...(mine.length > 0 && { mine }) };
 }
 
 export function setProjectAgent(repo: string, name: string, agent: string, agents: string[]): void {
@@ -87,6 +100,7 @@ export function createProject(repo: string, name: string, description: string, g
   const yaml = [
     "# Factory Wizard project: the repos the lead agent and its threads work on, and how threads start. Context for the agents is in context.md next to this file.",
     "# threads.approval: ask means the lead asks a person before each new thread; auto lets the lead orchestrate threads itself.",
+    "# context_files: repo files the lead reads at every start. It passes a thread only the parts that thread needs.",
     "",
     "version: 1",
     `name: ${name}`,
@@ -94,6 +108,7 @@ export function createProject(repo: string, name: string, description: string, g
     "repos:",
     `  - github: ${github}`,
     "    main: true",
+    ...(existsSync(join(repo, "AGENTS.md")) ? ["context_files:", "  - AGENTS.md"] : []),
     "threads:",
     "  approval: ask",
     "  workspace: local",
@@ -101,13 +116,20 @@ export function createProject(repo: string, name: string, description: string, g
     "",
   ].join("\n");
   writeFileSync(join(dir, "project.yaml"), yaml);
-  writeFileSync(join(dir, "context.md"), `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`);
+  writeFileSync(
+    join(dir, "context.md"),
+    `# Project context: ${name}\n\nStanding context that the Factory Wizard gives the lead agent at the start of every chat. Keep it short.\n\n## Goal\n\n${description.trim()}\n`,
+  );
   return readProject(repo, name);
 }
 
 export function originRepo(repo: string): string {
   try {
-    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], windowsHide: true }).trim();
+    const url = execFileSync("git", ["-C", repo, "remote", "get-url", "origin"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    }).trim();
     return /github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/.exec(url)?.[1] ?? "";
   } catch {
     return "";

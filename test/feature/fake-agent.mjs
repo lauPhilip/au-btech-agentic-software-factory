@@ -7,7 +7,7 @@
 // "Tool: <result>". With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt gets one minor finding, a major duplicate finding per listed new function, a met line per domain example
-// and "Verdict: verified" as its last line. One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
+// and "Verdict: verified" as its last line. One whose last line says "context news" says whether the prompt starts with "Project context changed". One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -114,9 +114,10 @@ const app = acp
     if (call) await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Tool: ${await callWizard(call[1], JSON.parse(call[2]))} ` } });
     const model = process.env.ANTHROPIC_MODEL ? ` (model ${process.env.ANTHROPIC_MODEL})` : "";
     const proxy = last.includes("proxy") ? ` (proxy ${/^http:\/\/wizard-agent:\w+@127\.0\.0\.1:/.test(process.env.HTTPS_PROXY ?? "") ? "on" : "off"})` : "";
+    const context = last.includes("context news") ? ` (${text.startsWith("Project context changed") ? "context changed" : "context same"})` : "";
     const github = last.includes("github") ? ` (${text.split("\n").find((l) => l.startsWith("GitHub: ")) ?? "no GitHub line"})` : "";
     const tools = last.includes("ripgrep") ? ` (${toolsLine()})` : "";
-    const done = `Done: ${last}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}${tools}`;
+    const done = `Done: ${last}${context}${model}${last.includes("settings") ? ` (settings ${sources})` : ""}${proxy}${github}${tools}`;
     const examples = [...text.matchAll(/^- (\S+\/[^(\n]+) \(\w+\):/gm)].map((m) => `\nExample: ${m[1]}: met in the fake run`).join("");
     const dupes = [...text.matchAll(/^- (\S+):(\d+) (\w+)$/gm)].map((m) => `\nFinding: major duplicate ${m[1]}:${m[2]} ${m[3]} repeats src/old.ts:cents. Decision: reuse. Evidence: same rounding`).join("");
     const verdict = text.includes("You are the Verify station") ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}\nVerdict: verified` : "";

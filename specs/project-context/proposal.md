@@ -1,6 +1,6 @@
 # Proposal: project context for the lead
 
-Tracking issue: #827. Asked by Lau on 2026-12-15. Approved on 2026-12-15.
+Tracking issue: #827. Asked by Lau on 2026-12-15. Approved on 2026-12-15. Built on 2026-12-15, except the Share button (#835).
 
 Proposal with a live mock: https://claude.ai/artifact/FrZEy6LXPf9qTQGg2dvZr5
 

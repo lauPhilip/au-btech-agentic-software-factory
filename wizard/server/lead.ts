@@ -4,6 +4,9 @@
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 // With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
 // After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
+// The primer carries the project context (wizard/server/context.ts), read fresh at each start. Claude agents get it in the system prompt, others
+// in the first message. Threads never get it; the lead puts what a thread needs into its task brief. Before each later message the lead reads
+// the project again; when the context hash changed, the message starts with "Project context changed" and the new context.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
@@ -13,30 +16,35 @@ import { closed, forPeople, judgeLead, localOnly, once, pickOption, readGate } f
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { readProject, type Project, type RepoStatus } from "./projects.ts";
+import { contextBlock, readsSystemPrompt } from "./context.ts";
 import type { Connect, DeskConfig } from "./sessions.ts";
 
 function repoLines(repos: RepoStatus[]): string {
   if (repos.length <= 1) return "";
-  const line = (r: RepoStatus) => `- ${r.github}${r.main ? " (main)" : ""}: ${r.state}${r.path && !r.main ? `, at ${r.path}` : ""}.${r.about ? ` ${r.about}` : ""}`;
+  const line = (r: RepoStatus) =>
+    `- ${r.github}${r.main ? " (main)" : ""}: ${r.state}${r.path && !r.main ? `, at ${r.path}` : ""}.${r.about ? ` ${r.about}` : ""}`;
   return `\n## Repos\n\nName the repo in start_thread. Only linked repos take threads; you may read read-only ones.\n\n${repos.map(line).join("\n")}`;
 }
 
 export function primer(project: Project, repos: RepoStatus[] = [], today = new Date().toISOString().slice(0, 10)): string {
-  const notes = project.notes.map((n) => `### ${n.path}\n\n${n.text.trim()}`).join("\n\n");
   return [
     `You are the lead agent for the Factory Wizard project "${project.name}": ${project.description}`,
     "Your role is coordinator. Read anything you need, answer the user, write issues, and start, steer and stop threads with the",
     "mcp__wizard__ tools. Each thread is a sub-agent working in its own worktree under the autonomy map. You never edit files or",
     `run commands yourself; start a thread for that. New threads: ${project.threads.approval === "ask" ? "the user approves each one" : "you may start them yourself"}.`,
     "Keep each thread to one small task, and close threads that are done.",
+    "Threads do not see the project context below. Put only what a thread needs into its task brief, or name items in start_thread's context list.",
     'When you write an issue, give it a "Done when" list, plus "Depends on" and "Found while working on #N" when they apply.',
     UNTRUSTED_RULE,
-    ...(project.review_by && project.review_by < today ? [`The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`] : []),
+    ...(project.review_by && project.review_by < today
+      ? [
+          `The project context was due for review on ${project.review_by}. Ask the user once whether it is still right, and propose changes in a small pull request.`,
+        ]
+      : []),
     "",
     "## Project context",
     "",
-    project.context.trim(),
-    notes ? `\n## Notes\n\n${notes}` : "",
+    contextBlock(project).text,
     repoLines(repos),
   ].join("\n");
 }
@@ -46,6 +54,8 @@ export class Lead {
   private runner?: AgentRunner;
   private stop?: () => void;
   private primed = false;
+  private inPrompt = true;
+  private hash = "";
   private local = false;
   private busy = false;
   private github?: string;
@@ -54,7 +64,7 @@ export class Lead {
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
 
   constructor(
-    private readonly project: Project,
+    private project: Project,
     private readonly repo: string,
     private readonly hub: Hub,
     private readonly config: DeskConfig,
@@ -70,10 +80,19 @@ export class Lead {
     this.runner = new AgentRunner(this.repo, emit, (request) => this.decide(request), this.config.quietMinutes * 60_000);
     const agent = pickAgent(this.config.agents, this.project.agent, this.project.model);
     this.local = isLocal(agent.profile);
+    this.inPrompt = !readsSystemPrompt(agent.profile);
     const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;
-    await this.runner.start(target, this.mcpServers);
-    this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local });
+    await this.runner.start(target, this.mcpServers, this.inPrompt ? "" : primer(this.project, this.repos()));
+    const { hash, items } = contextBlock(this.project);
+    this.hash = hash;
+    this.emit("lead.started", {
+      project: this.project.name,
+      repo: this.repo,
+      agent: agent.name,
+      local: this.local,
+      context: { hash, items: items.map((i) => i.name) },
+    });
   }
 
   get working(): boolean {
@@ -89,13 +108,28 @@ export class Lead {
       const line = show ? githubLine(await this.gh()) : this.github;
       const note = line !== this.github ? `${line}\n\n` : "";
       this.github = line;
-      const full = this.primed ? `${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
+      const changed = this.primed || !this.inPrompt ? this.changed() : "";
+      const full =
+        this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
       this.primed = true;
       return await this.runner.prompt(full);
     } finally {
       this.busy = false;
       this.flush();
     }
+  }
+
+  private changed(): string {
+    try {
+      this.project = readProject(this.repo, this.project.name);
+    } catch {
+      return "";
+    }
+    const block = contextBlock(this.project);
+    if (block.hash === this.hash) return "";
+    this.hash = block.hash;
+    this.emit("lead.context", { hash: block.hash, items: block.items.map((i) => i.name) });
+    return `Project context changed. The new context:\n\n${block.text}\n\n---\n\n`;
   }
 
   get readOutside(): boolean {
@@ -181,10 +215,12 @@ export class Leads {
   register(): void {
     const field = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const on = (type: string, work: (e: DeskEvent) => unknown) =>
-      this.hub.on(type, (e, reply) =>
-        void Promise.resolve()
-          .then(() => work(e))
-          .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message })),
+      this.hub.on(
+        type,
+        (e, reply) =>
+          void Promise.resolve()
+            .then(() => work(e))
+            .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message })),
       );
     on("lead.start", (e) => this.start(field(e, "project")));
     on("lead.prompt", (e) => this.get(e.session).prompt(field(e, "text")));
@@ -194,7 +230,9 @@ export class Leads {
 
   async start(name: string): Promise<string> {
     const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () => this.repos(project));
+    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () =>
+      this.repos(project),
+    );
     this.leads.set(lead.id, lead);
     await lead.start();
     return lead.id;

@@ -98,6 +98,7 @@ test("feature: a project lists its connectors, the project check knows them, and
   cpSync("integrations", join(repo, "integrations"), { recursive: true });
   cpSync("factory/projects", join(repo, "factory/projects"), { recursive: true });
   cpSync("factory/project.schema.json", join(repo, "factory/project.schema.json"));
+  cpSync("AGENTS.md", join(repo, "AGENTS.md"));
   const check = () => execFileSync(process.execPath, [CLI, "check", "projects"], { cwd: repo, encoding: "utf8", stdio: "pipe" });
   assert.deepEqual(setConnector(repo, "factory", "economic", true), ["economic"]);
   assert.match(check(), /✓ projects: no violations/);

@@ -4,6 +4,7 @@
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
 // repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name.
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
+// start_thread may name context items (context.ts pickContext); only those reach the thread, under its brief. Threads get no other project context.
 // start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
 // For the Grill station the lead grills one issue against factory/intent.yaml; the Wizard posts the result and closes killed issues (see grill.ts).
 // A project whose connectors form the lethal trio without a decision record that accepts it starts no threads (see connectors.ts).
@@ -14,6 +15,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station as Classify } from "./classify.ts";
 import { readConfig, type Station } from "./config.ts";
 import { trioBlock } from "./connectors.ts";
+import { contextBlock, pickContext } from "./context.ts";
 
 export interface ToolDef {
   name: string;
@@ -25,15 +27,82 @@ const str = (description: string) => ({ type: "string", description });
 const list = (description: string) => ({ type: "array", description, items: { type: "string" } });
 
 export const TOOLS: ToolDef[] = [
-  { name: "start_thread", description: "Start a sub-agent thread in its own worktree for one small task.", inputSchema: { type: "object", properties: { title: str("Short title, verb first"), task: str("The full task brief for the sub-agent"), repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"), change: str("For work across repos: the same short change name, like new-checkout, on each repo's thread"), station: str("propose to write a proposal, implement to build an approved one; picks that station's agent") }, required: ["title", "task"] } },
-  { name: "list_threads", description: "List the project's threads with their branch and state.", inputSchema: { type: "object", properties: {}, required: [] } },
-  { name: "read_thread", description: "Read a thread's state and the latest things its agent said.", inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] } },
-  { name: "message_thread", description: "Send a follow-up message to a thread's agent.", inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] } },
-  { name: "stop_thread", description: "Stop a thread. With done true it is marked done and closed to keep its context small.", inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] } },
+  {
+    name: "start_thread",
+    description: "Start a sub-agent thread in its own worktree for one small task.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: str("Short title, verb first"),
+        task: str("The full task brief for the sub-agent"),
+        repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"),
+        change: str("For work across repos: the same short change name, like new-checkout, on each repo's thread"),
+        station: str("propose to write a proposal, implement to build an approved one; picks that station's agent"),
+        context: list(
+          "Project context items the thread needs, word for word, by the names read_context shows, like AGENTS.md or notes/release.md. Threads get no other project context.",
+        ),
+      },
+      required: ["title", "task"],
+    },
+  },
+  {
+    name: "list_threads",
+    description: "List the project's threads with their branch and state.",
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "read_thread",
+    description: "Read a thread's state and the latest things its agent said.",
+    inputSchema: { type: "object", properties: { id: str("Thread id") }, required: ["id"] },
+  },
+  {
+    name: "message_thread",
+    description: "Send a follow-up message to a thread's agent.",
+    inputSchema: { type: "object", properties: { id: str("Thread id"), text: str("The message") }, required: ["id", "text"] },
+  },
+  {
+    name: "stop_thread",
+    description: "Stop a thread. With done true it is marked done and closed to keep its context small.",
+    inputSchema: { type: "object", properties: { id: str("Thread id"), done: { type: "boolean", description: "Mark the thread done" } }, required: ["id"] },
+  },
   { name: "read_context", description: "Read the project's context and notes.", inputSchema: { type: "object", properties: {}, required: [] } },
-  { name: "list_new_issues", description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.", inputSchema: { type: "object", properties: {}, required: [] } },
-  { name: "classify_issue", description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("ready, needs-info or out-of-scope"), labels: list("Labels from list_new_issues, e.g. type and size"), zones: list("Zones from factory/autonomy.yaml the work would touch"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("Why, in one or two plain sentences; for needs-info, the question to ask") }, required: ["issue", "verdict", "reason"] } },
-  { name: "grill_issue", description: "Grill station: record your skills/grill verdict on one issue. The Wizard posts it; kill labels the issue killed and closes it as not planned.", inputSchema: { type: "object", properties: { issue: { type: "number", description: "Issue number" }, verdict: str("go, reshape or kill"), goals: list("Goals from factory/intent.yaml the issue serves"), repo: str("owner/name of the issue's repo, when the project has several"), reason: str("The grill result in two or three plain sentences; for kill, why it does not fit the intent") }, required: ["issue", "verdict", "reason"] } },
+  {
+    name: "list_new_issues",
+    description: "Classify station: list open GitHub issues that have no verdict yet, with the labels you may use.",
+    inputSchema: { type: "object", properties: {}, required: [] },
+  },
+  {
+    name: "classify_issue",
+    description: "Classify station: give one issue a verdict. The Wizard adds the labels and, unless ready, posts your reason as a comment.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        issue: { type: "number", description: "Issue number" },
+        verdict: str("ready, needs-info or out-of-scope"),
+        labels: list("Labels from list_new_issues, e.g. type and size"),
+        zones: list("Zones from factory/autonomy.yaml the work would touch"),
+        repo: str("owner/name of the issue's repo, when the project has several"),
+        reason: str("Why, in one or two plain sentences; for needs-info, the question to ask"),
+      },
+      required: ["issue", "verdict", "reason"],
+    },
+  },
+  {
+    name: "grill_issue",
+    description:
+      "Grill station: record your skills/grill verdict on one issue. The Wizard posts it; kill labels the issue killed and closes it as not planned.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        issue: { type: "number", description: "Issue number" },
+        verdict: str("go, reshape or kill"),
+        goals: list("Goals from factory/intent.yaml the issue serves"),
+        repo: str("owner/name of the issue's repo, when the project has several"),
+        reason: str("The grill result in two or three plain sentences; for kill, why it does not fit the intent"),
+      },
+      required: ["issue", "verdict", "reason"],
+    },
+  },
 ];
 
 export const REPORTED = ["idle", "blocked", "review", "done"];
@@ -70,10 +139,19 @@ export class ThreadTools {
     };
     switch (name) {
       case "start_thread":
-        return this.start(text("title"), text("task"), typeof args.repo === "string" ? args.repo : undefined, args.change, args.station === "propose" || args.station === "implement" ? args.station : undefined);
+        return this.start(
+          text("title"),
+          text("task"),
+          typeof args.repo === "string" ? args.repo : undefined,
+          args.change,
+          args.station === "propose" || args.station === "implement" ? args.station : undefined,
+          args.context,
+        );
       case "list_threads": {
         const names = new Map(this.repos().map((r) => [r.path, r.github]));
-        return JSON.stringify(this.sessions.list().map(({ id, repo, change, branch, state }) => ({ id, repo: names.get(repo) ?? repo, change, branch, state })));
+        return JSON.stringify(
+          this.sessions.list().map(({ id, repo, change, branch, state }) => ({ id, repo: names.get(repo) ?? repo, change, branch, state })),
+        );
       }
       case "read_thread": {
         const thread = this.sessions.list().find((t) => t.id === text("id"));
@@ -87,7 +165,7 @@ export class ThreadTools {
         await (args.done === true ? this.sessions.done(text("id")) : this.sessions.close(text("id")));
         return args.done === true ? "done and closed" : "stopped";
       case "read_context":
-        return [this.project.context, ...this.project.notes.map((n) => `## ${n.path}\n\n${n.text}`)].join("\n\n");
+        return contextBlock(this.project).text;
       case "list_new_issues":
         return this.classifier ? this.classifier.newIssues() : "the Classify station is not set up";
       case "classify_issue":
@@ -114,12 +192,14 @@ export class ThreadTools {
     return { repo: repo.path, name: repo.github };
   }
 
-  private async start(title: string, task: string, name?: string, change?: unknown, station?: Station): Promise<string> {
+  private async start(title: string, brief: string, name?: string, change?: unknown, station?: Station, context?: unknown): Promise<string> {
     const stop = this.stopped();
     if (stop) return `not started: the factory is stopped, ${stop}`;
     let where: Where;
+    let task = brief;
     try {
       where = { ...this.where(name), change: changeName(change) };
+      task = brief + pickContext(this.project, context);
     } catch (err) {
       return `not started: ${(err as Error).message}`;
     }
@@ -128,13 +208,22 @@ export class ThreadTools {
     if (open >= max) return `not started: ${open} threads are open (max_parallel ${max}); stop or finish one first`;
     const trio = trioBlock(this.sessions.repo, this.project);
     if (trio) return `not started: ${trio}`;
-    const dup = await this.sessions.duplicate(`${title}\n\n${task}`, undefined, undefined, where.repo);
+    const dup = await this.sessions.duplicate(`${title}\n\n${brief}`, undefined, undefined, where.repo);
     if (dup) return `not started: ${dup}`;
     if ((this.project.threads.approval === "ask" || this.outside()) && !(await this.approve(title, task))) return "not started: the user declined this thread";
     const agent = station ? readConfig(where.repo ?? this.sessions.repo).stations[station] : undefined;
-    const id = await this.sessions.start(`${title}
+    const id = await this.sessions
+      .start(
+        `${title}
 
-${task}`, agent ?? this.project.agent, this.servers(), agent ? undefined : this.project.model, undefined, where).catch((err: Error) => err);
+${task}`,
+        agent ?? this.project.agent,
+        this.servers(),
+        agent ? undefined : this.project.model,
+        undefined,
+        where,
+      )
+      .catch((err: Error) => err);
     if (id instanceof Error) return `not started: ${id.message}`;
     this.started.add(id);
     const thread = this.sessions.list().find((t) => t.id === id);
