@@ -38,7 +38,7 @@ For every feature, how each part of the window works and which tests cover it, s
 The Wizard opens on the Desktop, with an icon per page and a Today window. Pick the project in the header.
 
 1. **Pages:** the Project page shows the picked project, its agent and its repos. The Rules page shows the autonomy map. The Store page lists the connectors, so you can add them to the project. See [Connectors](connectors.md). The Numbers page shows the factory's measures, the same as `npm run factory -- metrics`. See [Metrics](metrics.md).
-   The Night page shows the last night shift's morning report. The Workbench holds the lead and the threads.
+   The Triggers page shows your triggers, the trust stage per zone and the last night shift's morning report. The Workbench holds the lead and the threads.
 2. **Lead:** start the lead and tell it what you want. The lead reads the project context, plans, and starts threads. It never edits code itself. If the project says `approval: ask`, you get a "Start a thread?" card first. When a thread finishes a step, the lead gets a short report. **Classify new issues** asks the lead to run the Classify station: it reads open GitHub issues with no verdict yet and gives each one a verdict (ready, needs-info or out-of-scope), labels and zones. The Wizard writes the labels with your `gh` sign-in, only from `classify.labels`, and posts the lead's question on needs-info issues.
 3. **Threads:** each thread is one task in its own branch (`wizard/<words>-<id>`) and git worktree under `.factory/worktrees/`. Only the lead starts threads, so each one uses the project's agent, connectors and approval setting. A thread has a state: queued, working, waiting for you, review ready, blocked, idle, done or stopped. Done closes the thread to keep its context small. Only `max_threads` threads run at once (default 3); more wait as queued and start, oldest first, when one closes. The thread header shows what the thread cost so far: tokens (when the agent reports them), agent time, and money only when the agent sends a cost. A blocked thread says why in one line, and the header shows "Waiting for you" with a desktop notification when an approval waits.
 
@@ -99,9 +99,43 @@ Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizar
 - stops before a pull request: opening it is your step in the morning
 - cancels running turns at the end time and keeps the PC awake until then
 
-In the morning, the **Night** page shows each night thread with its issue, state, checks, verdict, cost and parked questions. It also lists the issues it skipped.
+In the morning, the **Triggers** page shows each night thread with its issue, state, checks, verdict, cost and parked questions. It also lists the issues it skipped.
 
 Idle sign-out waits for the night shift. While ready issues wait for tonight, or the shift runs, the Wizard stays signed in. The night shift needs the event log on, because it reads Classify's zones from it.
+
+## Triggers
+
+A trigger lets the factory pick up new GitHub issues by itself. The night shift is one trigger, named Night. See [ADR-0006](../factory/decisions/0006-issue-triggers.md).
+
+```yaml
+triggers:
+  - name: Team issues
+    on: issue.opened     # or issue.labeled, schedule
+    from: write          # who may start it: write, triage or label
+    label: factory       # the label for from: label
+    then: start          # or classify: label it and stop
+    max_a_day: 5
+    stop_at: review      # or verify: stop before a pull request
+    review_rounds: 3
+```
+
+Don't automate a bad loop. A trigger starts work only where the factory has proven itself:
+
+- The Wizard asks GitHub every 2 minutes while it is open. Unchanged answers cost nothing.
+- Only issues from people with write access count. With `from: label`, someone with triage access adds the label.
+- Edits to an issue never start it again. `max_a_day` caps the work, and the STOP file stops all.
+- Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed.
+- Factory means high and the zone is auto. Only zones at the factory stage start threads.
+- Other issues only get Classify's labels and a reason.
+- A trigger pauses itself after 2 Verify rejects in a row, or when a triggered pull request is reverted.
+
+With `stop_at: review`, a verified thread opens a draft pull request that says "Closes #N". Then a review loop runs:
+
+- A new Verify reviews the pull request, and the thread fixes its findings.
+- A clean round ends the loop.
+- After `review_rounds` rounds, the loop stops, adds the `needs-human` label and says why.
+
+The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events.
 
 ## Settings
 
@@ -115,6 +149,7 @@ Idle sign-out waits for the night shift. While ready issues wait for tonight, or
 - `classify`: the labels the lead may add in the Classify station, and the verdict labels
 - `checks`, `repair_tries`, `verify_agent` and `screenshots` for the [verify loop](#verify-loop)
 - `night_shift` for the [night shift](#night-shift)
+- `triggers` for [triggers](#triggers)
 
 Before agents work in a repo, check it is ready: **Check readiness** or **Try each check** on the Project page, or `npm run factory -- readiness --run` in a terminal. It lists what would block an agent. Examples are no tests check, a missing tool, a check that already fails, or secret files in git.
 
