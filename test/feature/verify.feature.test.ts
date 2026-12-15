@@ -3,7 +3,7 @@
 // Approving a proposal then logs an acceptance record with the commit, the checks and the verdict. A committed UI change gets real
 // screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
 // names refunds, so the verifier gets the domain examples from domain/refunds and reports each one. A thread that adds a function gets a
-// duplicate hunt in the Verify prompt, and the duplicate it reports shows as a finding.
+// duplicate hunt in the Verify prompt; the duplicate it reports shows as a finding and holds Open draft PR.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -148,7 +148,7 @@ test("a committed UI change gets before and after screenshots as Verify evidence
   assert.equal(await checks().getByText("error: broken button").count(), 2);
 });
 
-test("Verify hunts duplicates of the new functions and shows each one as a finding", async () => {
+test("Verify hunts duplicates of the new functions, shows each one as a finding, and a reuse holds the draft PR", async () => {
   const { page } = wizard;
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: add a helper");
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -168,4 +168,10 @@ test("Verify hunts duplicates of the new functions and shows each one as a findi
     .getByText(/^Verdict: verified at [0-9a-f]{7}$/)
     .waitFor();
   await checks().getByText("major duplicate: toCents repeats src/old.ts:cents.", { exact: false }).waitFor();
+  await pane().getByRole("button", { name: "Open draft PR" }).click();
+  await page
+    .getByRole("alert")
+    .getByText(/Verify found code that already exists: src\/money\.ts:1 toCents repeats src\/old\.ts:cents\. Decision: reuse/)
+    .first()
+    .waitFor();
 });

@@ -1,4 +1,25 @@
 # Dead-code and duplicate findings we keep on purpose. See rules/code-health.md. `factory check health` checks this file.
 # One entry per finding: tool (knip, vulture, dotnet, duplicates), file, name, a reason of 4 words or more, evidence (the caller or entry point),
 # owner and review_by. No wildcards: an entry names one finding. Remove an entry once the code goes.
-exceptions: []
+exceptions:
+  - tool: knip
+    file: package.json
+    name: "@vscode/ripgrep"
+    reason: The Wizard finds the ripgrep binary by its folder, not by an import
+    evidence: wizard/server/agent-env.ts (ripgrepDir) and electron-builder.yml
+    owner: "@lauPhilip"
+    review_by: 2027-06-15
+  - tool: knip
+    file: package.json
+    name: axe-core
+    reason: The a11y feature test injects axe.min.js into the window by its path
+    evidence: test/feature/a11y.feature.test.ts loads axe-core/axe.min.js
+    owner: "@lauPhilip"
+    review_by: 2027-06-15
+  - tool: knip
+    file: integrations/_templates/typescript/src/server.mts
+    name: integrations/_templates/typescript/src/server.mts
+    reason: Template copied by factory integrations new, never run in place
+    evidence: src/integrations.ts (newIntegration) and test/cli-run.test.ts
+    owner: "@lauPhilip"
+    review_by: 2027-06-15

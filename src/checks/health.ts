@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export const EXCEPTIONS_FILE = "factory/health/exceptions.yaml";
+const EXCEPTIONS_FILE = "factory/health/exceptions.yaml";
 
 export interface Finding {
   tool: string;
@@ -33,7 +33,8 @@ export function checkException(entry: Record<string, unknown>, source: string, n
   const v = (rule: string, detail: string) => ({ sha: source, rule, detail });
   const out: Violation[] = [];
   for (const field of ["tool", "file", "name", "evidence", "owner"]) if (!text(entry[field])) out.push(v("health-field", `add ${field}`));
-  for (const field of ["file", "name"]) if (/[*?]/.test(text(entry[field]))) out.push(v("health-wildcard", `${field} names one finding; wildcards are not allowed`));
+  for (const field of ["file", "name"])
+    if (/[*?]/.test(text(entry[field]))) out.push(v("health-wildcard", `${field} names one finding; wildcards are not allowed`));
   if (text(entry.reason).split(/\s+/).filter(Boolean).length < 4) out.push(v("health-reason", "give a reason of at least 4 words: why this code stays"));
   const date = text(entry.review_by);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) out.push(v("health-review", "add review_by as a date like 2027-06-15"));
@@ -61,7 +62,15 @@ export function readExceptions(root = "."): { entries: HealthException[]; violat
     seen.add(key);
     return [...checkException(e, source), ...twice];
   });
-  const clean = entries.map((e) => ({ tool: text(e.tool), file: text(e.file), name: text(e.name), reason: text(e.reason), evidence: text(e.evidence), owner: text(e.owner), review_by: text(e.review_by) }));
+  const clean = entries.map((e) => ({
+    tool: text(e.tool),
+    file: text(e.file),
+    name: text(e.name),
+    reason: text(e.reason),
+    evidence: text(e.evidence),
+    owner: text(e.owner),
+    review_by: text(e.review_by),
+  }));
   return { entries: clean, violations };
 }
 
