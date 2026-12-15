@@ -109,7 +109,8 @@ export class Lead {
       const note = line !== this.github ? `${line}\n\n` : "";
       this.github = line;
       const changed = this.primed || !this.inPrompt ? this.changed() : "";
-      const full = this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
+      const full =
+        this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
       this.primed = true;
       return await this.runner.prompt(full);
     } finally {

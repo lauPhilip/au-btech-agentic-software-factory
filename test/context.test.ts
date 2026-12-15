@@ -113,7 +113,10 @@ test("the lead picks context items for a thread by name; nothing else reaches it
 
 test("a running lead hears once when the project context changed", async () => {
   const ctx = repo();
-  writeFileSync(join(ctx, "factory/projects/p/project.yaml"), "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\n");
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\n",
+  );
   const prompts: string[] = [];
   const agent = acp
     .agent({ name: "fake-lead" })
@@ -126,7 +129,15 @@ test("a running lead hears once when the project context changed", async () => {
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = () => undefined;
   const gh = async () => ({ installed: true, signedIn: true, account: "lau" });
-  const leads = new Leads(ctx, hub, DEFAULT_CONFIG, () => ({ target: agent }), () => undefined, () => [], gh);
+  const leads = new Leads(
+    ctx,
+    hub,
+    DEFAULT_CONFIG,
+    () => ({ target: agent }),
+    () => undefined,
+    () => [],
+    gh,
+  );
   const lead = leads.get(await leads.start("p"));
   await lead.prompt("One");
   writeFileSync(join(ctx, "factory/projects/p/notes/a.md"), "Freeze on Friday");
