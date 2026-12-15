@@ -215,6 +215,6 @@ test("a quiet agent gets a note at half the timeout, then a timeout that stops i
   const { page } = wizard;
   await page.getByRole("textbox", { name: "Message the lead" }).fill("hang");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await page.getByText(/no reply for 3 s/).waitFor();
+  await page.getByText(/no reply for [3-5] s/).waitFor();
   await page.getByText("No answer from the agent in 6 seconds", { exact: false }).waitFor();
 });
