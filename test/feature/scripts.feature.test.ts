@@ -24,10 +24,16 @@ const tools = `tools:
 let wizard: Wizard;
 
 before(async () => {
-  const project = "version: 1\nname: demo\ndescription: A demo project.\nrepos: [{ github: example/demo, main: true }]\nconnectors: [erp]\nthreads: { approval: auto, workspace: local }\n";
+  const project =
+    "version: 1\nname: demo\ndescription: A demo project.\nrepos: [{ github: example/demo, main: true }]\nconnectors: [erp]\nthreads: { approval: auto, workspace: local }\n";
   wizard = await openWizard({
     copy: ["integrations/scripts.schema.json"],
-    files: { "factory/wizard.yaml": wizardYaml(), "factory/projects/demo/project.yaml": project, "integrations/erp/connector.yaml": connector, "integrations/erp/tools.yaml": tools },
+    files: {
+      "factory/wizard.yaml": wizardYaml(),
+      "factory/projects/demo/project.yaml": project,
+      "integrations/erp/connector.yaml": connector,
+      "integrations/erp/tools.yaml": tools,
+    },
   });
   await pickProject(wizard.page);
 });
@@ -41,7 +47,10 @@ async function call(args: object): Promise<string> {
   const before = await page.getByText(/^Tool: /).count();
   await tellLead(page, `call tool: erp/erp_stock_level ${JSON.stringify(args)}`);
   for (let i = 0; i < 120 && (await page.getByText(/^Tool: /).count()) === before; i++) await page.waitForTimeout(250);
-  return page.getByText(/^Tool: /).last().innerText();
+  return page
+    .getByText(/^Tool: /)
+    .last()
+    .innerText();
 }
 
 test("the lead calls a company script tool, and a bad input never reaches the script", async () => {

@@ -26,7 +26,12 @@ export interface StdioServer {
   env: { name: string; value: string }[];
 }
 
-export function projectServers(repo: string, project: Pick<Project, "connectors">, env: NodeJS.ProcessEnv = process.env, proxy?: Pick<HostProxy, "env">): StdioServer[] {
+export function projectServers(
+  repo: string,
+  project: Pick<Project, "connectors">,
+  env: NodeJS.ProcessEnv = process.env,
+  proxy?: Pick<HostProxy, "env">,
+): StdioServer[] {
   const root = join(repo, "integrations");
   return (project.connectors ?? [])
     .filter((name) => existsSync(join(root, name, "connector.yaml")))
@@ -61,7 +66,11 @@ function mintedOrEmpty(c: Connector, vault: NodeJS.ProcessEnv, repo: string): Re
 
 export function secretNames(repo: string): string[] {
   const root = join(repo, "integrations");
-  const connectors = existsSync(root) ? readdirSync(root).filter((n) => existsSync(join(root, n, "connector.yaml"))).flatMap((n) => loadConnector(n, root).secrets ?? []) : [];
+  const connectors = existsSync(root)
+    ? readdirSync(root)
+        .filter((n) => existsSync(join(root, n, "connector.yaml")))
+        .flatMap((n) => loadConnector(n, root).secrets ?? [])
+    : [];
   const delivery = join(repo, "factory/delivery.yaml");
   const envs = existsSync(delivery) ? ((parse(readFileSync(delivery, "utf8")) as { environments?: { secrets?: string[] }[] })?.environments ?? []) : [];
   return [...new Set([...connectors, ...envs.flatMap((e) => e.secrets ?? [])])];
