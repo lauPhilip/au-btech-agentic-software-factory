@@ -3,7 +3,7 @@
 // came from, or to the one the command names.
 import { html, type TemplateResult } from "lit";
 
-export interface MenuItem {
+interface MenuItem {
   text: string;
   off?: boolean;
   act: () => unknown;
