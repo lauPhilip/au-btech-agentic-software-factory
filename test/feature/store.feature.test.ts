@@ -93,7 +93,9 @@ test("Add to project writes project.yaml, the tool policy and the event log, and
   assert.match(readFileSync(file, "utf8"), /^connectors:\n {2}- economic$/m);
   assert.ok(existsSync(join(repo, "factory/permissions.json")));
   const logs = join(repo, ".factory/wizard");
-  const lines = readdirSync(logs).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
+  const lines = readdirSync(logs)
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
   assert.ok(lines.some((l) => /"type":"connector.added".*"actor":"human"|"actor":"human".*"type":"connector.added"/.test(l)));
 });
 
