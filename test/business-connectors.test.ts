@@ -1,0 +1,74 @@
+// Tests for the business connectors built on integrations/_lib (Business Central and the ones after it). Each connector has
+// test/answers.json: the calls an agent makes, the exact URL and headers the connector must send, the system's answer and what the
+// tool returns. The tests run each connector over MCP against those answers, check that refused inputs never reach the network, that a
+// missing key is named, and that connector.yaml lists exactly the tools the server offers. No test calls a real system.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
+import { readServer, type ReadTool } from "../integrations/_lib/server.mts";
+import type { Fetch, Get } from "../integrations/_lib/http.mts";
+
+type Call = { tool: string; args: object; url: string; answer: unknown; result: unknown };
+type Answers = {
+  env: Record<string, string>;
+  headers: Record<string, string>;
+  calls: Call[];
+  refused: { tool: string; args: object; match: string }[];
+  missing: string;
+};
+type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
+
+const CONNECTORS = ["business-central"];
+const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
+
+async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "test", version: "1" });
+  await Promise.all([readServer("x", m.TOOLS, m.connect(env, fetcher)).connect(a), client.connect(b)]);
+  const call = async (name: string, args: object) =>
+    (await client.callTool({ name, arguments: args as Record<string, unknown> })) as { content: { text: string }[]; isError?: boolean };
+  return { client, call };
+}
+
+for (const name of CONNECTORS) {
+  test(`${name}: connector.yaml is valid and lists exactly the read tools the server offers`, async () => {
+    const yaml = loadConnector(name);
+    assert.deepEqual(checkConnector(yaml, schema, name), []);
+    const m = (await import(`../integrations/${name}/src/tools.mts`)) as Module;
+    assert.deepEqual(m.TOOLS.map((t) => t.name).sort(), [...yaml.tools.read].sort());
+    assert.deepEqual([yaml.tools.write, yaml.tools.irreversible], [[], []]);
+    assert.ok(yaml.check && yaml.tools.read.includes(yaml.check));
+  });
+
+  test(`${name}: tools send the recorded requests and return the recorded answers; bad inputs and missing keys stop before the network`, async () => {
+    const m = (await import(`../integrations/${name}/src/tools.mts`)) as Module;
+    const answers = JSON.parse(readFileSync(`integrations/${name}/test/answers.json`, "utf8")) as Answers;
+    const sent: { url: string; headers: Record<string, string> }[] = [];
+    const fetcher: Fetch = async (url, init) => {
+      sent.push({ url, headers: init.headers });
+      const hit = answers.calls.find((c) => c.url === url);
+      return new Response(JSON.stringify(hit?.answer ?? { error: { message: `no recorded answer for ${url}` } }), { status: hit ? 200 : 404 });
+    };
+    const { client, call } = await open(m, answers.env, fetcher);
+    for (const c of answers.calls) {
+      const out = await call(c.tool, c.args);
+      assert.equal(out.isError, false, `${c.tool}: ${out.content[0]?.text}`);
+      assert.deepEqual(JSON.parse(out.content[0]?.text ?? ""), c.result, c.tool);
+    }
+    assert.deepEqual(
+      sent.map((s) => s.url),
+      answers.calls.map((c) => c.url),
+    );
+    for (const s of sent) for (const [k, v] of Object.entries(answers.headers)) assert.equal(s.headers[k], v);
+    for (const r of answers.refused) assert.match((await call(r.tool, r.args)).content[0]?.text ?? "", new RegExp(r.match), r.tool);
+    assert.equal(sent.length, answers.calls.length, "refused calls never reach the network");
+    await client.close();
+    const bare = await open(m, {}, fetcher);
+    const first = answers.calls[0]!;
+    assert.match((await bare.call(first.tool, first.args)).content[0]?.text ?? "", new RegExp(answers.missing));
+    await bare.client.close();
+  });
+}
