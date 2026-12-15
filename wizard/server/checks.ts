@@ -75,7 +75,7 @@ export function isCurrent(run: CheckRun | undefined, worktree: string): boolean 
   return run.clean && now.clean && run.commit === now.commit;
 }
 
-function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
+export function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
   return new Promise((done) => {
     let output = "";
     const child = spawn(command, { cwd, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
