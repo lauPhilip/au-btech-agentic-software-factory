@@ -21,6 +21,7 @@ interface BuilderConfig {
   mac: { target: { target: string; arch: string[] }[]; icon: string; identity: string; notarize: boolean; extraResources: { from: string }[] };
   linux: { target: { target: string; arch: string[] }[]; icon: string; extraResources: { from: string }[]; artifactName: string };
   appx: { identityName: string; displayName: string; publisher: string; publisherDisplayName: string; artifactName: string };
+  electronFuses: Record<string, boolean>;
   nsis: {
     oneClick: boolean;
     perMachine: boolean;
@@ -190,4 +191,17 @@ test("the Release workflow is started by hand, reuses the installer build and te
     assert.ok(publish.includes(part), part);
   const installer = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { on: Record<string, unknown> };
   assert.ok("workflow_call" in installer.on);
+});
+
+test("Electron fuses lock the packaged app, but keep run-as-node for the tool server and CLI, and --inspect for the packaged app test", () => {
+  assert.deepEqual(config.electronFuses, {
+    runAsNode: true,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: true,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    grantFileProtocolExtraPrivileges: false,
+  });
+  assert.match(readFileSync("wizard/main.ts", "utf8"), /ELECTRON_RUN_AS_NODE/);
 });
