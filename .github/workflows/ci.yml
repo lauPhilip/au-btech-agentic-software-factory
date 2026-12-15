@@ -1,4 +1,5 @@
-# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request, plus the Wizard feature tests
+# CI for the factory: lint, type check, tests, and the rule checks from rules/ on every pull request (with the secret scan, gitleaks as a
+# second engine built from source through the Go checksum database, and the new-package check), plus the Wizard feature tests
 # (real app under Xvfb with a fake agent, and Copier through uv) and the tests on Windows. Types are checked once, on Linux.
 # The Windows setup .exe is built and tested in installer.yml.
 name: CI
@@ -46,6 +47,26 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: npx tsx src/cli.ts format "origin/${BASE_REF}..HEAD"
+
+      - name: Secret scan (every commit in the PR)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: npx tsx src/cli.ts secrets "origin/${BASE_REF}..HEAD"
+
+      - name: New packages
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: npx tsx src/cli.ts packages "origin/${BASE_REF}..HEAD"
+
+      - name: Secret scan, second engine (gitleaks)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$(go env GOPATH)/bin/gitleaks" git --log-opts="origin/${BASE_REF}..HEAD" --redact --no-banner --exit-code 1 .
 
       - name: Dead code (no new findings past the baseline)
         run: npx tsx src/cli.ts health
