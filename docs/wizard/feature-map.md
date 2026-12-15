@@ -90,6 +90,9 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T22 | Red then green: the change's tests run on the base commit, to show they test the change | `server/redgreen.ts`, `server/handover.ts` | redgreen.test.ts | verify.feature: a real test goes red then green |
 | T23 | Proof lines: the Wizard checks each test, run, shot and story the verifier names | `server/proof.ts` | proof.test.ts | verify.feature: the proof record after Verify |
 | T24 | Proof record and gate: no proof, no draft PR, unless a person gives a reason; gaps get a label | `server/proofrecord.ts`, `ui/review.ts` | proofrecord.test.ts | verify.feature: without proof the draft PR waits |
+| T25 | Proof on the PR and in Diff and checks: a row per criterion | `server/proofrecord.ts`, `ui/review.ts`, `ui/state.ts` | proofrecord.test.ts: the PR body gets a Proof table | verify.feature: proof rows show |
+| T26 | Storyboards: the Wizard plays the verifier's click and expect steps against the app | `server/storyboard.ts`, `capture.ts` | storyboard.test.ts | verify.feature: a storyboard counts as proof |
+| T27 | Mutation testing on changed files, opt-in | `server/mutation.ts` | mutation.test.ts | verify.feature: a stand-in tool scores the changed file |
 
 Paths are under `wizard/`.
 
