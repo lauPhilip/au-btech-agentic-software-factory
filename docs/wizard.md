@@ -83,7 +83,7 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 Each change must show proof that it does what was asked (ADR-0007). The Wizard checks that proof itself.
 
 1. **Criteria.** The first Verify fixes a numbered list: C1, C2 and so on. The items come from the issue's "Done when", the proposal's "Done when" and the domain examples that apply. With none of these, the prompt's first line is C1. A bug issue also needs a test that fails without the fix.
-2. **Red then green.** The Wizard copies the change's new and changed tests onto the base commit and runs them there with the `related:` command. A test that fails there and passes now is real proof. A test that passes on both is "always green": it does not test the change. In a legacy zone, it pins old behaviour, which counts.
+2. **Red then green.** The Wizard copies the change's new and changed tests onto the base commit. It runs them there with the `related:` command. A test that fails there and passes now is real proof. A test that passes on both is "always green": it does not test the change. In a legacy zone, it pins old behaviour, which counts.
 3. **Proof lines.** The verifier ends with one line per criterion:
    - `Proof: C1 test <file>`: a test
    - `Proof: C2 run <command>`: a command it ran
@@ -107,7 +107,7 @@ steps:
   - expect: Refund sent
 ```
 
-The Wizard starts your app with the `screenshots:` command, plays the steps in a hidden window and saves a shot after each one. A text that never shows fails the story, so it is a gap.
+The Wizard starts your app with the `screenshots:` command. It plays the steps in a hidden window and saves a shot after each one. A text that never shows fails the story, so it is a gap.
 
 ### Mutation testing
 
