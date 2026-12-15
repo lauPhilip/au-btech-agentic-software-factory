@@ -58,7 +58,9 @@ export function readProject(repo: string, name: string): Project {
         .sort()
         .map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
-  const files = readContextItems(repo, name, project.context_files ?? []).filter((i) => i.kind === "file").map((i) => ({ path: i.name, text: i.text }));
+  const files = readContextItems(repo, name, project.context_files ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => ({ path: i.name, text: i.text }));
   return { ...project, context, notes, ...(files.length > 0 && { files }) };
 }
 
