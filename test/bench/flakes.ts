@@ -2,7 +2,7 @@
 // later went green (a rerun, or another run of the CI workflow), since then the code did not change and only the run did. A test that fails
 // on several branches is suspect too: a real bug on one branch does not show up on the others. Sorted by flaky, then branches.
 // Usage: npm run flakes -- [--runs 200] [--workflow ci.yml] [--repo owner/name]. Free: it only reads runs, jobs and job logs.
-// Test names come from the node:test output ("not ok 12 - name"). Fix the top line first, at its cause; never add a retry to hide it.
+// Test names come from the node:test output ("not ok 12 - name"). Fix the top line first, at its cause. A retry would only hide it.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
