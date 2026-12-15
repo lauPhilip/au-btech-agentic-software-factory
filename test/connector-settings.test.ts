@@ -35,6 +35,7 @@ test("connector.yaml: placeholders need a setting, check must be a read tool, an
   assert.deepEqual(rules({ ...economic, check: "economic_book_invoice" }), ["connector-check"]);
   assert.deepEqual(rules({ ...economic, keys: { ECONOMIC_APP_SECRET_TOKEN: { label: "App secret token", help: "https://example.com" } } }), []);
   assert.deepEqual(rules({ ...economic, keys: { ECONOMIC_APP_SECRET_TOKEN: {} } }), ["connector-schema"]);
+  assert.deepEqual(rules({ ...economic, settings: { REGION: { label: "Region", default: "eu", colour: "red" } } }), ["connector-schema"]);
   const reviewed = { ...economic, status: "reviewed" };
   const dates = { ECONOMIC_APP_SECRET_TOKEN: "2027-06-01", ECONOMIC_AGREEMENT_GRANT_TOKEN: "2027-06-01" };
   assert.deepEqual(rules({ ...reviewed, rotate_by: dates }), []);

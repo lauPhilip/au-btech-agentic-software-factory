@@ -12,7 +12,7 @@ import { placeholders } from "../connector-settings.js";
 export const TOOL_CLASSES = ["read", "write", "irreversible", "deny"] as const;
 export type ToolClass = (typeof TOOL_CLASSES)[number];
 
-export interface Field {
+interface Field {
   label: string;
   help?: string;
   default?: string;
