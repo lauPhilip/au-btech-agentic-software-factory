@@ -1,0 +1,42 @@
+# SAP Business One connector: ERP for small and mid-sized firms, read only, through the Service Layer with session login.
+# The user and password are long-lived: use a read-only user on a test company database, and set rotate_by once reviewed.
+name: sap-b1
+description: SAP Business One ERP (business partners, items, orders, invoices), read only, through the Service Layer
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/sap-b1/src/server.mts"]
+hosts:
+  - "${B1_HOST}"
+settings:
+  B1_HOST: { label: Service Layer host, help: "Your B1 server, such as b1.corp.example.com" }
+  B1_PORT: { label: Port, default: "50000" }
+  B1_COMPANY_DB: { label: Company database, help: "A test company, such as SBODEMOGB" }
+  B1_USER: { label: User name }
+keys:
+  B1_PASSWORD: { label: Password }
+secrets:
+  - B1_PASSWORD
+check: b1_list_items
+
+tools:
+  read:
+    - b1_list_business_partners
+    - b1_get_business_partner
+    - b1_list_items
+    - b1_list_orders
+    - b1_list_invoices
+    - b1_list_purchase_orders
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - b1_list_business_partners
+    - b1_get_business_partner
+    - b1_list_orders
+    - b1_list_invoices
+    - b1_list_purchase_orders
