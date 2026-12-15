@@ -1,6 +1,7 @@
 // Feature test for issue triggers: the real Wizard opens a repo with one trigger on, a fake `gh` that lists two new issues, a log where
 // Verify accepted the last 10 threads, and the docs zone in auto. The issue from a teammate with write access is classified by a lead on the
-// fake agent and starts a thread, which then gets checks and Verify, and opens a draft PR that closes the issue. The outsider's issue is
+// fake agent and starts a thread, which then gets checks and Verify, and opens a draft PR that closes the issue. A review round finds only a
+// minor problem, so the loop ends clean. The outsider's issue is
 // skipped before any agent sees it.
 // Linux and macOS only. A new file because no feature test covers triggers.
 import { after, before, test } from "node:test";
@@ -86,21 +87,29 @@ async function until(type: string, ok: (e: { session: string; data: Record<strin
   return events(type).filter(ok);
 }
 
-test("a teammate's issue starts a thread with checks, Verify and a draft PR; an outsider's is skipped unread", { skip: !unix }, async () => {
-  const [fired] = await until("trigger.fired", (e) => e.data.issue === 21);
-  assert.deepEqual([fired.data.trigger, fired.data.via, fired.data.outcome, fired.data.zones], ["Team issues", "mia has write access", "started", ["docs"]]);
-  const [skipped] = await until("trigger.skipped", (e) => e.data.issue === 22);
-  assert.equal(skipped.data.reason, "eve has no write access and no teammate added the factory label");
-  assert.ok(!events("trigger.fired").some((e) => e.data.issue === 22));
-  await wizard.page
-    .getByRole("list", { name: "Threads" })
-    .getByRole("button", { name: /^Work on issue #21: Fix the docs typo/ })
-    .waitFor();
-  const [verify] = await until("verify.started", (e) => e.session === fired.data.session);
-  assert.ok(verify);
-  await until("pr.opened", (e) => e.session === fired.data.session);
-  const gh = readFileSync(join(bin, "gh.log"), "utf8");
-  assert.match(gh, /pr create --draft .*--body Closes #21\./);
-  assert.match(gh, /issue edit 21 --add-label docs,factory/);
-  assert.doesNotMatch(gh, /issue edit 22/);
-});
+test(
+  "a teammate's issue starts a thread with checks, Verify, a draft PR and a clean review round; an outsider's is skipped unread",
+  { skip: !unix },
+  async () => {
+    const [fired] = await until("trigger.fired", (e) => e.data.issue === 21);
+    assert.deepEqual([fired.data.trigger, fired.data.via, fired.data.outcome, fired.data.zones], ["Team issues", "mia has write access", "started", ["docs"]]);
+    const [skipped] = await until("trigger.skipped", (e) => e.data.issue === 22);
+    assert.equal(skipped.data.reason, "eve has no write access and no teammate added the factory label");
+    assert.ok(!events("trigger.fired").some((e) => e.data.issue === 22));
+    await wizard.page
+      .getByRole("list", { name: "Threads" })
+      .getByRole("button", { name: /^Work on issue #21: Fix the docs typo/ })
+      .waitFor();
+    const [verify] = await until("verify.started", (e) => e.session === fired.data.session);
+    assert.ok(verify);
+    await until("pr.opened", (e) => e.session === fired.data.session);
+    const [done] = await until("review.done", (e) => e.session === fired.data.session);
+    assert.deepEqual(done.data, { rounds: 1, human: false, reason: "clean after 1 round(s)" });
+    const gh = readFileSync(join(bin, "gh.log"), "utf8");
+    assert.match(gh, /pr comment \S+ --body \*\*Review round 1\*\* \(verified/);
+    assert.match(gh, /pr comment \S+ --body Review loop done: clean after 1 round\(s\)/);
+    assert.match(gh, /pr create --draft .*--body Closes #21\./);
+    assert.match(gh, /issue edit 21 --add-label docs,factory/);
+    assert.doesNotMatch(gh, /issue edit 22/);
+  },
+);

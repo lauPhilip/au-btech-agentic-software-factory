@@ -24,6 +24,7 @@
     "factory": "tsx src/cli.ts",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "flakes": "tsx test/bench/flakes.ts",
+    "demo:gif": "tsx test/demo/record.ts",
     "desk": "npm run wizard --",
     "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile .factory/cache/src.tsbuildinfo && tsc -p wizard/tsconfig.json --noEmit --incremental --tsBuildInfoFile .factory/cache/wizard.tsbuildinfo",
     "wizard": "npm run wizard:build && electron dist/wizard/main.js",
