@@ -32,7 +32,8 @@
     "wizard:dist": "npm run wizard:build && npm run brand:art && electron-builder --publish never"
   },
   "prettier": {
-    "printWidth": 160
+    "printWidth": 160,
+    "embeddedLanguageFormatting": "off"
   },
   "devDependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",
