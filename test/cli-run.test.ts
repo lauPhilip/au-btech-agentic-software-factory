@@ -99,6 +99,23 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
 });
 
+test("factory format checks only the changed files, skips ignored ones, keeps html templates, and --write fixes them", () => {
+  const { dir, commit } = repo();
+  writeFileSync(join(dir, ".prettierrc.json"), JSON.stringify(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).prettier));
+  writeFileSync(join(dir, ".prettierignore"), "src/big.ts\n");
+  commit(`(add): two files${TRAILER}`, {
+    "src/a.ts": "export const a   = [1,2];\nexport const t = html`<p>At commit\n  ${a}</p>`;\n",
+    "src/big.ts": "export const b   = 1;\n",
+    "notes.md": "#  x\n",
+  });
+  const run = factory(dir, "format", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /✗ format: 1 violation\(s\)\n {2}src\/a\.ts \[format\] not formatted/);
+  assert.equal(factory(dir, "format", "HEAD~1..HEAD", "--write").code, 0);
+  assert.equal(readFileSync(join(dir, "src/a.ts"), "utf8"), "export const a = [1, 2];\nexport const t = html`<p>At commit\n  ${a}</p>`;\n");
+  assert.match(factory(dir, "format", "HEAD~1..HEAD").out, /✓ format: no violations/);
+});
+
 test("factory health fails new dead-code findings, keeps old ones in the baseline, and only shrinks it", () => {
   const { dir } = repo();
   const run = (...args: string[]) => factory(dir, "health", ...args);
