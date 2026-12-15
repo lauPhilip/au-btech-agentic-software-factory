@@ -24,7 +24,7 @@ const RELATED = JSON.stringify(`"${process.execPath}" --test {files}`);
 const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
 const TOTAL = (n: number) =>
   `import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.mjs";\ntest("total", () => assert.equal(total, ${n}));\n`;
-const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n`;
+const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n  wait_seconds: 20\n`;
 const SERVE = `import { createServer } from "node:http"; import { readFileSync } from "node:fs";
 createServer((_q, s) => s.end(readFileSync("web/index.html"))).listen(${PORT});\n`;
 let wizard: Wizard;
@@ -188,6 +188,7 @@ test("a committed UI change gets before and after screenshots as Verify evidence
           .filter((l) => l.includes('"type":"verify.screenshots"')),
       );
   for (let i = 0; i < 480 && shots().length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.ok(shots().length > 0, "no verify.screenshots event within 120 s, though every wait in screenshots.ts ends by then");
   const event = JSON.parse(shots()[0]);
   assert.deepEqual(event.data.errors, []);
   assert.deepEqual(

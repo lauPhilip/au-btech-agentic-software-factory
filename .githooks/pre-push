@@ -1,0 +1,10 @@
+#!/bin/sh
+# Pre-push hook: runs the rule checks, the format check and the dead-code check that CI runs on a pull request, on this branch's own commits,
+# so a broken rule shows up before the push and not 5 minutes later on CI. It takes a few seconds. Turn it on once with npm run hooks.
+# Skip it for one push with git push --no-verify. Copier leaves it out of adopter repos, since it runs this repo's own CLI from src/.
+main=$(git rev-parse --abbrev-ref origin/HEAD 2>/dev/null || echo origin/main)
+base=$(git merge-base HEAD "$main" 2>/dev/null) || exit 0
+[ "$base" = "$(git rev-parse HEAD)" ] && exit 0
+npx --no-install tsx src/cli.ts check all "$base..HEAD" &&
+  npx --no-install tsx src/cli.ts format "$base..HEAD" &&
+  npx --no-install tsx src/cli.ts health

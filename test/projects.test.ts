@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { checkProject } from "../src/checks/projects.ts";
 import { ProjectStore, readProject, repoStates } from "../wizard/server/projects.ts";
 import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
-import { changeName, changeSection, tellParts } from "../wizard/server/changes.ts";
+import { afterRepos, changeName, changeSection, dependsOn, linkParts, tellParts } from "../wizard/server/changes.ts";
 import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
@@ -36,16 +36,25 @@ test("the main repo is the one the Wizard opened, others are linked, not linked,
   const legacy = mkdtempSync(join(tmpdir(), "legacy-"));
   mkdirSync(join(home, "factory"));
   mkdirSync(join(web, "factory"));
-  const repos = [{ github: "acme/home", main: true }, { github: "acme/web", about: "Storefront." }, { github: "acme/legacy" }, { github: "acme/api" }, { github: "acme/gone" }];
+  const repos = [
+    { github: "acme/home", main: true },
+    { github: "acme/web", about: "Storefront." },
+    { github: "acme/legacy" },
+    { github: "acme/api" },
+    { github: "acme/gone" },
+  ];
   const paths = { "acme/web": web, "acme/legacy": legacy, "acme/gone": join(tmpdir(), "no-such-checkout-here") };
   const states = repoStates({ repos }, home, paths);
-  assert.deepEqual(states.map((r) => [r.github, r.state]), [
-    ["acme/home", "linked"],
-    ["acme/web", "linked"],
-    ["acme/legacy", "read only"],
-    ["acme/api", "not linked"],
-    ["acme/gone", "not linked"],
-  ]);
+  assert.deepEqual(
+    states.map((r) => [r.github, r.state]),
+    [
+      ["acme/home", "linked"],
+      ["acme/web", "linked"],
+      ["acme/legacy", "read only"],
+      ["acme/api", "not linked"],
+      ["acme/gone", "not linked"],
+    ],
+  );
   assert.deepEqual([states[0].path, states[1].path, states[1].about, states[3].path], [home, web, "Storefront.", undefined]);
   assert.equal(repoStates({ repos: [{ github: "acme/one" }] }, home, {})[0].state, "linked", "a single repo is the main one");
 });
@@ -64,9 +73,22 @@ function gitRepo(files: Record<string, string>): string {
 }
 
 test("the lead names the repo, threads there use its own branch prefix, worktrees and checks, and read-only repos take none", async () => {
-  const project = ["version: 1", "name: shop", "description: Shop.", "repos:", "  - { github: acme/home, main: true }", "  - { github: acme/web, about: Storefront. }", "  - { github: acme/billing }", "  - { github: acme/api }", "threads: { approval: auto, workspace: local }", ""];
+  const project = [
+    "version: 1",
+    "name: shop",
+    "description: Shop.",
+    "repos:",
+    "  - { github: acme/home, main: true }",
+    "  - { github: acme/web, about: Storefront. }",
+    "  - { github: acme/billing }",
+    "  - { github: acme/api }",
+    "threads: { approval: auto, workspace: local }",
+    "",
+  ];
   const home = gitRepo({ "factory/wizard.yaml": "agent: claude\n", "factory/projects/shop/project.yaml": project.join("\n") });
-  const web = gitRepo({ "factory/wizard.yaml": `branch_prefix: agents/\nworktrees: .wt\nchecks:\n  - { name: web-lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n` });
+  const web = gitRepo({
+    "factory/wizard.yaml": `branch_prefix: agents/\nworktrees: .wt\nchecks:\n  - { name: web-lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\n`,
+  });
   const billing = gitRepo({ "README.md": "# Billing\n" });
   const quiet = acp
     .agent({ name: "quiet" })
@@ -76,7 +98,15 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   const sessions = new Sessions(home, new Hub(() => ({ type: "hello" })), { ...DEFAULT_CONFIG, eventLog: "off" }, () => ({ target: quiet }));
   const shop = readProject(home, "shop");
   const states = () => repoStates(shop, home, { "acme/web": web, "acme/billing": billing });
-  const tools = new ThreadTools(sessions, shop, async () => true, () => [], () => false, undefined, states);
+  const tools = new ThreadTools(
+    sessions,
+    shop,
+    async () => true,
+    () => [],
+    () => false,
+    undefined,
+    states,
+  );
   const start = (args: Record<string, string>) => tools.call("start_thread", { title: "Fix the footer", task: "Fix it.", ...args });
   assert.match(await start({}), /^not started: say which repo: acme\/home, acme\/web, acme\/billing, acme\/api$/);
   assert.match(await start({ repo: "acme/shop" }), /acme\/shop is not one of this project's repos/);
@@ -85,12 +115,18 @@ test("the lead names the repo, threads there use its own branch prefix, worktree
   await assert.rejects(sessions.start("Fix billing", undefined, [], undefined, undefined, { repo: billing }), /no factory\/ folder, so it is read only/);
   assert.match(await start({ repo: "acme/web", change: "New Checkout!" }), /not started: a change name uses small letters/);
   const { id } = JSON.parse(await start({ repo: "ACME/web", change: "footer" }));
-  assert.deepEqual(JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string; change: string }) => [t.repo, t.change]), [["acme/web", "footer"]]);
+  assert.deepEqual(
+    JSON.parse(await tools.call("list_threads", {})).map((t: { repo: string; change: string }) => [t.repo, t.change]),
+    [["acme/web", "footer"]],
+  );
   const [thread] = sessions.list();
   assert.match(thread.branch, /^agents\/fix-the-footer/);
   assert.ok(thread.worktree.startsWith(join(web, ".wt")));
   const run = await sessions.check(id);
-  assert.deepEqual(run.results.map((r) => [r.name, r.ok]), [["web-lint", true]]);
+  assert.deepEqual(
+    run.results.map((r) => [r.name, r.ok]),
+    [["web-lint", true]],
+  );
   await sessions.closeAll();
   const intro = primer(shop, states());
   assert.match(intro, /- acme\/web: linked, at .+\. Storefront\./);
@@ -131,7 +167,10 @@ test("the Project tab links a picked checkout, clones with gh into a picked fold
 test("parts of a linked change list each other, and a new pull request is commented on the parts that have one", async () => {
   assert.deepEqual([changeName(undefined), changeName(" Footer-2 ")], [undefined, "footer-2"]);
   assert.throws(() => changeName("a".repeat(41)), /at most 40/);
-  const parts = [{ repo: "acme/web", branch: "wizard/a", url: "https://github.com/acme/web/pull/3" }, { repo: "acme/api", branch: "wizard/b" }];
+  const parts = [
+    { repo: "acme/web", branch: "wizard/a", url: "https://github.com/acme/web/pull/3" },
+    { repo: "acme/api", branch: "wizard/b" },
+  ];
   const body = changeSection("footer", parts);
   assert.match(body, /^## Linked change: footer\n/);
   assert.match(body, /- acme\/web: https:\/\/github.com\/acme\/web\/pull\/3\n- acme\/api: branch wizard\/b, no pull request yet$/);
@@ -142,17 +181,53 @@ test("parts of a linked change list each other, and a new pull request is commen
   assert.match(comments[0][1], /^Linked change footer: the part in acme\/home is https:\/\/github.com\/acme\/home\/pull\/9\./);
 });
 
+test("a part waits on the parts named in after: a loop is refused, and its body gets a Depends-On line once they have a pull request", () => {
+  const db = { repo: "acme/db", branch: "wizard/d", after: [] };
+  const api = { repo: "acme/api", branch: "wizard/a", after: ["acme/db"] };
+  assert.equal(afterRepos(undefined, "shop", "acme/web", []), undefined);
+  assert.deepEqual(afterRepos([" Acme/API ", "acme/api"], "shop", "acme/web", [db, api]), ["acme/api"]);
+  assert.throws(() => afterRepos(["acme/db"], undefined, "acme/web", []), /needs a change name/);
+  assert.throws(() => afterRepos("acme/db", "shop", "acme/web", []), /list of repos/);
+  assert.throws(() => afterRepos(["acme/web"], "shop", "acme/web", []), /can't wait on itself/);
+  assert.throws(() => afterRepos(["acme/api"], "shop", "acme/db", [db, api]), /makes a loop back to acme\/db/);
+  const web = { id: "w", name: "acme/web", branch: "wizard/w", change: "shop", after: ["acme/api"] };
+  const all = [web, { id: "a", name: "acme/api", branch: "wizard/a", change: "shop" }, { id: "x", name: "acme/x", branch: "b", change: "other" }];
+  assert.throws(() => linkParts(web, all), /open the pull request in acme\/api first/);
+  assert.throws(() => dependsOn(["acme/gone"], []), /no thread in the change yet/);
+  all[1] = { ...all[1], url: "https://github.com/acme/api/pull/4" };
+  const { parts, section } = linkParts(web, all);
+  assert.deepEqual(
+    parts.map((p) => p.repo),
+    ["acme/api"],
+  );
+  assert.match(section!, /Merge order: [^\n]+\n\nDepends-On: https:\/\/github.com\/acme\/api\/pull\/4$/);
+  assert.doesNotMatch(linkParts({ ...web, after: undefined }, all).section!, /Depends-On/);
+  assert.deepEqual(linkParts({ ...web, change: undefined }, all), { parts: [] });
+});
+
 test("stations pick the agent for propose, implement and verify; a thread with no station keeps the project's agent", async () => {
   assert.deepEqual(readStations({ propose: "planner", implement: 3, classify: "x" }), { propose: "planner" });
   const repo = gitRepo({ "factory/wizard.yaml": "agent: claude\nverify_agent: old\nstations: { propose: planner, verify: checker }\n" });
   assert.equal(readConfig(repo).verifyAgent, "checker");
   assert.deepEqual(readConfig(repo).stations, { propose: "planner", verify: "checker" });
   const started: unknown[][] = [];
-  const sessions = { repo, list: () => [], duplicate: async () => undefined, start: async (...args: unknown[]) => (started.push(args), `t${started.length}`) } as unknown as Sessions;
+  const sessions = {
+    repo,
+    list: () => [],
+    duplicate: async () => undefined,
+    start: async (...args: unknown[]) => (started.push(args), `t${started.length}`),
+  } as unknown as Sessions;
   const project = { ...readProject(".", "factory"), agent: "claude", model: "big", threads: { approval: "auto" as const, workspace: "local" as const } };
   const tools = new ThreadTools(sessions, project);
   await tools.call("start_thread", { title: "Write a proposal", task: "For #1.", station: "propose" });
   await tools.call("start_thread", { title: "Build it", task: "For #1.", station: "implement" });
   await tools.call("start_thread", { title: "Fix a typo", task: "In the readme." });
-  assert.deepEqual(started.map((a) => [a[1], a[3]]), [["planner", undefined], ["claude", "big"], ["claude", "big"]]);
+  assert.deepEqual(
+    started.map((a) => [a[1], a[3]]),
+    [
+      ["planner", undefined],
+      ["claude", "big"],
+      ["claude", "big"],
+    ],
+  );
 });

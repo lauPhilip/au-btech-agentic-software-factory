@@ -2,6 +2,8 @@
 // console child (git, gh, npx, an agent) opens a terminal window unless it is started with windowsHide. Imported first in wizard/main.ts,
 // it sets that default on node:child_process for the whole Electron main process before any module starts a process, so no spawn can
 // forget it. A caller that passes windowsHide: false still gets a window. Promisified exec and execFile keep their { stdout, stderr } result.
+// It also sets GIT_OPTIONAL_LOCKS=0, so the Wizard's own git status and git diff never take a worktree's index.lock. Without it, an agent's
+// git commit could fail with "index.lock: File exists" while the Wizard looked at the same worktree (seen on CI).
 import childProcess from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
 import { promisify } from "node:util";
@@ -36,6 +38,7 @@ export function hideConsoleWindows(target: Starters): void {
 }
 
 if (process.versions.electron) {
+  process.env.GIT_OPTIONAL_LOCKS = "0";
   hideConsoleWindows(childProcess as unknown as Starters);
   syncBuiltinESMExports();
 }

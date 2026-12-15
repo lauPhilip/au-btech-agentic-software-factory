@@ -1,0 +1,11 @@
+# Tasks: simulated run
+
+Each task is one pull request, part of #904.
+
+- [x] Proposal
+- [x] Scripted demo agent and the eShopOnWeb click-through script, run locally under Xvfb (#1025)
+- [x] Windows job in `.github/workflows/guide.yml` that runs it and uploads the screenshots (#1025)
+- [ ] Screenshots and what the run showed, in `docs/example-brownfield.md`
+- [x] Optional: local-model run by hand (`workflow_dispatch`), log and screenshots kept (#1028)
+
+Bugs the run found so far: #978 (fix #979), #982 (fix #984), #1022 (fix #1023), and the missing health baseline for an old repo (#1025).

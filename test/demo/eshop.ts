@@ -45,7 +45,8 @@ try {
   await allow.click();
   await pane.getByText(/^Done\. Two new cases/).waitFor({ timeout: LONG });
   await shot("thread-done");
-  const passed = /dotnet test .* passed\./.test(await pane.innerText());
+  const said = await pane.innerText();
+  const passed = /dotnet test .* passed\./.test(said);
   await pane.getByRole("tab", { name: "Diff and checks" }).click();
   await pane
     .getByRole("list", { name: "Changed files" })
@@ -58,7 +59,7 @@ try {
     .getByText(/^At commit [0-9a-f]{7}$/)
     .waitFor({ timeout: LONG });
   await shot("checks");
-  if (!passed) throw new Error("dotnet test did not pass in the thread");
+  if (!passed) throw new Error(`dotnet test did not pass in the thread. The thread said:\n${said.slice(-3000)}`);
 } catch (e) {
   await page.screenshot({ path: join(shots, "error.png") }).catch(() => undefined);
   throw e;
