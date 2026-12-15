@@ -1,7 +1,7 @@
 // Feature test for duplicate work: the real Wizard runs with a fake `gh` first on PATH that lists one open pull request for issue #12.
 // Starting a thread on #12 is refused with a line that names that pull request; a thread on another issue starts and is refused a second
-// time. Only the lead starts threads, so the test asks the fake lead to start them. Open draft PR on the started thread pushes its branch to
-// origin and runs `gh pr create --draft` with the checks in the body. Linux and macOS only (sh script).
+// time. Only the lead starts threads, so the test asks the fake lead to start them. Open draft PR on the started thread is held for proof, opened anyway with a
+// reason, pushes its branch to origin and runs `gh pr create --draft` with the checks in the body. Linux and macOS only (sh script).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -66,6 +66,9 @@ test("Open draft PR pushes the thread's branch and opens a draft with its checks
   assert.ok(await wizard.click("Run all checks"));
   await wizard.waitFor(/Ready for a draft PR/);
   assert.ok(await wizard.click("Open draft PR"));
+  await wizard.waitFor(/Proof: no Verify verdict/);
+  await wizard.eval(`(() => { const i = document.querySelector("#proof-reason"); i.value = "docs only"; i.dispatchEvent(new Event("input")); })()`);
+  assert.ok(await wizard.click("Open anyway"));
   await wizard.waitFor(/Draft PR opened/);
   const branch = git(tree, "branch", "--show-current").trim();
   assert.equal(git(join(home, "origin.git"), "branch", "--list", "--format=%(refname:short)", branch).trim(), branch);
