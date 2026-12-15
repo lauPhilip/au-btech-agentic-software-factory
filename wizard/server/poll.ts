@@ -23,7 +23,6 @@ export interface Seen {
 
 export type GhRaw = (args: string[]) => Promise<string>;
 
-export const POLL_MINUTES = 2;
 const PAGE = 30;
 const PAGES = 3;
 const LIST = `repos/{owner}/{repo}/issues?state=open&sort=updated&direction=desc&per_page=${PAGE}`;
