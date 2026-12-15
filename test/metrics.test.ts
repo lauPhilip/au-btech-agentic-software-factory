@@ -89,24 +89,29 @@ test("autonomy advice counts merged agent PRs per zone, sends an auto zone back 
   const repo = mkdtempSync(join(tmpdir(), "advice-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
-  mkdirSync(join(repo, "factory"));
-  writeFileSync(join(repo, "factory/autonomy.yaml"), "version: 1\nzones:\n  - { name: docs, paths: ['**/*.md'], mode: manual, gates: [ci] }\n  - { name: code, paths: ['src/**'], mode: auto, gates: [ci] }\n");
-  git("add", ".");
-  git("commit", "-qm", "start");
+  const yaml = "version: 1\nzones:\n  - { name: docs, paths: ['**/*.md'], mode: manual, gates: [ci] }\n  - { name: code, paths: ['src/**'], mode: auto, gates: [ci] }\n";
+  let mark = 0;
+  let at = 1_700_000_000;
+  const blob = (text: string) => `data ${Buffer.byteLength(text)}\n${text}`;
+  const commit = (ref: string, message: string, lines: string[]) => `commit ${ref}\nmark :${++mark}\ncommitter t <t@t> ${at++} +0000\n${blob(message)}\n${lines.join("\n")}\n`;
+  let stream = commit("refs/heads/main", "start", [`M 100644 inline factory/autonomy.yaml\n${blob(yaml)}`]);
+  let main = mark;
   const merge = (n: number, branch: string, file: string) => {
-    git("switch", "-q", "-c", branch, "main");
-    writeFileSync(join(repo, file), `${n}\n`);
-    git("add", ".");
-    git("commit", "-qm", `(add): change ${n}`);
-    git("switch", "-q", "main");
-    git("merge", "-q", "--no-ff", branch, "-m", `Merge pull request #${n} from x/${branch}`);
-    return git("rev-parse", `${branch}`);
+    const change = `M 100644 inline ${file}\n${blob(`${n}\n`)}`;
+    stream += commit(`refs/heads/${branch}`, `(add): change ${n}`, [`from :${main}`, change]);
+    const side = mark;
+    stream += commit("refs/heads/main", `Merge pull request #${n} from x/${branch}`, [`from :${main}`, `merge :${side}`, change]);
+    main = mark;
   };
   for (let n = 1; n <= 20; n++) merge(n, `wizard/d${n}`, `d${n}.md`);
   merge(21, "person/s1", "s1.md");
-  mkdirSync(join(repo, "src"));
-  const bad = merge(22, "wizard/c1", "src/a.ts");
-  git("revert", "--no-edit", bad);
+  merge(22, "wizard/c1", "src/a.ts");
+  execFileSync("git", ["-C", repo, "fast-import", "--quiet"], { input: stream });
+  const bad = git("rev-parse", "wizard/c1");
+  execFileSync("git", ["-C", repo, "fast-import", "--quiet"], {
+    input: commit("refs/heads/main", `Revert "(add): change 22"\n\nThis reverts commit ${bad}.\n`, ["from refs/heads/main^0", "D src/a.ts"]),
+  });
+  git("reset", "-q", "--hard", "main");
   assert.deepEqual(agentPulls(repo).map((p) => p.pr).sort((a, b) => a - b), [...Array.from({ length: 20 }, (_, i) => i + 1), 22]);
   const local = autonomyAdvice(repo);
   assert.deepEqual(local.map((a) => [a.zone, a.merged, a.reverted, a.approval, a.advice]), [["docs", 20, 0, "needs GitHub", "keep"], ["code", 1, 1, "needs GitHub", "back to manual"]]);
