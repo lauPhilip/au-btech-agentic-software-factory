@@ -23,6 +23,7 @@ import { readLogs } from "../src/events/export.ts";
 import { IssuePoller } from "./server/poll.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
 import { githubAccess, leadClassifier } from "./server/trigger-deps.ts";
+import { registerTriggers } from "./server/triggers-view.ts";
 import { registerDeliver } from "./server/deliver.ts";
 import { registerNumbers } from "./server/numbers.ts";
 import { registerContext } from "./server/context.ts";
@@ -262,7 +263,7 @@ function start(repo: string): void {
     ...githubAccess(gh),
     look: () => poller.look(),
     since: () => poller.seen().updated ?? new Date().toISOString(),
-    triggers: () => config.triggers ?? [],
+    triggers: () => readConfig(repo).triggers ?? [],
     classify: leadClassifier(leads, () => readProjects(repo)[0]?.name, () => readLogs(repo)),
     modes: () => readModes(repo),
     events: () => readLogs(repo),
@@ -275,6 +276,7 @@ function start(repo: string): void {
     log,
   });
   hub.attach((e) => triggers.onEvent(e));
+  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }));
   const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
