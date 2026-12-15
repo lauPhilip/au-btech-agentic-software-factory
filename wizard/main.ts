@@ -271,6 +271,7 @@ function start(repo: string): void {
     start: (prompt) => sessions.start(prompt),
     check: (id) => sessions.check(id),
     verify: (id) => sessions.verify(id),
+    openPr: (id) => sessions.openPr(id),
     log,
   });
   hub.attach((e) => triggers.onEvent(e));

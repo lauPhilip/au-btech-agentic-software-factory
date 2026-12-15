@@ -1,4 +1,5 @@
 // Review support for Wizard threads: the worktree's changes against the session's base commit with each file's zone, and opening a draft pull request with the GitHub CLI.
+// A thread whose prompt starts with "Work on issue #N" gets "Closes #N" at the top of its pull request body, so merging closes the issue.
 // The checks themselves run in checks.ts.
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -53,6 +54,11 @@ export function changes(worktree: string, base: string, map: AutonomyMap): FileC
       newText: status === "deleted" ? "" : readText(join(worktree, path)),
     };
   });
+}
+
+export function closesLine(prompt: string): string {
+  const issue = /^Work on issue #(\d+)\b/.exec(prompt)?.[1];
+  return issue ? `Closes #${issue}.\n\n` : "";
 }
 
 export async function openDraftPr(worktree: string, branch: string, title: string, body: string): Promise<string> {

@@ -2,7 +2,8 @@
 // goes through the gate (admit.ts) for each issue trigger that is on; the first that admits it handles it. The lead then classifies the
 // issue. A ready issue whose zones are all at the factory trust stage starts a thread, if the trigger may start; otherwise it is logged as
 // classify only, for a person to start. Gate skips that say something (not "already handled" or "not new") are logged as trigger.skipped,
-// and a trigger that pauses itself logs trigger.paused once. When a triggered thread goes idle it gets all checks, then Verify.
+// and a trigger that pauses itself logs trigger.paused once. When a triggered thread goes idle it gets all checks, then Verify. With
+// stop_at: review, a thread that Verify accepts opens a draft pull request that closes its issue (#79); with stop_at: verify it stops there.
 import type { FactoryEvent } from "../../src/events/history.ts";
 import type { DeskEvent } from "./hub.ts";
 import type { Log } from "./log.ts";
@@ -25,6 +26,7 @@ export interface RunDeps extends AdmitDeps {
   start(prompt: string): Promise<string>;
   check(session: string): Promise<{ ok: boolean }>;
   verify(session: string): Promise<string>;
+  openPr(session: string): Promise<string>;
   log: Log;
 }
 
@@ -45,7 +47,7 @@ export class TriggerRunner {
   private last = 0;
   private looking = false;
   private readonly working = new Set<number>();
-  private readonly threads = new Set<string>();
+  private readonly threads = new Map<string, Trigger>();
   private readonly checked = new Set<string>();
   private readonly told = new Set<string>();
 
@@ -105,7 +107,7 @@ export class TriggerRunner {
       if (trigger.then === "classify" || blocked)
         return fired({ outcome: "classify only", zones: verdict.zones, reason: blocked ?? "the trigger only classifies" });
       const session = await this.deps.start(triggerPrompt(issue, trigger));
-      this.threads.add(session);
+      this.threads.set(session, trigger);
       fired({ outcome: "started", zones: verdict.zones, session });
     } catch (err) {
       fired({ outcome: "failed", reason: (err as Error).message });
@@ -115,8 +117,13 @@ export class TriggerRunner {
   }
 
   onEvent(e: DeskEvent): void {
-    if (!e.session || !this.threads.has(e.session)) return;
-    const state = ((e.data ?? {}) as { state?: string }).state;
+    const trigger = e.session ? this.threads.get(e.session) : undefined;
+    if (!e.session || !trigger) return;
+    const { state, verdict } = (e.data ?? {}) as { state?: string; verdict?: string };
+    if (e.type === "verify.verdict" && verdict === "verified" && trigger.stopAt === "review") {
+      const id = e.session;
+      void this.deps.openPr(id).catch((err: Error) => this.deps.log(id, "trigger.skipped", { reason: `no draft PR: ${err.message}` }));
+    }
     if (e.type !== "thread.state" || state !== "idle" || this.checked.has(e.session)) return;
     this.checked.add(e.session);
     const id = e.session;

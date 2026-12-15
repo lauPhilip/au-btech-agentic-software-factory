@@ -11,7 +11,7 @@ import { addWorktree, branchName, said, spawnConnect, type Connect } from "./wor
 import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import { readGate, threadGate } from "./gate.ts";
-import { changes, openDraftPr } from "./review.ts";
+import { changes, closesLine, openDraftPr } from "./review.ts";
 import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
 import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
@@ -181,7 +181,7 @@ export class Sessions {
   }
 
   async duplicate(text: string, verb = "Not started", self?: Session, repo = self?.repo ?? this.repo): Promise<string | undefined> {
-    const same = [...this.sessions.values()].filter((t) => t.repo === repo);
+    const same = [...this.sessions.values()].filter((t) => t.repo === repo && !t.verifies);
     const dup = await findDuplicate(text, same, repo === this.repo ? this.prs : ghPrs(repo), self);
     if (!dup) return undefined;
     this.log(self?.id ?? "wizard", "duplicate.found", dup);
@@ -245,7 +245,7 @@ export class Sessions {
     if (held) throw new Error(held);
     await this.unique(s.prompt, "No new pull request", s);
     const title = s.prompt.split("\n")[0].slice(0, 72);
-    const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
+    const body = `${closesLine(s.prompt)}Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${checks.results.map((r) => `- ✓ ${r.name}`).join("\n")}`;
     const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
     const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
     const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);

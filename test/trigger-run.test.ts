@@ -1,6 +1,7 @@
 // Unit tests for the trigger runner (wizard/server/trigger-run.ts) with fake deps: it looks only every few minutes and only when an issue
 // trigger is on; a team issue in factory-stage zones starts a thread; a manual zone, a classify-only trigger or a needs-info verdict does
-// not; an outsider is skipped and logged without classifying; a paused trigger says so once; and an idle thread gets checks, then Verify.
+// not; an outsider is skipped and logged without classifying; a paused trigger says so once; an idle thread gets checks, then Verify;
+// and a verified thread opens a draft PR that closes its issue, only with stop_at: review.
 // Also the GitHub permission and labeler lookups, and the hidden lead that classifies. A new file because no existing test covers the runner.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +13,7 @@ import { DEFAULT_NIGHT } from "../wizard/server/night.ts";
 const readTrigger = (raw: Record<string, unknown>) => readTriggers([raw], DEFAULT_NIGHT)[0];
 import type { PolledIssue } from "../wizard/server/poll.ts";
 import { githubAccess, leadClassifier } from "../wizard/server/trigger-deps.ts";
+import { closesLine } from "../wizard/server/review.ts";
 
 const issue = (number: number, author = "mia", body = "Steps here"): PolledIssue => ({
   number,
@@ -50,6 +52,7 @@ function setup(opts: { issues?: PolledIssue[]; verdict?: Classified; then?: stri
     start: async (prompt) => (started.push(prompt), `thread${started.length}`),
     check: async (id) => (calls.push(`check ${id}`), { ok: true }),
     verify: async (id) => (calls.push(`verify ${id}`), "v1"),
+    openPr: async (id) => (calls.push(`pr ${id}`), "https://github.com/o/r/pull/1"),
     permission: async (login) => (login === "mia" ? "write" : "read"),
     labeler: async () => undefined,
     events: () => events,
@@ -230,4 +233,22 @@ test("the hidden lead classifies one issue, closes, and the verdict is read from
     )(issue(9)),
     /no project/,
   );
+});
+
+test("a verified thread opens a draft PR with stop_at: review, and not with stop_at: verify", async () => {
+  for (const [stop, want] of [
+    ["review", ["classify 7", "pr thread1"]],
+    ["verify", ["classify 7"]],
+  ] as const) {
+    const { deps, calls } = setup();
+    const runner = new TriggerRunner({ ...deps, triggers: () => [readTrigger({ name: "Team", stop_at: stop })] }, () => 10 * 60_000);
+    await runner.tick();
+    runner.onEvent({ type: "verify.verdict", session: "thread1", data: { verdict: "not verified" } });
+    runner.onEvent({ type: "verify.verdict", session: "other", data: { verdict: "verified" } });
+    runner.onEvent({ type: "verify.verdict", session: "thread1", data: { verdict: "verified" } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(calls, want);
+  }
+  assert.equal(closesLine("Work on issue #21: Fix it\n\nmore"), "Closes #21.\n\n");
+  assert.equal(closesLine("Fix issue #21"), "");
 });
