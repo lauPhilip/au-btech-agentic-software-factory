@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new|serve <name> | factory export-events [--content]
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new|serve <name> | factory token oauth | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write]. Exits non-zero on failure.
+// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -14,6 +14,7 @@ import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decis
 import { readDomainCheck } from "./checks/domain.js";
 import { buildManifest } from "./manifest.js";
 import { integrations } from "./integrations-cli.js";
+import { oauthToken } from "./token.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
@@ -33,6 +34,7 @@ import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
 import { a11yViolations, readImpact } from "./a11y.js";
 import { checkFormat } from "./format.js";
+import { readDependsOn } from "./checks/depends-on.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,13 +60,16 @@ const checks: Record<string, Check> = {
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
-  console.error("       factory integrations add|verify|new|serve <name> [template]");
+  console.error(
+    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
+  );
   console.error("       factory export-events [--content]");
   console.error("       factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory replay --plan [--count N] [--json]");
   console.error("       factory init");
   console.error("       factory format [range] [--write]");
+  console.error("       factory depends-on [pr-url]");
   console.error("       factory conventions --test");
   console.error("       factory health [--baseline]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
@@ -233,6 +238,10 @@ if (args[0] === "format") {
   report("format", await checkFormat(changedFiles(args.find((a, i) => i > 0 && !a.startsWith("--")) ?? "origin/main..HEAD"), ".", args.includes("--write")));
   process.exit(process.exitCode ?? 0);
 }
+if (args[0] === "depends-on") {
+  report("depends-on", readDependsOn(args[1]));
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] === "conventions" && args[1] === "--test") {
   const { rules, violations } = readConventions();
   report("conventions examples", [...violations, ...testConventions(rules)]);
@@ -261,6 +270,10 @@ if (args[0] === "replay") {
   const count = Number(args[args.indexOf("--count") + 1]) || 10;
   const changes = pickChanges(".", args.includes("--count") ? count : 10);
   console.log(args.includes("--json") ? JSON.stringify(changes, null, 2) : formatPlan(changes));
+  process.exit(0);
+}
+if (args[0] === "token" && args[1] === "oauth") {
+  console.log(JSON.stringify(await oauthToken(args.slice(2))));
   process.exit(0);
 }
 if (args[0] === "integrations") {
