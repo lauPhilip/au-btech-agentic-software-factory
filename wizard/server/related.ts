@@ -1,5 +1,6 @@
 // Test selection for the inner loop: finds the test files that import a changed file, directly or through other files, like Vitest's `related`.
 // Changes to package files, lock files or config make the whole suite run, since any test may depend on them.
+// Red then green (redgreen.ts) uses the same import walk to find tests whose imports are missing on the base commit.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
