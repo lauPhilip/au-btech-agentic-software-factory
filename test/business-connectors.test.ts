@@ -21,7 +21,7 @@ type Answers = {
 };
 type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
-const CONNECTORS = ["business-central"];
+const CONNECTORS = ["business-central", "salesforce"];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 
 async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {

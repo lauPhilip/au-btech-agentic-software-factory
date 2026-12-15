@@ -1,0 +1,50 @@
+{
+  "note": "Shaped from Salesforce's REST API docs, not recorded from a live org.",
+  "env": { "SF_DOMAIN": "acme--dev.sandbox.my.salesforce.com", "SF_API_VERSION": "v62.0", "SF_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "sf_list_objects",
+      "args": {},
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/sobjects",
+      "answer": {
+        "sobjects": [
+          { "name": "Account", "label": "Account", "queryable": true, "custom": false, "urls": {} },
+          { "name": "AccountHistory", "label": "Account History", "queryable": false, "custom": false }
+        ]
+      },
+      "result": [{ "name": "Account", "label": "Account", "custom": false }]
+    },
+    {
+      "tool": "sf_describe_object",
+      "args": { "object": "Invoice__c" },
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/sobjects/Invoice__c/describe",
+      "answer": { "name": "Invoice__c", "fields": [{ "name": "Amount__c", "label": "Amount", "type": "currency", "length": 0 }] },
+      "result": [{ "name": "Amount__c", "label": "Amount", "type": "currency" }]
+    },
+    {
+      "tool": "sf_query",
+      "args": { "soql": "SELECT Id, Name FROM Account LIMIT 2" },
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/query?q=SELECT+Id%2C+Name+FROM+Account+LIMIT+2",
+      "answer": {
+        "totalSize": 1,
+        "done": true,
+        "records": [{ "attributes": { "type": "Account", "url": "/x" }, "Id": "001xx000003DGb2AAG", "Name": "Adatum" }]
+      },
+      "result": { "total": 1, "items": [{ "Id": "001xx000003DGb2AAG", "Name": "Adatum" }] }
+    },
+    {
+      "tool": "sf_get_record",
+      "args": { "object": "Opportunity", "id": "006xx000001a2b3AAA" },
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/sobjects/Opportunity/006xx000001a2b3AAA",
+      "answer": { "attributes": { "type": "Opportunity" }, "Id": "006xx000001a2b3AAA", "StageName": "Prospecting" },
+      "result": { "Id": "006xx000001a2b3AAA", "StageName": "Prospecting" }
+    }
+  ],
+  "refused": [
+    { "tool": "sf_query", "args": { "soql": "DELETE FROM Account" }, "match": "must be a SELECT query" },
+    { "tool": "sf_describe_object", "args": { "object": "Account/../../x" }, "match": "must be an API name" },
+    { "tool": "sf_get_record", "args": { "object": "Account", "id": "001?x=1" }, "match": "15 or 18 character" }
+  ],
+  "missing": "set SF_DOMAIN, SF_API_VERSION, SF_TOKEN"
+}
