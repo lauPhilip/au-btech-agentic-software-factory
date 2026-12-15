@@ -7,7 +7,7 @@ import type { Connector, FactoryView, ProjectView } from "./types.ts";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
 
-export const SHELVES = ["All", "Draft", "Reviewed", "Added"] as const;
+const SHELVES = ["All", "Draft", "Reviewed", "Added"] as const;
 export type Shelf = (typeof SHELVES)[number];
 
 export interface StoreState {
