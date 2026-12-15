@@ -3,7 +3,7 @@
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
 // issues from every linked repo and labels the one in the repo the lead names. Two threads with one change name open pull requests that link
-// each other, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
+// each other; the API part waits on the web part, so its body has a Depends-On line, and an order that loops is refused, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -100,7 +100,10 @@ test("the lead starts a thread in a linked repo, and a read-only repo takes none
   await page.getByText("Thread: not started (not started: example/billing has no factory/ folder, so it is read only", { exact: false }).waitFor();
   await tellLead(page, "start thread in example/web: fix the footer");
   await page.getByText("Thread: started.").waitFor();
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /fix the footer/ }).waitFor();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /fix the footer/ })
+    .waitFor();
   const trees = readdirSync(join(web, ".factory/worktrees"));
   assert.equal(trees.length, 1);
   assert.match(trees[0], /^web-fix-the-footer/);
@@ -130,22 +133,36 @@ test("the Classify station lists issues from every linked repo and labels the is
   const { page, repo } = wizard;
   await tellLead(page, "call tool: list_new_issues {}");
   const name = (path: string) => path.split(/[\\/]/).at(-1);
-  await page.getByText(`Issue in ${name(web)}`, { exact: false }).first().waitFor();
-  await page.getByText(`Issue in ${name(repo)}`, { exact: false }).first().waitFor();
+  await page
+    .getByText(`Issue in ${name(web)}`, { exact: false })
+    .first()
+    .waitFor();
+  await page
+    .getByText(`Issue in ${name(repo)}`, { exact: false })
+    .first()
+    .waitFor();
   await tellLead(page, 'call tool: classify_issue {"issue": 1, "verdict": "ready", "labels": ["bug"], "reason": "Clear.", "repo": "example/web"}');
   await page.getByText("Tool: issue #1: ready, labels bug, factory").waitFor();
-  const edits = readFileSync(join(bin, "gh.log"), "utf8").split("\n").filter((l) => l.includes("issue edit"));
+  const edits = readFileSync(join(bin, "gh.log"), "utf8")
+    .split("\n")
+    .filter((l) => l.includes("issue edit"));
   assert.deepEqual(edits, [`${name(web)} issue edit 1 --add-label bug,factory`]);
 });
 
 async function openPr(task: string, repo: string): Promise<void> {
   const { page } = wizard;
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: new RegExp(task) }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: new RegExp(task) })
+    .click();
   const pane = page.getByRole("region", { name: "Thread" });
   await pane.getByRole("tab", { name: "Agent" }).click();
   await pane.getByText(`Done: ${task}`).first().waitFor();
   const trees = join(repo, ".factory/worktrees");
-  const tree = join(trees, readdirSync(trees).find((t) => t.includes(task.split(" ").at(-1)!))!);
+  const tree = join(
+    trees,
+    readdirSync(trees).find((t) => t.includes(task.split(" ").at(-1)!))!,
+  );
   writeFileSync(join(tree, "checkout.md"), "Checkout\n");
   git(tree, "add", ".");
   git(tree, "commit", "-qm", "(add): checkout");
@@ -157,20 +174,40 @@ async function openPr(task: string, repo: string): Promise<void> {
   await pane.getByText("Draft PR opened").waitFor();
 }
 
-test("two threads with one change name open pull requests that link each other", { skip: process.platform === "win32" }, async () => {
+test("two threads with one change name open pull requests that link each other, in merge order", { skip: process.platform === "win32" }, async () => {
   const { page, repo } = wizard;
   await tellLead(page, "start thread in example/web as checkout: add the checkout button");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /checkout button/ }).waitFor();
-  await tellLead(page, "start thread in example/demo as checkout: add the checkout api");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /checkout api/ }).waitFor();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /checkout button/ })
+    .waitFor();
+  await tellLead(page, "start thread in example/demo as checkout after example/web: add the checkout api");
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /checkout api/ })
+    .waitFor();
+  await tellLead(page, "start thread in example/web as checkout after example/demo: add a loop");
+  await page.getByText("that order makes a loop back to example/web", { exact: false }).waitFor();
   await openPr("add the checkout button", web);
   await openPr("add the checkout api", repo);
   const log = readFileSync(join(bin, "gh.log"), "utf8");
   const creates = log.split(/^(?=\S+ pr create)/m).filter((l) => l.includes(" pr create "));
   assert.equal(creates.length, 2);
   assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/pr\/1/);
-  const events = readdirSync(join(repo, ".factory/wizard")).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(repo, ".factory/wizard", f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+  assert.match(creates[1], /Depends-On: https:\/\/github.com\/example\/pr\/1/);
+  assert.doesNotMatch(creates[0], /Depends-On/);
+  const events = readdirSync(join(repo, ".factory/wizard"))
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) =>
+      readFileSync(join(repo, ".factory/wizard", f), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l)),
+    );
   const opened = events.filter((e) => e.type === "pr.opened").map((e) => e.repo);
   assert.deepEqual(opened.sort(), ["example/demo", "example/web"]);
-  assert.match(log, /pr comment https:\/\/github.com\/example\/pr\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/pr\/2\./);
+  assert.match(
+    log,
+    /pr comment https:\/\/github.com\/example\/pr\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/pr\/2\./,
+  );
 });

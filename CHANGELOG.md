@@ -9,6 +9,10 @@ Mac and Linux installers (#937):
 - Factory Wizard for Mac (Apple silicon `.dmg`) and Linux (`.deb` and AppImage), built, installed and tested in CI and published with each release.
 - On Mac and Linux the installed app reads PATH from your login shell, so Node, git and gh from Homebrew or nvm are found.
 
+Wizard upkeep (#893):
+
+- Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
+
 Merge order across repos (#931):
 
 - Proposal: a part of a linked change can't merge before the parts it needs (`specs/merge-order/proposal.md`).

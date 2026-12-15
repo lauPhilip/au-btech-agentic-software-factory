@@ -2,10 +2,14 @@
 // a 12-cell meter against the 24 KB cap, the review date with Mark reviewed, and what the context check says. Pick an item to read or edit it.
 // Notes go into git; my notes stay on this PC; context files are repo files listed in project.yaml, edited in an editor. Save is off when
 // the text would break the caps. Threads get only what the lead picks. An element, so it keeps its own draft without touching app state.
+// Share opens an issue and a draft pull request with the context changes, using the user's git and gh sign-in, and links both here.
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store } from "./app.ts";
 import type { ContextView } from "./types.ts";
+
+type Shared = { issue: string; pr: string; files: string[] };
+type View = ContextView & { picked?: string; shared?: Shared; shareError?: string };
 
 const CELLS = 12;
 const KIND = { brief: "Brief", note: "Note", file: "Context file", mine: "My note" } as const;
@@ -34,6 +38,9 @@ export class ContextBox extends Light {
   private kind = "note";
   private name = "";
   private seen?: string;
+  private sharing?: View;
+  private shared?: Shared;
+  private shareError?: string;
 
   private send(type: string, data: Record<string, string> = {}): void {
     store.send({ type, data: { project: this.project, ...data } });
@@ -92,16 +99,25 @@ export class ContextBox extends Light {
       this.pick(undefined);
       this.send("context.get");
     }
-    const view = store.state.context?.project === this.project ? (store.state.context as ContextView & { picked?: string }) : undefined;
+    const view = store.state.context?.project === this.project ? (store.state.context as View) : undefined;
     if (!view) return html`<h3>Context</h3><p role="status">Reading the project context…</p>`;
     if (view.picked && view.picked !== this.seen) {
       this.seen = view.picked;
       this.pick(view.picked, view);
     }
+    if (this.sharing && view !== this.sharing) {
+      this.sharing = undefined;
+      this.shared = view.shared ?? this.shared;
+      this.shareError = view.shareError;
+    }
+    const share = () => ((this.sharing = view), (this.shareError = undefined), this.send("context.share"), this.requestUpdate());
     return html`<h3>Context</h3>
       <p>The lead reads this at every start and restart. Threads get only what the lead picks for them.</p>
       <p>${meter(view)} ${kb(view.total)} of ${kb(view.cap)}${view.review_by ? ` · Review by ${view.review_by}` : ""}
-        <button class="button" type="button" @click=${() => this.send("context.reviewed")}>Mark reviewed</button></p>
+        <button class="button" type="button" @click=${() => this.send("context.reviewed")}>Mark reviewed</button>
+        <button class="button" type="button" ?disabled=${Boolean(this.sharing)} title="Open an issue and a draft pull request with your context changes" @click=${share}>${this.sharing ? "Sharing…" : "Share"}</button></p>
+      ${this.shareError ? html`<p role="alert">${this.shareError}</p>` : ""}
+      ${this.shared ? html`<p role="status">Shared ${this.shared.files.length} files: <a href=${this.shared.pr} target="_blank" rel="noreferrer">draft pull request</a> and <a href=${this.shared.issue} target="_blank" rel="noreferrer">issue</a>.</p>` : ""}
       ${view.problems.length > 0 ? html`<ul class="readiness" aria-label="Context problems">${view.problems.map((p) => html`<li class="readiness__block"><b>✗</b> ${p}</li>`)}</ul>` : ""}
       <ul class="repos" aria-label="Context items">
         ${view.items.map(

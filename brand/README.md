@@ -31,7 +31,7 @@ Greens are accents only. Surfaces stay grey.
 
 ## Type
 
-- **Pixelify Sans** for all interface text (15 px, titles 16 px semibold).
+- **Pixelify Sans** for all interface text (15 px, titles 16 px semibold). Its 5 looks like an 8, so the digits 0-9 come from **Factory Digits**: VT323 scaled to the same height, set with `unicode-range` (see `wizard/ui/digits.css`).
 - **VT323** for data grids, code, IDs and paths (19 px).
 - **Press Start 2P** for the wordmark and splash screens only.
 
