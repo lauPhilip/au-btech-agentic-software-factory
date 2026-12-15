@@ -274,7 +274,7 @@ export interface UpdateView {
   skipped?: string;
 }
 
-export interface ProofView {
+interface ProofView {
   commit: string;
   status: string;
   criteria: { id: string; text: string; status: string; evidence: { kind: string; ref: string; note: string }[] }[];
