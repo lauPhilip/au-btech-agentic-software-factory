@@ -7,6 +7,9 @@
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
 # Linux gets a .deb (sets up the Chromium sandbox, the pick on Ubuntu) and an AppImage, x64, with the 1024 px icon from npm run brand:art (specs/mac-linux-installers/proposal.md).
 # Mac gets a .dmg for Apple silicon, ad-hoc signed (identity "-") and not notarized, since Apple charges for that; people use Open Anyway once (docs/install.md).
+# Electron fuses lock the packaged app: it loads only its own app.asar and checks its hash, ignores NODE_OPTIONS and encrypts cookies.
+# runAsNode stays on, since the Wizard runs its tool server (mcp.js) and the factory CLI (factory.js) with ELECTRON_RUN_AS_NODE. --inspect
+# stays on too: Playwright needs it to drive the packaged app in the installer test (installer.yml).
 appId: io.github.lauphilip.factory-wizard
 productName: Factory Wizard
 copyright: Apache-2.0
@@ -18,6 +21,14 @@ extraMetadata:
   main: dist/wizard/main.js
   homepage: https://github.com/lauPhilip/au-btech-agentic-software-factory
   description: Run and review coding agents in your own repo
+electronFuses:
+  runAsNode: true
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
 files:
   - dist/wizard/**
   - dist/wizard-ui/**
