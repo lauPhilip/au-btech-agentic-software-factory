@@ -26,11 +26,13 @@ after(async () => {
   await wizard?.close();
 });
 
-const probe = (page: Page) => page.evaluate(() => {
-  const el = document.querySelector<HTMLElement>("#motion-probe") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "motion-probe" }));
-  el.style.animation = "probe 1s infinite";
-  return getComputedStyle(el).animationName;
-});
+const probe = (page: Page) =>
+  page.evaluate(() => {
+    const el =
+      document.querySelector<HTMLElement>("#motion-probe") ?? document.body.appendChild(Object.assign(document.createElement("div"), { id: "motion-probe" }));
+    el.style.animation = "probe 1s infinite";
+    return getComputedStyle(el).animationName;
+  });
 
 test("the Motion setting is kept, and Off or reduced motion stop every animation", async () => {
   const { page } = wizard;
@@ -53,7 +55,10 @@ test("the Motion setting is kept, and Off or reduced motion stop every animation
 });
 
 const playing = (page: Page, selector: string, pseudo = "") =>
-  page.evaluate(([s, p]) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el, p || null).animationName).filter((n) => n !== "none"), [selector, pseudo]);
+  page.evaluate(
+    ([s, p]) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el, p || null).animationName).filter((n) => n !== "none"),
+    [selector, pseudo],
+  );
 
 test("a page window zooms open and closed, and the Waiting buttons flash when the lead needs an OK", async () => {
   const { page } = wizard;
@@ -80,7 +85,13 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   await page.getByRole("menu", { name: "Workbench menu" }).getByRole("menuitem", { name: "Remove from taskbar" }).click();
   await page.getByRole("group", { name: "Pages" }).waitFor();
   assert.equal(await taskbar.getByRole("button", { name: "Workbench" }).count(), 0);
-  assert.equal(await page.locator(".taskbar__item--wait").textContent().then((t) => t?.trim()), "Desktop");
+  assert.equal(
+    await page
+      .locator(".taskbar__item--wait")
+      .textContent()
+      .then((t) => t?.trim()),
+    "Desktop",
+  );
   await page.getByRole("button", { name: "Waiting for you: 1" }).click();
   await page.locator(".taskbar__item--wait", { hasText: "Workbench" }).waitFor();
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
@@ -94,7 +105,10 @@ test("the logo smokes while a thread works, a working thread ticks, and Stop all
   await startThread(page, "hang");
   await page.locator('.smoke[data-smoke="1"]').waitFor();
   assert.deepEqual(await playing(page, ".tick b"), ["fds-tick", "fds-tick", "fds-tick"]);
-  assert.deepEqual([...(await playing(page, ".appbar__brand .smoke", "::before")), ...(await playing(page, ".appbar__brand .smoke", "::after"))], ["fds-puff", "fds-puff"]);
+  assert.deepEqual(
+    [...(await playing(page, ".appbar__brand .smoke", "::before")), ...(await playing(page, ".appbar__brand .smoke", "::after"))],
+    ["fds-puff", "fds-puff"],
+  );
 
   await page.getByRole("button", { name: "Stop all" }).click();
   await page.locator('.smoke[data-smoke="0"]').waitFor();
@@ -107,7 +121,10 @@ test("the logo smokes while a thread works, a working thread ticks, and Stop all
 test("Run all checks shows a pixel bar until the results come", async () => {
   const { page } = wizard;
   await startThread(page, "check the form");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /check the form/ }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /check the form/ })
+    .click();
   await page.getByRole("tab", { name: "Diff and checks" }).click();
   await page.getByRole("button", { name: "Run all checks" }).click();
   await page.getByText("Running checks").waitFor();
@@ -119,7 +136,11 @@ test("Run all checks shows a pixel bar until the results come", async () => {
 test("a plan step that is done ticks in, and a Verify verdict lands like a stamp", async () => {
   const { page } = wizard;
   await startThread(page, "make a plan");
-  await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /make a plan/ }).first().click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /make a plan/ })
+    .first()
+    .click();
   const pane = page.getByRole("region", { name: "Thread", exact: true });
   await pane.getByRole("tab", { name: "Agent" }).click();
   assert.equal(await pane.getByText("Running checks").count(), 0);
@@ -141,7 +162,8 @@ test("the taskbar light blinks amber while the Wizard reconnects, and the Night 
   const light = page.getByRole("navigation", { name: "Taskbar" }).getByRole("status");
   await light.getByText("Connected").waitFor();
   assert.deepEqual(await playing(page, ".taskbar__link .led"), []);
-  const socket = (data: boolean) => app.evaluate(({ BrowserWindow }, up) => BrowserWindow.getAllWindows()[0].webContents.send("wizard:event", { type: "socket", data: up }), data);
+  const socket = (data: boolean) =>
+    app.evaluate(({ BrowserWindow }, up) => BrowserWindow.getAllWindows()[0].webContents.send("wizard:event", { type: "socket", data: up }), data);
   await socket(false);
   await light.getByText("Reconnecting").waitFor();
   assert.deepEqual(await playing(page, ".taskbar__link--lost .led"), ["fds-blink"]);
@@ -188,7 +210,10 @@ test("the budget meter fills with each turn, blinks when the budget is hit, and 
   try {
     const { page } = paid;
     await startThread(page, "spend tokens");
-    await page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /spend tokens/ }).click();
+    await page
+      .getByRole("list", { name: "Threads" })
+      .getByRole("button", { name: /spend tokens/ })
+      .click();
     const pane = page.getByRole("region", { name: "Thread", exact: true });
     await pane.getByRole("img", { name: "Budget: 4 of 12 used" }).waitFor();
     for (const text of ["one more", "and one more"]) {
@@ -197,7 +222,12 @@ test("the budget meter fills with each turn, blinks when the budget is hit, and 
       await pane.getByText(`Done: ${text}`, { exact: true }).waitFor();
     }
     await pane.getByRole("img", { name: "Budget: paused" }).waitFor();
-    const [name, why] = await pane.locator(".meter--hit").evaluate((el) => [getComputedStyle(el).animationName, `motion ${document.documentElement.dataset.motion}, reduce ${matchMedia("(prefers-reduced-motion: reduce)").matches}`]);
+    const [name, why] = await pane
+      .locator(".meter--hit")
+      .evaluate((el) => [
+        getComputedStyle(el).animationName,
+        `motion ${document.documentElement.dataset.motion}, reduce ${matchMedia("(prefers-reduced-motion: reduce)").matches}`,
+      ]);
     assert.equal(name, "fds-blink", why);
     await pane.getByRole("button", { name: "Add budget" }).dispatchEvent("click");
     await pane.getByRole("img", { name: "Budget: 6 of 12 used" }).waitFor();

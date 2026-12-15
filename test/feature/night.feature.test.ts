@@ -11,9 +11,21 @@ import { delimiter, join } from "node:path";
 import { openPage, openWizard, pickProject, wizardYaml, type Wizard } from "./wizard.ts";
 
 const unix = process.platform !== "win32";
-const ISSUES = [{ number: 11, title: "Fix the docs typo", labels: [{ name: "factory" }] }, { number: 12, title: "Change billing", labels: [{ name: "factory" }] }];
-const ZONES = "version: 1\ndefault_mode: manual\nzones:\n  - { name: docs, paths: [\"**/*.md\"], mode: auto, owner: \"@ada\", gates: [ci] }\n  - { name: billing, paths: [\"billing/**\"], mode: manual, owner: \"@ada\", gates: [ci] }\n";
-const line = (issue: number, zones: string[]) => JSON.stringify({ schema: 1, at: new Date().toISOString(), session: "classify", type: "issue.classified", actor: "agent", data: { issue, verdict: "ready", zones } });
+const ISSUES = [
+  { number: 11, title: "Fix the docs typo", labels: [{ name: "factory" }] },
+  { number: 12, title: "Change billing", labels: [{ name: "factory" }] },
+];
+const ZONES =
+  'version: 1\ndefault_mode: manual\nzones:\n  - { name: docs, paths: ["**/*.md"], mode: auto, owner: "@ada", gates: [ci] }\n  - { name: billing, paths: ["billing/**"], mode: manual, owner: "@ada", gates: [ci] }\n';
+const line = (issue: number, zones: string[]) =>
+  JSON.stringify({
+    schema: 1,
+    at: new Date().toISOString(),
+    session: "classify",
+    type: "issue.classified",
+    actor: "agent",
+    data: { issue, verdict: "ready", zones },
+  });
 const CONFIG = `checks:\n  - { name: lint, run: ${JSON.stringify(`"${process.execPath}" -e ""`)} }\nnight_shift:\n  enabled: true\n  start: "00:00"\n  end: "23:59"\n`;
 let wizard: Wizard;
 let bin: string;
@@ -24,11 +36,18 @@ before(async () => {
   bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
   mkdirSync(join(bin, "bin"));
   writeFileSync(join(bin, "issues.json"), JSON.stringify(ISSUES));
-  writeFileSync(join(bin, "bin/gh"), `#!/bin/sh\ncase "$1 $2" in\n  "issue list") cat "${join(bin, "issues.json")}" ;;\n  "pr list") echo "[]" ;;\nesac\nexit 0\n`);
+  writeFileSync(
+    join(bin, "bin/gh"),
+    `#!/bin/sh\ncase "$1 $2" in\n  "issue list") cat "${join(bin, "issues.json")}" ;;\n  "pr list") echo "[]" ;;\nesac\nexit 0\n`,
+  );
   chmodSync(join(bin, "bin/gh"), 0o755);
   path = process.env.PATH;
   process.env.PATH = `${join(bin, "bin")}${delimiter}${path}`;
-  const files = { "factory/wizard.yaml": wizardYaml({ claude: { FAKE_ASK: "yes" } }) + CONFIG, "factory/autonomy.yaml": ZONES, ".factory/wizard/classify.jsonl": `${line(11, ["docs"])}\n${line(12, ["billing"])}\n` };
+  const files = {
+    "factory/wizard.yaml": wizardYaml({ claude: { FAKE_ASK: "yes" } }) + CONFIG,
+    "factory/autonomy.yaml": ZONES,
+    ".factory/wizard/classify.jsonl": `${line(11, ["docs"])}\n${line(12, ["billing"])}\n`,
+  };
   wizard = await openWizard({ files });
 });
 
@@ -40,7 +59,14 @@ after(async () => {
 
 function events(type: string): { session: string; data: Record<string, unknown> }[] {
   const dir = join(wizard.repo, ".factory/wizard");
-  return readdirSync(dir).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n").filter((l) => l.includes(`"type":"${type}"`)).map((l) => JSON.parse(l)));
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) =>
+      readFileSync(join(dir, f), "utf8")
+        .split("\n")
+        .filter((l) => l.includes(`"type":"${type}"`))
+        .map((l) => JSON.parse(l)),
+    );
 }
 
 async function until(type: string): Promise<{ session: string; data: Record<string, unknown> }[]> {
@@ -52,7 +78,10 @@ test("the night shift starts only safe ready issues, parks questions, then check
   const [started] = await until("night.started");
   assert.deepEqual(started.data.issues, [11]);
   assert.deepEqual(started.data.skipped, [{ issue: 12, reason: "zone billing is manual, not auto" }]);
-  await wizard.page.getByRole("list", { name: "Threads" }).getByRole("button", { name: /^Work on issue #11: Fix the docs typo/ }).waitFor();
+  await wizard.page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /^Work on issue #11: Fix the docs typo/ })
+    .waitFor();
   const [parked] = await until("permission.parked");
   assert.equal(parked.data.title, "Run npm test");
   const answer = events("permission.answer").find((e) => e.session === parked.session)!;
@@ -68,7 +97,10 @@ test("the Triggers page shows the Night trigger, trust stages and the morning re
   await openPage(page, "Triggers");
   await page.getByRole("table", { name: "Triggers" }).getByRole("row", { name: /Night/ }).getByText("00:00–23:59").waitFor();
   await page.getByRole("button", { name: "Turn off Night" }).waitFor();
-  await page.getByRole("table", { name: "Trust stages" }).getByRole("row", { name: /billing/ }).waitFor();
+  await page
+    .getByRole("table", { name: "Trust stages" })
+    .getByRole("row", { name: /billing/ })
+    .waitFor();
   await page.getByText("Morning report").waitFor();
   const row = page.getByRole("table", { name: "Night threads" }).getByRole("row", { name: /#11/ });
   await row.getByText("Run npm test").waitFor();
