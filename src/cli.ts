@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json]. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory format [range] [--write]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -29,6 +29,7 @@ import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signal
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
 import { a11yViolations, readImpact } from "./a11y.js";
+import { checkFormat } from "./format.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -58,6 +59,7 @@ function usage(): never {
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory replay --plan [--count N] [--json]");
   console.error("       factory init");
+  console.error("       factory format [range] [--write]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
   console.error("       factory readiness [--run] [--json]");
@@ -86,7 +88,9 @@ async function integrations(action: string | undefined, name: string | undefined
     const problems = newIntegration(name, template);
     for (const p of problems) console.error(`✗ ${name}: ${p}`);
     if (problems.length > 0) process.exit(1);
-    console.log(`✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`);
+    console.log(
+      `✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`,
+    );
     return;
   }
   if (!existsSync(`integrations/${name}/connector.yaml`)) {
@@ -232,7 +236,8 @@ if (args[0] === "manifest") {
   const manifest = buildManifest(".");
   mkdirSync(".factory", { recursive: true });
   writeFileSync(".factory/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`);
-  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[]) console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
+  for (const s of manifest.conformance as { rfc: string; area: string; score: number; reason: string }[])
+    console.log(`${String(s.score).padStart(2)}/10 ${s.area} (${s.rfc}): ${s.reason}`);
   console.log("✓ manifest written to .factory/manifest.json");
   process.exit(0);
 }
@@ -242,8 +247,19 @@ if (args[0] === "metrics" && args.includes("--before")) {
   console.log(args.includes("--json") ? JSON.stringify(b, null, 2) : formatBaseline(b));
   process.exit(0);
 }
+if (args[0] === "format") {
+  report("format", await checkFormat(changedFiles(args.find((a, i) => i > 0 && !a.startsWith("--")) ?? "origin/main..HEAD"), ".", args.includes("--write")));
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] === "metrics") {
-  const approvals = args.includes("--github") ? approvalsFrom(ghApi("."), agentPulls(".").map((p) => p.pr).slice(0, 200)) : undefined;
+  const approvals = args.includes("--github")
+    ? approvalsFrom(
+        ghApi("."),
+        agentPulls(".")
+          .map((p) => p.pr)
+          .slice(0, 200),
+      )
+    : undefined;
   const metrics = computeMetrics(readLogs("."), ".", approvals);
   console.log(args.includes("--json") ? JSON.stringify(metrics, null, 2) : formatMetrics(metrics));
   process.exit(0);

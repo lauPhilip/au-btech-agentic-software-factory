@@ -20,7 +20,10 @@ test("factory metrics reads the Wizard log and git, as text or JSON", () => {
   const { dir } = repo();
   mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
   const line = (type: string, data: unknown) => JSON.stringify({ schema: 1, at: "2030-01-01T00:00:00Z", session: "t1", type, actor: "wizard", data });
-  writeFileSync(join(dir, ".factory/wizard/t1.jsonl"), [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"));
+  writeFileSync(
+    join(dir, ".factory/wizard/t1.jsonl"),
+    [line("session.started", {}), line("agent.usage", { seconds: 120, tokens: { total: 4000 } }), line("checks", { ok: false })].join("\n"),
+  );
   const run = factory(dir, "metrics");
   assert.equal(run.code, 0, run.err);
   assert.match(run.out, /Factory metrics from 1 Wizard threads/);
@@ -82,7 +85,10 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   const at = new Date().toISOString();
   for (const s of ["a", "b", "c"]) {
     const result = { name: "types", ok: false, details: [`src/${s}.ts:4:2 - error TS2322: Type 'string' is not assignable to type 'number'.`] };
-    writeFileSync(join(dir, `.factory/wizard/${s}.jsonl`), JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }));
+    writeFileSync(
+      join(dir, `.factory/wizard/${s}.jsonl`),
+      JSON.stringify({ schema: 1, at, session: s, type: "checks", actor: "gate", data: { ok: false, results: [result] } }),
+    );
   }
   const run = factory(dir, "lessons", "--days", "7");
   assert.equal(run.code, 0, run.err);
@@ -91,4 +97,16 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
   assert.match(run.out, /- Threads: a, b, c/);
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
+});
+
+test("factory format checks only the changed files and --write fixes them", () => {
+  const { dir, commit } = repo();
+  writeFileSync(join(dir, ".prettierrc.json"), '{ "printWidth": 160 }\n');
+  commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a   = [1,2];\n", "notes.md": "#  x\n" });
+  const run = factory(dir, "format", "HEAD~1..HEAD");
+  assert.equal(run.code, 1);
+  assert.match(run.err, /✗ format: 1 violation\(s\)\n {2}src\/a\.ts \[format\] not formatted/);
+  assert.equal(factory(dir, "format", "HEAD~1..HEAD", "--write").code, 0);
+  assert.equal(readFileSync(join(dir, "src/a.ts"), "utf8"), "export const a = [1, 2];\n");
+  assert.match(factory(dir, "format", "HEAD~1..HEAD").out, /✓ format: no violations/);
 });
