@@ -7,6 +7,7 @@ _min_copier_version: "9.0.0"
 _exclude:
   - copier.yml
   - .git
+  - .githooks
   - node_modules
   - dist
   - brand/README.md
@@ -48,6 +49,7 @@ _exclude:
 _skip_if_exists:
   - README.md
   - .gitignore
+  - .gitattributes
   - .github/dependabot.yml
 
 _message_after_copy: |
