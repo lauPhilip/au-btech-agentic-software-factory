@@ -46,7 +46,7 @@ interface Proved {
 }
 type Deps = { log: Log; hub: Hub };
 
-export const GAPS_LABEL = "done-with-gaps";
+const GAPS_LABEL = "done-with-gaps";
 
 export function proofStatus(verdict: Verdict, criteria: Checked[]): ProofStatus {
   if (verdict !== "verified") return "not proven";

@@ -10,6 +10,7 @@ import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { verifyPrompt } from "./verify.ts";
+import { closesLine } from "./review.ts";
 import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
 import { RunLog } from "./proof.ts";
 import type { Verifying } from "./proofrecord.ts";
@@ -30,7 +31,7 @@ export interface Thread {
 
 export function prText(s: Thread, checks: CheckRun): { title: string; body: string } {
   const passed = checks.results.map((r) => `- ✓ ${r.name}`).join("\n");
-  const body = `Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${passed}`;
+  const body = `${closesLine(s.prompt)}Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${passed}`;
   return { title: s.prompt.split("\n")[0].slice(0, 72), body };
 }
 

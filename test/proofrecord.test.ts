@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { RunLog } from "../wizard/server/proof.ts";
-import { autoVerify, makeRecord, proofGate, proofHold, proveVerdict, type ProofRecord } from "../wizard/server/proofrecord.ts";
+import { autoVerify, makeRecord, proofGate, proofHold, proofStatus, proveVerdict, saveProof, type ProofRecord } from "../wizard/server/proofrecord.ts";
 import type { CheckRun } from "../wizard/server/checks.ts";
 
 const ok = (id: string) => ({ id, text: id, source: "issue" as const, status: "proven" as const, evidence: [] });
@@ -25,6 +25,9 @@ test("a record is proven, has gaps, or is not proven, and counts red then green 
   assert.equal(makeRecord(C, "verified", "v", [ok("C1")]).status, "proven");
   assert.equal(makeRecord(C, "verified", "v", [ok("C1"), gap("C2")]).status, "gaps");
   assert.equal(makeRecord(C, "not verified", "v", [ok("C1")]).status, "not proven");
+  assert.equal(proofStatus("not verifiable", []), "not proven");
+  const dir = mkdtempSync(join(tmpdir(), "record-"));
+  assert.equal(JSON.parse(readFileSync(saveProof(dir, makeRecord(C, "verified", "v", [gap("C1")])), "utf8")).status, "gaps");
   const tests = [
     { file: "a", base: "fail" as const, kind: "red-green" as const, legacy: false, output: "" },
     { file: "b", base: "pass" as const, kind: "always-green" as const, legacy: false, output: "" },
