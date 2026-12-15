@@ -76,7 +76,7 @@ test("a UI change gets before and after shots at each width with console lines; 
   assert.equal(state.threads["thread-1"].shots?.shots.length, 8);
 });
 
-test("an app that never answers is reported as an error, not a hang", async () => {
+test("an app that never answers, or a capture that never ends, is reported as an error, not a hang", async () => {
   const repo = mkdtempSync(join(tmpdir(), "shots-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { encoding: "utf8" }).trim();
   writeFileSync(join(repo, "index.html"), "<p>x</p>");
@@ -91,4 +91,10 @@ test("an app that never answers is reported as an error, not a hang", async () =
   assert.deepEqual(record.shots, []);
   assert.equal(record.errors.length, 2);
   assert.match(record.errors[1], /^after: the app did not answer at .+ within 1s$/);
+
+  const up = `"${process.execPath}" -e "require('http').createServer((q, s) => s.end('x')).listen(${port})"`;
+  const stuck = { ...config, start: up, wait_seconds: 1, waitSeconds: 1 };
+  const hung = (await verifyShots({ repo, worktrees: ".factory/worktrees", config: stuck, base, commit: base, worktree: repo, thread: "t3", capture: () => new Promise(() => {}) }))!;
+  assert.deepEqual(hung.shots, []);
+  assert.match(hung.errors.join("\n"), /after: the capture of \/ at 1280px did not finish within 1s/);
 });
