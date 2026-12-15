@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { parse, parseDocument } from "yaml";
 import type { Hub } from "./hub.ts";
 import { isFactoryRepo } from "./repos.ts";
+import { readContextItems } from "../../src/context.ts";
 
 export interface ProjectRepo {
   github: string;
@@ -33,6 +34,7 @@ export interface Project {
   threads: { approval: "ask" | "auto"; workspace: "local" | "cloud"; max_parallel?: number };
   context: string;
   notes: { path: string; text: string }[];
+  files?: { path: string; text: string }[];
 }
 
 const DIR = "factory/projects";
@@ -56,7 +58,10 @@ export function readProject(repo: string, name: string): Project {
         .sort()
         .map((f) => ({ path: `${DIR}/${name}/notes/${f}`, text: readFileSync(join(notesDir, f), "utf8") }))
     : [];
-  return { ...project, context, notes };
+  const files = readContextItems(repo, name, project.context_files ?? [])
+    .filter((i) => i.kind === "file")
+    .map((i) => ({ path: i.name, text: i.text }));
+  return { ...project, context, notes, ...(files.length > 0 && { files }) };
 }
 
 export function setProjectAgent(repo: string, name: string, agent: string, agents: string[]): void {

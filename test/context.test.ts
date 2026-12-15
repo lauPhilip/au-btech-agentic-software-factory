@@ -1,5 +1,6 @@
 // Project context for the lead (src/context.ts): items are read from the project folder and context_files, and the check names files that are
-// missing, outside the repo or in a closed zone, and context that breaks the 8 KB per file or 24 KB in all caps.
+// missing, outside the repo or in a closed zone, and context that breaks the 8 KB per file or 24 KB in all caps. The lead's block (wizard/server/context.ts)
+// puts the brief first, and a restarted lead reads the files again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -7,6 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contextProblems, readContextItems } from "../src/context.ts";
 import { readProjectChecks } from "../src/checks/projects.ts";
+import { contextBlock, readsSystemPrompt } from "../wizard/server/context.ts";
+import { readProject } from "../wizard/server/projects.ts";
+import { primer } from "../wizard/server/lead.ts";
 
 function repo(): string {
   const ctx = mkdtempSync(join(tmpdir(), "context-"));
@@ -49,4 +53,41 @@ test("context check: missing, outside and closed files, and the per file and tot
 
 test("the factory's own project passes the context check", () => {
   assert.deepEqual(readProjectChecks(), []);
+});
+
+test("context block: brief first, then notes, context files and my notes; the hash changes with the text; only claude-agent-acp reads the system prompt", () => {
+  const block = contextBlock({
+    context: "Brief\n",
+    notes: [{ path: "notes/a.md", text: "Note" }],
+    files: [{ path: "AGENTS.md", text: "Rules" }],
+    mine: [{ path: "away.md", text: "Away" }],
+  });
+  assert.equal(
+    block.text,
+    "Brief\n\n## Notes\n\n### notes/a.md\n\nNote\n\n## Context files\n\n### AGENTS.md\n\nRules\n\n## My notes (only on this PC)\n\n### away.md\n\nAway",
+  );
+  assert.deepEqual(
+    block.items.map((i) => `${i.kind} ${i.name} ${i.size}`),
+    ["brief context.md 6", "note notes/a.md 4", "file AGENTS.md 5", "mine away.md 4"],
+  );
+  assert.match(block.hash, /^[0-9a-f]{4}$/);
+  assert.notEqual(contextBlock({ context: "Brief 2", notes: [] }).hash, block.hash);
+  assert.equal(contextBlock({ context: "", notes: [] }).text, "");
+  assert.ok(readsSystemPrompt({ command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.116.0"] }));
+  assert.ok(!readsSystemPrompt({ command: "npx", args: ["-y", "@agentclientprotocol/codex-acp@2.13.0"] }));
+});
+
+test("a project reads its context files, and a restarted lead's primer has the new text", () => {
+  const ctx = repo();
+  writeFileSync(
+    join(ctx, "factory/projects/p/project.yaml"),
+    "version: 1\nname: p\ndescription: P\nrepos: [{ github: a/b }]\nthreads: { approval: ask, workspace: local }\ncontext_files: [rules/code.md]\n",
+  );
+  writeFileSync(join(ctx, "rules/code.md"), "Small PRs");
+  assert.match(
+    primer(readProject(ctx, "p")),
+    /Threads do not see the project context below[\s\S]*## Project context\n\nBrief\n\n## Notes[\s\S]*### rules\/code.md\n\nSmall PRs/,
+  );
+  writeFileSync(join(ctx, "rules/code.md"), "Tiny PRs");
+  assert.match(primer(readProject(ctx, "p")), /Tiny PRs/);
 });
