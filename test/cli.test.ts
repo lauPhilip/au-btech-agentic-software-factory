@@ -1,4 +1,4 @@
-// Feature tests for `factory check` (writing included), `factory init`, `factory readiness` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
+// Feature tests for `factory check` (writing and health included), `factory init`, `factory readiness` and the usage text: runs the CLI as a command in a temp git repo, the way CI and people
 // use it, and checks the output and exit codes. More CLI tests are in cli-run.test.ts and cli-signals.test.ts, so the three files run at the same time.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ test("factory check all passes a commit that follows every rule", () => {
   commit(`(add): two files${TRAILER}`, { "src/a.ts": "export const a = 1;\n", "src/b.ts": "export const b = 2;\n" });
   const run = factory(dir, "check", "all", "HEAD~1..HEAD");
   assert.equal(run.code, 0, run.err);
-  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
+  for (const name of ["commits", "pr-size", "files", "writing", "autonomy", "connectors", "projects", "delivery", "decisions", "health"]) assert.match(run.out, new RegExp(`✓ ${name}: no violations`));
   mkdirSync(join(dir, "lib"));
   for (const f of ["a", "b"]) execFileSync("git", ["-C", dir, "mv", `src/${f}.ts`, `lib/${f}.ts`], { stdio: "ignore" });
   commit(`(refactor): move two files${TRAILER}`, {});
@@ -37,6 +37,10 @@ test("factory check fails with the broken rules and their commit", () => {
 
   const decision = (n: string, extra = "") => `---\nid: ADR-${n}\ntitle: "T"\nstatus: accepted\ndate: 2026-12-10\ndecision-makers: ["@ada"]\n${extra}---\n# ${n}\n`;
   commit(`(add): two decisions${TRAILER}`, { "factory/decisions/0001-a.md": decision("0001"), "factory/decisions/0002-b.md": decision("0002", "supersedes: [ADR-0001]\n") });
+  commit(`(add): a wide exception${TRAILER}`, { "factory/health/exceptions.yaml": "exceptions:\n  - { tool: knip, file: src/*, name: x }\n", "README.md": "# y\n" });
+  const health = factory(dir, "check", "health");
+  assert.equal(health.code, 1);
+  assert.match(health.err, /exceptions.yaml #1 \[health-wildcard\] file names one finding/);
   const links = factory(dir, "check", "decisions");
   assert.equal(links.code, 1);
   assert.match(links.err, /0002-b\.md \[decision-link\] ADR-0001 must have status superseded/);
