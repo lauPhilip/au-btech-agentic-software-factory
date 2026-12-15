@@ -88,7 +88,11 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   writeFileSync(join(dir, "package.json"), '{ "scripts": { "test": "node --test", "lint": "eslint ." } }\n');
   const run = factory(dir, "init");
   assert.equal(run.code, 0, run.err);
-  assert.match(run.out, /✓ init: updated .github\/CODEOWNERS, factory\/autonomy.yaml, factory\/wizard.yaml/);
+  assert.match(run.out, /✓ init: updated .github\/CODEOWNERS, factory\/autonomy.yaml, factory\/wizard.yaml, factory\/health\/tools.yaml/);
+  assert.deepEqual(
+    parseYaml(readFileSync(join(dir, "factory/health/tools.yaml"), "utf8")).tools.map((t: { name: string }) => t.name),
+    ["knip"],
+  );
   const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
   assert.deepEqual(checks, [{ name: "lint", run: "npm run lint" }, { name: "tests", run: "npm test" }, { name: "factory" }]);
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
