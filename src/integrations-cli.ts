@@ -15,7 +15,11 @@ async function verify(name: string): Promise<Violation[]> {
   const source = `integrations/${name}/connector.yaml`;
   if (!existsSync(`integrations/${name}/tools.yaml`)) return checkContract(loadConnector(name), source);
   try {
-    return compareTools(loadConnector(name), readScriptTools(resolve("integrations", name)).map((t) => t.name), source);
+    return compareTools(
+      loadConnector(name),
+      readScriptTools(resolve("integrations", name)).map((t) => t.name),
+      source,
+    );
   } catch (err) {
     return [{ sha: source, rule: "connector-contract", detail: (err as Error).message }];
   }
@@ -27,7 +31,9 @@ export async function integrations(action: string | undefined, name: string | un
     const problems = newIntegration(name, template);
     for (const p of problems) console.error(`✗ ${name}: ${p}`);
     if (problems.length > 0) process.exit(1);
-    console.log(`✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`);
+    console.log(
+      `✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`,
+    );
     return true;
   }
   if (!existsSync(`integrations/${name}/connector.yaml`)) {

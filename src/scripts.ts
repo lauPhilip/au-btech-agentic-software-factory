@@ -51,7 +51,9 @@ export function readScriptTools(dir: string, schemaPath = join(dir, "..", "scrip
 
 export function inputSchema(tool: ScriptTool): { type: "object"; properties: Record<string, object>; required: string[] } {
   const inputs = Object.entries(tool.inputs ?? {});
-  const properties = Object.fromEntries(inputs.map(([n, i]) => [n, { type: i.type, description: i.description, ...(i.pattern ? { pattern: i.pattern } : {}) }]));
+  const properties = Object.fromEntries(
+    inputs.map(([n, i]) => [n, { type: i.type, description: i.description, ...(i.pattern ? { pattern: i.pattern } : {}) }]),
+  );
   return { type: "object", properties, required: inputs.map(([n]) => n) };
 }
 
