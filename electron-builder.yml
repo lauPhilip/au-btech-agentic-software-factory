@@ -5,6 +5,7 @@
 # Two short steps (Welcome, Finish) in our look: the side panel and header come from npm run brand:art, the pages from brand/installer/installer.nsh.
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
+# Linux gets a .deb (sets up the Chromium sandbox, the pick on Ubuntu) and an AppImage, x64, with the 1024 px icon from npm run brand:art (specs/mac-linux-installers/proposal.md).
 appId: io.github.lauphilip.factory-wizard
 productName: Factory Wizard
 copyright: Apache-2.0
@@ -14,6 +15,8 @@ directories:
 extraMetadata:
   name: factory-wizard
   main: dist/wizard/main.js
+  homepage: https://github.com/lauPhilip/au-btech-agentic-software-factory
+  description: Run and review coding agents in your own repo
 files:
   - dist/wizard/**
   - dist/wizard-ui/**
@@ -56,5 +59,16 @@ linux:
   extraResources:
     - from: node_modules/@vscode/ripgrep-linux-x64/bin
       to: ripgrep
-  target: dir
+  target:
+    - target: deb
+      arch: [x64]
+    - target: AppImage
+      arch: [x64]
   executableName: factory-wizard
+  icon: dist/brand/icon.png
+  category: Development
+  synopsis: Run and review coding agents in your own repo
+  maintainer: Factory Wizard <92298088+lauPhilip@users.noreply.github.com>
+  artifactName: Factory-Wizard-${version}-linux-${arch}.${ext}
+deb:
+  packageCategory: devel
