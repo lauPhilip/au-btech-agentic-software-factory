@@ -110,7 +110,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, branch, worktree, state }) => ({ id, repo, name, change, after, branch, worktree, state }));
+  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; url?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, url, branch, worktree, state }) => ({ id, repo, name, change, after, url, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);

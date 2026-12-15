@@ -6,6 +6,7 @@
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 // It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
+// While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
@@ -21,6 +22,8 @@ import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classi
 import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
 import { IssuePoller } from "./server/poll.ts";
+import { EVERY, MergeWatch } from "./server/merge-watch.ts";
+import { ghComment } from "./server/changes.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
 import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerTriggers } from "./server/triggers-view.ts";
@@ -281,6 +284,8 @@ function start(repo: string): void {
   const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
+  const merges = new MergeWatch(gh, ghComment);
+  setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
