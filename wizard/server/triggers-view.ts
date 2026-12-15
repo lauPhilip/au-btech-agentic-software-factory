@@ -7,7 +7,7 @@ import { isMap, isSeq, parseDocument } from "yaml";
 import type { FactoryEvent } from "../../src/events/history.ts";
 import type { Hub } from "./hub.ts";
 import type { Mode } from "./gate.ts";
-import { paused, trustStage } from "./admit.ts";
+import { lastVerdicts, paused, trustStage } from "./admit.ts";
 import type { Trigger } from "./triggers.ts";
 
 export interface TriggersView {
@@ -30,11 +30,8 @@ function line(e: FactoryEvent): string {
 export function triggersView(triggers: Trigger[], events: FactoryEvent[], modes: Record<string, Mode>, now = new Date()): TriggersView {
   const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
   const fired = events.filter((e) => e.type === "trigger.fired" && e.at >= day);
-  const verdicts = events
-    .filter((e) => e.type === "verify.verdict")
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-10);
-  const ok = verdicts.filter((e) => (e.data as { verdict?: string }).verdict === "verified").length;
+  const verdicts = lastVerdicts(events);
+  const ok = verdicts.filter((v) => v.ok).length;
   return {
     triggers: triggers.map((t) => ({
       ...t,

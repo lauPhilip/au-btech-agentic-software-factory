@@ -59,13 +59,41 @@ A filled host must still be one plain host name. So a setting can never add a wi
 
 For another language, copy the folder by hand and change `run`, for example to `uv run integrations/<name>/server.py`.
 
+### Shared code for TypeScript connectors
+
+`integrations/_lib/` holds what most connectors need, so each one stays small:
+
+- `http.mts`: a GET-only JSON client that only calls the one host it was started for.
+- `server.mts`: a read-only MCP server built from a table of tools, with input checks.
+- `odata.mts`: paging inputs (`top`, `skip`, `filter`), id checks and page shapes for OData systems such as SAP and Business Central.
+- `session.mts`: sign-in for systems that give a session cookie, such as SAP Business One.
+
+### Tokens from a client ID and secret
+
+Many systems sign in with OAuth client credentials. `factory token oauth` swaps a client ID and secret for a token. The token lives at most 60 minutes, and the connector never sees the secret. Its flags name environment variables, never values:
+
+```yaml
+settings:
+  BC_TENANT: { label: Tenant ID }
+keys:
+  BC_CLIENT_ID: { label: Client ID }
+  BC_CLIENT_SECRET: { label: Client secret }
+secrets: [BC_TOKEN]
+mint:
+  BC_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://login.microsoftonline.com/${BC_TENANT}/oauth2/v2.0/token
+    --client-id BC_CLIENT_ID --client-secret BC_CLIENT_SECRET --scope https://api.businesscentral.dynamics.com/.default
+```
+
+Add `--auth basic` when the system wants the client in a Basic header. Add `--grant password --username <VAR> --password <VAR>` for a password grant.
+
 ## Add a connector to a project
 
 In Factory Wizard, open **Store** in the projects column. It shows every connector as a card. You can search, and filter by Draft, Reviewed or Added. Open a card to see its hosts and what each tool may do, then click **Add to <project>**. Drafts can be added too, with a warning.
 
 This writes `connectors:` in `factory/projects/<project>/project.yaml` and the tool policy in `factory/permissions.json`. From then on, the project's lead and every new thread start with the connector.
 
-If the connector lists `settings` or `keys`, its card has a **Connect** form. Type in your instance name and your own keys for a test or sandbox account, then click **Save**. Settings are saved as plain text. Keys are encrypted with your computer's secure store, in the Wizard's own folder on this PC, never in the repo. A saved key shows as "saved"; type a new one to replace it. On a computer with no secure store, keys are not saved. Set them as environment variables instead.
+If the connector lists `settings` or `keys`, its card has a **Connect** form. Type in your instance name and your own keys for a test or sandbox account, then click **Save**. Settings are saved as plain text. Keys are encrypted with your computer's secure store, in the Wizard's own folder on this PC, never in the repo. A saved key shows as "saved"; type a new one to replace it. On a computer with no secure store, keys are not saved. Set them as environment variables instead. To remove all saved keys, delete `connector-keys.json` in the Wizard's folder.
 
 Without the Wizard, `npm run factory -- integrations add <name>` adds the connector to `.mcp.json` for the whole repo.
 
