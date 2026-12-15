@@ -240,6 +240,9 @@ export interface TriggersView {
     stopAt: string;
     start?: string;
     end?: string;
+    minutes?: number;
+    tool?: string;
+    last?: string;
     paused?: string;
     today: number;
   }[];
