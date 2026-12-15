@@ -45,9 +45,21 @@ test("the page runs on wizard:// with no Node, only the preload bridge, and a st
     document.body.append(script);
     await fetch("https://example.com/").catch(() => undefined);
     await new Promise((r) => setTimeout(r, 200));
-    return { require: typeof w.require, process: typeof w.process, bridge: Object.keys(w.wizard as object).sort(), injected: w.injected ?? false, violated: violated.sort() };
+    return {
+      require: typeof w.require,
+      process: typeof w.process,
+      bridge: Object.keys(w.wizard as object).sort(),
+      injected: w.injected ?? false,
+      violated: violated.sort(),
+    };
   });
-  assert.deepEqual(seen, { require: "undefined", process: "undefined", bridge: ["onEvent", "send"], injected: false, violated: ["connect-src", "script-src-elem"] });
+  assert.deepEqual(seen, {
+    require: "undefined",
+    process: "undefined",
+    bridge: ["onEvent", "send"],
+    injected: false,
+    violated: ["connect-src", "script-src-elem"],
+  });
 });
 
 test("picking a project shows its description, repos and thread settings on the Project page", async () => {
@@ -110,7 +122,10 @@ test("with no repo yet, a Welcome window explains it, says when a folder is not 
     await page.getByRole("heading", { name: "Welcome to Factory Wizard" }).waitFor();
     await page.getByRole("link", { name: "How to set one up" }).waitFor();
     await page.getByRole("link", { name: "Open a factory repo" }).click();
-    await page.getByRole("alert").getByText(/not a factory repo/).waitFor();
+    await page
+      .getByRole("alert")
+      .getByText(/not a factory repo/)
+      .waitFor();
     const main = app.waitForEvent("window");
     await page.getByRole("link", { name: "Open a factory repo" }).click();
     const next = await main;
@@ -122,7 +137,11 @@ test("with no repo yet, a Welcome window explains it, says when a folder is not 
 });
 
 test("a newer release shows an Update button with what changed, and Skip this version hides it for good", async () => {
-  const release = { tag_name: "v9.9.9", html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9", body: "- Faster start\n- Fewer clicks" };
+  const release = {
+    tag_name: "v9.9.9",
+    html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9",
+    body: "- Faster start\n- Fewer clicks",
+  };
   const server = createServer((_req, res) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(release)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   process.env.FACTORY_WIZARD_UPDATES = "";
@@ -159,7 +178,11 @@ test("a newer release shows an Update button with what changed, and Skip this ve
 });
 
 test("the Store build never shows the Update button, and About says the Store updates it", async () => {
-  const release = { tag_name: "v9.9.9", html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9", body: "- Faster start" };
+  const release = {
+    tag_name: "v9.9.9",
+    html_url: "https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/tag/v9.9.9",
+    body: "- Faster start",
+  };
   const server = createServer((_req, res) => res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(release)));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   process.env.FACTORY_WIZARD_UPDATES = "";
@@ -183,19 +206,23 @@ test("the Store build never shows the Update button, and About says the Store up
   }
 });
 
-test("the installed app on Mac or Linux finds tools on the login shell's PATH when it starts with a short one", { skip: !process.env.WIZARD_EXE || process.platform === "win32" }, async () => {
-  const dir = mkdtempSync(join(tmpdir(), "login-shell-"));
-  mkdirSync(join(dir, "bin"));
-  for (const tool of ["node", "npx", "git"]) writeFileSync(join(dir, "bin", tool), "#!/bin/sh\n", { mode: 0o755 });
-  const shell = join(dir, "shell");
-  writeFileSync(shell, `#!/bin/sh\necho "a shell banner"\necho __FACTORY_WIZARD_ENV__\necho "PATH=${join(dir, "bin")}"\necho __FACTORY_WIZARD_ENV__\n`);
-  chmodSync(shell, 0o755);
-  const short = await openWizard({ env: { PATH: "/nowhere", SHELL: shell } });
-  try {
-    const bar = short.page.getByRole("complementary", { name: "Setup" });
-    await bar.getByText("GitHub CLI:").waitFor();
-    for (const tool of ["Node:", "npx:", "git:"]) assert.equal(await bar.getByText(tool, { exact: true }).count(), 0, tool);
-  } finally {
-    await short.close();
-  }
-});
+test(
+  "the installed app on Mac or Linux finds tools on the login shell's PATH when it starts with a short one",
+  { skip: !process.env.WIZARD_EXE || process.platform === "win32" },
+  async () => {
+    const dir = mkdtempSync(join(tmpdir(), "login-shell-"));
+    mkdirSync(join(dir, "bin"));
+    for (const tool of ["node", "npx", "git"]) writeFileSync(join(dir, "bin", tool), "#!/bin/sh\n", { mode: 0o755 });
+    const shell = join(dir, "shell");
+    writeFileSync(shell, `#!/bin/sh\necho "a shell banner"\necho __FACTORY_WIZARD_ENV__\necho "PATH=${join(dir, "bin")}"\necho __FACTORY_WIZARD_ENV__\n`);
+    chmodSync(shell, 0o755);
+    const short = await openWizard({ env: { PATH: "/nowhere", SHELL: shell } });
+    try {
+      const bar = short.page.getByRole("complementary", { name: "Setup" });
+      await bar.getByText("GitHub CLI:").waitFor();
+      for (const tool of ["Node:", "npx:", "git:"]) assert.equal(await bar.getByText(tool, { exact: true }).count(), 0, tool);
+    } finally {
+      await short.close();
+    }
+  },
+);

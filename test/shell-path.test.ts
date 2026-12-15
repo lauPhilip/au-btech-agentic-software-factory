@@ -9,7 +9,10 @@ import { join } from "node:path";
 import { fixPath, mergePath, readShellPath, type Run } from "../wizard/server/shell-path.ts";
 
 const MARK = "__FACTORY_WIZARD_ENV__";
-const answer = (path: string): Run => () => `Welcome back!\nPATH=/banner/bin\n${MARK}\nHOME=/x\nPATH=${path}\n${MARK}\n`;
+const answer =
+  (path: string): Run =>
+  () =>
+    `Welcome back!\nPATH=/banner/bin\n${MARK}\nHOME=/x\nPATH=${path}\n${MARK}\n`;
 const fails: Run = () => {
   throw new Error("timed out");
 };
@@ -17,7 +20,10 @@ const fails: Run = () => {
 test("reads PATH from between the markers, not from a banner", () => {
   assert.equal(readShellPath("/bin/zsh", {}, answer("/opt/homebrew/bin:/usr/bin")), "/opt/homebrew/bin:/usr/bin");
   assert.equal(readShellPath("/bin/zsh", {}, fails), undefined);
-  assert.equal(readShellPath("/bin/zsh", {}, () => "no markers"), undefined);
+  assert.equal(
+    readShellPath("/bin/zsh", {}, () => "no markers"),
+    undefined,
+  );
 });
 
 test("merges folders in order without repeats or empty parts", () => {

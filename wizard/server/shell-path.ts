@@ -9,13 +9,20 @@ const FALLBACK: Record<string, string[]> = { darwin: ["/opt/homebrew/bin", "/usr
 
 export type Run = (shell: string, args: string[], env: NodeJS.ProcessEnv) => string;
 
-const run: Run = (shell, args, env) => execFileSync(shell, args, { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"], env: { ...env, DISABLE_AUTO_UPDATE: "true" } });
+const run: Run = (shell, args, env) =>
+  execFileSync(shell, args, { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"], env: { ...env, DISABLE_AUTO_UPDATE: "true" } });
 
 export function readShellPath(shell: string, env: NodeJS.ProcessEnv = process.env, exec: Run = run): string | undefined {
   try {
     const out = exec(shell, ["-ilc", `echo ${MARK}; command env; echo ${MARK}`], env);
     const inside = out.split(MARK)[1] ?? "";
-    return inside.split("\n").find((line) => line.startsWith("PATH="))?.slice(5).trim() || undefined;
+    return (
+      inside
+        .split("\n")
+        .find((line) => line.startsWith("PATH="))
+        ?.slice(5)
+        .trim() || undefined
+    );
   } catch {
     return undefined;
   }
