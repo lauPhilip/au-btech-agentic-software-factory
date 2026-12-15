@@ -2,7 +2,6 @@
 # Take a file off this list in the change that splits it.
 wizard/ui/state.ts
 wizard/server/sessions.ts
-test/checks.test.ts
 test/wizard.test.ts
 test/agents.test.ts
 test/connectors.test.ts
