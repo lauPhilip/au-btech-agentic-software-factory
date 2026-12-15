@@ -8,6 +8,7 @@ import { headOf, isCurrent, type CheckRun } from "./checks.ts";
 import { examplesText, matchingExamples } from "./domain.ts";
 import type { Finding } from "./findings.ts";
 import { changedFunctions, type NewFunction } from "./newcode.ts";
+import { criteriaText, type Criteria } from "./criteria.ts";
 
 export const VERDICTS = ["verified", "not verified", "not verifiable"] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -17,6 +18,7 @@ export interface VerifyTask {
   commit: string;
   task: string;
   proposals: string[];
+  criteria?: Criteria;
 }
 
 const LINE = /^\W*verdict\W*\s*(not verifiable|not verified|verified)\b/i;
@@ -79,6 +81,7 @@ export function verifyPrompt(repo: string, task: VerifyTask): string {
     "Proposals in this change:",
     proposals,
     "",
+    ...(task.criteria ? [criteriaText(task.criteria), ""] : []),
     ...[examplesText(matchingExamples(repo, [task.task, ...task.proposals].join("\n")))].filter(Boolean).flatMap((t) => [t, ""]),
     ...[duplicateHunt(changedFunctions(repo, task.base, task.commit))].filter(Boolean).flatMap((t) => [t, ""]),
     steps.trim(),

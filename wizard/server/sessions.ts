@@ -2,7 +2,7 @@
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
 // Threads that share a change name are parts of one change across repos; their pull requests link each other (see changes.ts).
-// Verify also starts Verify screenshots (screenshots.ts) when the thread changed UI files.
+// Verify starts in handover.ts, with the thread's criteria and Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -17,7 +17,7 @@ import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
-import { acceptance, addVerifyWorktree, parseVerdict, verifyPrompt, type VerdictRecord } from "./verify.ts";
+import { acceptance, addVerifyWorktree, parseVerdict, type VerdictRecord } from "./verify.ts";
 import { countFindings, heldBy, parseFindings, saveSarif } from "./findings.ts";
 import { decideProposal, readFactory, readProposals } from "./factory.ts";
 import { inRepo, openLog, type Log } from "./log.ts";
@@ -25,7 +25,9 @@ import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
 import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts";
-import { shootLater, withImages, type Capture } from "./screenshots.ts";
+import type { Capture } from "./screenshots.ts";
+import { startVerify } from "./handover.ts";
+import type { Criteria } from "./criteria.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -56,6 +58,7 @@ interface Session {
   tries: number;
   verifies?: string;
   verdict?: VerdictRecord;
+  criteria?: Criteria;
   stop?: () => void;
   pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
 }
@@ -276,20 +279,11 @@ export class Sessions {
 
   closeAll = async (): Promise<void> => void (await Promise.all([...this.sessions.keys()].map((id) => this.close(id))));
 
-  async verify(session: string | undefined): Promise<string> {
+  verify = (session: string | undefined): Promise<string> => {
     const s = this.get(session);
-    const run = s.checks;
-    if (!run?.ok || run.scope !== "full" || !isCurrent(run, s.worktree)) throw new Error("run all checks at the latest commit before verifying");
     const proposals = this.review(s.id).proposals.map((p) => p.path);
-    const prompt = verifyPrompt(s.repo, { base: s.base, commit: run.commit, task: s.prompt, proposals });
-    const id = await this.start(prompt, s.config.verifyAgent, [], undefined, s);
-    this.log(s.id, "verify.started", { commit: run.commit, verifier: id });
-    this.hub.broadcast({ type: "verify.started", session: s.id, data: { commit: run.commit, verifier: id } });
-    const capture = this.capture, shots = s.config.screenshots;
-    if (capture && shots) shootLater({ repo: s.repo, worktrees: s.config.worktrees, config: shots, base: s.base, commit: run.commit, worktree: s.worktree, thread: s.id, capture },
-      (data) => (this.log(s.id, "verify.screenshots", data), this.hub.broadcast({ type: "verify.screenshots", session: s.id, data: withImages(data) })));
-    return id;
-  }
+    return startVerify(s, { start: (prompt) => this.start(prompt, s.config.verifyAgent, [], undefined, s), log: this.log, hub: this.hub, proposals, capture: this.capture });
+  };
 
   private verdict(verifier: Session): void {
     const verdict = parseVerdict(verifier.reply);
