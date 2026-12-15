@@ -6,7 +6,7 @@ import { doing } from "./doing.ts";
 export type Step = Extract<Item, { kind: "tool" }> | (Extract<Item, { kind: "message" }> & { role: "thought" });
 export type Row = Item | { kind: "steps"; steps: Step[] };
 
-export function isStep(i: Item): i is Step {
+function isStep(i: Item): i is Step {
   return i.kind === "tool" || (i.kind === "message" && i.role === "thought");
 }
 
