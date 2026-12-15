@@ -4,9 +4,9 @@
 // recommended rules, through a pinned npx, so a PC needs Node only. secretlint masks the secret in its report. Findings point back to the
 // commit, file and line. See rules/security.md and factory/security.yaml.
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Violation } from "../checks/commits.js";
 import { readSecurity, skipped } from "./config.js";
 
@@ -82,10 +82,16 @@ export function toViolations(reports: Report[], files: Map<string, Added>): Viol
   });
 }
 
+const NPX = ["node_modules/npm/bin/npx-cli.js", "../lib/node_modules/npm/bin/npx-cli.js"]
+  .map((p) => join(dirname(process.execPath), p))
+  .find((p) => existsSync(p));
+
 function scan(tool: string, paths: string[], cwd: string): Report[] {
-  const quote = (s: string) => `"${s}"`;
-  const command = ["npx", "-y", tool, "--format", "json", "--no-glob", "--no-gitignore", "--no-color", ...paths].map(quote).join(" ");
-  const run = spawnSync(command, { cwd, shell: true, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, windowsHide: true });
+  const args = ["-y", tool, "--format", "json", "--no-glob", "--no-gitignore", "--no-color", ...paths];
+  const options = { cwd, encoding: "utf8" as const, maxBuffer: 64 * 1024 * 1024, windowsHide: true };
+  const run = NPX
+    ? spawnSync(process.execPath, [NPX, ...args], options)
+    : spawnSync(["npx", ...args].map((s) => `"${s}"`).join(" "), { ...options, shell: true });
   try {
     return JSON.parse(run.stdout) as Report[];
   } catch {

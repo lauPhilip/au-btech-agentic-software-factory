@@ -58,7 +58,8 @@ test("the settings file is optional, and skip takes files and folders", () => {
 test("factory secrets fails on a token in any commit of the range, even one removed later", { timeout: 120_000 }, () => {
   const { dir, commit } = repo();
   commit(`(add): clean${TRAILER}`, { "src/ok.ts": "export const ok = 1;\n" });
-  assert.equal(factory(dir, "secrets", "HEAD~1..HEAD").code, 0);
+  const clean = factory(dir, "secrets", "HEAD~1..HEAD");
+  assert.equal(clean.code, 0, clean.err);
   commit(`(add): config${TRAILER}`, { "src/config.ts": `export const config = {\n  name: "demo",\n  token: "${token()}",\n};\n` });
   commit(`(fix): drop the token${TRAILER}`, { "src/config.ts": 'export const config = { name: "demo" };\n' });
   const run = factory(dir, "secrets", "HEAD~2..HEAD");
@@ -75,7 +76,8 @@ test("factory secrets skips paths from factory/security.yaml and says when the t
     "factory/security.yaml": "secrets:\n  tool: secretlint@14.1.0\n  skip: [test/fixtures/]\n",
     "test/fixtures/token.txt": `${token()}\n`,
   });
-  assert.equal(factory(dir, "secrets", "HEAD~1..HEAD").code, 0);
+  const skip = factory(dir, "secrets", "HEAD~1..HEAD");
+  assert.equal(skip.code, 0, skip.err);
   commit(`(chore): unpinned${TRAILER}`, { "factory/security.yaml": "secrets:\n  tool: secretlint\n" });
   const run = factory(dir, "secrets", "HEAD~1..HEAD");
   assert.equal(run.code, 2);
