@@ -5,7 +5,8 @@
 // With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
 // After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 // The primer carries the project context (wizard/server/context.ts), read fresh at each start. Claude agents get it in the system prompt, others
-// in the first message. Threads never get it; the lead puts what a thread needs into its task brief.
+// in the first message. Threads never get it; the lead puts what a thread needs into its task brief. Before each later message the lead reads
+// the project again; when the context hash changed, the message starts with "Project context changed" and the new context.
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
 import { AgentRunner, UNTRUSTED_RULE } from "./runner.ts";
@@ -49,6 +50,7 @@ export class Lead {
   private stop?: () => void;
   private primed = false;
   private inPrompt = true;
+  private hash = "";
   private local = false;
   private busy = false;
   private github?: string;
@@ -57,7 +59,7 @@ export class Lead {
   private readonly pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
 
   constructor(
-    private readonly project: Project,
+    private project: Project,
     private readonly repo: string,
     private readonly hub: Hub,
     private readonly config: DeskConfig,
@@ -78,6 +80,7 @@ export class Lead {
     this.stop = stop;
     await this.runner.start(target, this.mcpServers, this.inPrompt ? "" : primer(this.project, this.repos()));
     const { hash, items } = contextBlock(this.project);
+    this.hash = hash;
     this.emit("lead.started", { project: this.project.name, repo: this.repo, agent: agent.name, local: this.local, context: { hash, items: items.map((i) => i.name) } });
   }
 
@@ -94,13 +97,27 @@ export class Lead {
       const line = show ? githubLine(await this.gh()) : this.github;
       const note = line !== this.github ? `${line}\n\n` : "";
       this.github = line;
-      const full = this.primed || !this.inPrompt ? `${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
+      const changed = this.primed || !this.inPrompt ? this.changed() : "";
+      const full = this.primed || !this.inPrompt ? `${changed}${note}${text}` : `${primer(this.project, this.repos())}\n\n${note}## The user's message\n\n${text}`;
       this.primed = true;
       return await this.runner.prompt(full);
     } finally {
       this.busy = false;
       this.flush();
     }
+  }
+
+  private changed(): string {
+    try {
+      this.project = readProject(this.repo, this.project.name);
+    } catch {
+      return "";
+    }
+    const block = contextBlock(this.project);
+    if (block.hash === this.hash) return "";
+    this.hash = block.hash;
+    this.emit("lead.context", { hash: block.hash, items: block.items.map((i) => i.name) });
+    return `Project context changed. The new context:\n\n${block.text}\n\n---\n\n`;
   }
 
   get readOutside(): boolean {
