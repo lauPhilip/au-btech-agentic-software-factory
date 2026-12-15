@@ -17,7 +17,7 @@ export interface ProjectRepo {
   about?: string;
 }
 
-export type RepoState = "linked" | "not linked" | "read only";
+type RepoState = "linked" | "not linked" | "read only";
 
 export interface RepoStatus extends ProjectRepo {
   state: RepoState;

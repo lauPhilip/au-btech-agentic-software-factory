@@ -39,12 +39,12 @@ export function pinnedPackage(agent: AgentCommand, locks: Locks = {}): Pinned | 
   return locks[spec] ? { ...pinned, lock: locks[spec] } : pinned;
 }
 
-export function folder(dir: string, pinned: Pinned): string {
+function folder(dir: string, pinned: Pinned): string {
   const hash = pinned.lock ? `_${createHash("sha256").update(JSON.stringify(pinned.lock)).digest("hex").slice(0, 12)}` : "";
   return join(dir, pinned.spec.replace(/[/@]/g, "_") + hash);
 }
 
-export function binOf(dir: string, pinned: Pinned): string | undefined {
+function binOf(dir: string, pinned: Pinned): string | undefined {
   const root = join(folder(dir, pinned), "node_modules", pinned.name);
   const file = join(root, "package.json");
   if (!existsSync(file)) return undefined;

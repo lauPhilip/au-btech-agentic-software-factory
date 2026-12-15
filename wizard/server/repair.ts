@@ -35,11 +35,11 @@ export function classify(run: CheckRun, steps: CheckStep[], previous?: CheckRun,
   return { kind: "retry", failed };
 }
 
-export function budgetGap(failed: string[], tries: number): string {
+function budgetGap(failed: string[], tries: number): string {
   return `${still(failed)} after ${tries} ${tries === 1 ? "try" : "tries"}.`;
 }
 
-export function repairPrompt(run: CheckRun, attempt: number, budget: number): string {
+function repairPrompt(run: CheckRun, attempt: number, budget: number): string {
   const text = run.results
     .filter((r) => !r.ok)
     .map((r) => [`✗ ${r.name}`, ...r.details.slice(-DETAIL_LINES).map((d) => `  ${d}`)].join("\n"));
