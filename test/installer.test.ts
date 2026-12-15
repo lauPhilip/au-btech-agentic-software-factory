@@ -18,7 +18,7 @@ interface BuilderConfig {
   files: string[];
   directories: { buildResources: string };
   win: { target: { target: string }[]; icon: string };
-  appx: { identityName: string; displayName: string; artifactName: string };
+  appx: { identityName: string; displayName: string; publisher: string; publisherDisplayName: string; artifactName: string };
   nsis: { oneClick: boolean; perMachine: boolean; allowElevation: boolean; createStartMenuShortcut: boolean; include: string; installerSidebar: string; installerHeader: string };
 }
 
@@ -33,8 +33,9 @@ test("the installer is a per-user NSIS setup with a Start menu shortcut and no a
   assert.match(scripts["wizard:dist"], /electron-builder --publish never/);
 });
 
-test("the Store package is named Factory Wizard and takes its tiles from the brand art", () => {
-  assert.deepEqual([config.appx.identityName, config.appx.displayName], ["FactoryWizard", "Factory Wizard"]);
+test("the Store package has the Partner Center identity and takes its tiles from the brand art", () => {
+  assert.deepEqual([config.appx.identityName, config.appx.displayName], ["factory-wizard.FactoryWizard", "Factory Wizard"]);
+  assert.deepEqual([config.appx.publisher, config.appx.publisherDisplayName], ["CN=ED3DD3E1-DA0C-4539-A55E-A427926C2D83", "factory-wizard"]);
   assert.match(config.appx.artifactName, /^Factory-Wizard-Store-/);
   assert.equal(config.directories.buildResources, "dist/brand");
   const files = writeArt(mkdtempSync(join(tmpdir(), "tiles-")));
