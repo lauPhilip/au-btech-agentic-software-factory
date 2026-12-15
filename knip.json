@@ -8,8 +8,14 @@
     "wizard/preload.ts",
     "wizard/mcp.ts",
     "wizard/dev.ts",
+    "wizard/agents-lock.ts",
     "integrations/*/src/server.mts",
     "test/**/*.ts"
   ],
-  "project": ["src/**/*.ts", "wizard/**/*.ts", "integrations/**/*.{ts,mts}", "test/**/*.ts"]
+  "project": [
+    "src/**/*.ts",
+    "wizard/**/*.ts",
+    "integrations/**/*.{ts,mts}",
+    "test/**/*.ts"
+  ]
 }

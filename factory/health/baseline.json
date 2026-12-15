@@ -70,6 +70,7 @@
   "knip:wizard/server/models.ts:LocalModel",
   "knip:wizard/server/night.ts:MorningThread",
   "knip:wizard/server/packages.ts:binOf",
+  "knip:wizard/server/packages.ts:folder",
   "knip:wizard/server/projects.ts:RepoState",
   "knip:wizard/server/repair.ts:budgetGap",
   "knip:wizard/server/repair.ts:repairPrompt",
