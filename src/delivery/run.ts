@@ -10,7 +10,7 @@ import { fill, loadDelivery, mayRollBack, readState, saveState, type Environment
 import { resolveSecrets } from "../credentials.js";
 import { writeDeployRecord } from "./record.js";
 
-export interface Step {
+interface Step {
   name: "before" | "deploy" | "smoke" | "rollback";
   command: string;
   ok: boolean;
@@ -28,8 +28,8 @@ export interface DeliverResult {
 }
 
 export type Exec = (command: string, cwd: string, timeoutMs: number, env?: Record<string, string>) => Promise<{ ok: boolean; output: string }>;
-export type Ask = (question: string) => Promise<boolean>;
-export type Log = (type: string, data: unknown, actor: "human" | "gate" | "wizard") => void;
+type Ask = (question: string) => Promise<boolean>;
+type Log = (type: string, data: unknown, actor: "human" | "gate" | "wizard") => void;
 
 export interface DeliverOptions {
   repo?: string;
@@ -44,7 +44,7 @@ export interface DeliverOptions {
 
 const KEEP = 20_000;
 
-export const runShell: Exec = (command, cwd, timeoutMs, env) =>
+const runShell: Exec = (command, cwd, timeoutMs, env) =>
   new Promise((done) => {
     const child = spawn(command, { cwd, shell: true, timeout: timeoutMs, windowsHide: true, env: { ...process.env, ...env } });
     let output = "";
@@ -55,7 +55,7 @@ export const runShell: Exec = (command, cwd, timeoutMs, env) =>
     child.on("close", (code, signal) => done({ ok: code === 0, output: signal ? `${output}\nstopped after ${timeoutMs / 60_000} minutes` : output }));
   });
 
-export function fileLog(repo: string, env: string, by: string): Log {
+function fileLog(repo: string, env: string, by: string): Log {
   const dir = join(repo, ".factory/wizard");
   return (type, data, actor) => {
     mkdirSync(dir, { recursive: true });
