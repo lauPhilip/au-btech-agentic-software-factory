@@ -8,7 +8,7 @@ import type { Violation } from "./commits.js";
 import { longLived } from "../credentials.js";
 
 export const TOOL_CLASSES = ["read", "write", "irreversible", "deny"] as const;
-export type ToolClass = (typeof TOOL_CLASSES)[number];
+type ToolClass = (typeof TOOL_CLASSES)[number];
 
 export interface Connector {
   name: string;
