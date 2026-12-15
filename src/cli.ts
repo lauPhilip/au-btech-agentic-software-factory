@@ -2,7 +2,7 @@
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write] | factory secrets [range]. Exits non-zero on failure.
+// | factory conventions --test | factory format [range] [--write] | factory secrets|packages [range]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -68,7 +68,7 @@ function usage(): never {
   console.error("       factory init");
   console.error("       factory format [range] [--write]");
   console.error("       factory conventions --test");
-  console.error("       factory health [--baseline] | factory secrets [range]");
+  console.error("       factory health [--baseline] | factory secrets|packages [range]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
   console.error("       factory readiness [--run] [--json]");
@@ -271,7 +271,7 @@ if (args[0] === "health") {
   r.err.forEach((l) => console.error(l));
   process.exit(r.code);
 }
-if (args[0] === "secrets") process.exit(security(args));
+if (args[0] === "secrets" || args[0] === "packages") process.exit(await security(args));
 if (args[0] === "metrics") {
   const approvals = args.includes("--github")
     ? approvalsFrom(
