@@ -15,7 +15,8 @@ let repo: string;
 let home: string;
 let wizard: Wizard;
 let created: string;
-const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
 
 before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
@@ -23,13 +24,18 @@ before(async () => {
   cpSync("factory", join(repo, "factory"), { recursive: true });
   const bin = join(home, "bin");
   mkdirSync(bin);
-  const list = JSON.stringify([{ number: 40, title: "(fix): dates", body: "Closes #12", html_url: "https://github.com/o/r/pull/40", head: { ref: "fix-dates" } }]);
+  const list = JSON.stringify([
+    { number: 40, title: "(fix): dates", body: "Closes #12", html_url: "https://github.com/o/r/pull/40", head: { ref: "fix-dates" } },
+  ]);
   created = join(home, "pr-create.txt");
   const pr = `if [ "$1" = "pr" ]; then printf '%s\\n' "$@" > "${created}"; echo https://github.com/o/r/pull/41; exit 0; fi`;
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nif [ "$1" = "api" ]; then echo '${list}'; exit 0; fi\n${pr}\nexit 1\n`);
   chmodSync(join(bin, "gh"), 0o755);
   const ok = JSON.stringify(`"${process.execPath}" -e ""`);
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`);
+  writeFileSync(
+    join(repo, "factory/wizard.yaml"),
+    `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: off\nchecks:\n  - { name: lint, run: ${ok}, related: ${ok} }\n`,
+  );
   git(repo, "init", "-q");
   git(repo, "commit", "-qm", "init", "--allow-empty");
   git(home, "init", "-q", "--bare", "origin.git");
@@ -45,7 +51,9 @@ after(() => {
 
 test("a thread on an issue with an open pull request or thread is refused and says which", { skip: process.platform === "win32" }, async () => {
   await wizard.tellLead("start thread: Fix the date format, closes #12");
-  await wizard.waitFor(/Not started: pull request #40 already works on #12 \(https:\/\/github\.com\/o\/r\/pull\/40\); continue on its branch fix-dates instead\./);
+  await wizard.waitFor(
+    /Not started: pull request #40 already works on #12 \(https:\/\/github\.com\/o\/r\/pull\/40\); continue on its branch fix-dates instead\./,
+  );
   await wizard.waitFor(/Thread: not started\./);
   await wizard.startThread("Add a currency field, closes #13");
   await wizard.tellLead("start thread: Currency field again #13");
