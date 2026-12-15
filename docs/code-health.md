@@ -61,6 +61,14 @@ npm run factory -- conventions --test
 
 Add a rule when an agent makes the same mistake twice. The format follows [rulecast](https://github.com/syv-ai/rulecast), so you can move to it later on Linux or macOS.
 
+The review loop logs what its reviewer finds. When a finding comes back, in two pull requests or in two files of one, `factory lessons` lists it. Then this prints a draft rule for it:
+
+```sh
+npm run factory -- lessons --rules
+```
+
+A person fills in the pattern and the examples, and opens it as a draft PR. Nothing is added by itself.
+
 ## Slow checks
 
 A whole-repo scan can be slow. Give its check `stage: pr` in `factory/wizard.yaml`. It then runs once before a draft PR, not after every turn.
