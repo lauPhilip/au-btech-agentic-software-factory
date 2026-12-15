@@ -75,10 +75,10 @@ export function isCurrent(run: CheckRun | undefined, worktree: string): boolean 
   return run.clean && now.clean && run.commit === now.commit;
 }
 
-export function shell(command: string, cwd: string, env: NodeJS.ProcessEnv): Promise<{ ok: boolean; output: string }> {
+export function shell(command: string, cwd: string, env: NodeJS.ProcessEnv, timeout?: number): Promise<{ ok: boolean; output: string }> {
   return new Promise((done) => {
     let output = "";
-    const child = spawn(command, { cwd, env, shell: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, { cwd, env, shell: true, stdio: ["ignore", "pipe", "pipe"], timeout });
     const keep = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-KEEP));
     child.stdout.on("data", keep);
     child.stderr.on("data", keep);
