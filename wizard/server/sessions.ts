@@ -28,7 +28,7 @@ import { changeSection, ghComment, tellParts, type Comment } from "./changes.ts"
 import type { Capture } from "./screenshots.ts";
 import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
-import { afterPr, autoVerify, proofGate, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
+import { afterPr, autoVerify, proofGate, proofSummary, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
@@ -252,7 +252,7 @@ export class Sessions {
     if (held) throw new Error(held);
     proofGate(s, checks.commit, reason, this.log);
     await this.unique(s.prompt, "No new pull request", s);
-    const { title, body } = prText(s, checks);
+    const { title, body } = prText(s, checks, reason);
     const others = [...this.sessions.values()].filter((o) => o.change && o.change === s.change && o.id !== s.id);
     const parts = others.map((o) => ({ repo: o.name, branch: o.branch, url: o.url }));
     const url = await openDraftPr(s.worktree, s.branch, title, s.change ? `${body}\n\n${changeSection(s.change, parts)}` : body);
@@ -260,7 +260,7 @@ export class Sessions {
     await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     this.log(s.id, "pr.opened", { url });
-    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
+    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url, proof: proofSummary(s.proof, checks.commit) }));
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
     this.track(s, "pr.opened");
     return url;
