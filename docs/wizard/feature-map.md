@@ -84,6 +84,8 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T18 | Checks tied to a commit; after a turn only related tests run, Run all checks runs the full suite | `server/checks.ts`, `server/related.ts` | verify.test.ts: a check run names its commit; related tests | checks.feature: after a turn only related tests run |
 | T19 | Duplicate check: a thread on an issue with an open thread or PR is refused and says which | `server/duplicates.ts`, `server/tools.ts` | duplicates.test.ts | duplicates.feature: refused and says which (skipped on Windows) |
 | T20 | Deliver page: deploy, smoke check, and a rollback that asks a person | `server/deliver.ts`, `ui/deliver.ts` | delivery.test.ts: a good deploy runs before, deploy and smoke… | deliver.feature: deploys from the Deliver page |
+| T21 | Proof criteria: Verify gets C1, C2 and so on from the issue, the proposal and domain examples | `server/criteria.ts`, `server/handover.ts` | criteria.test.ts | verify.feature: the verifier sees the criteria |
+| T22 | Red then green: the change's tests run on the base commit, to show they test the change | `server/redgreen.ts`, `server/handover.ts` | redgreen.test.ts | verify.feature: a real test goes red then green |
 
 Paths are under `wizard/`.
 
