@@ -36,15 +36,15 @@ export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stre
   const child = spawn(command, args, { cwd, env: agentEnv(agent.env, cwd), stdio: ["pipe", "pipe", "pipe"] });
   track(child);
   let tail = "";
-  child.stderr!.on("data", (chunk: Buffer) => {
+  child.stderr.on("data", (chunk: Buffer) => {
     process.stderr.write(chunk);
     tail = (tail + chunk.toString()).slice(-4000);
   });
-  child.stdin!.on("error", (err: NodeJS.ErrnoException) => {
+  child.stdin.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code !== "EPIPE") throw err;
   });
-  const output = Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>;
-  const input = Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>;
+  const output = Writable.toWeb(child.stdin) as WritableStream<Uint8Array>;
+  const input = Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>;
   return { target: acp.ndJsonStream(output, input), child, errors: () => tail };
 }
 

@@ -36,10 +36,10 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, 
 
 function denyQuestions(repo: string, worktree: string): Decide {
   const { map, tools } = readGate(repo);
-  return async (request) => {
+  return (request) => {
     const verdict = judge(map, tools, request.toolCall, worktree);
     const optionId = pickOption(request.options, verdict.verdict === "ask" ? "deny" : verdict.verdict);
-    return optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" };
+    return Promise.resolve(optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" });
   };
 }
 
