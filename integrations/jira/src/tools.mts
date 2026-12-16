@@ -1,8 +1,9 @@
-// Jira and Confluence tools: read only, through Jira's REST API v3 and Confluence's REST API on the company's Atlassian Cloud site.
-// The connector signs in as a bot user with an API token (Basic email:token). Issue keys and page ids are checked before they go in a
-// path. Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
+// Jira and Confluence tools, through Jira's REST API v3 and Confluence's REST API on the company's Atlassian Cloud site. The connector
+// signs in as a bot user with an API token (Basic email:token). Issue keys and page ids are checked before they go in a path. TOOLS are
+// listed under `read` in connector.yaml and WRITES under `write`: they create an issue or a comment, and stay off until JIRA_WRITES is on.
+import { makeGet, makeSend, need, query, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Args, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const FIELDS = "summary,status,assignee,priority,issuetype,updated";
 
@@ -70,11 +71,66 @@ export const TOOLS: ReadTool[] = [
   },
 ];
 
+const doc = (text: string) => ({ type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+function project(a: Args): string {
+  if (typeof a.project !== "string" || !/^[A-Z][A-Z0-9_]{0,9}$/.test(a.project)) throw new Error(`"project" must be a project key such as SHOP`);
+  return a.project;
+}
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "jira_create_issue",
+    description: "Create an issue in a project. It can be closed or deleted again.",
+    inputs: {
+      project: { type: "string", description: "Project key, such as SHOP.", required: true },
+      summary: { type: "string", description: "One-line title.", required: true },
+      description: { type: "string", description: "Plain text description." },
+      issuetype: { type: "string", description: "Issue type name, Task if left out." },
+    },
+    method: "POST",
+    path: () => "rest/api/3/issue",
+    body: (a) => ({
+      fields: {
+        project: { key: project(a) },
+        summary: a.summary,
+        issuetype: { name: (a.issuetype as string | undefined) ?? "Task" },
+        ...(a.description ? { description: doc(a.description as string) } : {}),
+      },
+    }),
+    shape: (b) => ({ key: (b as { key?: string }).key }),
+  },
+  {
+    name: "jira_add_comment",
+    description: "Add a comment to an issue. It can be deleted again.",
+    inputs: {
+      key: { type: "string", description: "Issue key, such as SHOP-123.", required: true },
+      text: { type: "string", description: "Plain text comment.", required: true },
+    },
+    method: "POST",
+    path: (a) => `rest/api/3/issue/${key(a)}/comment`,
+    body: (a) => ({ body: doc(a.text as string) }),
+    shape: (b) => ({ id: (b as { id?: string }).id }),
+  },
+];
+
+function site(env: Record<string, string | undefined>) {
+  const v = need(env, ["ATLASSIAN_SITE", "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN"]);
+  if (!/^[a-z0-9-]+$/.test(v.ATLASSIAN_SITE!)) throw new Error("ATLASSIAN_SITE must be the part before .atlassian.net");
+  const basic = Buffer.from(`${v.ATLASSIAN_EMAIL}:${v.ATLASSIAN_API_TOKEN}`).toString("base64");
+  return { base: `https://${v.ATLASSIAN_SITE}.atlassian.net`, headers: () => ({ authorization: `Basic ${basic}` }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path) => {
-    const v = need(env, ["ATLASSIAN_SITE", "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN"]);
-    if (!/^[a-z0-9-]+$/.test(v.ATLASSIAN_SITE!)) throw new Error("ATLASSIAN_SITE must be the part before .atlassian.net");
-    const basic = Buffer.from(`${v.ATLASSIAN_EMAIL}:${v.ATLASSIAN_API_TOKEN}`).toString("base64");
-    return makeGet(`https://${v.ATLASSIAN_SITE}.atlassian.net`, () => ({ authorization: `Basic ${basic}` }), fetcher)(path);
+    const s = site(env);
+    return makeGet(s.base, s.headers, fetcher)(path);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const s = site(env);
+    return makeSend(s.base, s.headers, fetcher)(method, path, body);
   };
 }

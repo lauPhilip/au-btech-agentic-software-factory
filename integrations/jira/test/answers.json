@@ -44,5 +44,52 @@
     { "tool": "confluence_get_page", "args": { "id": "1?x" }, "match": "must be a page id" },
     { "tool": "jira_search", "args": {}, "match": "needs \"jql\"" }
   ],
-  "missing": "set ATLASSIAN_SITE, ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN"
+  "missing": "set ATLASSIAN_SITE, ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN",
+  "writes": [
+    {
+      "tool": "jira_create_issue",
+      "args": { "project": "SHOP", "summary": "Invoice export fails on VAT", "description": "Seen on draft 1042." },
+      "method": "POST",
+      "url": "https://acme.atlassian.net/rest/api/3/issue",
+      "body": {
+        "fields": {
+          "project": { "key": "SHOP" },
+          "summary": "Invoice export fails on VAT",
+          "issuetype": { "name": "Task" },
+          "description": { "type": "doc", "version": 1, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Seen on draft 1042." }] }] }
+        }
+      },
+      "answer": { "id": "10042", "key": "SHOP-42", "self": "https://acme.atlassian.net/rest/api/3/issue/10042" },
+      "result": { "key": "SHOP-42" }
+    },
+    {
+      "tool": "jira_add_comment",
+      "args": { "key": "SHOP-42", "text": "Fix is in PR 7." },
+      "method": "POST",
+      "url": "https://acme.atlassian.net/rest/api/3/issue/SHOP-42/comment",
+      "body": { "body": { "type": "doc", "version": 1, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Fix is in PR 7." }] }] } },
+      "answer": {
+        "id": "10100",
+        "body": { "type": "doc", "version": 1, "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Fix is in PR 7." }] }] }
+      },
+      "result": { "id": "10100" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "jira_create_issue",
+      "args": { "project": "shop; drop", "summary": "x" },
+      "match": "must be a project key"
+    },
+    {
+      "tool": "jira_create_issue",
+      "args": { "project": "SHOP" },
+      "match": "needs \"summary\""
+    },
+    {
+      "tool": "jira_add_comment",
+      "args": { "key": "../../admin", "text": "x" },
+      "match": "must be an issue key"
+    }
+  ]
 }
