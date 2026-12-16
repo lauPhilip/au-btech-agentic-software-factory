@@ -1,5 +1,6 @@
 // Feature test for background mode: with a tool job on, closing the window keeps the Wizard running in the tray, and the job's first run
 // is logged. Starting the Wizard again on the same data folder does not start a second one: it quits and the running one opens its window.
+// The second start runs with --no-sandbox, as Playwright starts the first, since CI runners have no setuid sandbox helper.
 // With nothing set to run, closing the window quits the app as before.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -32,9 +33,8 @@ async function startAgain(wizard: Wizard): Promise<{ code: number | null; err: s
   const { data, display } = await wizard.app.evaluate(({ app }) => ({ data: app.getPath("userData"), display: process.env.DISPLAY }));
   const exe = process.env.WIZARD_EXE ?? (electron as unknown as string);
   const main = process.env.WIZARD_EXE ? [] : [resolve(import.meta.dirname, "../../dist/wizard/main.js")];
-  const sandbox = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
   const env = { ...process.env, FACTORY_WIZARD_DATA: data, ...(display ? { DISPLAY: display } : {}) };
-  const second = spawn(exe, [...main, ...sandbox, "--repo", wizard.repo], { env, stdio: ["ignore", "ignore", "pipe"] });
+  const second = spawn(exe, [...main, "--no-sandbox", "--repo", wizard.repo], { env, stdio: ["ignore", "ignore", "pipe"] });
   let err = "";
   second.stderr.on("data", (d: Buffer) => (err += d.toString()));
   return new Promise((done) => second.on("exit", (code) => done({ code, err })));
