@@ -1,7 +1,8 @@
 // Simulated first agent task on eShopOnWeb with a small local model (#904, option 2): the same setup as test/demo/eshop.ts, but the "local"
-// profile runs DEMO_MODEL (default qwen3:4b) through Ollama, and this script acts as an autopilot person: it starts the thread the lead offers,
-// allows every ask, approves a proposal when one shows up, nudges an idle thread twice, then runs all checks. It never fails on what the model
-// does; it writes summary.md (also printed to the log), screenshots and the Wizard's event logs to DEMO_SHOTS so a person can judge the run.
+// profile runs DEMO_MODEL (default qwen3:4b) through Ollama, and this script acts as an autopilot person. If the lead only answers in chat,
+// it asks once for a thread. It starts the thread the lead offers, allows every ask, approves a proposal when one shows up, nudges an idle
+// thread twice, then runs all checks. It never fails on what the model does; it writes summary.md (also printed to the log), screenshots and
+// the Wizard's event logs to DEMO_SHOTS so a person can judge the run.
 // Usage: DEMO_REPO=<adopted eShopOnWeb repo> npx tsx test/demo/eshop-local.ts. Needs npm run wizard:build, Ollama with the model, and .NET 8.
 import { cpSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +28,18 @@ try {
   const asked = Date.now();
   note("Asked the lead");
   const card = page.locator(".card", { hasText: "Start a thread?" });
-  await card.waitFor({ timeout: 45 * 60_000 });
+  const send = page.locator("wizard-lead").getByRole("button", { name: "Send", exact: true });
+  let idle = 0;
+  let nudged = false;
+  for (const stop = asked + 45 * 60_000; !(await card.isVisible()); await page.waitForTimeout(5000)) {
+    if (Date.now() > stop) throw new Error("The lead offered no thread in 45 minutes");
+    idle = Date.now() - asked > 30_000 && (await send.isEnabled()) ? idle + 1 : 0;
+    if (idle < 2 || nudged) continue;
+    await shot("lead-answer");
+    await askLead(page, "Start a thread for this.", 60_000);
+    nudged = true;
+    note(`Lead answered without a thread after ${Math.round((Date.now() - asked) / 60_000)} min; asked it to start one`);
+  }
   await shot("start-card");
   await card.getByRole("button", { name: "Start", exact: true }).click();
   note(`Lead offered a thread after ${Math.round((Date.now() - asked) / 60_000)} min; started it`);

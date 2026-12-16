@@ -19,7 +19,7 @@ export interface Step {
   page?: string;
 }
 
-export function signedIn(a: AgentStatusView, models?: LocalModelsView): boolean {
+function signedIn(a: AgentStatusView, models?: LocalModelsView): boolean {
   if (a.error) return false;
   if (a.local) return !!(models?.ollama || models?.lmstudio);
   return a.state === "authenticated" || a.state === "not_required";
@@ -37,7 +37,7 @@ export function steps(state: State): Step[] {
   ];
 }
 
-export function welcome(state: State, go: (page: string) => void = () => undefined): TemplateResult {
+function welcome(state: State, go: (page: string) => void = () => undefined): TemplateResult {
   const label = (s: Step) => (s.page ? html`<button type="button" class="link" @click=${() => go(s.page!)}>${s.label}</button>` : s.label);
   return html`<section class="welcome" aria-label="Get started">
     <h3>Get started</h3>

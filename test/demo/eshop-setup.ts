@@ -1,10 +1,11 @@
 // Shared setup for the simulated eShopOnWeb runs (test/demo/eshop.ts, scripted agent; test/demo/eshop-local.ts, small local model): adds an
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that unless a run
-// before did, opens the real Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
-// cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
-// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. gh keeps its own config folder too, since
-// the test home moves XDG_CONFIG_HOME and gh would look signed out. askLead waits up to ms for the lead's box,
-// since a local agent can take minutes to start. A screenshot that fails once is tried again, as a busy Xvfb sometimes refuses one.
+// before did, opens the real Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project
+// fetches client libraries from cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it.
+// On Windows the Wizard keeps the real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. gh keeps
+// its own config folder too, since the test home moves XDG_CONFIG_HOME and gh would look signed out. askLead clicks Start once and waits
+// up to ms for the lead's box, since a local agent can take minutes to start (clicking again started extra, empty leads). A screenshot
+// that fails once is tried again, as a busy Xvfb sometimes refuses one.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -69,9 +70,13 @@ export async function askLead(page: Page, text: string, ms: number): Promise<voi
   const start = lead.getByRole("button", { name: "Start lead for eshop" });
   const box = lead.getByRole("textbox", { name: "Message the lead" });
   const ready = async () => (await box.count()) > 0 && (await box.isEditable());
+  let clicked = false;
   for (const end = Date.now() + ms; !(await ready()); await page.waitForTimeout(2000)) {
     if (Date.now() > end) throw new Error(`The lead was not ready in ${ms / 60_000} minutes`);
-    if (await start.isVisible()) await start.click();
+    if (!clicked && (await start.isVisible())) {
+      await start.click();
+      clicked = true;
+    }
   }
   await box.fill(text);
   await lead.getByRole("button", { name: "Send", exact: true }).click();
