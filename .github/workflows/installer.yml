@@ -19,6 +19,7 @@ on:
       - wizard/main.ts
       - wizard/paths.ts
       - wizard/server/shell-path.ts
+      - wizard/server/start-path.ts
       - wizard/preload.ts
       - wizard/vite.config.ts
       - test/installer.test.ts

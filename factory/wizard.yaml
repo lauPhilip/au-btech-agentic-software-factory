@@ -25,6 +25,7 @@
 # deadcode runs `factory health`: dead-code tools from factory/health/tools.yaml against the baseline (see rules/code-health.md).
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 # screenshots: for UI changes, Verify starts the app with start at the base and the thread's commit, opens pages at widths, saves before and after.
+# It also plays the verifier's storyboards. mutation: opt-in mutation testing on changed files, with run ({files}), report and min_score.
 # night_shift: off unless enabled. Between start and end, threads for ready issues whose zones are all auto, up to max_issues a night.
 # Questions are denied and kept for the morning report; threads stop before a pull request. See docs/wizard.md.
 # triggers: when the factory picks up issues by itself (ADR-0006). Each has name, on (issue.opened, issue.labeled, schedule), from (write,
