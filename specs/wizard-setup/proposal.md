@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-16
-- **Status:** draft, waiting for Lau
+- **Status:** approved by Lau on 2026-12-16, with the default answers below
 
 ## Problem
 
@@ -65,14 +65,14 @@ The same steps live in a new `factory setup` CLI command, so the terminal path i
 
 ## Open questions
 
-My defaults, used if Lau says go:
+Lau said go, so these defaults hold:
 
-- [ ] Copy engine: real Copier through uvx (default), or our own copy?
-- [ ] Missing tools: Install buttons with winget (default), or links only?
-- [ ] Repos with no `package.json` (.NET, COBOL): local checks use the Wizard's bundled CLI. For the GitHub check, change `factory.yml` to run the CLI with `npx` (default), or add a small `package.json`?
-- [ ] At the end: commit on `factory-setup` and open a draft PR (default), or leave changes uncommitted?
-- [ ] Template version: the tag that matches the Wizard's own version (default), or newest `main`?
-- [ ] Step 1: offer clone from GitHub as well as a local folder (default), or folder only?
+- [x] Copy engine: real Copier through uvx (default), or our own copy?
+- [x] Missing tools: Install buttons with winget (default), or links only?
+- [x] Repos with no `package.json` (.NET, COBOL): local checks use the Wizard's bundled CLI. For the GitHub check, change `factory.yml` to run the CLI with `npx` (default), or add a small `package.json`?
+- [x] At the end: commit on `factory-setup` and open a draft PR (default), or leave changes uncommitted?
+- [x] Template version: the tag that matches the Wizard's own version (default), or newest `main`?
+- [x] Step 1: offer clone from GitHub as well as a local folder (default), or folder only?
 
 ## Plan
 
