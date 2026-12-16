@@ -20,7 +20,7 @@ const NETWORK = ["HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_p
 
 const pick = (names: string[]) => Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n] as string]));
 
-export async function listTools(connector: Connector, cwd = ".", timeoutMs = 60_000): Promise<string[]> {
+async function listTools(connector: Connector, cwd = ".", timeoutMs = 60_000): Promise<string[]> {
   const transport = new StdioClientTransport({
     command: connector.run.command,
     args: connector.run.args,

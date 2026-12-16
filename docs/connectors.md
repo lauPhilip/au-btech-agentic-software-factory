@@ -93,6 +93,8 @@ In Factory Wizard, open **Store** in the projects column. It shows every connect
 
 This writes `connectors:` in `factory/projects/<project>/project.yaml` and the tool policy in `factory/permissions.json`. From then on, the project's lead and every new thread start with the connector.
 
+If the connector lists `settings` or `keys`, its card has a **Connect** form. Type in your instance name and your own keys for a test or sandbox account, then click **Save**. Settings are saved as plain text. Keys are encrypted with your computer's secure store, in the Wizard's own folder on this PC, never in the repo. A saved key shows as "saved"; type a new one to replace it. On a computer with no secure store, keys are not saved. Set them as environment variables instead. To remove all saved keys, delete `connector-keys.json` in the Wizard's folder.
+
 Without the Wizard, `npm run factory -- integrations add <name>` adds the connector to `.mcp.json` for the whole repo.
 
 For the test keys each built-in connector needs, see [Where to get your keys](connector-keys.md).
