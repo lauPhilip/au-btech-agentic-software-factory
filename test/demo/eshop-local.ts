@@ -24,12 +24,13 @@ const note = (line: string) => {
 
 try {
   await askLead(page, ASK, 20 * 60_000);
+  const asked = Date.now();
   note("Asked the lead");
   const card = page.locator(".card", { hasText: "Start a thread?" });
   await card.waitFor({ timeout: 45 * 60_000 });
   await shot("start-card");
   await card.getByRole("button", { name: "Start", exact: true }).click();
-  note("Lead offered a thread; started it");
+  note(`Lead offered a thread after ${Math.round((Date.now() - asked) / 60_000)} min; started it`);
   const thread = page.getByRole("list", { name: "Threads" }).getByRole("button").first();
   await thread.waitFor({ timeout: 60_000 });
   await thread.click();

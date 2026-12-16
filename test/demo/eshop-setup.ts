@@ -58,10 +58,12 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
 export async function askLead(page: Page, text: string, ms: number): Promise<void> {
   const lead = page.locator("wizard-lead");
   const start = lead.getByRole("button", { name: "Start lead for eshop" });
-  if (await start.isVisible()) await start.click();
   const box = lead.getByRole("textbox", { name: "Message the lead" });
-  for (const end = Date.now() + ms; !(await box.isEditable()); await page.waitForTimeout(2000))
+  const ready = async () => (await box.count()) > 0 && (await box.isEditable());
+  for (const end = Date.now() + ms; !(await ready()); await page.waitForTimeout(2000)) {
     if (Date.now() > end) throw new Error(`The lead was not ready in ${ms / 60_000} minutes`);
+    if (await start.isVisible()) await start.click();
+  }
   await box.fill(text);
   await lead.getByRole("button", { name: "Send", exact: true }).click();
 }
