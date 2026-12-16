@@ -25,7 +25,8 @@ export interface Period {
 }
 
 const DAY = 86_400;
-const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64_000_000 });
+const git = (repo: string, args: string[]) =>
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64_000_000 });
 const lines = (stat: string) => [...stat.matchAll(/(\d+) (?:insertion|deletion)/g)].reduce((n, m) => n + Number(m[1]), 0);
 
 function changes(repo: string): { changes: Change[]; reverts: number[] } {
@@ -38,10 +39,23 @@ function changes(repo: string): { changes: Change[]; reverts: number[] } {
     const squash = /\(#(\d+)\)$/.exec(subject);
     if (/^Revert "/.test(subject)) reverts.push(Number(committed));
     if (merge && parents.includes(" ")) {
-      const firsts = git(repo, ["log", "--format=%at", `${sha}^1..${sha}^2`]).split("\n").filter(Boolean).map(Number);
-      out.push({ pr: Number(merge[1]), merged: Number(committed), first: Math.min(Number(committed), ...firsts), lines: lines(git(repo, ["diff", "--shortstat", `${sha}^1`, sha])) });
+      const firsts = git(repo, ["log", "--format=%at", `${sha}^1..${sha}^2`])
+        .split("\n")
+        .filter(Boolean)
+        .map(Number);
+      out.push({
+        pr: Number(merge[1]),
+        merged: Number(committed),
+        first: Math.min(Number(committed), ...firsts),
+        lines: lines(git(repo, ["diff", "--shortstat", `${sha}^1`, sha])),
+      });
     } else if (squash) {
-      out.push({ pr: Number(squash[1]), merged: Number(committed), first: Number(authored), lines: lines(git(repo, ["show", "--shortstat", "--format=", sha])) });
+      out.push({
+        pr: Number(squash[1]),
+        merged: Number(committed),
+        first: Number(authored),
+        lines: lines(git(repo, ["show", "--shortstat", "--format=", sha])),
+      });
     }
   }
   return { changes: out, reverts };
@@ -76,7 +90,14 @@ export function baseline(repo: string, before: string, days = 90, now = Date.now
 }
 
 export function formatBaseline(b: { before: Period; after: Period }): string {
-  const rows: [string, keyof Period][] = [["Pull requests merged", "merged"], ["Per week", "perWeek"], ["Median lead time", "leadTime"], ["Median size", "size"], ["Reverts", "reverts"], ["Revert rate", "revertRate"]];
+  const rows: [string, keyof Period][] = [
+    ["Pull requests merged", "merged"],
+    ["Per week", "perWeek"],
+    ["Median lead time", "leadTime"],
+    ["Median size", "size"],
+    ["Reverts", "reverts"],
+    ["Revert rate", "revertRate"],
+  ];
   const head = `${"".padEnd(22)}${`Before (${b.before.from} to ${b.before.to})`.padEnd(38)}Since (${b.after.from} to ${b.after.to})`;
   return [head, ...rows.map(([name, key]) => `${name.padEnd(22)}${String(b.before[key]).padEnd(38)}${b.after[key]}`)].join("\n");
 }

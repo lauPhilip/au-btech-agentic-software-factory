@@ -1,11 +1,20 @@
 // Factory Wizard UI protocol: answers wizard:// requests from the window with files from the built UI folder only, each with a strict CSP.
+// base-uri, form-action and frame-ancestors don't fall back to default-src, so they are set on their own.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, resolve, sep } from "node:path";
 
 export const SCHEME = "wizard";
-export const CSP = ["default-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self' data:", "worker-src 'self' blob:"].join(
-  "; ",
-);
+export const CSP = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript",

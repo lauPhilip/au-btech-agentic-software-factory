@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new <name> | factory export-events [--content]
+// Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new|serve <name> | factory token oauth | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
-// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write]. Exits non-zero on failure.
+// | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] [--rules] | factory readiness [--run] [--json] | factory health [--baseline]
+// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
 import { checkWritingFiles } from "./checks/writing.js";
 import { readAutonomy } from "./checks/autonomy.js";
 import { loadConnector, readConnectors } from "./checks/connectors.js";
-import { checkContract } from "./checks/contract.js";
 import { readProjectChecks } from "./checks/projects.js";
 import { decisionIndex, readDecisionChecks, readDecisions } from "./checks/decisions.js";
 import { readDomainCheck } from "./checks/domain.js";
 import { buildManifest } from "./manifest.js";
-import { addIntegration, newIntegration } from "./integrations.js";
+import { integrations } from "./integrations-cli.js";
+import { oauthToken } from "./token.js";
 import { ghApi, reopenedIssues, revertHistory } from "./events/followup.js";
 import { exportEvents, readLogs } from "./events/export.js";
 import { initFactory } from "./init.js";
 import { computeMetrics, formatMetrics } from "./metrics/compute.js";
-import { findLessons, formatLessons } from "./metrics/lessons.js";
+import { findLessons, formatLessons, ruleDraft } from "./metrics/lessons.js";
 import { agentPulls, approvalsFrom } from "./metrics/advice.js";
 import { formatPlan, pickChanges } from "./replay/pick.js";
 import { baseline, formatBaseline } from "./metrics/baseline.js";
@@ -34,6 +34,7 @@ import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
 import { a11yViolations, readImpact } from "./a11y.js";
 import { checkFormat } from "./format.js";
+import { readDependsOn } from "./checks/depends-on.js";
 import { createInterface } from "node:readline/promises";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -59,21 +60,19 @@ const checks: Record<string, Check> = {
 
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
-  console.error("       factory integrations add|verify|new <name> [template]");
-  console.error("       factory export-events [--content]");
-  console.error("       factory follow-up [--no-github]");
+  console.error(
+    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
+  );
+  console.error("       factory export-events [--content] | factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
   console.error("       factory replay --plan [--count N] [--json]");
-  console.error("       factory init");
-  console.error("       factory format [range] [--write]");
-  console.error("       factory conventions --test");
+  console.error("       factory init | factory format [range] [--write]");
+  console.error("       factory depends-on [pr-url] | factory conventions --test");
   console.error("       factory health [--baseline]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
   console.error("       factory signals pull [--dry-run]");
-  console.error("       factory readiness [--run] [--json]");
-  console.error("       factory lessons [--days N]");
-  console.error("       factory decisions");
-  console.error("       factory manifest");
+  console.error("       factory readiness [--run] [--json] | factory lessons [--days N] [--rules]");
+  console.error("       factory decisions | factory manifest");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
 }
@@ -88,31 +87,6 @@ function report(name: string, violations: Violation[]): void {
     console.error(`  ${v.sha.length === 40 ? v.sha.slice(0, 7) : v.sha} [${v.rule}] ${v.detail}`);
   }
   process.exitCode = 1;
-}
-
-async function integrations(action: string | undefined, name: string | undefined, template?: string): Promise<void> {
-  if (!["add", "verify", "new"].includes(action ?? "") || !name) usage();
-  if (action === "new") {
-    const problems = newIntegration(name, template);
-    for (const p of problems) console.error(`✗ ${name}: ${p}`);
-    if (problems.length > 0) process.exit(1);
-    console.log(
-      `✓ ${name}: made integrations/${name}/ from the ${template ?? "typescript"} template. Fill in connector.yaml, then run integrations verify ${name}`,
-    );
-    return;
-  }
-  if (!existsSync(`integrations/${name}/connector.yaml`)) {
-    console.error(`✗ no connector module at integrations/${name}/connector.yaml`);
-    process.exit(1);
-  }
-  if (action === "verify") {
-    report(`contract ${name}`, await checkContract(loadConnector(name), `integrations/${name}/connector.yaml`));
-    return;
-  }
-  const problems = addIntegration(name);
-  for (const p of problems) console.error(`✗ ${name}: ${p}`);
-  if (problems.length > 0) process.exit(1);
-  console.log(`✓ ${name}: added to .mcp.json and factory/permissions.json`);
 }
 
 function followUp(github: boolean): void {
@@ -224,7 +198,9 @@ if (args[0] === "readiness") {
 }
 if (args[0] === "lessons") {
   const days = Number(args[args.indexOf("--days") + 1]) || 7;
-  console.log(formatLessons(findLessons(readLogs("."), { days }), days));
+  const lessons = findLessons(readLogs("."), { days });
+  const drafts = lessons.filter((l) => l.key.startsWith("review:")).map(ruleDraft);
+  console.log(args.includes("--rules") ? drafts.join("\n\n") || "No review finding repeated. No rule to draft." : formatLessons(lessons, days));
   process.exit(0);
 }
 if (args[0] === "a11y") {
@@ -259,6 +235,10 @@ if (args[0] === "format") {
   report("format", await checkFormat(changedFiles(args.find((a, i) => i > 0 && !a.startsWith("--")) ?? "origin/main..HEAD"), ".", args.includes("--write")));
   process.exit(process.exitCode ?? 0);
 }
+if (args[0] === "depends-on") {
+  report("depends-on", readDependsOn(args[1]));
+  process.exit(process.exitCode ?? 0);
+}
 if (args[0] === "conventions" && args[1] === "--test") {
   const { rules, violations } = readConventions();
   report("conventions examples", [...violations, ...testConventions(rules)]);
@@ -289,8 +269,12 @@ if (args[0] === "replay") {
   console.log(args.includes("--json") ? JSON.stringify(changes, null, 2) : formatPlan(changes));
   process.exit(0);
 }
+if (args[0] === "token" && args[1] === "oauth") {
+  console.log(JSON.stringify(await oauthToken(args.slice(2))));
+  process.exit(0);
+}
 if (args[0] === "integrations") {
-  await integrations(args[1], args[2], args[3]);
+  if (!(await integrations(args[1], args[2], args[3], report))) usage();
   process.exit(process.exitCode ?? 0);
 }
 const [command, name, range = "origin/main..HEAD"] = args;
