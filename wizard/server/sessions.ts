@@ -2,7 +2,7 @@
 // lets the zone gate answer permission requests the autonomy map allows, and writes every event to the local log.
 // A thread may run in another repo of the project: its worktree, gate, checks, verifier and repair loop then follow that repo's own factory/ config.
 // Threads that share a change name are parts of one change across repos; their pull requests link each other and carry the merge order (see changes.ts).
-// Verify starts in handover.ts, with the thread's criteria and Verify screenshots (screenshots.ts) when the thread changed UI files.
+// What a person does with one thread (review, proposal, draft PR) and Verify verdicts are in thread.ts. Verify starts in handover.ts, with the thread's criteria and Verify screenshots (screenshots.ts) when the thread changed UI files.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type * as acp from "@agentclientprotocol/sdk";
@@ -10,60 +10,28 @@ import { AgentRunner } from "./runner.ts";
 import { addWorktree, branchName, said, spawnConnect, type Connect } from "./worktree.ts";
 import { isLocal, pickAgent } from "./agents.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
-import { readGate, threadGate } from "./gate.ts";
-import { changes, openDraftPr } from "./review.ts";
-import { isCurrent, runChecks, type CheckRun, type Scope } from "./checks.ts";
+import { threadGate } from "./gate.ts";
+import { runChecks, type CheckRun, type Scope } from "./checks.ts";
 import { saveCtrf } from "./ctrf.ts";
 import { repoConfig, type DeskConfig } from "./config.ts";
 import { isFactoryRepo } from "./repos.ts";
 import { DEFAULT_TRIES, nextStep } from "./repair.ts";
-import { acceptance, addVerifyWorktree, parseVerdict, type VerdictRecord } from "./verify.ts";
-import { countFindings, heldBy, parseFindings, saveSarif } from "./findings.ts";
-import { decideProposal, readFactory, readProposals } from "./factory.ts";
+import { addVerifyWorktree } from "./verify.ts";
+import { readFactory } from "./factory.ts";
 import { inRepo, openLog, type Log } from "./log.ts";
 import { nextState, type ThreadState } from "./states.ts";
 import { findDuplicate, ghPrs, issueOf, proposalsFor, type ListPrs } from "./duplicates.ts";
 import { readMax, Slots } from "./capacity.ts";
-import { ghComment, linkParts, tellParts, type Comment } from "./changes.ts";
+import { ghComment, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
-import { prText, startVerify } from "./handover.ts";
-import type { Criteria } from "./criteria.ts";
-import { afterPr, autoVerify, proofGate, proofSummary, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
+import { startVerify } from "./handover.ts";
+import { autoVerify } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
+import { decideThread, fresh, openThreadPr, recordVerdict, reviewThread, type Session, type ThreadCtx, type Where } from "./thread.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
-
-export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
-
-interface Session {
-  id: string;
-  repo: string;
-  name: string;
-  change?: string;
-  after?: string[];
-  url?: string;
-  config: DeskConfig;
-  branch: string;
-  worktree: string;
-  base: string;
-  prompt: string;
-  state: ThreadState;
-  transcript: string;
-  turn: string;
-  reply: string;
-  runner: AgentRunner;
-  guard: Guard;
-  checks?: CheckRun;
-  tries: number;
-  verifies?: string;
-  verdict?: VerdictRecord;
-  criteria?: Criteria;
-  verifying?: Verifying;
-  proof?: ProofRecord;
-  stop?: () => void;
-  pending: Map<string, (outcome: acp.RequestPermissionOutcome) => void>;
-}
+export type { Where } from "./thread.ts";
 
 export class Sessions {
   private readonly sessions = new Map<string, Session>();
@@ -90,7 +58,9 @@ export class Sessions {
   register(): void {
     const text = (e: DeskEvent, key: string) => String((e.data as Record<string, unknown> | undefined)?.[key] ?? "");
     const safely = (work: () => unknown) => (e: DeskEvent, reply: (e: DeskEvent) => void) =>
-      void Promise.resolve().then(work).catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
+      void Promise.resolve()
+        .then(work)
+        .catch((err: Error) => reply({ type: "error", session: e.session, data: err.message }));
     const handle = (type: string, work: (e: DeskEvent) => unknown) => this.hub.on(type, (e, reply) => safely(() => work(e))(e, reply));
     handle("session.prompt", (e) => this.prompt(e.session, text(e, "prompt")));
     handle("session.done", (e) => this.done(e.session));
@@ -108,7 +78,28 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; url?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, url, branch, worktree, state }) => ({ id, repo, name, change, after, url, branch, worktree, state }));
+  list = (): {
+    id: string;
+    repo: string;
+    name: string;
+    change?: string;
+    after?: string[];
+    url?: string;
+    branch: string;
+    worktree: string;
+    state: ThreadState;
+  }[] =>
+    [...this.sessions.values()].map(({ id, repo, name, change, after, url, branch, worktree, state }) => ({
+      id,
+      repo,
+      name,
+      change,
+      after,
+      url,
+      branch,
+      worktree,
+      state,
+    }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -135,6 +126,45 @@ export class Sessions {
     const branch = verifies ? `verify ${commit.slice(0, 7)}` : branchName(config.branchPrefix, prompt, id);
     const worktree = verifies ? addVerifyWorktree(repo, config.worktrees, commit, id) : addWorktree(repo, config.worktrees, branch);
     const base = execFileSync("git", ["-C", worktree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const emit = this.emitter(id);
+    const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
+    const agent = pickAgent(this.config.agents, agentName, model);
+    const local = isLocal(agent.profile);
+    const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
+    const guard = new Guard(
+      this.budget,
+      (text) => runner.prompt(text),
+      () => runner.cancel(),
+      emit,
+    );
+    const s: Session = { id, repo, config, branch, worktree, base, prompt, runner, guard, pending, ...fresh(repo, where, verifies) };
+    this.sessions.set(id, s);
+    const slot = this.slots.take(id);
+    const launch = slot.ready.then(async (waited) => {
+      if (waited < 0) return;
+      if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
+      const { target, stop } = this.connect(agent.profile, worktree);
+      s.stop = stop;
+      await runner.start(target, mcpServers);
+      emit("session.started", {
+        branch,
+        worktree,
+        prompt,
+        agent: agent.name,
+        local,
+        budget: { minutes: this.budget.threadMinutes, tokens: this.budget.threadTokens },
+      });
+      void guard.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
+    });
+    if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
+    else {
+      emit("thread.queued", { branch, prompt, ...this.slots.counts, max: this.slots.max });
+      void launch.catch((err: Error) => emit("error", err.message));
+    }
+    return id;
+  }
+
+  private emitter(id: string): (type: string, data: unknown) => void {
     const emit = (type: string, data: unknown) => {
       this.log(id, type, data);
       this.hub.broadcast({ type, session: id, data });
@@ -144,7 +174,8 @@ export class Sessions {
         s.turn += type === "agent.stop" ? "" : said(type, data);
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
-        if (type === "agent.usage") s.guard.usage(data); else if (type === "agent.stop") s.guard.settle();
+        if (type === "agent.usage") s.guard.usage(data);
+        else if (type === "agent.stop") s.guard.settle();
       }
       if (type === "agent.stop" && s?.verifies) this.verdict(s);
       else if (type === "agent.stop" && !s?.guard.hit) {
@@ -154,29 +185,7 @@ export class Sessions {
           .catch((err: Error) => emit("error", err.message));
       }
     };
-    const pending = new Map<string, (outcome: acp.RequestPermissionOutcome) => void>();
-    const agent = pickAgent(this.config.agents, agentName, model);
-    const local = isLocal(agent.profile);
-    const runner = new AgentRunner(worktree, emit, threadGate(repo, worktree, pending, emit, local), this.config.quietMinutes * 60_000);
-    const guard = new Guard(this.budget, (text) => runner.prompt(text), () => runner.cancel(), emit);
-    const s: Session = { id, repo, name: verifies?.name ?? where.name ?? repo, change: verifies ? undefined : where.change, after: verifies ? undefined : where.after, config, branch, worktree, base, prompt, state: "queued", transcript: "", turn: "", reply: "", runner, guard, pending, tries: 0, verifies: verifies?.id };
-    this.sessions.set(id, s);
-    const slot = this.slots.take(id);
-    const launch = slot.ready.then(async (waited) => {
-      if (waited < 0) return;
-      if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
-      const { target, stop } = this.connect(agent.profile, worktree);
-      s.stop = stop;
-      await runner.start(target, mcpServers);
-      emit("session.started", { branch, worktree, prompt, agent: agent.name, local, budget: { minutes: this.budget.threadMinutes, tokens: this.budget.threadTokens } });
-      void guard.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
-    });
-    if (!slot.queued) await launch.catch((err: Error) => (this.slots.release(id), this.sessions.delete(id), Promise.reject(err)));
-    else {
-      emit("thread.queued", { branch, prompt, ...this.slots.counts, max: this.slots.max });
-      void launch.catch((err: Error) => emit("error", err.message));
-    }
-    return id;
+    return emit;
   }
 
   private hint(prompt: string, repo: string): string {
@@ -210,25 +219,11 @@ export class Sessions {
   }
 
   review(session: string | undefined) {
-    const s = this.get(session);
-    const files = changes(s.worktree, s.base, readGate(s.repo).map);
-    if (s.checks && !s.checks.stale && !isCurrent(s.checks, s.worktree)) {
-      s.checks = { ...s.checks, stale: true };
-      this.hub.broadcast({ type: "checks", session: s.id, data: s.checks });
-    }
-    return { base: s.base, files, proposals: readProposals(s.worktree, files.map((f) => f.path)) };
+    return reviewThread(this.get(session), this.hub);
   }
 
   async decide(session: string | undefined, path: string, status: string, note: string): Promise<void> {
-    if (status !== "approved" && status !== "rejected") throw new Error("a proposal is approved or rejected");
-    const s = this.get(session);
-    const proposal = decideProposal(s.worktree, path, status);
-    this.log(s.id, "proposal.decision", { path, status, note, by: "human" });
-    this.log(s.id, "acceptance", acceptance("proposal", s.worktree, status, s.checks, s.verdict, { path, note }));
-    this.hub.broadcast({ type: "proposal.decided", session: s.id, data: { path, status: proposal.status, note } });
-    this.track(s, "session.prompt");
-    const next = status === "approved" ? "Continue with the spec, plan and tasks next to it (station 3)." : "Revise the proposal or stop.";
-    await s.guard.prompt(`A person ${status} the proposal in ${path}.${note ? ` Their note: ${note}` : ""} ${next}`);
+    await decideThread(this.get(session), this.ctx(), path, status, note);
   }
 
   async check(session: string | undefined, scope: Scope = "full") {
@@ -239,30 +234,12 @@ export class Sessions {
     this.log(s.id, "checks", result);
     this.hub.broadcast({ type: "checks", session: s.id, data: result });
     this.track(s, "checks", result);
-    if (!s.verifies && autoVerify(s.repo, s.worktree, s.base, result, s.verifying?.commit)) void this.verify(s.id).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
+    if (!s.verifies && autoVerify(s.repo, s.worktree, s.base, result, s.verifying?.commit))
+      void this.verify(s.id).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     return result;
   }
 
-  async openPr(session: string | undefined, reason?: string): Promise<string> {
-    const s = this.get(session);
-    const checks = s.checks?.ok && s.checks.scope === "full" && isCurrent(s.checks, s.worktree) ? s.checks : await this.check(session);
-    if (!checks.clean) throw new Error("the worktree has uncommitted changes; commit them before opening a pull request");
-    if (!checks.ok) throw new Error("checks fail; fix them before opening a pull request");
-    const held = heldBy(s.repo, s.verdict, checks.commit);
-    if (held) throw new Error(held);
-    proofGate(s, checks.commit, reason, this.log);
-    await this.unique(s.prompt, "No new pull request", s);
-    const { title, body } = prText(s, checks, reason);
-    const { parts, section } = linkParts(s, [...this.sessions.values()]);
-    const url = (s.url = await openDraftPr(s.worktree, s.branch, title, section ? `${body}\n\n${section}` : body));
-    await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
-    if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
-    this.log(s.id, "pr.opened", { url });
-    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url, proof: proofSummary(s.proof, checks.commit) }));
-    this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
-    this.track(s, "pr.opened");
-    return url;
-  }
+  openPr = (session: string | undefined, reason?: string): Promise<string> => openThreadPr(this.get(session), this.ctx(), reason);
 
   async cancel(session: string | undefined): Promise<void> {
     for (const id of [...this.get(session).pending.keys()]) this.answer(session, id);
@@ -285,20 +262,31 @@ export class Sessions {
   verify = (session: string | undefined): Promise<string> => {
     const s = this.get(session);
     const proposals = this.review(s.id).proposals.map((p) => p.path);
-    return startVerify(s, { start: (prompt) => this.start(prompt, s.config.verifyAgent, [], undefined, s), log: this.log, hub: this.hub, proposals, capture: this.capture });
+    return startVerify(s, {
+      start: (prompt) => this.start(prompt, s.config.verifyAgent, [], undefined, s),
+      log: this.log,
+      hub: this.hub,
+      proposals,
+      capture: this.capture,
+    });
   };
 
   private verdict(verifier: Session): void {
-    const verdict = parseVerdict(verifier.reply);
-    if (!verdict || !verifier.verifies) return;
-    const findings = parseFindings(verifier.reply);
-    saveSarif(this.repo, verifier.base, findings);
-    const data = { commit: verifier.base, verdict, verifier: verifier.id, findings, counts: countFindings(findings) };
-    const author = this.sessions.get(verifier.verifies);
-    if (author) author.verdict = data;
-    if (author) void proveVerdict(author, verifier, data, { log: this.log, hub: this.hub }).catch((err: Error) => this.hub.broadcast({ type: "error", session: author.id, data: err.message }));
-    this.log(verifier.verifies, "verify.verdict", data);
-    this.hub.broadcast({ type: "verify.verdict", session: verifier.verifies, data });
+    recordVerdict(verifier, verifier.verifies ? this.sessions.get(verifier.verifies) : undefined, this.ctx());
+  }
+
+  private ctx(): ThreadCtx {
+    const { log, hub, comment } = this;
+    return {
+      log,
+      hub,
+      comment,
+      repo: this.repo,
+      track: (s, type) => this.track(s, type),
+      check: (id) => this.check(id),
+      unique: (text, verb, self) => this.unique(text, verb, self),
+      all: () => [...this.sessions.values()],
+    };
   }
 
   private async repair(id: string, run: CheckRun, previous?: CheckRun): Promise<void> {
