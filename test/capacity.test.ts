@@ -34,14 +34,15 @@ test("max_threads is a positive whole number, 3 when unset or wrong", () => {
   assert.equal(readConfig(".").maxThreads, 3);
 });
 
+const metas: { systemPrompt?: unknown }[] = [];
 const agent = () =>
   acp
     .agent({ name: "fake-thread" })
     .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
-    .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "t" }))
+    .onRequest(acp.methods.agent.session.new, ({ params }) => (metas.push(params._meta ?? {}), { sessionId: "t" }))
     .onRequest(acp.methods.agent.session.prompt, () => ({ stopReason: "end_turn" as const }));
 
-test("a thread past max_threads waits as queued, starts when one closes, and the wait is logged", async () => {
+test("a thread past max_threads waits as queued, starts when one closes, and the wait is logged; a slim profile's threads start slim", async () => {
   const repo = mkdtempSync(join(tmpdir(), "wizard-cap-"));
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
   git("init", "-q");
@@ -52,7 +53,8 @@ test("a thread past max_threads waits as queued, starts when one closes, and the
   const hub = new Hub(() => ({ type: "hello" }));
   hub.broadcast = (e) => void events.push(e);
   let connects = 0;
-  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, maxThreads: 1 }, () => (connects++, { target: agent() }));
+  const agents = { default: "small", profiles: { small: { command: "small-agent", args: [], local: true, slim: true } } };
+  const sessions = new Sessions(repo, hub, { ...DEFAULT_CONFIG, maxThreads: 1, agents }, () => (connects++, { target: agent() }));
   const first = await sessions.start("First task");
   const second = await sessions.start("Second task");
   assert.equal(connects, 1);
@@ -61,6 +63,8 @@ test("a thread past max_threads waits as queued, starts when one closes, and the
   await sessions.close(first);
   for (let i = 0; i < 100 && !events.some((e) => e.type === "session.started" && e.session === second); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(connects, 2);
+  assert.match(String(metas[0].systemPrompt), /^You are a coding agent/);
+  assert.equal((events.find((e) => e.type === "session.started")?.data as { slim?: boolean }).slim, true);
   const third = await sessions.start("Third task");
   await sessions.close(third);
   await sessions.closeAll();
