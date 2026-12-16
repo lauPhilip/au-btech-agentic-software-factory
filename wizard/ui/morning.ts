@@ -2,13 +2,12 @@
 // questions it parked, then the ready issues it skipped and why. Pull requests stay a person's step: open the thread and use its button.
 import { html, type TemplateResult } from "lit";
 import type { MorningView } from "./types.ts";
-import { loader } from "./loader.ts";
 
 const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" });
 
 export function morningView(m: MorningView | null | undefined, refresh: () => void): TemplateResult {
   const button = html`<button class="button" type="button" @click=${refresh}>Refresh</button>`;
-  if (m === undefined) return html`<p>${loader("Reading the event log")}</p>`;
+  if (m === undefined) return html`<p>Reading the event log…</p>`;
   if (m === null) return html`<div class="document"><p>No night shift has run yet. Turn it on with <code>night_shift</code> in <code>factory/wizard.yaml</code>.</p>${button}</div>`;
   return html`<div class="document">
     <h3>Morning report</h3>

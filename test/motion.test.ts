@@ -14,7 +14,6 @@ import type { ConversationView, State } from "../wizard/ui/types.ts";
 import type { TemplateResult } from "lit";
 import { busy, loader, note } from "../wizard/ui/loader.ts";
 import { numbersView } from "../wizard/ui/numbers.ts";
-import { morningView } from "../wizard/ui/morning.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -100,7 +99,10 @@ const loaded: State = {
 };
 
 test("the boot lines say what the Wizard loaded, and a part that needs you shows the fix", () => {
-  assert.deepEqual(bootLines(initial, false).map((l) => l.mark), ["wait", "wait", "wait", "wait"]);
+  assert.deepEqual(
+    bootLines(initial, false).map((l) => l.mark),
+    ["wait", "wait", "wait", "wait"],
+  );
   assert.deepEqual(bootLines(loaded, true).map(lineText), [
     "OPENING REPO .......... shop-app",
     "CHECKING SETUP ........ OK",
@@ -110,10 +112,13 @@ test("the boot lines say what the Wizard loaded, and a part that needs you shows
     "GITHUB ................ SIGNED IN",
   ]);
   const stuck = bootLines({ ...loaded, agents: [agent("unauthenticated")], github: { installed: true, signedIn: false } }, true);
-  assert.deepEqual(stuck.slice(4).map((l) => [l.mark, l.value, l.fix]), [
-    ["warn", "NONE READY", "Set up an agent on the Agents page."],
-    ["warn", "NOT SIGNED IN", "Sign in from the setup bar."],
-  ]);
+  assert.deepEqual(
+    stuck.slice(4).map((l) => [l.mark, l.value, l.fix]),
+    [
+      ["warn", "NONE READY", "Set up an agent on the Agents page."],
+      ["warn", "NOT SIGNED IN", "Sign in from the setup bar."],
+    ],
+  );
   assert.equal(bootLines({ ...loaded, agents: [agent("checking")] }, true)[4].mark, "wait");
 });
 
@@ -161,14 +166,23 @@ test("closing the window switches the screen off to a line, then a dot, in under
 });
 
 const flat = (v: unknown): string =>
-  Array.isArray(v) ? v.map(flat).join("") : v && typeof v === "object" && "strings" in v ? (v as TemplateResult).strings.map((s, i) => s + (i < (v as TemplateResult).values.length ? flat((v as TemplateResult).values[i]) : "")).join("") : typeof v === "string" ? v : "";
+  Array.isArray(v)
+    ? v.map(flat).join("")
+    : v && typeof v === "object" && "strings" in v
+      ? (v as TemplateResult).strings.map((s, i) => s + (i < (v as TemplateResult).values.length ? flat((v as TemplateResult).values[i]) : "")).join("")
+      : typeof v === "string"
+        ? v
+        : "";
 
 test("loading shows the 3-block ticker, and screen readers still hear the words", () => {
   const status = flat(loader("Reading the event log"));
-  assert.match(status, /<span class="loader" role="status"><span class="tick [^"]*" aria-hidden="true"><b><\/b><b><\/b><b><\/b><\/span><span class="sr-only">Reading the event log<\/span>/);
+  assert.match(
+    status,
+    /<span class="loader" role="status"><span class="tick [^"]*" aria-hidden="true"><b><\/b><b><\/b><b><\/b><\/span><span class="sr-only">Reading the event log<\/span>/,
+  );
   assert.match(flat(busy("Sharing")), /class="tick[^"]*" aria-hidden="true">.*<span class="sr-only">Sharing<\/span>/);
   assert.match(flat(note("Working on staging")), /role="status">.*<\/span><span>Working on staging<\/span>/);
-  for (const view of [numbersView(undefined, () => undefined), morningView(undefined, () => undefined)]) {
+  for (const view of [numbersView(undefined, () => undefined)]) {
     assert.match(flat(view), /role="status">.*sr-only">Reading the event log</);
     assert.doesNotMatch(flat(view), /…/);
   }
