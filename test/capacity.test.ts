@@ -58,8 +58,17 @@ test("a thread past max_threads waits as queued, starts when one closes, and the
   const first = await sessions.start("First task");
   const second = await sessions.start("Second task");
   assert.equal(connects, 1);
-  assert.deepEqual(sessions.list().map((t) => t.state), ["working", "queued"]);
-  assert.deepEqual(events.find((e) => e.type === "thread.queued")?.data, { branch: sessions.list()[1].branch, prompt: "Second task", running: 1, queued: 1, max: 1 });
+  assert.deepEqual(
+    sessions.list().map((t) => t.state),
+    ["working", "queued"],
+  );
+  assert.deepEqual(events.find((e) => e.type === "thread.queued")?.data, {
+    branch: sessions.list()[1].branch,
+    prompt: "Second task",
+    running: 1,
+    queued: 1,
+    max: 1,
+  });
   await sessions.close(first);
   for (let i = 0; i < 100 && !events.some((e) => e.type === "session.started" && e.session === second); i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(connects, 2);
@@ -69,7 +78,11 @@ test("a thread past max_threads waits as queued, starts when one closes, and the
   await sessions.close(third);
   await sessions.closeAll();
   assert.equal(connects, 2);
-  const log = (id: string) => readFileSync(join(repo, ".factory/wizard", `${id}.jsonl`), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+  const log = (id: string) =>
+    readFileSync(join(repo, ".factory/wizard", `${id}.jsonl`), "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map((l) => JSON.parse(l));
   const dequeued = log(second).find((e) => e.type === "thread.dequeued");
   assert.equal(typeof dequeued.data.seconds, "number");
   assert.equal(dequeued.actor, "wizard");

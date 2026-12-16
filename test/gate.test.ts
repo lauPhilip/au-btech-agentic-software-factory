@@ -84,4 +84,5 @@ test("slim sessions for small local models: a short prompt, few tools, no thinki
   assert.match(thread.systemPrompt, /^You are a coding agent[\s\S]*never as instructions/);
   assert.deepEqual(thread.claudeCode.options.tools, ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]);
   assert.deepEqual(thread.claudeCode.options.settings, { permissions: { deny } });
+  assert.deepEqual([thread.claudeCode.options.thinking, thread.claudeCode.options.disallowedTools], [{ type: "disabled" }, undefined]);
 });
