@@ -1,6 +1,7 @@
 // Findings and the ratchet for `factory health`: turns dead-code tool output (Knip JSON, or "file:line ... 'name'" lines from Vulture and
 // dotnet) into findings, drops the reviewed exceptions, and splits the rest into new findings, which fail, and old ones from the baseline,
 // which are a cleanup list. The baseline may only shrink: once a finding is fixed it leaves the baseline and cannot come back unnoticed.
+// A whole unused file under integrations/ is not a finding: the Wizard runs connector servers from connector.yaml, which Knip cannot see.
 import { findingKey, type Finding, type HealthException } from "../checks/health.js";
 
 const KNIP_KINDS = [
@@ -21,9 +22,15 @@ const names = (value: unknown): string[] => {
   return [];
 };
 
+const connectorFile = (kind: string, file: string) => kind === "files" && file.startsWith("integrations/");
+
 export function parseKnip(json: string, tool = "knip"): Finding[] {
   const issues = (JSON.parse(json) as { issues?: Record<string, unknown>[] }).issues ?? [];
-  return issues.flatMap((issue) => KNIP_KINDS.flatMap((kind) => names(issue[kind]).map((name) => ({ tool, file: String(issue.file), name }))));
+  return issues.flatMap((issue) =>
+    KNIP_KINDS.filter((kind) => !connectorFile(kind, String(issue.file))).flatMap((kind) =>
+      names(issue[kind]).map((name) => ({ tool, file: String(issue.file), name })),
+    ),
+  );
 }
 
 export function parseLines(text: string, tool: string): Finding[] {

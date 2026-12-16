@@ -1,0 +1,44 @@
+# Xero connector: accounting, read only, through the Accounting API for one organisation, with a client credentials app.
+# The Wizard swaps the client ID and secret for a 30-minute token; the connector never sees them. No tenant header is needed.
+name: xero
+description: Xero accounting (organisation, accounts, contacts, invoices, payments, bank transactions), read only, for one organisation
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/xero/src/server.mts"]
+hosts:
+  - api.xero.com
+keys:
+  XERO_CLIENT_ID: { label: Client ID, help: "developer.xero.com, My Apps, your client credentials app" }
+  XERO_CLIENT_SECRET: { label: Client secret }
+secrets:
+  - XERO_TOKEN
+mint:
+  XERO_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://identity.xero.com/connect/token --auth basic
+    --client-id XERO_CLIENT_ID --client-secret XERO_CLIENT_SECRET
+    --scope "accounting.settings.read accounting.contacts.read accounting.invoices.read accounting.payments.read accounting.banktransactions.read"
+check: xero_get_organisation
+
+tools:
+  read:
+    - xero_get_organisation
+    - xero_list_accounts
+    - xero_list_contacts
+    - xero_list_invoices
+    - xero_get_invoice
+    - xero_list_payments
+    - xero_list_bank_transactions
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - xero_list_contacts
+    - xero_list_invoices
+    - xero_get_invoice
+    - xero_list_payments
+    - xero_list_bank_transactions
