@@ -1,7 +1,8 @@
 // Shared setup for the simulated eShopOnWeb runs (test/demo/eshop.ts, scripted agent; test/demo/eshop-local.ts, small local model): adds an
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that, opens the real
 // Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
-// cdnjs when it builds, so agent_hosts gets that host on top of the defaults, as an adopter would add it.
+// cdnjs when it builds, so agent_hosts gets that host on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
+// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -38,7 +39,7 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   git("add", "factory/wizard.yaml", "factory/projects/eshop");
   git("commit", "-qm", "(add): eShop project for Factory Wizard", "-m", "Co-authored-by: eShop Owner <owner@example.com>");
   mkdirSync(shots, { recursive: true });
-  const wizard = await openWizard({ dir: repo });
+  const wizard = await openWizard({ dir: repo, env: process.env.APPDATA ? { APPDATA: process.env.APPDATA } : {} });
   let n = 0;
   const shot = async (name: string) => {
     await wizard.page.waitForTimeout(400);
