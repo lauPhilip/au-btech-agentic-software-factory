@@ -159,7 +159,7 @@ function registerKeys(hub: Hub, repo: string, log: Log, vault: Vault, proxy?: Pr
         : undefined;
     if (!c?.check) return { type: "error", data: `connector "${connector}" has no check tool` };
     const [server] = projectServers(repo, { connectors: [c.name] }, vault, proxy ? await proxy : undefined);
-    return { type: "connector.tested", data: { connector: c.name, ...(await testConnector(server!, c.check, repo)) } };
+    return { type: "connector.tested", data: { connector: c.name, ...(await testConnector(server, c.check, repo)) } };
   };
   hub.on("connector.test", (e, reply) => void run(String((e.data as { connector?: string } | undefined)?.connector)).then(reply));
   hub.on("connector.keys", (_e, reply) => reply({ type: "connector.keys", data: keySummaries(repo, vault) }));

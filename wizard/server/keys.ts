@@ -45,7 +45,7 @@ export class Vault {
     }
     const typed = Object.keys(c.keys ?? {}).filter((name) => keys[name]);
     const locked = typed.length > 0 && !this.store?.isEncryptionAvailable();
-    if (!locked) for (const name of typed) saved.keys[name] = this.store!.encryptString(keys[name] as string).toString("base64");
+    if (!locked) for (const name of typed) saved.keys[name] = this.store!.encryptString(keys[name]).toString("base64");
     all[c.name] = saved;
     this.write(all);
     if (locked) throw new Error(NO_KEY_STORE);

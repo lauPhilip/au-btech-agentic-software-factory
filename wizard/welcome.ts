@@ -11,13 +11,21 @@ import { NOT_A_REPO, welcomeHtml } from "./welcome-page.ts";
 
 function picker(win: BrowserWindow): () => Promise<string | undefined> {
   const queue = process.env.FACTORY_WIZARD_PICK?.split(delimiter).filter(Boolean);
-  if (queue) return async () => queue.shift();
+  if (queue) return () => Promise.resolve(queue.shift());
   return async () => (await dialog.showOpenDialog(win, { title: "Open your factory repo", properties: ["openDirectory"] })).filePaths[0];
 }
 
 export function welcome(icon: string): Promise<string | undefined> {
   const logo = `data:image/png;base64,${readFileSync(icon).toString("base64")}`;
-  const win = new BrowserWindow({ width: 640, height: 460, title: "Welcome to Factory Wizard", icon, backgroundColor: "#4E6E46", autoHideMenuBar: true, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  const win = new BrowserWindow({
+    width: 640,
+    height: 460,
+    title: "Welcome to Factory Wizard",
+    icon,
+    backgroundColor: "#4E6E46",
+    autoHideMenuBar: true,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
   const show = (note?: string) => void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(welcomeHtml(logo, note))}`);
   const pick = picker(win);
   win.webContents.setWindowOpenHandler(({ url }) => {
