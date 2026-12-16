@@ -27,7 +27,7 @@ yaml.set("agent", "claude");
 yaml.setIn(["agents", "claude", "command"], "node");
 yaml.setIn(["agents", "claude", "args"], [join(ROOT, "test/demo/demo-agent.mjs")]);
 yaml.setIn(["agents", "claude", "env"], { DEMO_STORY: join(ROOT, "test/demo/eshop.json") });
-yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com"]);
+yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com", "api.cdnjs.com"]);
 writeFileSync(join(repo, "factory/wizard.yaml"), yaml.toString());
 mkdirSync(join(repo, "factory/projects/eshop"), { recursive: true });
 writeFileSync(join(repo, "factory/projects/eshop/project.yaml"), project);
