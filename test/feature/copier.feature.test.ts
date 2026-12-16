@@ -79,6 +79,8 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
   assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
+  assert.match(readFileSync(join(dir, "integrations/hubspot/connector.yaml"), "utf8"), /^owner: "@acme\/platform"$/m);
+  assert.match(readFileSync(join(dir, ".gitignore"), "utf8"), /^\.factory\/$/m);
   execFileSync("git", ["add", "."], { cwd: dir });
   execFileSync(
     "git",
