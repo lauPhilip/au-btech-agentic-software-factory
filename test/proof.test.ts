@@ -146,3 +146,22 @@ test("the Wizard replays a command only where the gate would allow it on its own
   assert.deepEqual(await replay(inAuto), { ok: true, output: "" });
   assert.equal(await replay(noFile), undefined);
 });
+
+test("a storyboard counts only when the Wizard played every step, and needs a screenshots setup", async () => {
+  const lines = parseProof("Proof: C1 story proof/a.yaml\nProof: C2 story proof/b.yaml\nProof: C3 story proof/none.yaml");
+  const frame = (ok: boolean, note: string) => ({ step: "expect Saved", ok, note, sha256: "f".repeat(64) });
+  const story: ProofInputs["story"] = async (ref) =>
+    ref.endsWith("a.yaml")
+      ? { file: ref, ok: true, frames: [frame(true, "shown"), frame(true, "shown")] }
+      : ref.endsWith("b.yaml")
+        ? { file: ref, ok: false, frames: [frame(false, '"Saved" never showed')] }
+        : undefined;
+  const checked = await checkProof({ criteria: criteria(3), lines, runs: [], folders: [], story });
+  assert.deepEqual(
+    checked.map((c) => `${c.status} ${c.evidence[0].note}`),
+    ["proven played 2 steps", 'gap expect Saved: "Saved" never showed', "gap no such storyboard in the verifier's worktree"],
+  );
+  assert.equal(checked[0].evidence[0].sha256, "f".repeat(64));
+  const none = await checkProof({ criteria: criteria(1), lines, runs: [], folders: [] });
+  assert.equal(none[0].evidence[0].note, "no screenshots setup in factory/wizard.yaml to play it");
+});

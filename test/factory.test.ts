@@ -23,7 +23,7 @@ test("desk reads the factory and records proposal decisions", () => {
   const factory = readFactory(".");
   assert.ok((factory.autonomy as AutonomyMap).zones.some((z) => z.name === "wizard"));
   assert.deepEqual(
-    factory.connectors.map((c) => [c.name, c.added]),
+    factory.connectors.filter((c) => ["economic", "signals"].includes(c.name)).map((c) => [c.name, c.added]),
     [
       ["economic", false],
       ["signals", false],

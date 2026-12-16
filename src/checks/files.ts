@@ -4,8 +4,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { parse } from "yaml";
 import type { Violation } from "./commits.js";
 
-export const MAX_CODE_LINES = 300;
-export const STYLES = {
+const MAX_CODE_LINES = 300;
+const STYLES = {
   c: { line: /^\s*\/\//, block: /^\s*(\/\*)/ },
   hash: { line: /^\s*#/, block: null },
   python: { line: /^\s*#/, block: /^\s*("""|''')/ },
@@ -13,7 +13,7 @@ export const STYLES = {
 export type Style = keyof typeof STYLES;
 export type Languages = Partial<Record<Style, string[]>>;
 
-export const DEFAULT_LANGUAGES: Languages = {
+const DEFAULT_LANGUAGES: Languages = {
   c: [".ts", ".tsx", ".js", ".mjs", ".cjs", ".scss", ".css", ".cs", ".java", ".kt", ".go"],
   python: [".py"],
 };
@@ -31,7 +31,7 @@ export function readLanguages(path = "factory/files.yaml"): Languages | string {
   return languages;
 }
 
-export function styleFor(path: string, languages: Languages = DEFAULT_LANGUAGES): Style | undefined {
+function styleFor(path: string, languages: Languages = DEFAULT_LANGUAGES): Style | undefined {
   const lower = path.toLowerCase();
   return (Object.keys(languages) as Style[]).find((s) => languages[s]?.some((ext) => lower.endsWith(ext.toLowerCase())));
 }
@@ -40,7 +40,7 @@ export function isCodeFile(path: string, languages: Languages = DEFAULT_LANGUAGE
   return styleFor(path, languages) !== undefined;
 }
 
-export function commentLines(lines: string[], style: Style = "c"): boolean[] {
+function commentLines(lines: string[], style: Style = "c"): boolean[] {
   const { line: comment, block } = STYLES[style];
   let closer: string | null = null;
   return lines.map((line) => {

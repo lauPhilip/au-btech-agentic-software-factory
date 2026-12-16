@@ -16,6 +16,7 @@ export const LOADS: Record<string, string[]> = {
   desktop: ["triggers.get"],
   numbers: ["metrics.get", "replay.list"],
   deliver: ["deliver.get"],
+  store: ["connector.keys"],
   night: ["triggers.get", "morning.get"],
 };
 
@@ -37,8 +38,18 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
   if (id === "rules") return autonomy(state.factory);
   if (id === "deliver") return deliverTab(state.deliver, send);
   if (id === "store") {
-    return storeView(state.factory, shop, setShop, current, (connector, on) =>
-      send({ type: "project.connector", data: { name: current?.name, connector, on } }),
+    const save = (connector: string, settings: Record<string, string>, keys: Record<string, string>) =>
+      send({ type: "connector.save", data: { connector, settings, keys } });
+    return storeView(
+      state.factory,
+      shop,
+      setShop,
+      current,
+      (connector, on) => send({ type: "project.connector", data: { name: current?.name, connector, on } }),
+      {
+        saved: state.connectorKeys,
+        save,
+      },
     );
   }
   return undefined;
