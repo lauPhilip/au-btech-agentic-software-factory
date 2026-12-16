@@ -253,6 +253,8 @@ export function reduce(state: State, event: DeskEvent): State {
     }
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
+    case "connector.keys":
+      return { ...state, connectorKeys: data as State["connectorKeys"], error: undefined };
     case "project.connector":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, connectors: data.connectors as string[] } : p)) };
     case "hello": {

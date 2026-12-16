@@ -1,6 +1,6 @@
 // Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon, the two branded
 // steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats, the release notes and the Release workflow,
-// the Microsoft Store package and its tiles, the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
+// the Microsoft Store package and its tiles, the entry point the Wizard build writes, the Linux .deb and AppImage with the 1024 px icon and the CI job that installs the .deb, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -18,6 +18,7 @@ interface BuilderConfig {
   files: string[];
   directories: { buildResources: string };
   win: { target: { target: string }[]; icon: string };
+  linux: { target: { target: string; arch: string[] }[]; icon: string; extraResources: { from: string }[]; artifactName: string };
   appx: { identityName: string; displayName: string; publisher: string; publisherDisplayName: string; artifactName: string };
   electronFuses: Record<string, boolean>;
   nsis: {
@@ -55,6 +56,26 @@ test("the Store package has the Partner Center identity and takes its tiles from
     const png = readFileSync(files.find((f) => f.endsWith(join("appx", name)))!);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], name);
   }
+});
+
+test("Linux gets an x64 .deb and AppImage with ripgrep and the 1024 px icon, and CI installs the .deb and tests it", () => {
+  assert.deepEqual(
+    config.linux.target.map((t) => [t.target, t.arch.join()]),
+    [
+      ["deb", "x64"],
+      ["AppImage", "x64"],
+    ],
+  );
+  assert.match(config.linux.extraResources[0].from, /ripgrep-linux-x64\/bin$/);
+  assert.match(config.linux.artifactName, /^Factory-Wizard-\$\{version\}-linux-/);
+  const files = writeArt(mkdtempSync(join(tmpdir(), "icon-")));
+  const icon = readFileSync(files.find((f) => f.endsWith("icon.png"))!);
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [1024, 1024]);
+  assert.equal(config.linux.icon, `${config.directories.buildResources}/icon.png`);
+  const flow = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { jobs: Record<string, { "runs-on": string; steps: { run?: string }[] }> };
+  const steps = flow.jobs.linux.steps.map((s) => s.run ?? "").join("\n");
+  assert.equal(flow.jobs.linux["runs-on"], "ubuntu-latest");
+  for (const part of ["apt-get install", "WIZARD_EXE", "app.feature.test.ts", "apt-get remove"]) assert.ok(steps.includes(part), part);
 });
 
 test("the package starts the built main bundle and holds only the built app, with its packages bundled and no node_modules", () => {
