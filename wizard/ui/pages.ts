@@ -18,6 +18,7 @@ export const LOADS: Record<string, string[]> = {
   deliver: ["deliver.get"],
   store: ["connector.keys"],
   night: ["triggers.get", "morning.get"],
+  settings: ["background.get"],
 };
 
 export interface PageContext {
