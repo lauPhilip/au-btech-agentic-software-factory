@@ -2,7 +2,7 @@
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new|serve <name> | factory token oauth | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] [--rules] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url]. Exits non-zero on failure.
+// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url] | factory secrets [range]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -29,6 +29,7 @@ import { readIntentCheck } from "./checks/intent.js";
 import { readConventions, readConventionsCheck, testConventions } from "./checks/conventions.js";
 import { readHealthCheck } from "./checks/health.js";
 import { health } from "./health/run.js";
+import { security } from "./security/cli.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
@@ -64,15 +65,13 @@ function usage(): never {
     "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
   );
   console.error("       factory export-events [--content] | factory follow-up [--no-github]");
-  console.error("       factory metrics [--json] [--github] [--before <date> [--days N]]");
-  console.error("       factory replay --plan [--count N] [--json]");
+  console.error("       factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json]");
   console.error("       factory init | factory format [range] [--write]");
   console.error("       factory depends-on [pr-url] | factory conventions --test");
-  console.error("       factory health [--baseline]");
+  console.error("       factory health [--baseline] | factory secrets [range]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
-  console.error("       factory signals pull [--dry-run]");
   console.error("       factory readiness [--run] [--json] | factory lessons [--days N] [--rules]");
-  console.error("       factory decisions | factory manifest");
+  console.error("       factory decisions | factory manifest | factory signals pull [--dry-run]");
   console.error("       factory a11y <axe-results.json> [--min minor|moderate|serious|critical]");
   process.exit(2);
 }
@@ -250,6 +249,7 @@ if (args[0] === "health") {
   r.err.forEach((l) => console.error(l));
   process.exit(r.code);
 }
+if (args[0] === "secrets") process.exit(security(args));
 if (args[0] === "metrics") {
   const approvals = args.includes("--github")
     ? approvalsFrom(
