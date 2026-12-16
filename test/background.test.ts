@@ -1,12 +1,22 @@
 // Tests for the Wizard's background mode: the saved keep-running and start-at-login switches and their defaults, when closing hides the
-// window, the --background start, the Linux autostart file, where start at login is not offered, and the hub messages the Settings page sends.
+// window, the --background start, the Linux autostart file, where start at login is not offered, and the hub messages the Settings page sends,
+// and which events give a notice while the window is closed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
-import { autostartText, Background, hideOnClose, loginItem, registerBackground, startHidden, type LoginSource } from "../wizard/server/background.ts";
+import {
+  autostartText,
+  Background,
+  hideOnClose,
+  loginItem,
+  noticeFor,
+  registerBackground,
+  startHidden,
+  type LoginSource,
+} from "../wizard/server/background.ts";
 
 const dir = () => mkdtempSync(join(tmpdir(), "background-"));
 const source = (over: Partial<LoginSource> = {}): LoginSource & { calls: unknown[] } => {
@@ -81,4 +91,11 @@ test("the Settings page reads and changes the switches over the hub", () => {
       { keep: false, login: false, loginAllowed: true },
     ],
   );
+});
+
+test("a new thread to OK or a question gives a notice, other events do not", () => {
+  assert.equal(noticeFor({ type: "thread.approval", data: { id: "1" } }), "A new thread waits for your OK.");
+  assert.equal(noticeFor({ type: "thread.state", data: { state: "waiting" } }), "A thread asks you a question.");
+  assert.equal(noticeFor({ type: "thread.state", data: { state: "working" } }), undefined);
+  assert.equal(noticeFor({ type: "hello" }), undefined);
 });

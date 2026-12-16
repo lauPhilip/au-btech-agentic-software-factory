@@ -2,9 +2,10 @@
 // to run, so jobs, triggers and the night shift go on (server/background.ts). The first time, a system notice says so. Click the icon or
 // Open to bring the window back, Quit to stop. Any quit, from the tray or an update install (app.quit), first runs the cleanup and skips
 // the window's switch-off. One Wizard runs per data folder: starting it again opens the window of the one that runs.
+// While no window is open, a system notice says when a thread asks a person, once per kind until the window opens; a click opens it.
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray } from "electron";
 import { join } from "node:path";
-import { Background, hideOnClose, loginItem, registerBackground, startHidden } from "./server/background.ts";
+import { Background, hideOnClose, loginItem, noticeFor, registerBackground, startHidden } from "./server/background.ts";
 import type { Hub } from "./server/hub.ts";
 
 export interface AppParts {
@@ -41,10 +42,18 @@ export function backgroundMode(hub: Hub, parts: AppParts): void {
   registerBackground(hub, background);
   const on = () => parts.triggers().filter((t) => t.enabled);
   const hidden = startHidden(process.argv, process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin);
-  runInTray({ ...parts, background, hide: () => hideOnClose(background.keep(), on()), running: () => on().length }, hidden);
+  const show = runInTray({ ...parts, background, hide: () => hideOnClose(background.keep(), on()), running: () => on().length }, hidden);
+  const told = new Set<string>();
+  hub.attach((event) => {
+    if (BrowserWindow.getAllWindows().length) return told.clear();
+    const text = noticeFor(event);
+    if (!text || told.has(text)) return;
+    told.add(text);
+    tell(text, show);
+  });
 }
 
-function runInTray(deps: TrayDeps, hidden: boolean): void {
+function runInTray(deps: TrayDeps, hidden: boolean): () => void {
   let tray: Tray | undefined;
   const show = () => {
     const win = BrowserWindow.getAllWindows()[0];
@@ -75,6 +84,7 @@ function runInTray(deps: TrayDeps, hidden: boolean): void {
   });
   if (hidden) toTray();
   else show();
+  return show;
 }
 
 function makeTray(deps: TrayDeps, show: () => void): Tray {
