@@ -53,9 +53,10 @@ test("no tests check, a missing program, closed zones and tracked secrets block 
 
 test("run executes each check once and blocks one that already fails", () => {
   const ran: string[] = [];
-  const dir = repo({ "factory/wizard.yaml": WIZARD, "factory/autonomy.yaml": ZONES });
+  const secrets = "  - name: secrets\n    run: factory secrets {base}..HEAD\n";
+  const dir = repo({ "factory/wizard.yaml": WIZARD + secrets, "factory/autonomy.yaml": ZONES });
   const items = readiness(dir, probe({ run: (c) => (ran.push(c), { ok: false, output: "error CS0246: type not found\n" }) }), true);
-  assert.deepEqual(ran, ["dotnet test"]);
+  assert.deepEqual(ran, ["dotnet test", "factory secrets HEAD..HEAD"], "{base} is HEAD before any change");
   assert.equal(level(items, "check tests"), "block");
   assert.match(items.find((i) => i.name === "check tests")!.fix!, /CS0246/);
   assert.equal(readiness(dir, probe({ run: () => ({ ok: true, output: "" }) }), true).find((i) => i.name === "check tests")?.level, "ok");
