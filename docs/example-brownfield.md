@@ -34,10 +34,15 @@ On that first run, the factory's own TypeScript also landed in `src/`, next to t
 npm install --save-dev github:lauPhilip/au-btech-agentic-software-factory#<commit>
 npm pkg set scripts.factory=factory
 npm run factory -- init
+npm run factory -- health --baseline
 npm run factory -- check all
 ```
 
 `factory init` puts the owner from Copier in `CODEOWNERS` and `factory/autonomy.yaml` (#358). All checks passed.
+
+`factory health --baseline` saves the dead code the shop already has (three old script files), so only new dead code fails. Without it, every thread's checks failed on day one. The Wizard then kept asking the agent to fix code it never touched. See [Start in an old repo](code-health.md#start-in-an-old-repo).
+
+Agents reach the internet only through the Wizard's proxy, and only the hosts in `agent_hosts`. The shop's web project fetches client libraries from cdnjs when it builds. So `dotnet test` failed until we added `api.cdnjs.com` and `cdnjs.cloudflare.com` to `agent_hosts` in `factory/wizard.yaml`. Copy the default list there too, since your list replaces it. The Wizard logs each refused host as `agent.blocked`, so you can see what to add. See [Agents](agents.md).
 
 On our first run, committing the setup failed the size checks (153 files in one commit). The checks now let a commit through when it adds `.copier-answers.yml`, because Copier writes the whole factory at once (#351).
 

@@ -4,6 +4,7 @@
 // startThread clicks Start only when the approval card shows (approval: ask), and never waits for one that won't come.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree and retries removing the temp repo for up to 10 s, so agents let go of it. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 // start: "welcome" opens with no repo at all, so the Welcome window shows; its picker answers the home folder (not a factory repo), then the test repo.
+// dir opens an existing repo instead of a temp one, and close leaves it in place (test/demo/eshop.ts uses it).
 import { _electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -26,6 +27,7 @@ export interface RepoOptions {
   agents?: Record<string, Record<string, string>>;
   approval?: "ask" | "auto";
   start?: "flag" | "recent" | "welcome";
+  dir?: string;
   env?: Record<string, string>;
 }
 
@@ -84,7 +86,7 @@ async function screen(): Promise<{ display?: string; xvfb?: ChildProcess }> {
 }
 
 export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
-  const repo = makeRepo(options);
+  const repo = options.dir ?? makeRepo(options);
   const { display, xvfb } = await screen();
   const home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   const exe = process.env.WIZARD_EXE;
@@ -123,7 +125,7 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
     if (child.exitCode === null) child.kill();
     xvfb?.kill();
     const tries = process.platform === "win32" ? 50 : 10;
-    for (const dir of [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: tries, retryDelay: 200 });
+    for (const dir of options.dir ? [home] : [repo, home]) rmSync(dir, { recursive: true, force: true, maxRetries: tries, retryDelay: 200 });
   };
   return { app, page, repo, close };
 }
