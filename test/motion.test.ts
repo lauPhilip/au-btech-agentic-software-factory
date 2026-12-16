@@ -15,6 +15,9 @@ import type { TemplateResult } from "lit";
 import { busy, loader, note } from "../wizard/ui/loader.ts";
 import { numbersView } from "../wizard/ui/numbers.ts";
 import { morningView } from "../wizard/ui/morning.ts";
+import { triggersPage } from "../wizard/ui/triggers.ts";
+import { deliverTab } from "../wizard/ui/deliver.ts";
+import { replayView } from "../wizard/ui/replay.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -172,5 +175,12 @@ test("loading shows the 3-block ticker, and screen readers still hear the words"
     assert.match(flat(view), /role="status">.*sr-only">Reading the event log</);
     assert.doesNotMatch(flat(view), /…/);
   }
+  const pages: [TemplateResult, string][] = [
+    [triggersPage(undefined, null, () => undefined), "Reading the triggers"],
+    [deliverTab(undefined, () => undefined), "Loading environments"],
+  ];
+  for (const [view, words] of pages) assert.match(flat(view), new RegExp(`role="status">.*sr-only">${words}<`));
+  assert.match(flat(deliverTab({ environments: [], running: "staging" }, () => undefined)), /role="status">.*<span>Working on staging<\/span>/);
+  assert.match(flat(replayView({ runs: [], running: true }, () => undefined)), /aria-busy=.*class="tick.*sr-only">Replaying</);
   assert.match(css, /\.loader \{\s*display: inline-flex;/);
 });
