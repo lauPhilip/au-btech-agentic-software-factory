@@ -2,6 +2,7 @@
 // Roll back button for a person, the steps of the last run, and a yes/no card when a smoke check fails and the rollback needs a person.
 import { html, nothing, type TemplateResult } from "lit";
 import type { DeliverState, DeskEvent, EnvironmentView } from "./types.ts";
+import { loader, note } from "./loader.ts";
 
 type Send = (event: DeskEvent) => void;
 
@@ -40,7 +41,7 @@ function row(e: EnvironmentView, busy: boolean, send: Send): TemplateResult {
 }
 
 export function deliverTab(state: DeliverState | undefined, send: Send): TemplateResult {
-  if (!state) return html`<p>Loading environments…</p>`;
+  if (!state) return html`<p>${loader("Loading environments")}</p>`;
   const { ask, result, running } = state;
   return html`<div class="document deliver">
     <p>Deploys run the commands in factory/delivery.yaml. Only a person starts one; agents cannot.</p>
@@ -52,7 +53,7 @@ export function deliverTab(state: DeliverState | undefined, send: Send): Templat
         </table>
         <p>${state.environments.filter((e) => e.auto).map((e) => e.name).join(", ") || "No environment"} may roll back on its own when every zone the change touched is auto. The rest ask you.</p>`
       : nothing}
-    ${running ? html`<p>Working on ${running}…</p>` : nothing}
+    ${running ? html`<p>${note(`Working on ${running}`)}</p>` : nothing}
     ${ask
       ? html`<div class="card" role="alertdialog" aria-label="Roll back?">
           <p><b>${ask.question}</b></p>
