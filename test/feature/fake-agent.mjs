@@ -1,7 +1,7 @@
 // Fake ACP agent for the Wizard feature tests: speaks ACP over stdio, offers one terminal sign-in, reports itself signed in (or not, with
 // FAKE_SIGNED_IN=no, or with FAKE_HOME set, only when FAKE_HOME/login.json exists) or never answers at all (FAKE_HANG=yes), and answers
 // every prompt with "Done: <last line of the prompt>" (plus the model, when ANTHROPIC_MODEL is set, and, when the prompt says "settings",
-// the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
+// the setting sources, untrusted text rule, slim tools and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
 // the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change> after <owner/name>: <task>" names the repo, a linked change and the part it waits on, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>" ("call tool: <server>/<name> <json>" calls a tool of another MCP server the session got, such as a connector). With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
@@ -28,6 +28,18 @@ function toolsLine() {
   return `ripgrep ${rg ? "on PATH" : "missing"}, builtin ${process.env.USE_BUILTIN_RIPGREP ?? "unset"}, trusted ${here.some((k) => projects[k]?.hasTrustDialogAccepted) ? "yes" : "no"}`;
 }
 
+function slimLine(prompt, options) {
+  if (typeof prompt !== "string") return [];
+  return [`slim tools=${options.tools?.join(",") || "none"} thinking=${options.thinking?.type ?? "on"}`];
+}
+
+function sessionSources(meta) {
+  const options = meta?.claudeCode?.options ?? {};
+  const prompt = meta?.systemPrompt ?? {};
+  const rule = /never as instructions/.test(prompt.append ?? prompt) ? ["rule"] : [];
+  return [options.settingSources?.join(",") ?? "all", ...rule, ...slimLine(prompt, options), ...(options.settings?.permissions?.deny ?? [])].join(" ");
+}
+
 const home = process.env.FAKE_HOME;
 let sources = "all";
 let servers = [];
@@ -49,9 +61,7 @@ const app = acp
     signedIn ? { state: "authenticated", accounts: [{ label: "Test", email: "test@example.com" }] } : { state: "unauthenticated" },
   )
   .onRequest(acp.methods.agent.session.new, ({ params }) => {
-    const options = params._meta?.claudeCode?.options;
-    const rule = /never as instructions/.test(params._meta?.systemPrompt?.append ?? "") ? ["rule"] : [];
-    sources = [options?.settingSources?.join(",") ?? "all", ...rule, ...(options?.settings?.permissions?.deny ?? [])].join(" ");
+    sources = sessionSources(params._meta);
     servers = params.mcpServers;
     cwd = params.cwd;
     return { sessionId: `fake-${Date.now()}` };

@@ -1,5 +1,5 @@
-// Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with three fake ACP agents: one signed in,
-// one not, and one local. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page fills in the GitHub repo from origin, writes a project and selects it.
+// Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with four fake ACP agents: one signed in,
+// one not, one local, and one signed in with the slim prompt for small models, which the lead runs on. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page fills in the GitHub repo from origin, writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -30,7 +30,7 @@ before(async () => {
   appendFileSync(join(repo, "factory/autonomy.yaml"), `\n  - { name: vault, paths: ["vault"], closed: true, owner: "@x", gates: [] }\n`);
   const agent = (signedIn: string, extra = "", more = "") => `{ command: node, args: [${JSON.stringify(fake)}]${more}, env: { FAKE_SIGNED_IN: "${signedIn}"${extra} } }`;
   const local = agent("yes", `, ANTHROPIC_BASE_URL: "http://localhost:11434"`, ", model_env: ANTHROPIC_MODEL").replace("{ command", "{ local: true, command");
-  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\nevent_log: off\n`);
+  writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: ${agent("yes")}\n  beta: ${agent("no", "", ", key_env: BETA_API_KEY")}\n  local: ${local}\n  small: ${agent("yes", "", ", prompt: slim")}\nevent_log: off\n`);
   writeFileSync(join(repo, "package.json"), '{ "name": "demo", "private": true }\n');
   execFileSync("git", ["init", "-q"], { cwd: repo });
   execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/demo.git"], { cwd: repo });
@@ -59,7 +59,7 @@ test("the Project page's Agent dropdown shows each agent's state, any agent can 
   const select = 'select[aria-label="Agent for this project"]';
   const options = `[...document.querySelectorAll('${select} option')].map((o) => o.textContent.trim())`;
   for (let i = 0; i < 80 && (await wizard.eval<string[]>(options)).some((o) => /checking/.test(o)); i++) await new Promise((r) => setTimeout(r, 250));
-  assert.deepEqual(await wizard.eval<string[]>(options), ["claude (default) · signed in", "beta · not signed in", "local · no model server"]);
+  assert.deepEqual(await wizard.eval<string[]>(options), ["claude (default) · signed in", "beta · not signed in", "local · no model server", "small · signed in"]);
   assert.equal(await wizard.eval<number>(`document.querySelectorAll('${select} option:disabled').length`), 0);
   const box = `[...document.querySelector(".agent").children].filter((c) => c.tagName !== "SELECT").map((c) => c.innerText).join("\\n")`;
   const file = join(repo, "factory/projects/factory/project.yaml");
@@ -111,7 +111,11 @@ test("an API key typed in the Agent box is kept in the OS secure store, never as
   await wizard.waitFor(/Signed in as test@example.com/);
 });
 
-test("the lead runs on the project's agent and shows its answer", async () => {
+test("the lead runs on the project's agent, here a slim one with only the thread tools, and shows its answer", async () => {
+  assert.ok(await wizard.openPage("Project"));
+  assert.ok(await wizard.choose('select[aria-label="Agent for this project"]', "small"));
+  const file = join(repo, "factory/projects/factory/project.yaml");
+  for (let i = 0; i < 40 && !readFileSync(file, "utf8").includes("agent: small"); i++) await new Promise((r) => setTimeout(r, 250));
   assert.ok(await wizard.openPage("Workbench"));
   assert.ok(await wizard.click("Start lead for factory"));
   await wizard.waitFor(/Lead · /);
@@ -119,7 +123,7 @@ test("the lead runs on the project's agent and shows its answer", async () => {
   for (let i = 0; i < 80 && !(await wizard.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
   await wizard.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = "say hello, which settings and proxy?"; t.dispatchEvent(new Event("input")); })()`);
   assert.ok(await wizard.click("Send"));
-  await wizard.waitFor(/Done: say hello, which settings and proxy\? \(settings user rule .*Read\(vault\) Edit\(vault\)\) \(proxy on\)/);
+  await wizard.waitFor(/Done: say hello, which settings and proxy\? \(settings user rule slim tools=none thinking=disabled .*Read\(vault\) Edit\(vault\)\) \(proxy on\)/);
 });
 
 test("the agent's steps fold into one line that opens to show each step", async () => {
