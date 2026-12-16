@@ -125,7 +125,7 @@ export class ThreadTools {
   constructor(
     private readonly sessions: Sessions,
     private readonly project: Project,
-    private readonly approve: Approve = async () => true,
+    private readonly approve: Approve = () => Promise.resolve(true),
     private readonly servers: () => McpServer[] = () => [],
     private readonly outside: () => boolean = () => false,
     private readonly classifier?: Classify,
@@ -157,7 +157,7 @@ export class ThreadTools {
       }
       case "read_thread": {
         const thread = this.sessions.list().find((t) => t.id === text("id"));
-        if (!thread) throw new Error(`no thread ${args.id}`);
+        if (!thread) throw new Error(`no thread ${text("id")}`);
         return JSON.stringify({ ...thread, said: this.sessions.transcript(thread.id) });
       }
       case "message_thread":
