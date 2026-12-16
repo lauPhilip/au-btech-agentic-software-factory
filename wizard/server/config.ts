@@ -41,7 +41,7 @@ export type Stations = Partial<Record<Station, string>>;
 
 export function readStations(raw: unknown): Stations {
   const map = (raw ?? {}) as Record<string, unknown>;
-  return Object.fromEntries(["propose", "implement", "verify"].filter((s) => typeof map[s] === "string").map((s) => [s, map[s]])) as Stations;
+  return Object.fromEntries(["propose", "implement", "verify"].filter((s) => typeof map[s] === "string").map((s) => [s, map[s]]));
 }
 
 export const DEFAULT_CONFIG: DeskConfig = {
