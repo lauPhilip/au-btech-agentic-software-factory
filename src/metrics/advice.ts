@@ -1,6 +1,7 @@
 // Autonomy advice per zone, from decision ADR-0005: a manual zone may switch to auto after 20 merged agent pull requests in it, with a merge
 // approval rate of at least 90% and no revert; a revert among an auto zone's recent agent pull requests says it should go back to manual. Pull requests and reverts come
 // from git; approval (merged without requested changes) only from GitHub, when asked. It only advises: a person records the decision.
+// One git log lists every merge with its files, so a long history costs one call, not two per merge.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
@@ -25,21 +26,14 @@ export interface ZoneAdvice {
 const git = (repo: string, args: string[]) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 
 export function agentPulls(repo: string, prefix = "wizard/"): { pr: number; files: string[] }[] {
-  const merges = git(repo, ["log", "--merges", "--format=%H%x09%s"]).split("\n").filter(Boolean);
-  return merges.flatMap((line) => {
-    const [sha, subject] = line.split("\t");
+  const merges = git(repo, ["log", "--merges", "--diff-merges=first-parent", "--name-only", "--format=%x01%H%x09%s"]).split("\x01").filter(Boolean);
+  return merges.flatMap((chunk) => {
+    const [head, ...files] = chunk.split("\n").filter(Boolean);
+    const [sha, subject] = head.split("\t");
     const m = /^Merge pull request #(\d+) from [^/\s]+\/(\S+)/.exec(subject);
     if (!m) return [];
-    const authors = git(repo, ["log", "--format=%an %ae", `${sha}^1..${sha}^2`]);
-    if (!m[2].startsWith(prefix) && !AGENT.test(authors)) return [];
-    return [
-      {
-        pr: Number(m[1]),
-        files: git(repo, ["diff", "--name-only", `${sha}^1`, sha])
-          .split("\n")
-          .filter(Boolean),
-      },
-    ];
+    if (!m[2].startsWith(prefix) && !AGENT.test(git(repo, ["log", "--format=%an %ae", `${sha}^1..${sha}^2`]))) return [];
+    return [{ pr: Number(m[1]), files }];
   });
 }
 

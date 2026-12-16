@@ -25,17 +25,15 @@ interface AxeResult {
 
 export function a11yViolations(results: AxeResult | AxeResult[], min: Impact = "serious"): Violation[] {
   const floor = IMPACTS.indexOf(min);
-  return [results]
-    .flat()
-    .flatMap((r) =>
-      (r.violations ?? [])
-        .filter((v) => IMPACTS.indexOf((v.impact ?? "minor") as Impact) >= floor)
-        .map((v) => ({
-          sha: r.url ?? "page",
-          rule: `a11y-${v.id}`,
-          detail: `${v.impact} on ${v.nodes.length} element(s), first ${String(v.nodes[0]?.target?.join(" ") ?? "?")}: ${v.help ?? ""}`.trim(),
-        })),
-    );
+  return [results].flat().flatMap((r) =>
+    (r.violations ?? [])
+      .filter((v) => IMPACTS.indexOf((v.impact ?? "minor") as Impact) >= floor)
+      .map((v) => ({
+        sha: r.url ?? "page",
+        rule: `a11y-${v.id}`,
+        detail: `${v.impact} on ${v.nodes.length} element(s), first ${String(v.nodes[0]?.target?.join(" ") ?? "?")}: ${v.help ?? ""}`.trim(),
+      })),
+  );
 }
 
 export function readImpact(value: string | undefined): Impact {

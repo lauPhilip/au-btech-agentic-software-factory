@@ -42,7 +42,8 @@ export function checkDecisions(decisions: Decision[]): Violation[] {
     if (id && number && id !== `ADR-${number}`) add(d.file, "decision-id", `id is ${id}, but the file name says ADR-${number}`);
     if (d.meta.status && !STATUSES.includes(d.meta.status as never)) add(d.file, "decision-status", `status is one of ${STATUSES.join(", ")}`);
     if (d.meta.date && !/^\d{4}-\d{2}-\d{2}$/.test(String(d.meta.date))) add(d.file, "decision-date", "date is YYYY-MM-DD");
-    if (/\b(default agent|models?)\b/i.test(String(d.meta.title ?? "")) && !/\.factory\/replay\/\S+\.json/.test(d.body)) add(d.file, "decision-replay", "a decision on the default agent or model names a replay run (.factory/replay/<run>.json)");
+    if (/\b(default agent|models?)\b/i.test(String(d.meta.title ?? "")) && !/\.factory\/replay\/\S+\.json/.test(d.body))
+      add(d.file, "decision-replay", "a decision on the default agent or model names a replay run (.factory/replay/<run>.json)");
     if (id && byId.has(id)) add(d.file, "decision-id", `${id} is used twice`);
     else if (id) byId.set(id, d);
   }
@@ -56,7 +57,8 @@ export function checkDecisions(decisions: Decision[]): Violation[] {
         add(d.file, "decision-link", `${ref} must have status superseded and superseded-by ${id}`);
       }
     }
-    if (d.meta.status === "superseded" && ids(d.meta["superseded-by"]).length === 0) add(d.file, "decision-link", "a superseded decision names its superseded-by");
+    if (d.meta.status === "superseded" && ids(d.meta["superseded-by"]).length === 0)
+      add(d.file, "decision-link", "a superseded decision names its superseded-by");
   }
   return out;
 }
@@ -76,5 +78,10 @@ export function readDecisionChecks(dir = "factory/decisions"): Violation[] {
 export function decisionIndex(decisions: Decision[]): object[] {
   return decisions
     .filter((d) => d.meta)
-    .map((d) => ({ ...d.meta, date: d.meta?.date == null ? undefined : String(d.meta.date), file: d.file, body_sha1: createHash("sha1").update(d.body).digest("hex") }));
+    .map((d) => ({
+      ...d.meta,
+      date: d.meta?.date == null ? undefined : String(d.meta.date),
+      file: d.file,
+      body_sha1: createHash("sha1").update(d.body).digest("hex"),
+    }));
 }
