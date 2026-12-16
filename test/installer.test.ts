@@ -152,12 +152,21 @@ test("release notes take the version's changelog section, so its list lines come
       .slice(0, 2),
     ["- Faster start", "- Fewer clicks"],
   );
+  assert.equal(notes.split("\n").filter((l) => l.startsWith("- ")).length, 2, "install lines are not list lines, so the update notice shows only what changed");
+  for (const file of [
+    "Factory-Wizard-Setup-0.2.0.exe",
+    "Factory-Wizard-0.2.0-mac-arm64.dmg",
+    "Factory-Wizard-0.2.0-linux-amd64.deb",
+    "Open Anyway",
+    "shasum -a 256",
+  ])
+    assert.ok(notes.includes(file), file);
   assert.throws(() => releaseNotes(changelog, "0.3.0", "o/r"), /no "## 0.3.0" section/);
   assert.throws(() => releaseNotes(changelog, "0.2.0|x", "o/r"), /not a version/);
   assert.ok(changelogSection(readFileSync("CHANGELOG.md", "utf8"), (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version));
 });
 
-test("the Release workflow is started by hand, reuses the installer build and test, and publishes the exe, checksums and banner", () => {
+test("the Release workflow is started by hand, reuses the installer build and test, and publishes the Windows, Mac and Linux files, checksums and banner", () => {
   const flow = parse(readFileSync(".github/workflows/release.yml", "utf8")) as {
     on: Record<string, unknown>;
     permissions: Record<string, string>;
@@ -168,7 +177,17 @@ test("the Release workflow is started by hand, reuses the installer build and te
   assert.equal(flow.jobs.installer.uses, "./.github/workflows/installer.yml");
   assert.deepEqual([flow.jobs.publish.needs, flow.jobs.publish.permissions?.contents], ["installer", "write"]);
   const publish = flow.jobs.publish.steps?.map((s) => s.run ?? "").join("\n") ?? "";
-  for (const part of ["gh release create", "Factory-Wizard-Setup-$VERSION.exe", "SHA256SUMS.txt", "banner.png", "src/release/notes.ts"])
+  for (const part of [
+    "gh release create",
+    "Factory-Wizard-Setup-$VERSION.exe",
+    "-mac-arm64.dmg",
+    "-linux-amd64.deb",
+    "-linux-x86_64.AppImage",
+    "-eq 4",
+    "SHA256SUMS.txt",
+    "banner.png",
+    "src/release/notes.ts",
+  ])
     assert.ok(publish.includes(part), part);
   const installer = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { on: Record<string, unknown> };
   assert.ok("workflow_call" in installer.on);

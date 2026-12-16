@@ -189,3 +189,29 @@ test("the job gate runs read tools, write tools only in an auto zone, and never 
   assert.equal(gate("crm/crm_list"), 'no connector module "crm"');
   assert.equal(gate("erp/erp_note", {}), "write tool, zone default is manual");
 });
+
+test("a tool job row shows its runs today, its last run and a pause; job events join the activity", () => {
+  const ev = (type: string, data: Record<string, unknown>, at: string) => ({ schema: 1, at, session: "jobs", type, actor: "wizard", data }) as FactoryEvent;
+  const events = [
+    ev("job.ran", { job: "Stock", tool: "erp/erp_stock", ms: 120 }, "2029-12-31T10:00:00Z"),
+    ev("job.ran", { job: "Stock", tool: "erp/erp_stock", ms: 80 }, "2030-01-01T10:00:00Z"),
+    ev("job.failed", { job: "Stock", tool: "erp/erp_stock", reason: "db down" }, "2030-01-01T11:00:00Z"),
+    ev("job.refused", { job: "Note", tool: "erp/erp_note", reason: "write tool, zone integrations is manual" }, "2030-01-01T11:30:00Z"),
+  ];
+  const jobs = readTriggers(
+    [
+      { name: "Stock", on: "every", then: "tool", tool: "erp/erp_stock" },
+      { name: "Note", on: "every", then: "tool", tool: "erp/erp_note" },
+    ],
+    DEFAULT_NIGHT,
+  );
+  const view = triggersView(jobs, events, {}, new Date("2030-01-01T12:00:00Z"), (name) => name === "Stock");
+  assert.deepEqual(
+    view.triggers.filter((t) => t.then === "tool").map((t) => [t.name, t.today, t.paused, t.last]),
+    [
+      ["Stock", 2, "3 fails in a row", "Stock: failed: db down"],
+      ["Note", 0, undefined, "Note: refused: write tool, zone integrations is manual"],
+    ],
+  );
+  assert.equal(view.activity.at(-1)?.text, "Stock: ran erp/erp_stock in 120 ms");
+});
