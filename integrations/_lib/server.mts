@@ -1,6 +1,7 @@
-// Shared MCP server for our connectors: each connector lists its tools as a table (name, description, inputs, and how to turn the inputs
-// into a path), and this file serves them over MCP. Read tools send GET and carry readOnlyHint. Write tools (write.mts) are optional and
-// listed under `write` in connector.yaml; `factory integrations verify <name>` checks both lists. Inputs are checked before any call is made.
+// Shared MCP server for our connectors: each connector lists its tools as a table (name, description, inputs, how to turn the inputs into
+// a path, and for systems that read over POST a body the tool builds itself), and this file serves them over MCP. Read tools carry
+// readOnlyHint. Write tools (write.mts) are optional and listed under `write` in connector.yaml; `factory integrations verify <name>`
+// checks both lists. Inputs are checked before any call is made.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { Get } from "./http.mts";
@@ -14,6 +15,7 @@ export interface ReadTool {
   description: string;
   inputs?: Record<string, Input>;
   path: (args: Args) => string;
+  body?: (args: Args) => unknown;
   shape?: (body: unknown) => unknown;
 }
 
@@ -35,7 +37,8 @@ export function readServer(name: string, tools: ReadTool[], get: Get, writes?: W
     const tool = tools.find((t) => t.name === request.params.name);
     if (!tool) return (await callWrite(writes, request.params.name, args)) ?? text(`unknown tool "${request.params.name}"`, true);
     try {
-      const body = await get(tool.path(checkArgs(tool.name, tool.inputs ?? {}, args)));
+      checkArgs(tool.name, tool.inputs ?? {}, args);
+      const body = await get(tool.path(args), tool.body?.(args));
       return text(tool.shape ? tool.shape(body) : body);
     } catch (err) {
       return text((err as Error).message, true);
