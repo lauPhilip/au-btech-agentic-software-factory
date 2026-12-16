@@ -6,7 +6,7 @@
 // the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change> after <owner/name>: <task>" names the repo, a linked change and the part it waits on, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
 // "Tool: <result>" ("call tool: <server>/<name> <json>" calls a tool of another MCP server the session got, such as a connector). With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
 // "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
-// the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt runs "npm test" and gets one minor finding, a major duplicate finding per listed new function, a met line per domain example, a "run npm test" proof line per criterion
+// the turn is cancelled. "add a helper" commits src/money.ts with one function. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt runs "npm test" and gets one minor finding, a major duplicate finding per listed new function, a met line per domain example, a "run npm test" proof line per criterion (plus a storyboard it writes and cites when the task says "story")
 // and "Verdict: verified" as its last line. One whose last line says "context news" says whether the prompt starts with "Project context changed". One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
 // rg is on PATH, USE_BUILTIN_RIPGREP, and whether its folder is trusted in CLAUDE_CONFIG_DIR/.claude.json. It never calls a model.
 // A trigger's Classify prompt calls classify_issue for its issue with the verdict, zones and reason in FAKE_CLASSIFY (JSON), when that is set.
@@ -184,10 +184,13 @@ const app = acp
       });
       await update({ sessionUpdate: "tool_call_update", toolCallId: "v1", status: "completed" });
     }
-    const proofs = [...text.matchAll(/^(C\d+): /gm)].map((m) => `\nProof: ${m[1]} run npm test`).join("");
-    const verdict = verifying
-      ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}${proofs}\nVerdict: verified`
-      : "";
+    const story = verifying && text.split("\n")[0].includes("story");
+    if (story) {
+      mkdirSync(join(cwd, "proof"), { recursive: true });
+      writeFileSync(join(cwd, "proof/story.yaml"), "page: /\nsteps:\n  - expect: Before\n");
+    }
+    const proofs = [...text.matchAll(/^(C\d+): /gm)].map((m) => `\nProof: ${m[1]} run npm test${story ? `\nProof: ${m[1]} story proof/story.yaml` : ""}`).join("");
+    const verdict = verifying ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}${proofs}\nVerdict: verified` : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };

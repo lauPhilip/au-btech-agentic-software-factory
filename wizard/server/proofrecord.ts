@@ -16,6 +16,7 @@ import type { Criteria } from "./criteria.ts";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import type { RedGreen } from "./redgreen.ts";
+import type { StoryRecord } from "./storyboard.ts";
 import { changedFiles } from "./related.ts";
 import type { Verdict, VerdictRecord } from "./verify.ts";
 
@@ -36,6 +37,7 @@ export interface Verifying {
   runs: RunLog;
   stop: () => void;
   done?: boolean;
+  story?: (ref: string, tree: string) => Promise<StoryRecord | undefined>;
 }
 interface Proved {
   id: string;
@@ -112,7 +114,8 @@ export async function proveVerdict(
   const redgreen = await author.redgreen;
   const folders = [verifier.worktree, join(author.repo, ".factory/wizard/evidence", author.id)];
   const inputs = { criteria: author.criteria ?? { list: [], bug: false }, lines: parseProof(verifier.reply), redgreen, runs: v.runs.runs(), folders };
-  const checked = await checkProof({ ...inputs, replay: gateReplay(author.repo, verifier.worktree) });
+  const story = v.story && ((ref: string) => v.story!(ref, verifier.worktree));
+  const checked = await checkProof({ ...inputs, replay: gateReplay(author.repo, verifier.worktree), story });
   const record = makeRecord(data.commit, data.verdict, verifier.id, checked, redgreen);
   saveProof(author.repo, record);
   author.proof = record;
