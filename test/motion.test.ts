@@ -2,7 +2,7 @@
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
 // And: the boot screen lines come from the real state, the first launch plays in full and later starts short, and any key skips it. Closing switches the screen off.
-// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the loading ticker that replaces loading text, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
@@ -11,6 +11,10 @@ import { BUDGET_GAP } from "../wizard/ui/blocked.ts";
 import { link } from "../wizard/ui/desktop.ts";
 import { Boot, bootLines, FOLD_MS, HOLD_MS, lineText, MAX_MS, QUIT_MS, SHORT_MS } from "../wizard/ui/boot.ts";
 import type { ConversationView, State } from "../wizard/ui/types.ts";
+import type { TemplateResult } from "lit";
+import { busy, loader, note } from "../wizard/ui/loader.ts";
+import { numbersView } from "../wizard/ui/numbers.ts";
+import { morningView } from "../wizard/ui/morning.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -154,4 +158,19 @@ test("closing the window switches the screen off to a line, then a dot, in under
   assert.ok(QUIT_MS < 400);
   assert.match(css, /\.wizard--off \{[^}]*animation: fds-crt-quit 0\.36s steps\(5\) forwards/);
   assert.match(css, /body:has\(\.wizard--off\) \{\s*background: #000/);
+});
+
+const flat = (v: unknown): string =>
+  Array.isArray(v) ? v.map(flat).join("") : v && typeof v === "object" && "strings" in v ? (v as TemplateResult).strings.map((s, i) => s + (i < (v as TemplateResult).values.length ? flat((v as TemplateResult).values[i]) : "")).join("") : typeof v === "string" ? v : "";
+
+test("loading shows the 3-block ticker, and screen readers still hear the words", () => {
+  const status = flat(loader("Reading the event log"));
+  assert.match(status, /<span class="loader" role="status"><span class="tick [^"]*" aria-hidden="true"><b><\/b><b><\/b><b><\/b><\/span><span class="sr-only">Reading the event log<\/span>/);
+  assert.match(flat(busy("Sharing")), /class="tick[^"]*" aria-hidden="true">.*<span class="sr-only">Sharing<\/span>/);
+  assert.match(flat(note("Working on staging")), /role="status">.*<\/span><span>Working on staging<\/span>/);
+  for (const view of [numbersView(undefined, () => undefined), morningView(undefined, () => undefined)]) {
+    assert.match(flat(view), /role="status">.*sr-only">Reading the event log</);
+    assert.doesNotMatch(flat(view), /…/);
+  }
+  assert.match(css, /\.loader \{\s*display: inline-flex;/);
 });
