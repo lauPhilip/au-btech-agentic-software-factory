@@ -1,0 +1,40 @@
+{
+  "note": "Shaped from Uniconta's OData docs, not recorded from a live company.",
+  "env": { "UNICONTA_COMPANY_ID": "123456", "UNICONTA_USER": "factory", "UNICONTA_PASSWORD": "pw" },
+  "headers": { "authorization": "Basic ZmFjdG9yeTpwdw==" },
+  "calls": [
+    {
+      "tool": "uniconta_list_debtors",
+      "args": { "top": 10, "filter": "Balance gt 0" },
+      "url": "https://odata.uniconta.com/odata/123456/DebtorClient?$top=10&$filter=Balance%20gt%200",
+      "answer": { "value": [{ "Account": "1000", "Name": "Adatum ApS", "Balance": 1250 }] },
+      "result": { "items": [{ "Account": "1000", "Name": "Adatum ApS", "Balance": 1250 }] }
+    },
+    {
+      "tool": "uniconta_list_endpoints",
+      "args": {},
+      "url": "https://odata.uniconta.com/odata/123456/",
+      "answer": { "value": [{ "name": "DebtorClient", "url": "DebtorClient" }] },
+      "result": { "items": [{ "name": "DebtorClient", "url": "DebtorClient" }] }
+    },
+    {
+      "tool": "uniconta_list_postings",
+      "args": { "filter": "Date ge datetime'2026-01-01T00:00:00'", "skip": 20 },
+      "url": "https://odata.uniconta.com/odata/123456/GLTransClient?$top=20&$skip=20&$filter=Date%20ge%20datetime%272026-01-01T00%3A00%3A00%27",
+      "answer": { "value": [{ "Account": "1010", "Amount": -1000 }], "@odata.nextLink": "x" },
+      "result": { "items": [{ "Account": "1010", "Amount": -1000 }], "more": true }
+    }
+  ],
+  "variants": [
+    {
+      "env": { "UNICONTA_COMPANY_ID": "999", "UNICONTA_USER": "other", "UNICONTA_PASSWORD": "x" },
+      "headers": { "authorization": "Basic b3RoZXI6eA==" },
+      "url": "https://odata.uniconta.com/odata/999/DebtorClient?$top=10&$filter=Balance%20gt%200"
+    }
+  ],
+  "refused": [
+    { "tool": "uniconta_list_items", "args": { "top": 5000 }, "match": "at most 1000" },
+    { "tool": "uniconta_list_creditors", "args": { "skip": "ten" }, "match": "whole number" }
+  ],
+  "missing": "set UNICONTA_COMPANY_ID, UNICONTA_USER, UNICONTA_PASSWORD"
+}
