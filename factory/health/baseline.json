@@ -1,11 +1,1 @@
-[
-  "knip:wizard/ui/settings.ts:KEYS",
-  "knip:wizard/ui/state.ts:agentState",
-  "knip:wizard/ui/state.ts:applyUpdate",
-  "knip:wizard/ui/state.ts:contentText",
-  "knip:wizard/ui/steps.ts:isStep",
-  "knip:wizard/ui/store.ts:SHELVES",
-  "knip:wizard/ui/types.ts:Zone",
-  "knip:wizard/ui/welcome.ts:signedIn",
-  "knip:wizard/ui/welcome.ts:welcome"
-]
+[]

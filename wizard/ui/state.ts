@@ -9,7 +9,6 @@ import { reduceReplay } from "./replay.ts";
 import { budgetText } from "./blocked.ts";
 import { contentText, say } from "./text.ts";
 
-export { contentText } from "./text.ts";
 
 export const initial: State = { connected: false, repo: "", projects: [], leads: {}, threads: {}, approvals: [] };
 
@@ -25,7 +24,7 @@ function update(state: State, pool: Pool, id: string, change: (c: ConversationVi
   return { ...state, [pool]: { ...state[pool], [id]: { ...current, ...change(current) } } };
 }
 
-export function applyUpdate(c: ConversationView, u: SessionUpdate): Partial<ConversationView> {
+function applyUpdate(c: ConversationView, u: SessionUpdate): Partial<ConversationView> {
   switch (u.sessionUpdate) {
     case "agent_message_chunk":
     case "agent_thought_chunk":
@@ -96,7 +95,7 @@ export function agentReady(a: AgentStatusView, models?: LocalModelsView): boolea
   return a.local ? !!(models?.ollama || models?.lmstudio) : a.state !== "unauthenticated";
 }
 
-export function agentState(a: AgentStatusView, models?: LocalModelsView): string {
+function agentState(a: AgentStatusView, models?: LocalModelsView): string {
   if (a.state === "checking") return "checking";
   if (a.error) return "can't start";
   if (a.local) return agentReady(a, models) ? "ready" : "no model server";

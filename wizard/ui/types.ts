@@ -40,7 +40,7 @@ export interface Proposal {
   text: string;
 }
 
-export interface Zone {
+interface Zone {
   name: string;
   paths: string[];
   mode?: string;
