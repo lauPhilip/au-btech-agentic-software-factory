@@ -1,8 +1,7 @@
 // Tests for how the Wizard reads factory check output and the factory's proposals, and records a decision on a proposal.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { mkdirSync, mkdtempSync, readFileSync as readText, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mainRepo, ProjectStore, readProjects } from "../wizard/server/projects.ts";
