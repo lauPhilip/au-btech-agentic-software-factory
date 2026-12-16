@@ -1,0 +1,6 @@
+// The loading ticker from loader.ts: the same 3 blocks as a working thread (.tick in _motion.scss), in a line that keeps its height.
+.loader {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5em;
+}
