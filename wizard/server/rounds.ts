@@ -111,8 +111,8 @@ export class ReviewLoop {
   private async end(session: string, reason: string, human: boolean): Promise<void> {
     const loop = this.loops.get(session);
     this.loops.delete(session);
-    this.deps.log(session, "review.done", { rounds: loop?.round ?? 0, human, reason });
     const next = human ? "A person needs to look at this pull request. The factory stopped here." : "Ready for a person to review and merge.";
     await this.deps.comment(session, `Review loop ${human ? "stopped" : "done"}: ${reason}. ${next}\n\n_Factory Wizard review loop._`).catch(() => undefined);
+    this.deps.log(session, "review.done", { rounds: loop?.round ?? 0, human, reason });
   }
 }

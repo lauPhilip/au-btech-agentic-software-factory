@@ -131,7 +131,7 @@ export async function proveVerdict(
   return record;
 }
 
-const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+const cell = (text: string) => text.replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ").trim();
 const said = (c: Checked) => c.evidence.map((e) => (e.kind === "gap" ? e.note : `${e.kind} \`${e.ref}\`: ${e.note}`)).join("; ");
 
 export function proofSection(record: ProofRecord | undefined, commit: string, override?: string): string {

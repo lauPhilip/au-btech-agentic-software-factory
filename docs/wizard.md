@@ -74,7 +74,7 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
 
    The thread then says "Needs a person:" and why.
 4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's. The verifier writes each problem as a `Finding:` line with severity, category, file and line. The Diff and checks tab lists them, and a click opens the file. They are saved as SARIF in `.factory/results/<commit>-verify.sarif.json`.
-5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit. It opens each page at each width (default 1280 and 375) in a hidden window. Diff and checks shows before and after side by side, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`.
+5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit. It opens each page at each width (default 1280 and 375) in a hidden window. Diff and checks shows before and after side by side, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`. Each start and each shot waits at most `wait_seconds` (default 60). A step that runs out shows as an error, so Verify never hangs.
 6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event. It records who, what, which commit, and the checks, verdict and proof behind it.
 7. **Proof.** Green checks are not proof that a change works. See [Proof for each change](#proof-for-each-change).
 
@@ -169,7 +169,7 @@ Don't automate a bad loop. A trigger starts work only where the factory has prov
 - The Wizard asks GitHub every 2 minutes while it is open. Unchanged answers cost nothing.
 - Only issues from people with write access count. With `from: label`, someone with triage access adds the label.
 - Edits to an issue never start it again. `max_a_day` caps the work, and the STOP file stops all.
-- Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed.
+- Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed with full proof.
 - Factory means high and the zone is auto. Only zones at the factory stage start threads.
 - Other issues only get Classify's labels and a reason.
 - A trigger pauses itself after 2 Verify rejects in a row, or when a triggered pull request is reverted.
@@ -181,6 +181,8 @@ With `stop_at: review`, a verified thread opens a draft pull request that says "
 - After `review_rounds` rounds, the loop stops, adds the `needs-human` label and says why.
 
 The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events. The Today window on the Desktop says which triggers are on or paused.
+
+A trigger can also be a tool job: it calls one connector tool every few minutes, with no agent. See [Your own tools and tool jobs](tools.md).
 
 ## Settings
 

@@ -47,15 +47,19 @@ test("checks come from wizard.yaml, and each one needs a name and a command", ()
 
 test("a check run names its commit, runs every check at the same time in order, and keeps the tail of each failure", async () => {
   const { dir, git } = tempRepo();
+  const marks = mkdtempSync(join(tmpdir(), "marks-")).replace(/\\/g, "/");
+  const meet = (me: string, other: string, done: string) =>
+    node(
+      `const fs = require('fs'); fs.writeFileSync('${marks}/${me}', ''); const t = Date.now(); ` +
+        `const w = () => fs.existsSync('${marks}/${other}') ? (${done}) : Date.now() - t > 20000 ? (console.log('ran alone'), process.exit(2)) : setTimeout(w, 20); w();`,
+    );
   const steps = [
-    { name: "lint", run: node("setTimeout(() => console.log('fine'), 1000)") },
-    { name: "tests", run: node("setTimeout(() => { console.log('1 failed'); process.exit(1) }, 1000)") },
+    { name: "lint", run: meet("lint", "tests", "console.log('fine')") },
+    { name: "tests", run: meet("tests", "lint", "console.log('1 failed'), process.exit(1)") },
     { name: "base", run: `git cat-file -t {base}` },
   ];
   const base = headOf(dir).commit;
-  const started = Date.now();
   const run = await runChecks(dir, dir, base, steps);
-  assert.ok(Date.now() - started < 1900, "two 1 s checks take about 1 s, not 2 s");
   assert.equal(run.commit, base);
   assert.equal(run.clean, true);
   assert.equal(run.ok, false);
@@ -89,11 +93,12 @@ test("a clean check run is saved as CTRF per commit, and a check that passes on 
   const report = JSON.parse(readFileSync(path, "utf8"));
   assert.equal(report.reportFormat, "CTRF");
   assert.equal(report.results.environment.commit, first.commit);
-  assert.deepEqual([report.results.summary.passed, report.results.summary.failed], [1, 1]);
+  assert.deepEqual([report.results.summary.passed, report.results.summary.failed], [1, 1], first.output);
   assert.equal(typeof report.results.tests[0].duration, "number");
-  saveCtrf(out, await runChecks(dir, dir, headOf(dir).commit, steps));
+  const second = await runChecks(dir, dir, headOf(dir).commit, steps);
+  saveCtrf(out, second);
   const again = JSON.parse(readFileSync(path, "utf8")).results.tests[1];
-  assert.deepEqual([again.status, again.flaky, again.retries], ["passed", true, 1]);
+  assert.deepEqual([again.status, again.flaky, again.retries], ["passed", true, 1], second.output);
   assert.equal(saveCtrf(out, { ...first, clean: false }), undefined, "a run on uncommitted files is not saved");
 });
 
