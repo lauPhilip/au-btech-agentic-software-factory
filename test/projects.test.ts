@@ -14,12 +14,11 @@ import { ProjectStore, readProject, repoStates } from "../wizard/server/projects
 import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
 import { afterRepos, changeName, changeSection, dependsOn, linkParts, tellParts } from "../wizard/server/changes.ts";
 import { MergeWatch, WORKFLOW } from "../wizard/server/merge-watch.ts";
-import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
 import { DEFAULT_CONFIG, readConfig, Sessions } from "../wizard/server/sessions.ts";
 import { readStations } from "../wizard/server/config.ts";
-import { Hub } from "../wizard/server/hub.ts";
+import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import * as acp from "@agentclientprotocol/sdk";
 
 const schema = JSON.parse(readFileSync(new URL("../factory/project.schema.json", import.meta.url), "utf8"));

@@ -113,7 +113,7 @@ test("the lead picks context items for a thread by name; nothing else reaches it
   assert.throws(() => pickContext(source, "AGENTS.md"), /a list of item names/);
 });
 
-test("a running lead hears once when the project context changed", async () => {
+test("a running lead hears once when the project context changed, and a second start while one is starting is refused", async () => {
   const ctx = repo();
   writeFileSync(
     join(ctx, "factory/projects/p/project.yaml"),
@@ -140,7 +140,9 @@ test("a running lead hears once when the project context changed", async () => {
     () => [],
     gh,
   );
-  const lead = leads.get(await leads.start("p"));
+  const [first, second] = await Promise.allSettled([leads.start("p"), leads.start("p")]);
+  assert.match(second.status === "rejected" ? String(second.reason) : "", /The lead for p is still starting/);
+  const lead = leads.get(first.status === "fulfilled" ? first.value : "");
   await lead.prompt("One");
   writeFileSync(join(ctx, "factory/projects/p/notes/a.md"), "Freeze on Friday");
   await lead.prompt("Two");

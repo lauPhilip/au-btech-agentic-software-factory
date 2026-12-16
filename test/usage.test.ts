@@ -4,7 +4,7 @@
 // The daily budget counts today's agent.usage minutes in the event log and refuses new threads once they are used up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import * as acp from "@agentclientprotocol/sdk";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { AgentRunner, turnUsage } from "../wizard/server/runner.ts";
@@ -13,13 +13,15 @@ import { addTurn, initial, reduce, usageLabel } from "../wizard/ui/state.ts";
 import { dayGate, DEFAULT_BUDGET, Guard, minutesToday, readBudget } from "../wizard/server/budget.ts";
 import { nextState } from "../wizard/server/states.ts";
 import { blockedReason } from "../wizard/ui/blocked.ts";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("turn usage has the run time, and tokens only when the agent sends them", () => {
   assert.deepEqual(turnUsage(1234), { seconds: 1.2 });
-  assert.deepEqual(turnUsage(500, { inputTokens: 10, outputTokens: 5, cachedReadTokens: 3, totalTokens: 18 }), { seconds: 0.5, tokens: { input: 10, output: 5, cached: 3, total: 18 } });
+  assert.deepEqual(turnUsage(500, { inputTokens: 10, outputTokens: 5, cachedReadTokens: 3, totalTokens: 18 }), {
+    seconds: 0.5,
+    tokens: { input: 10, output: 5, cached: 3, total: 18 },
+  });
   assert.deepEqual(turnUsage(0, { inputTokens: 10, outputTokens: 5 }).tokens, { input: 10, output: 5, cached: 0, total: 15 });
 });
 
@@ -28,13 +30,23 @@ test("the runner logs agent.usage before agent.stop, in the event schema", async
     .agent({ name: "fake" })
     .onRequest(acp.methods.agent.initialize, () => ({ protocolVersion: acp.PROTOCOL_VERSION, agentCapabilities: {} }))
     .onRequest(acp.methods.agent.session.new, () => ({ sessionId: "s" }))
-    .onRequest(acp.methods.agent.session.prompt, () => ({ stopReason: "end_turn" as const, usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 } }));
+    .onRequest(acp.methods.agent.session.prompt, () => ({
+      stopReason: "end_turn" as const,
+      usage: { inputTokens: 1000, outputTokens: 500, totalTokens: 1500 },
+    }));
   const seen: [string, unknown][] = [];
-  const runner = new AgentRunner(".", (type, data) => void seen.push([type, data]), async () => ({ outcome: "cancelled" }));
+  const runner = new AgentRunner(
+    ".",
+    (type, data) => void seen.push([type, data]),
+    async () => ({ outcome: "cancelled" }),
+  );
   await runner.start(agent);
   await runner.prompt("hi");
   await runner.close();
-  assert.deepEqual(seen.map(([t]) => t), ["agent.usage", "agent.stop"]);
+  assert.deepEqual(
+    seen.map(([t]) => t),
+    ["agent.usage", "agent.stop"],
+  );
   const usage = seen[0][1] as { seconds: number; tokens: unknown };
   assert.equal(typeof usage.seconds, "number");
   assert.deepEqual(usage.tokens, { input: 1000, output: 500, cached: 0, total: 1500 });
@@ -50,7 +62,11 @@ test("the thread header adds turns up into tokens, time and the agent's own cost
   assert.equal(usageLabel({ seconds: 12, tokens: 0, turns: 1 }), "12 s");
   assert.equal(usageLabel({ seconds: 3600, tokens: 250_400, turns: 4 }), "250k tokens, 60 min");
   let state = reduce(initial, { type: "agent.usage", session: "t", data: { seconds: 3, tokens: { total: 800 } } });
-  state = reduce(state, { type: "agent.update", session: "t", data: { sessionUpdate: "usage_update", used: 800, size: 1000, cost: { amount: 0.25, currency: "USD" } } });
+  state = reduce(state, {
+    type: "agent.update",
+    session: "t",
+    data: { sessionUpdate: "usage_update", used: 800, size: 1000, cost: { amount: 0.25, currency: "USD" } },
+  });
   assert.equal(usageLabel(state.threads.t.usage), "800 tokens, 3 s, 0.25 USD");
 });
 
@@ -67,7 +83,12 @@ test("the budget is 60 agent minutes per thread unless factory/wizard.yaml says 
 test("a thread over its tokens gets no more prompts until a person adds budget", async () => {
   const sent: string[] = [];
   const seen: [string, unknown][] = [];
-  const guard = new Guard({ threadMinutes: 0, threadTokens: 1000 }, async (t) => void sent.push(t), async () => undefined, (type, data) => void seen.push([type, data]));
+  const guard = new Guard(
+    { threadMinutes: 0, threadTokens: 1000 },
+    async (t) => void sent.push(t),
+    async () => undefined,
+    (type, data) => void seen.push([type, data]),
+  );
   await guard.prompt("first");
   guard.usage({ seconds: 5, tokens: { total: 1500 } });
   assert.equal(guard.settle()?.limit, "tokens");
@@ -85,7 +106,12 @@ test("a thread over its tokens gets no more prompts until a person adds budget",
 test("a turn that runs past the minutes is stopped and the thread shows as blocked", async () => {
   let stopped = false;
   const seen: string[] = [];
-  const guard = new Guard({ threadMinutes: 0.001, threadTokens: 0 }, () => new Promise((done) => setTimeout(done, 300)), async () => void (stopped = true), (type) => void seen.push(type));
+  const guard = new Guard(
+    { threadMinutes: 0.001, threadTokens: 0 },
+    () => new Promise((done) => setTimeout(done, 300)),
+    async () => void (stopped = true),
+    (type) => void seen.push(type),
+  );
   await guard.prompt("long work");
   assert.ok(stopped);
   assert.deepEqual(seen, []);
@@ -111,7 +137,8 @@ test("the daily budget counts today's agent minutes and refuses new threads once
   const budget = readBudget(repo);
   assert.equal(budget.dayMinutes, 2);
   const now = new Date(2026, 11, 11, 15);
-  const used = (at: Date, seconds: number) => ({ ...event("t", "agent.usage", { seconds }), at: at.toISOString() }) as Parameters<typeof minutesToday>[0][number];
+  const used = (at: Date, seconds: number) =>
+    ({ ...event("t", "agent.usage", { seconds }), at: at.toISOString() }) as Parameters<typeof minutesToday>[0][number];
   assert.equal(minutesToday([used(new Date(2026, 11, 11, 9), 90), used(new Date(2026, 11, 10, 23), 600), { ...used(now, 30), type: "agent.stop" }], now), 1.5);
   mkdirSync(join(repo, ".factory/wizard"), { recursive: true });
   writeFileSync(join(repo, ".factory/wizard/t.jsonl"), `${JSON.stringify(used(new Date(2026, 11, 11, 9), 90))}\n`);
