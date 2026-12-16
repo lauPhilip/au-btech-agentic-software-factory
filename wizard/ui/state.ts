@@ -58,7 +58,7 @@ export function reduce(state: State, event: DeskEvent): State {
     case "signout.done":
       return {
         ...state,
-        error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${String(data.minutes)} min of no use`}. Sign in again on the Project page.`,
+        error: `Signed out of your agents ${data.reason === "lock" ? "because the screen locked" : `after ${String(data.minutes)} min of no use`}. Sign in again on the Settings page.`,
         agents: state.agents?.map((a) => (a.local ? a : { ...a, state: "unauthenticated", accounts: [] })),
       };
     case "github":
