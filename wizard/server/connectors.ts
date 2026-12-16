@@ -5,6 +5,7 @@
 // a mint command, with ${NAME} filled from settings; secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment
 // agents inherit. The Store's Connect form saves settings and keys through connector.keys and connector.save, and logs connector.connected.
 // connector.test starts one connector the way a thread would (vault, mint, host proxy) and calls its check tool, a harmless read.
+// A connector whose run command is "factory" (a script connector, see src/scripts.ts) runs on the factory CLI that ships with the Wizard.
 // trioBlock refuses a thread when the project's connectors form the lethal trio without allow_trio naming a decision record (src/trio.ts).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -22,6 +23,7 @@ import type { Project } from "./projects.ts";
 import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import type { HostProxy } from "./proxy.ts";
+import { BUNDLED_CLI } from "./checks.ts";
 
 export interface StdioServer {
   name: string;
@@ -43,8 +45,13 @@ export function projectServers(
     .map((name) => {
       const c = loadConnector(name, root);
       const secrets = Object.entries(mintedOrEmpty(c, vault, repo)).map(([n, value]) => ({ name: n, value }));
-      return { name: c.name, command: c.run.command, args: c.run.args, env: [...secrets, ...(proxy?.env(c.name) ?? [])] };
+      return { name: c.name, ...runOf(c), env: [...secrets, ...(proxy?.env(c.name) ?? []), ...runOf(c).env] };
     });
+}
+
+export function runOf(c: Pick<Connector, "run">, cli = BUNDLED_CLI): Omit<StdioServer, "name"> {
+  if (c.run.command !== "factory") return { command: c.run.command, args: c.run.args, env: [] };
+  return { command: process.execPath, args: [cli, ...c.run.args], env: [{ name: "ELECTRON_RUN_AS_NODE", value: "1" }] };
 }
 
 export function trioBlock(repo: string, project: Pick<Project, "name" | "connectors"> & { allow_trio?: string }): string | undefined {

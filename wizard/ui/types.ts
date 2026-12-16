@@ -103,6 +103,7 @@ export interface ConversationView {
   checks?: Checks;
   prUrl?: string;
   verdict?: { commit: string; verdict?: string; verifier: string; findings?: Finding[] };
+  proof?: ProofView;
   shots?: { commit: string; errors: string[]; shots: { side: string; page: string; width: number; src: string; console: string[] }[] };
   gap?: string;
   agent?: string;
@@ -253,6 +254,9 @@ export interface TriggersView {
     stopAt: string;
     start?: string;
     end?: string;
+    minutes?: number;
+    tool?: string;
+    last?: string;
     paused?: string;
     today: number;
   }[];
@@ -305,4 +309,10 @@ export interface UpdateView {
   on: boolean;
   latest?: { version: string; url: string; notes: string[] };
   skipped?: string;
+}
+
+interface ProofView {
+  commit: string;
+  status: string;
+  criteria: { id: string; text: string; status: string; evidence: { kind: string; ref: string; note: string }[] }[];
 }
