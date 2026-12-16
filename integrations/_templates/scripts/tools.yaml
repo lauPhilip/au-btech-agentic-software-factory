@@ -1,0 +1,11 @@
+# Script tools for __NAME__. Each tool runs one command from this folder, without a shell, and its output goes back to the agent.
+# run is the command and its arguments as a list. "{name}" fills in an input, only after the whole value matches its pattern.
+# Every string input needs a pattern. Keep patterns tight: an item number, a date, a customer id. Output past 20 KB is cut.
+# On Mac or Linux, use pwsh in place of powershell, or any other program.
+tools:
+  - name: __TOOL___hello
+    description: Say hello to one name. Reads only.
+    run: [powershell, -NoProfile, -ExecutionPolicy, Bypass, -File, scripts/hello.ps1, -Name, "{name}"]
+    inputs:
+      name: { type: string, description: A first name, pattern: "[A-Za-z]{1,30}" }
+    timeout_seconds: 30
