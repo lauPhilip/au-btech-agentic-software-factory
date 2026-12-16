@@ -1,6 +1,6 @@
 // Factory Wizard settings from factory/wizard.yaml: the agent profiles, where worktrees and branches go, the event log mode, timeouts,
 // sign-out, agent hosts, the thread limit, the check commands, the repair budget, the agent per station (stations: propose, implement, verify;
-// verify_agent still works), Verify screenshots, the night shift and the issue triggers. Missing keys fall back to the defaults here.
+// verify_agent still works), Verify screenshots, opt-in mutation testing, the night shift and the issue triggers. Missing keys fall back to the defaults here.
 // In a project with several repos, a thread in another repo takes that repo's own worktrees, branch prefix, checks, repair budget, verifier and screenshots.
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -11,6 +11,7 @@ import { logMode, type LogMode, type Research } from "./log.ts";
 import { readMax } from "./capacity.ts";
 import { readTries } from "./repair.ts";
 import { readShots, type ShotsConfig } from "./screenshots.ts";
+import { readMutation, type MutationConfig } from "./mutation.ts";
 import { readNight, type NightConfig } from "./night.ts";
 import { readTriggers, type Trigger } from "./triggers.ts";
 
@@ -29,6 +30,7 @@ export interface DeskConfig {
   repairTries?: number;
   verifyAgent?: string;
   screenshots?: ShotsConfig;
+  mutation?: MutationConfig;
   night?: NightConfig;
   triggers?: Trigger[];
   stations: Stations;
@@ -51,8 +53,24 @@ export const DEFAULT_CONFIG: DeskConfig = {
   checkSeconds: 60,
   research: { participant: "", study: "" },
   agentHosts: [
-    "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
-    "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
+    "api.anthropic.com",
+    "*.anthropic.com",
+    "claude.ai",
+    "*.claude.ai",
+    "*.claude.com",
+    "api.openai.com",
+    "*.openai.com",
+    "chatgpt.com",
+    "*.googleapis.com",
+    "accounts.google.com",
+    "github.com",
+    "*.github.com",
+    "*.githubusercontent.com",
+    "registry.npmjs.org",
+    "api.nuget.org",
+    "globalcdn.nuget.org",
+    "pypi.org",
+    "files.pythonhosted.org",
   ],
   checks: DEFAULT_CHECKS,
   stations: {},
@@ -78,6 +96,7 @@ export function readConfig(repo: string): DeskConfig {
     verifyAgent: readStations(raw.stations).verify ?? raw.verify_agent,
     stations: readStations(raw.stations),
     screenshots: readShots(raw.screenshots),
+    mutation: readMutation(raw.mutation),
     night: readNight(raw.night_shift),
     triggers: readTriggers(raw.triggers, readNight(raw.night_shift)),
   };
@@ -86,5 +105,15 @@ export function readConfig(repo: string): DeskConfig {
 export function repoConfig(home: DeskConfig, homeRepo: string, repo: string): DeskConfig {
   if (resolve(repo) === resolve(homeRepo)) return home;
   const own = readConfig(repo);
-  return { ...home, worktrees: own.worktrees, branchPrefix: own.branchPrefix, checks: own.checks, repairTries: own.repairTries, verifyAgent: own.verifyAgent, stations: own.stations, screenshots: own.screenshots };
+  return {
+    ...home,
+    worktrees: own.worktrees,
+    branchPrefix: own.branchPrefix,
+    checks: own.checks,
+    repairTries: own.repairTries,
+    verifyAgent: own.verifyAgent,
+    stations: own.stations,
+    screenshots: own.screenshots,
+    mutation: own.mutation,
+  };
 }

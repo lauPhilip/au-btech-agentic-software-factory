@@ -59,8 +59,19 @@ export interface Connector {
   hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
   tags?: { private_data?: string[]; untrusted_input?: string[] };
+  settings?: Record<string, ConnectField>;
+  keys?: Record<string, ConnectField>;
+  check?: string;
   added: boolean;
 }
+
+export interface ConnectField {
+  label: string;
+  help?: string;
+  default?: string;
+}
+
+export type ConnectorKeys = Record<string, { settings: Record<string, string>; keys: string[] }>;
 
 export interface FactoryView {
   autonomy: { default_mode?: string; sensitive_commands?: string[]; zones: Zone[] } | null;
@@ -92,6 +103,7 @@ export interface ConversationView {
   checks?: Checks;
   prUrl?: string;
   verdict?: { commit: string; verdict?: string; verifier: string; findings?: Finding[] };
+  proof?: ProofView;
   shots?: { commit: string; errors: string[]; shots: { side: string; page: string; width: number; src: string; console: string[] }[] };
   gap?: string;
   agent?: string;
@@ -193,6 +205,7 @@ export interface State {
   agents?: AgentStatusView[];
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
+  connectorKeys?: ConnectorKeys;
   signingIn?: string;
   github?: GitHubView;
   setup?: SetupItemView[];
@@ -240,6 +253,9 @@ export interface TriggersView {
     stopAt: string;
     start?: string;
     end?: string;
+    minutes?: number;
+    tool?: string;
+    last?: string;
     paused?: string;
     today: number;
   }[];
@@ -292,4 +308,10 @@ export interface UpdateView {
   on: boolean;
   latest?: { version: string; url: string; notes: string[] };
   skipped?: string;
+}
+
+interface ProofView {
+  commit: string;
+  status: string;
+  criteria: { id: string; text: string; status: string; evidence: { kind: string; ref: string; note: string }[] }[];
 }
