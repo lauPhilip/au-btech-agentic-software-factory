@@ -8,7 +8,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { RunLog } from "../wizard/server/proof.ts";
-import { autoVerify, makeRecord, proofGate, proofHold, proofStatus, proveVerdict, saveProof, type ProofRecord } from "../wizard/server/proofrecord.ts";
+import {
+  autoVerify,
+  makeRecord,
+  proofGate,
+  proofHold,
+  proofSection,
+  proofStatus,
+  proofSummary,
+  proveVerdict,
+  saveProof,
+  type ProofRecord,
+} from "../wizard/server/proofrecord.ts";
 import type { CheckRun } from "../wizard/server/checks.ts";
 
 const ok = (id: string) => ({ id, text: id, source: "issue" as const, status: "proven" as const, evidence: [] });
@@ -109,4 +120,27 @@ test("a verdict runs the proof check, saves the record and logs proof.checked, o
   assert.equal(JSON.parse(readFileSync(join(repo, ".factory/results", `${C}-proof.json`), "utf8")).status, "gaps");
   assert.ok(sent.some((e) => e.type === "proof.checked" && e.session === "a"));
   assert.equal(await proveVerdict(author, verifier, { commit: C, verdict: "verified", verifier: "v" }, deps), undefined);
+});
+
+test("the PR body gets a Proof table and a Gaps list, and the acceptance record a short summary", () => {
+  const run = {
+    ...ok("C1"),
+    text: "Export | CSV \\ TSV",
+    evidence: [{ kind: "run" as const, ref: "npm test", status: "proven" as const, note: "seen, not replayed" }],
+  };
+  const record = makeRecord(C, "verified", "v", [run, gap("C2")], {
+    commit: C,
+    base: "b",
+    skipped: [],
+    tests: [{ file: "a", base: "fail", kind: "red-green", legacy: false, output: "" }],
+  });
+  const body = proofSection(record, C);
+  assert.match(body, /^## Proof\n\nProof at ccccccc: \*\*gaps\*\*\. Verify said "verified"/);
+  assert.match(body, /^\| C1 Export \\\| CSV \\\\ TSV \| proven \| run `npm test`: seen, not replayed \|$/m);
+  assert.match(body, /^\| C2 C2 \| gap \| no proof line \|$/m);
+  assert.match(body, /Tests on the base commit: 1 red-green\./);
+  assert.match(body, /### Gaps\n\n- C2 C2: no proof line/);
+  assert.equal(proofSection(undefined, C, "docs only"), "## Proof\n\nNo proof for ccccccc. A person opened it anyway. Reason: docs only");
+  assert.deepEqual(proofSummary(record, C), { status: "gaps", current: true, gaps: ["C2"], criteria: 2 });
+  assert.deepEqual(proofSummary(record, "d".repeat(40)), { status: "not proven", current: false });
 });

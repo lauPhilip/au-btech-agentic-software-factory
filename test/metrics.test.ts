@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { FactoryEvent } from "../src/events/history.ts";
 import { computeMetrics, formatMetrics, revertRate, rulesWithChecks, timeInStates, zoneCosts } from "../src/metrics/compute.ts";
 import { agentPulls, approvalsFrom, autonomyAdvice } from "../src/metrics/advice.ts";
-import { findLessons, formatLessons, newLessons } from "../src/metrics/lessons.ts";
+import { findLessons, formatLessons, newLessons, ruleDraft } from "../src/metrics/lessons.ts";
 import { decisionWaits, duration, handoffsPerThread, latencyMeasures, median } from "../src/metrics/latency.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { registerNumbers } from "../wizard/server/numbers.ts";
@@ -207,6 +207,22 @@ test("the same mistake in 3 threads is a lesson; fewer threads, old events and p
   );
   const logged = ev("factory", 7, "lesson.suggested", { key: lessons[0].key });
   assert.deepEqual(newLessons(lessons, [...events, logged]), []);
+});
+
+test("a review finding is a lesson when it repeats across pull requests or in two files of one, and gets a rule draft", () => {
+  const now = new Date(at(60));
+  const found = (s: string, n: number, ...files: string[]) =>
+    ev(s, n, "review.findings", { round: 1, findings: files.map((file) => ({ severity: "major", file, message: `Raw innerHTML with "${file}" text` })) });
+  const across = findLessons([found("a", 1, "wizard/ui/a.ts"), found("b", 2, "wizard/ui/b.ts")], { now });
+  assert.deepEqual([across.length, across[0].threads, across[0].detail], [1, ["a", "b"], "Raw innerHTML with … text"]);
+  assert.match(across[0].suggestion, /factory\/conventions\.yaml or eslint\.config\.js/);
+  const within = findLessons([found("a", 1, "src/x.ts", "src/y.ts")], { now });
+  assert.deepEqual([within.length, within[0].places], [1, ["a:src/x.ts", "a:src/y.ts"]]);
+  assert.deepEqual(findLessons([found("a", 1, "src/x.ts"), found("a", 2, "src/x.ts")], { now }), []);
+  const draft = ruleDraft(across[0]);
+  assert.ok(draft.startsWith("  # Draft from 2 thread(s) and 2 place(s): wizard/ui/a.ts, wizard/ui/b.ts."));
+  assert.ok(draft.includes("\n  - id: raw-innerhtml-with-text\n    files: '^wizard/.*\\.ts$'\n"));
+  assert.ok(draft.includes('message: "Raw innerHTML with … text"'));
 });
 
 test("decision latency splits waiting by kind of decision and counts hand-offs per thread", () => {

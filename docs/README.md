@@ -21,6 +21,7 @@ Start with the list for your role. New words are in the [glossary](glossary.md),
 - [Worked example](example-brownfield.md): the factory on eShopOnWeb, an older .NET web shop
 - [Choose an agent](agents.md): Claude, Codex, Gemini or a local model
 - [Connectors](connectors.md): let agents reach your own systems
+- [Your own tools and tool jobs](tools.md): turn scripts into tools, and run a tool on a timer without an agent
 - [Deliver and follow up](deliver.md): deploy, roll back, short-lived tokens, production alerts
 - [Standards](standards.md): which standard formats the factory writes
 - [Intent and limits](intent-and-limits.md): company intent, the grill step, budgets, the stop switch and an agent per station

@@ -1,7 +1,7 @@
 // Feature tests for the connector store: the real Wizard runs on a test repo with two drafts (e-conomic and signals, not the connectors
 // added later) and a reviewed connector. The tests open the Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
 // connector to the project with its button, which writes project.yaml and the event log and shows it under Added. The sap connector alone
-// forms the lethal trio, so adding it shows a warning until it is removed.
+// forms the lethal trio, so adding it shows a warning until it is removed. Its Connect form saves a host and a password the way a person would.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -21,8 +21,22 @@ hosts: [my.s4hana.example.com]
 secrets: []
 tools: { read: [sap_list_orders, sap_read_notes], write: [sap_post_order], irreversible: [], deny: [] }
 tags: { private_data: [sap_list_orders], untrusted_input: [sap_read_notes] }
+settings: { SAP_HOST: { label: SAP host, help: Your test system } }
+keys: { SAP_PASSWORD: { label: Password } }
 `;
 let repo: string;
+
+function find(dir: string, name: string): string | undefined {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isFile() && entry.name === name) return path;
+    if (entry.isDirectory()) {
+      const found = find(path, name);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
 let home: string;
 let wizard: Wizard;
 
@@ -97,6 +111,30 @@ test("Add to project writes project.yaml, the tool policy and the event log, and
     .filter((f) => f.endsWith(".jsonl"))
     .flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
   assert.ok(lines.some((l) => /"type":"connector.added".*"actor":"human"|"actor":"human".*"type":"connector.added"/.test(l)));
+});
+
+test("Connect saves the host as text and the password only through the OS secure store, and shows it as saved", async () => {
+  await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("sap")).click()`);
+  await wizard.waitFor(/Keys stay on this PC/);
+  await wizard.eval(`(() => {
+    const f = document.querySelector('form[aria-label="Connect sap"]');
+    f.elements.SAP_HOST.value = "s4.test.example";
+    f.elements.SAP_PASSWORD.value = "pw-test-secret-9";
+    f.querySelector('button[type="submit"]').click();
+  })()`);
+  const text = await wizard.waitFor(/Keys saved on this PC|no secure store for keys/);
+  const file = find(home, "connector-keys.json");
+  assert.ok(!file || !readFileSync(file, "utf8").includes("pw-test-secret-9"), "the password is never written as plain text");
+  if (/Keys saved/.test(text)) {
+    assert.match(readFileSync(file!, "utf8"), /"SAP_HOST": "s4.test.example"/);
+    assert.match(await wizard.waitFor(/Saved\. Type a new one/), /SAP host/);
+  }
+  const logs = join(repo, ".factory/wizard");
+  const lines = readdirSync(logs)
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
+  assert.ok(!lines.some((l) => l.includes("pw-test-secret-9")), "the event log never holds a key");
+  await wizard.eval(`[...document.querySelectorAll(".store__head")].find((b) => b.textContent.includes("economic")).click()`);
 });
 
 test("the Added shelf shows the project's connectors, and Remove takes it out again", async () => {

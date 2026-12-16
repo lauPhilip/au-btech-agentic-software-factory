@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { COPIER_ANSWERS, type Violation } from "./commits.js";
 
-export const MIN_EASE = 60;
-export const MAX_WORDS = 20;
+const MIN_EASE = 60;
+const MAX_WORDS = 20;
 const SKIP = /(^|\/)(CHANGELOG|LICENSE|CODE_OF_CONDUCT)\.md$|^specs\/|^node_modules\//;
 
 function dropComments(text: string): string {
@@ -22,18 +22,29 @@ export function prose(markdown: string): string[] {
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "link");
   const lines = text.split("\n").filter((l) => l.trim() && !/^\s*(#|\||<|>?\s*$)/.test(l));
-  const blocks = lines.map((l) => l.replace(/^\s*([-*+]|\d+\.)\s+/, "").replace(/[*_]/g, "").trim());
-  return blocks.flatMap((b) => b.split(/(?<=[.!?:])\s+(?=[A-Z0-9"(])/)).map((s) => s.trim()).filter((s) => /[a-z]/i.test(s));
+  const blocks = lines.map((l) =>
+    l
+      .replace(/^\s*([-*+]|\d+\.)\s+/, "")
+      .replace(/[*_]/g, "")
+      .trim(),
+  );
+  return blocks
+    .flatMap((b) => b.split(/(?<=[.!?:])\s+(?=[A-Z0-9"(])/))
+    .map((s) => s.trim())
+    .filter((s) => /[a-z]/i.test(s));
 }
 
-export function words(sentence: string): string[] {
+function words(sentence: string): string[] {
   return sentence.split(/\s+/).filter((w) => /[a-z0-9]/i.test(w));
 }
 
 export function syllables(word: string): number {
   const w = word.toLowerCase().replace(/[^a-z]/g, "");
   if (w.length <= 3) return 1;
-  const groups = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "").replace(/^y/, "").match(/[aeiouy]{1,2}/g);
+  const groups = w
+    .replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, "")
+    .replace(/^y/, "")
+    .match(/[aeiouy]{1,2}/g);
   return Math.max(1, groups?.length ?? 1);
 }
 
@@ -45,10 +56,11 @@ export function ease(sentences: string[]): number {
   return Math.round(206.835 - 1.015 * (count / sentences.length) - 84.6 * (syll / count));
 }
 
-export function checkWriting(file: string, markdown: string, added: string = markdown): Violation[] {
+function checkWriting(file: string, markdown: string, added: string = markdown): Violation[] {
   const score = ease(prose(markdown));
   const found: Violation[] = [];
-  if (score < MIN_EASE) found.push({ sha: file, rule: "reading-ease", detail: `Flesch Reading Ease is ${score}; aim for ${MIN_EASE} or more with shorter sentences and words` });
+  if (score < MIN_EASE)
+    found.push({ sha: file, rule: "reading-ease", detail: `Flesch Reading Ease is ${score}; aim for ${MIN_EASE} or more with shorter sentences and words` });
   for (const s of prose(added)) {
     const n = words(s).length;
     if (n > MAX_WORDS) found.push({ sha: file, rule: "sentence-length", detail: `${n} words, max ${MAX_WORDS}: "${s.slice(0, 60)}…"` });
@@ -56,13 +68,19 @@ export function checkWriting(file: string, markdown: string, added: string = mar
   return found;
 }
 
-export function addedLines(file: string, range: string): string {
+function addedLines(file: string, range: string): string {
   const base = range.includes("..") ? range.replace(/\.{2,3}/, "...") : `${range}...HEAD`;
   const diff = execFileSync("git", ["diff", "-U0", base, "--", file], { encoding: "utf8" });
-  return diff.split("\n").filter((l) => l.startsWith("+") && !l.startsWith("+++")).map((l) => l.slice(1)).join("\n");
+  return diff
+    .split("\n")
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1))
+    .join("\n");
 }
 
 export function checkWritingFiles(files: string[], range: string): Violation[] {
   if (files.includes(COPIER_ANSWERS)) return [];
-  return files.filter((f) => f.endsWith(".md") && !SKIP.test(f) && existsSync(f)).flatMap((f) => checkWriting(f, readFileSync(f, "utf8"), addedLines(f, range)));
+  return files
+    .filter((f) => f.endsWith(".md") && !SKIP.test(f) && existsSync(f))
+    .flatMap((f) => checkWriting(f, readFileSync(f, "utf8"), addedLines(f, range)));
 }
