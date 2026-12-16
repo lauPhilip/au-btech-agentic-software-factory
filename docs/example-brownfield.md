@@ -2,7 +2,7 @@
 
 What happens when you add the factory to a real, older codebase. We used [eShopOnWeb](https://github.com/dotnet-architecture/eShopOnWeb) (MIT), an ASP.NET Core 8 web shop that Microsoft stopped updating in January 2025. It is small enough to read and old enough to have the problems a company codebase has: no owner, mixed styles, and a 550-line controller.
 
-This page covers setup and the autonomy map. Running a first task with a real agent comes next (#108).
+This page covers setup, the autonomy map and a first task. The task ran with a scripted agent in CI (#904). A run with a real agent comes next (#108).
 
 ## The codebase
 
@@ -100,6 +100,30 @@ The rules in `rules/` were written for a TypeScript repo. For a .NET team:
 - The file checks (comments at the top, at most 300 lines) now read C#, set in `factory/files.yaml` (#360). They only check files a change touches. `ManageController.cs` has 550 lines, so the first agent change there must split it, or the zone owner records an exception.
 - Add the team's own conventions, such as nullable reference types or the repository pattern, each with the check that enforces it, or "review" if there is none yet.
 
+## 5. A first task, simulated
+
+We had no agent sign-in on a test machine yet. So a scripted agent played the task, and a script clicked through the real Factory Wizard like a person. The `eshop` job in `.github/workflows/guide.yml` does this on Windows for every change to the guide or the demo. It uses the real .NET SDK, and the job keeps the screenshots for 30 days as `eshop-simulated-run`.
+
+The task: "Basket totals are untested for empty baskets. Pin down what the code does today before anyone changes it."
+
+1. The lead offers to start one thread. A person clicks **Start**.
+2. The thread reads `Basket.cs` and two basket tests, then writes `specs/basket-total-items/proposal.md`. The `docs` zone is auto, so nobody is asked.
+3. A person reads the proposal on the **Proposal** tab and approves it with a note.
+4. The thread asks to edit `BasketTotalItems.cs`. The `tests` zone is manual, so a person clicks **Allow**.
+5. It asks to run `dotnet test`, and a person allows that too. Two new cases pass: an empty basket has 0 items, and `RemoveEmptyItems` keeps the total.
+6. The thread commits. **Diff and checks** shows the change, and **Run all checks** passes at that commit.
+
+The whole run takes about 4 minutes. Most of it is the first `dotnet test`, which restores and builds the shop.
+
+Getting there found six problems. Each is now fixed, and the job fails if one comes back:
+
+- The format check crashed in a repo without Prettier (#978).
+- Copier overwrote the shop's `.gitattributes` (#982).
+- The dead-code check failed on old code until we saved the baseline (step 2).
+- After an approval, the Wizard sent a repair prompt into the agent's next turn, and the two replies mixed (#1022).
+- Agents could not reach NuGet, so `dotnet test` could not restore packages (#1051).
+- The shop's build needs cdnjs, which `agent_hosts` must list (step 2).
+
 ## What we learned
 
 | Found | Issue | Status |
@@ -109,7 +133,11 @@ The rules in `rules/` were written for a TypeScript repo. For a .NET team:
 | Factory tooling mixes with the app's `src/` | #359 | Fixed: CLI is a dev dependency |
 | The first setup PR fails the size checks | #351 | Fixed |
 | File checks skip C# | #360 | Fixed: `factory/files.yaml` |
+| Format check crashes without Prettier | #978 | Fixed |
+| Copier overwrites `.gitattributes` | #982 | Fixed |
+| Repair prompt mixes into the next turn | #1022 | Fixed |
+| Agents can't reach NuGet or PyPI | #1051 | Fixed: default `agent_hosts` |
 
 ## Next
 
-Run a first task with Factory Wizard: "Add a unit test for the basket total in `tests/UnitTests`". Record the proposal, the agent's requests, what the checks caught and the draft PR here.
+Run the same task with a real agent, on a machine with an agent sign-in (#108). Record where it differs from the scripted run, and the draft PR. To try a small local model instead, start the "Local model run" workflow by hand. It runs the task with Ollama and keeps the screenshots and a summary.
