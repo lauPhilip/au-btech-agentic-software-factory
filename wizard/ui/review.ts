@@ -2,6 +2,7 @@
 // only when this tab first opens), the verifier's findings with a link to their file, and the button that opens a draft pull request once every file is committed and every check passes.
 // Verify screenshots show before and after, side by side per page and width, with the page's console errors. Run all checks shows a pixel bar until the results come. A verdict lands like a stamp. When Verify found a duplicate to reuse or merge, the PR hint says so.
 // When the proof gate holds the PR (no current proof), a person can still open it with a reason, which the Wizard logs.
+// The proof record shows as one row per criterion with its status and the proof the Wizard checked, marked out of date after a new commit.
 import { html, nothing, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import type { Diff } from "./diff.ts";
@@ -10,6 +11,15 @@ import { blockedReason } from "./blocked.ts";
 
 const LETTER: Record<FileChange["status"], string> = { added: "A", modified: "M", deleted: "D" };
 const TONE: Record<string, string> = { blocker: "error", major: "error", minor: "warn", info: "" };
+
+function proofView(p: ConversationView["proof"], commit: string | undefined): TemplateResult | typeof nothing {
+  if (!p) return nothing;
+  const tone = (status: string) => (status === "proven" ? "ok" : status === "weak" ? "warn" : "error");
+  const proof = (c: NonNullable<ConversationView["proof"]>["criteria"][number]) =>
+    c.evidence.map((e) => (e.kind === "gap" ? e.note : `${e.kind} ${e.ref}: ${e.note}`)).join("; ");
+  return html`<li class=${p.status === "proven" && p.commit === commit ? "ok" : "warn"}>Proof: ${p.status} at ${p.commit.slice(0, 7)}${p.commit === commit ? "" : ", out of date"}</li>
+    ${p.criteria.map((c) => html`<li class=${tone(c.status)}>${c.id} ${c.status}: ${c.text}<div class="review__detail">${proof(c)}</div></li>`)}`;
+}
 
 function shotsView(s: ConversationView["shots"]): TemplateResult | typeof nothing {
   if (!s) return nothing;
@@ -123,6 +133,7 @@ export class Review extends Light {
           ${at}
           ${verdict}
           ${(v?.findings ?? []).map((f) => this.finding(f, files))}
+          ${proofView(t?.proof, c?.commit)}
           ${shotsView(t?.shots)}
           ${t?.checks && !t.checks.ok && t.checks.results.every((r) => r.ok) ? html`<li class="error">${blockedReason({ ...t, state: "blocked" })}<details><summary>Show details</summary><div class="review__detail">${(t.checks.output ?? "").trim().split("\n").slice(-6).join("\n")}</div></details></li>` : nothing}
           ${t?.checks ? t.checks.results.map((r) => html`<li class=${r.ok ? "ok" : "error"}>${r.ok ? "✓" : "✗"} ${r.name}${r.details.map((d) => html`<div class="review__detail">${d}</div>`)}</li>`) : html`<li>Checks run after each agent turn</li>`}

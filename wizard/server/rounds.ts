@@ -2,7 +2,7 @@
 // Its findings go on the PR as a comment. If any is major or a blocker, the author thread gets them to fix; then checks run, the branch is
 // pushed and the reviewer looks again. That is one round. The loop ends clean when no major or blocker finding is left. It stops early when
 // a round changed nothing or a finding comes back after a fix, and after review_rounds rounds. A stop adds the needs-human label, posts a
-// summary and leaves the PR for a person. A person always merges.
+// summary and leaves the PR for a person. A person always merges. Each round's findings are logged (review.findings) so `factory lessons` finds repeats.
 import type { Log } from "./log.ts";
 
 export interface ReviewFinding {
@@ -78,6 +78,11 @@ export class ReviewLoop {
     const loop = this.loops.get(session);
     if (!loop || loop.fixing) return;
     const serious = v.findings.filter((f) => SERIOUS.includes(f.severity));
+    if (v.findings.length)
+      this.deps.log(session, "review.findings", {
+        round: loop.round,
+        findings: v.findings.map(({ severity, file, message }) => ({ severity, file, message })),
+      });
     const head = `**Review round ${loop.round}** (${v.verdict}, commit ${v.commit.slice(0, 7)})`;
     await this.deps.comment(session, v.findings.length ? `${head}\n\n${list(v.findings)}` : `${head}\n\nNo findings.`);
     if (serious.length === 0) return this.end(session, `clean after ${loop.round} round(s)`, false);

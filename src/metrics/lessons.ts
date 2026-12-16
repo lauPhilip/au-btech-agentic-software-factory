@@ -1,7 +1,8 @@
 // Lessons from repeated mistakes: finds the same failed check, or a "not verified" verdict, in several Wizard threads within a time window,
 // and suggests turning it into a rule, skill or test so agents get it right the first time. Details are normalised (numbers, quoted names
 // and file positions removed) so the same mistake in different files counts once per thread. Local data only. formatLessons writes them
-// as Markdown for a team show-and-tell.
+// as Markdown for a team show-and-tell. A review finding (review.findings) counts as a lesson once it repeats: in 2 or more threads, or in
+// 2 or more files of one pull request. For those, ruleDraft writes a factory/conventions.yaml entry for a person to finish and approve.
 import type { FactoryEvent } from "../events/history.js";
 
 export interface Lesson {
@@ -9,6 +10,7 @@ export interface Lesson {
   what: string;
   detail: string;
   threads: string[];
+  places: string[];
   suggestion: string;
 }
 
@@ -19,6 +21,9 @@ export interface LessonOptions {
 }
 
 type Result = { name: string; ok: boolean; details?: string[] };
+type Mistake = { key: string; what: string; detail: string; suggestion: string; place?: string };
+
+const RULE_HINT = "Draft a rule in factory/conventions.yaml or eslint.config.js (factory lessons --rules), and open it as a draft PR for a person to approve.";
 
 const normalise = (line: string) =>
   line
@@ -34,10 +39,22 @@ function suggest(check: string): string {
   return "Turn it into a rule with a check, a skill step, or a test.";
 }
 
-function mistakes(e: FactoryEvent): { key: string; what: string; detail: string; suggestion: string }[] {
-  const data = (e.data ?? {}) as { results?: Result[]; verdict?: string };
+function mistakes(e: FactoryEvent): Mistake[] {
+  const data = (e.data ?? {}) as { results?: Result[]; verdict?: string; findings?: { file?: string; message?: string }[] };
+  if (e.type === "review.findings")
+    return (data.findings ?? []).map((f) => {
+      const detail = normalise(f.message ?? "") || "review finding";
+      return { key: `review:${detail}`, what: "Review found", detail, suggestion: RULE_HINT, place: `${e.session}:${f.file ?? ""}` };
+    });
   if (e.type === "verify.verdict" && data.verdict === "not verified")
-    return [{ key: "verify:not verified", what: "Verify said not verified", detail: "the verifier rejected the change", suggestion: "Make proposals name how to check the result, and add the test the verifier missed." }];
+    return [
+      {
+        key: "verify:not verified",
+        what: "Verify said not verified",
+        detail: "the verifier rejected the change",
+        suggestion: "Make proposals name how to check the result, and add the test the verifier missed.",
+      },
+    ];
   if (e.type !== "checks") return [];
   return (data.results ?? [])
     .filter((r) => !r.ok)
@@ -54,12 +71,15 @@ export function findLessons(events: FactoryEvent[], options: LessonOptions = {})
   for (const e of events) {
     if (Date.parse(e.at) < since) continue;
     for (const m of mistakes(e)) {
-      const lesson = found.get(m.key) ?? { ...m, threads: [] };
+      const { place, ...rest } = m;
+      const lesson = found.get(m.key) ?? { ...rest, threads: [], places: [] };
       if (!lesson.threads.includes(e.session)) lesson.threads.push(e.session);
+      if (place && !lesson.places.includes(place)) lesson.places.push(place);
       found.set(m.key, lesson);
     }
   }
-  return [...found.values()].filter((l) => l.threads.length >= (options.min ?? 3)).sort((a, b) => b.threads.length - a.threads.length);
+  const repeated = (l: Lesson) => (l.key.startsWith("review:") ? l.threads.length >= 2 || l.places.length >= 2 : l.threads.length >= (options.min ?? 3));
+  return [...found.values()].filter(repeated).sort((a, b) => b.threads.length - a.threads.length);
 }
 
 export function newLessons(lessons: Lesson[], events: FactoryEvent[]): Lesson[] {
@@ -67,9 +87,40 @@ export function newLessons(lessons: Lesson[], events: FactoryEvent[]): Lesson[] 
   return lessons.filter((l) => !known.has(l.key));
 }
 
+export function ruleDraft(lesson: Lesson): string {
+  const id =
+    lesson.detail
+      .toLowerCase()
+      .replace(/[^a-z]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .split("-")
+      .slice(0, 5)
+      .join("-") || "review-rule";
+  const files = [...new Set(lesson.places.map((p) => p.slice(p.indexOf(":") + 1)).filter(Boolean))];
+  return [
+    `  # Draft from ${lesson.threads.length} thread(s) and ${lesson.places.length} place(s): ${files.join(", ")}. A person finishes and approves it.`,
+    `  - id: ${id}`,
+    `    files: '${files.some((f) => f.startsWith("wizard/")) ? "^wizard/.*\\.ts$" : "^(src|wizard)/.*\\.ts$"}'`,
+    "    detect:",
+    "      regex:",
+    "        pattern: 'TODO: the code shape the reviewer flagged'",
+    `    message: ${JSON.stringify(lesson.detail)}`,
+    "    context:",
+    "      - rules/review.md",
+  ].join("\n");
+}
+
 export function formatLessons(lessons: Lesson[], days: number): string {
   const lines = [`# Lessons from the last ${days} days`, ""];
   if (lessons.length === 0) lines.push("No mistake repeated in 3 or more threads. Nothing to share this time.");
-  for (const l of lessons) lines.push(`## ${l.what} in ${l.threads.length} threads`, "", `- Mistake: \`${l.detail}\``, `- Threads: ${l.threads.join(", ")}`, `- Suggestion: ${l.suggestion}`, "");
+  for (const l of lessons)
+    lines.push(
+      `## ${l.what} in ${l.threads.length} threads`,
+      "",
+      `- Mistake: \`${l.detail}\``,
+      `- Threads: ${l.threads.join(", ")}`,
+      `- Suggestion: ${l.suggestion}`,
+      "",
+    );
   return lines.join("\n").trimEnd();
 }
