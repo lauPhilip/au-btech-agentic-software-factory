@@ -93,11 +93,12 @@ test("a clean check run is saved as CTRF per commit, and a check that passes on 
   const report = JSON.parse(readFileSync(path, "utf8"));
   assert.equal(report.reportFormat, "CTRF");
   assert.equal(report.results.environment.commit, first.commit);
-  assert.deepEqual([report.results.summary.passed, report.results.summary.failed], [1, 1]);
+  assert.deepEqual([report.results.summary.passed, report.results.summary.failed], [1, 1], first.output);
   assert.equal(typeof report.results.tests[0].duration, "number");
-  saveCtrf(out, await runChecks(dir, dir, headOf(dir).commit, steps));
+  const second = await runChecks(dir, dir, headOf(dir).commit, steps);
+  saveCtrf(out, second);
   const again = JSON.parse(readFileSync(path, "utf8")).results.tests[1];
-  assert.deepEqual([again.status, again.flaky, again.retries], ["passed", true, 1]);
+  assert.deepEqual([again.status, again.flaky, again.retries], ["passed", true, 1], second.output);
   assert.equal(saveCtrf(out, { ...first, clean: false }), undefined, "a run on uncommitted files is not saved");
 });
 

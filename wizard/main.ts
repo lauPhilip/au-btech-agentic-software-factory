@@ -4,8 +4,9 @@
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
-// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/shell-path.ts).
 // It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
+// While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
@@ -21,6 +22,8 @@ import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classi
 import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
 import { IssuePoller } from "./server/poll.ts";
+import { EVERY, MergeWatch } from "./server/merge-watch.ts";
+import { ghComment } from "./server/changes.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
 import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerTriggers } from "./server/triggers-view.ts";
@@ -32,10 +35,11 @@ import { setMineRoot } from "./server/mine.ts";
 import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
+import { fixPath } from "./server/shell-path.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install, readLocks } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
-import { electronCapture } from "./capture.ts";
+import { electronCapture, electronPlay } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, originRepo, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -44,6 +48,7 @@ import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { takeSecrets } from "../src/credentials.ts";
+import { Vault } from "./server/keys.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
 import { Approvals } from "./server/approvals.ts";
 import { Brake, stopThreads } from "./server/stop.ts";
@@ -132,6 +137,7 @@ function openWindow(hub: Hub): void {
 function main(): void {
   const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" } }, strict: false });
   const flag = typeof values.repo === "string" ? values.repo : undefined;
+  fixPath(app.isPackaged);
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
@@ -156,9 +162,9 @@ async function pickRepo(flag: string | undefined): Promise<string | undefined> {
 function start(repo: string): void {
   serveUi();
   const config = askConsent(repo, readConfig(repo));
-  const vault = takeSecrets(secretNames(repo));
+  const vault = new Vault(takeSecrets(secretNames(repo)), join(app.getPath("userData"), "connector-keys.json"), safeStorage);
   const log = openLog(repo, config.eventLog, config.research);
-  const hostsOf = connectorHosts(repo);
+  const hostsOf = connectorHosts(repo, vault);
   const proxy = startProxy((name) => (name === AGENT ? (config.agentHosts ?? []) : hostsOf(name)), log);
   let agentEnv: Record<string, string> = {};
   if (config.agentHosts) void proxy.then((p) => (agentEnv = Object.fromEntries(p.env(AGENT).map((e) => [e.name, e.value]))));
@@ -191,7 +197,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
-  sessions.capture = electronCapture;
+  sessions.capture = Object.assign(electronCapture, { play: electronPlay });
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
@@ -221,13 +227,13 @@ function start(repo: string): void {
     checkout: (github) => folder(`Where is ${github} checked out?`),
     parent: (github) => folder(`Clone ${github} into which folder?`),
   });
-  registerProjectConnector(hub, repo, log);
+  registerProjectConnector(hub, repo, log, vault);
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
   registerReplay(hub, repo, log);
   registerSetup(hub, repo);
-  registerDeliver(hub, repo, undefined, vault);
+  registerDeliver(hub, repo, undefined, vault.env);
   registerNotes(hub, log);
   const source = { url: process.env.FACTORY_WIZARD_UPDATE_URL, env: process.env.FACTORY_WIZARD_UPDATES, packaged: app.isPackaged, store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1" };
   registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
@@ -281,6 +287,8 @@ function start(repo: string): void {
   const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
+  const merges = new MergeWatch(gh, ghComment);
+  setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();
