@@ -1,12 +1,12 @@
 // Feature test for tool jobs: the real Wizard opens a repo with a script connector and two tool jobs. On its first look the read job calls
 // the script with no agent, logs job.ran and saves the result in .factory/jobs/. The write job is refused, because the connector's zone is
 // manual, and its script never runs. The Triggers page lists both jobs, and Run now runs the read job again as a person.
-// A third job fails and has `issue: failed`: on Linux and macOS a fake `gh` sees it open one GitHub issue, and a second fail opens none.
+// A third job fails and has `issue: failed`: a fake `gh` (fake-gh.ts) sees it open one GitHub issue, and a second fail opens none.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fakeGh, type FakeGh } from "./fake-gh.ts";
 import { openPage, openWizard, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 const connector = `name: erp
@@ -31,10 +31,8 @@ const jobs = `triggers:
   - { name: Add note, on: every, then: tool, minutes: 5, tool: erp/erp_note, args: { item: A-100 } }
   - { name: Down check, on: every, then: tool, minutes: 5, tool: erp/erp_down, args: { item: A-100 }, issue: failed }
 `;
-const unix = process.platform !== "win32";
 let wizard: Wizard;
-let bin: string;
-let path: string | undefined;
+let gh: FakeGh | undefined;
 type Event = { type: string; actor: string; data: Record<string, unknown> };
 const events = (): Event[] => {
   const log = join(wizard.repo, ".factory/wizard/jobs.jsonl");
@@ -47,15 +45,10 @@ const events = (): Event[] => {
 };
 
 before(async () => {
-  if (unix) {
-    bin = mkdtempSync(join(tmpdir(), "fake-gh-"));
-    mkdirSync(join(bin, "bin"));
-    const gh = `#!/bin/sh\necho "$*" >> "${join(bin, "gh.log")}"\ncase "$*" in\n  *"POST repos/{owner}/{repo}/issues "*) echo 41 ;;\n  "auth status"*) echo "Logged in to github.com account tester" ;;\n  *) echo "[]" ;;\nesac\n`;
-    writeFileSync(join(bin, "bin/gh"), gh);
-    chmodSync(join(bin, "bin/gh"), 0o755);
-    path = process.env.PATH;
-    process.env.PATH = `${join(bin, "bin")}${delimiter}${path}`;
-  }
+  gh = fakeGh([
+    ["POST repos/{owner}/{repo}/issues ", "41"],
+    ["auth status", "Logged in to github.com account tester"],
+  ]);
   wizard = await openWizard({
     copy: ["integrations/scripts.schema.json"],
     files: { "factory/wizard.yaml": wizardYaml() + jobs, "integrations/erp/connector.yaml": connector, "integrations/erp/tools.yaml": tools },
@@ -64,8 +57,7 @@ before(async () => {
 
 after(async () => {
   await wizard?.close();
-  if (path !== undefined) process.env.PATH = path;
-  if (bin) rmSync(bin, { recursive: true, force: true });
+  gh?.restore();
 });
 
 test("a read job runs without an agent and a write job in a manual zone is refused", async () => {
@@ -119,7 +111,7 @@ test("the Triggers page lists tool jobs, and Run now runs one as a person", asyn
     .waitFor();
 });
 
-test("a failing job with issue: failed opens one GitHub issue, and a second fail opens none", { skip: !unix && "fake gh is a shell script" }, async () => {
+test("a failing job with issue: failed opens one GitHub issue, and a second fail opens none", async () => {
   const opened = await until(
     async () => events(),
     (e) => e.some((x) => x.type === "job.issue"),
@@ -137,9 +129,9 @@ test("a failing job with issue: failed opens one GitHub issue, and a second fail
     (e) => e.filter((x) => x.type === "job.failed" && x.data.job === "Down check").length >= 2,
     30_000,
   );
-  const log = readFileSync(join(bin, "gh.log"), "utf8");
+  const log = gh?.log() ?? "";
   assert.equal(log.split("POST repos/{owner}/{repo}/issues ").length, 2);
-  assert.match(log, /title=Job "Down check" failed -f body=<!-- factory-job: down-check -->/);
+  assert.match(log, /title=Job \\?"Down check\\?" failed"? -f "?body=<!-- factory-job: down-check -->/);
   assert.match(log, /db down[\s\S]*labels\[\]=factory-job --jq \.number/);
   const state = JSON.parse(readFileSync(join(wizard.repo, ".factory/jobs/issues.json"), "utf8")) as { open: Record<string, { number: number }> };
   assert.equal(state.open["Down check"].number, 41);
