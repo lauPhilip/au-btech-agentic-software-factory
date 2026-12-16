@@ -17,13 +17,14 @@ Use a test system every time. Production keys never enter the factory.
 | SAP Business One    | A read-only user on a test company                        | Your B1 admin                                                               | None; use a test company                                    | [feature map](../integrations/sap-b1/feature-map.md)           |
 | Uniconta            | A user with read rights in one company                    | Uniconta, Users; your Uniconta partner                                      | A test company                                              | [feature map](../integrations/uniconta/feature-map.md)         |
 | Xero                | App with client credentials and read scopes               | developer.xero.com, My Apps                                                 | None free: needs the Maker plan or an old custom connection | [feature map](../integrations/xero/feature-map.md)             |
+| Odoo                | API key for a read-only user, Odoo 19 or later            | Odoo, My Profile, Account Security                                          | Odoo Community, or a trial on the Custom plan               | [feature map](../integrations/odoo/feature-map.md)             |
 | e-conomic           | App secret token and agreement grant token                | e-conomic developer portal                                                  | Demo agreement, free                                        | [feature map](../integrations/economic/feature-map.md)         |
 
 ## Short tokens or long keys
 
 - **Short tokens:** Business Central, Salesforce, ServiceNow, SharePoint, Dinero and Xero. The Wizard swaps your client secret for a token that lives at most 60 minutes, with `factory token oauth`. The connector never sees the secret.
-- **Long keys:** HubSpot, Jira, SAP, e-conomic and Uniconta hand out keys that no mint can shorten. Give them as few rights as you can and an expiry date. Set `rotate_by` in `connector.yaml` before a reviewer marks the connector reviewed.
+- **Long keys:** HubSpot, Jira, SAP, e-conomic, Uniconta and Odoo hand out keys that no mint can shorten. Give them as few rights as you can and an expiry date. Set `rotate_by` in `connector.yaml` before a reviewer marks the connector reviewed.
 
 ## Not here yet
 
-NetSuite, Odoo, Billy, QuickBooks, Shopify and Zendesk are next in line. Make one with `npm run factory -- integrations new <name>` and the shared code in `integrations/_lib/`.
+NetSuite, Billy, QuickBooks, Shopify and Zendesk are next in line. Make one with `npm run factory -- integrations new <name>` and the shared code in `integrations/_lib/`.
