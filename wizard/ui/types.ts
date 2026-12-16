@@ -206,6 +206,7 @@ export interface State {
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
   connectorKeys?: ConnectorKeys;
+  connectorTest?: { connector: string; ok: boolean; text: string };
   signingIn?: string;
   github?: GitHubView;
   setup?: SetupItemView[];

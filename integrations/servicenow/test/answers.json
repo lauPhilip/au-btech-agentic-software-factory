@@ -1,0 +1,33 @@
+{
+  "note": "Shaped from ServiceNow's Table API docs, not recorded from a live instance.",
+  "env": { "SN_INSTANCE": "dev12345", "SN_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "sn_list_incidents",
+      "args": { "query": "active=true^priority=1", "fields": "number,short_description" },
+      "url": "https://dev12345.service-now.com/api/now/table/incident?sysparm_query=active%3Dtrue%5Epriority%3D1&sysparm_limit=20&sysparm_fields=number%2Cshort_description&sysparm_display_value=true&sysparm_exclude_reference_link=true",
+      "answer": { "result": [{ "number": "INC0010001", "short_description": "Invoice export fails" }] },
+      "result": { "items": [{ "number": "INC0010001", "short_description": "Invoice export fails" }] }
+    },
+    {
+      "tool": "sn_get_incident",
+      "args": { "number": "INC0010001" },
+      "url": "https://dev12345.service-now.com/api/now/table/incident?sysparm_query=number%3DINC0010001&sysparm_limit=1&sysparm_display_value=true&sysparm_exclude_reference_link=true",
+      "answer": { "result": [{ "number": "INC0010001", "state": "In Progress" }] },
+      "result": { "number": "INC0010001", "state": "In Progress" }
+    },
+    {
+      "tool": "sn_list_config_items",
+      "args": { "limit": 2, "offset": 2 },
+      "url": "https://dev12345.service-now.com/api/now/table/cmdb_ci?sysparm_limit=2&sysparm_offset=2&sysparm_display_value=true&sysparm_exclude_reference_link=true",
+      "answer": { "result": [{ "name": "erp-db-01" }] },
+      "result": { "items": [{ "name": "erp-db-01" }] }
+    }
+  ],
+  "refused": [
+    { "tool": "sn_get_incident", "args": { "number": "INC1^ORnumberSTARTSWITHINC" }, "match": "must look like INC0010001" },
+    { "tool": "sn_list_changes", "args": { "limit": 5000 }, "match": "at most 1000" }
+  ],
+  "missing": "set SN_INSTANCE, SN_TOKEN"
+}

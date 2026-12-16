@@ -4,9 +4,12 @@
 // settings so it can only reach its own hosts. Settings, keys and secrets come from the Wizard's vault (keys.ts), or are minted fresh when connector.yaml names
 // a mint command, with ${NAME} filled from settings; secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment
 // agents inherit. The Store's Connect form saves settings and keys through connector.keys and connector.save, and logs connector.connected.
+// connector.test starts one connector the way a thread would (vault, mint, host proxy) and calls its check tool, a harmless read.
 // A connector whose run command is "factory" (a script connector, see src/scripts.ts) runs on the factory CLI that ships with the Wizard.
 // trioBlock refuses a thread when the project's connectors form the lethal trio without allow_trio naming a decision record (src/trio.ts).
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport, getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { join } from "node:path";
 import { parse, parseDocument } from "yaml";
 import { loadConnector, type Connector } from "../../src/checks/connectors.ts";
@@ -17,7 +20,7 @@ import { toolPolicy, type Permissions } from "../../src/integrations.ts";
 import { readDecisions } from "../../src/checks/decisions.ts";
 import { checkTrio } from "../../src/trio.ts";
 import type { Project } from "./projects.ts";
-import type { Hub } from "./hub.ts";
+import type { DeskEvent, Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import type { HostProxy } from "./proxy.ts";
 import { BUNDLED_CLI } from "./checks.ts";
@@ -127,7 +130,38 @@ function keySummaries(repo: string, vault: Vault): Record<string, ReturnType<Vau
   return Object.fromEntries(names.map((n) => [n, vault.summary(loadConnector(n, root))]));
 }
 
-function registerKeys(hub: Hub, repo: string, log: Log, vault: Vault): void {
+export async function testConnector(server: StdioServer, check: string, cwd: string, timeoutMs = 60_000): Promise<{ ok: boolean; text: string }> {
+  const env = { ...getDefaultEnvironment(), ...Object.fromEntries(server.env.map((e) => [e.name, e.value])) };
+  const client = new Client({ name: "factory-wizard-test", version: "0.1.0" });
+  try {
+    await client.connect(new StdioClientTransport({ command: server.command, args: server.args, cwd, env, stderr: "ignore" }), { timeout: timeoutMs });
+    const result = (await client.callTool({ name: check, arguments: {} }, undefined, { timeout: timeoutMs })) as {
+      content?: { text?: string }[];
+      isError?: boolean;
+    };
+    const text = (result.content ?? [])
+      .map((c) => c.text ?? "")
+      .join(" ")
+      .trim();
+    return { ok: !result.isError, text: text.length > 300 ? `${text.slice(0, 300)}…` : text };
+  } catch (err) {
+    return { ok: false, text: `could not start the connector: ${(err as Error).message}` };
+  } finally {
+    await client.close();
+  }
+}
+
+function registerKeys(hub: Hub, repo: string, log: Log, vault: Vault, proxy?: Promise<Pick<HostProxy, "env">>): void {
+  const run = async (connector: string): Promise<DeskEvent> => {
+    const c =
+      /^[a-z0-9-]+$/.test(connector) && existsSync(join(repo, "integrations", connector, "connector.yaml"))
+        ? loadConnector(connector, join(repo, "integrations"))
+        : undefined;
+    if (!c?.check) return { type: "error", data: `connector "${connector}" has no check tool` };
+    const [server] = projectServers(repo, { connectors: [c.name] }, vault, proxy ? await proxy : undefined);
+    return { type: "connector.tested", data: { connector: c.name, ...(await testConnector(server!, c.check, repo)) } };
+  };
+  hub.on("connector.test", (e, reply) => void run(String((e.data as { connector?: string } | undefined)?.connector)).then(reply));
   hub.on("connector.keys", (_e, reply) => reply({ type: "connector.keys", data: keySummaries(repo, vault) }));
   hub.on("connector.save", (e, reply) => {
     const { connector, settings, keys } = (e.data ?? {}) as { connector?: string; settings?: Record<string, string>; keys?: Record<string, string> };
@@ -149,8 +183,8 @@ function registerKeys(hub: Hub, repo: string, log: Log, vault: Vault): void {
   });
 }
 
-export function registerProjectConnector(hub: Hub, repo: string, log: Log, vault?: Vault): void {
-  if (vault) registerKeys(hub, repo, log, vault);
+export function registerProjectConnector(hub: Hub, repo: string, log: Log, vault?: Vault, proxy?: Promise<Pick<HostProxy, "env">>): void {
+  if (vault) registerKeys(hub, repo, log, vault, proxy);
   hub.on("project.connector", (e, reply) => {
     const { name, connector, on } = (e.data ?? {}) as { name?: string; connector?: string; on?: boolean };
     try {

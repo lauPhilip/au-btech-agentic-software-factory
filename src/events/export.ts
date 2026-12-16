@@ -14,13 +14,19 @@ export function readLogs(repo = "."): FactoryEvent[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f.endsWith(".jsonl"))
-    .flatMap((f) => readFileSync(join(dir, f), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as FactoryEvent))
+    .flatMap((f) =>
+      readFileSync(join(dir, f), "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as FactoryEvent),
+    )
     .filter((e) => e.schema === 1);
 }
 
 export function outcome(e: FactoryEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>;
-  const value = d.decision ?? d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
+  const value =
+    d.decision ?? d.verdict ?? d.optionId ?? d.status ?? d.ok ?? d.state ?? (e.type === "autonomy.changed" ? `${d.from ?? "none"}->${d.to}` : undefined);
   return typeof value === "object" || value === undefined || value === null ? "" : String(value);
 }
 
@@ -41,11 +47,11 @@ export function pseudonymise(events: FactoryEvent[], withContent = false): (Fact
 
 const cell = (v: unknown) => (v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
 
-export function toCsv(events: (FactoryEvent & { outcome: string })[]): string {
+function toCsv(events: (FactoryEvent & { outcome: string })[]): string {
   return [COLUMNS.join(","), ...events.map((e) => COLUMNS.map((c) => cell(e[c])).join(","))].join("\n") + "\n";
 }
 
-export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
+function toOcel(events: (FactoryEvent & { outcome: string })[]) {
   const objects = new Map<string, { id: string; type: string; attributes: [] }>();
   const link = (type: string, id: string | number | undefined) => {
     if (id === undefined || id === "") return [];
@@ -69,7 +75,9 @@ export function toOcel(events: (FactoryEvent & { outcome: string })[]) {
 }
 
 export function exportEvents(repo = ".", out = ".factory/export", withContent = false): number {
-  const all = [...readLogs(repo), ...autonomyHistory(repo), ...decisionHistory(repo), ...revertHistory(repo)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const all = [...readLogs(repo), ...autonomyHistory(repo), ...decisionHistory(repo), ...revertHistory(repo)].sort(
+    (a, b) => Date.parse(a.at) - Date.parse(b.at),
+  );
   const events = pseudonymise(all, withContent);
   mkdirSync(join(repo, out), { recursive: true });
   writeFileSync(join(repo, out, "events.csv"), toCsv(events));

@@ -1,0 +1,42 @@
+# Jira and Confluence connector: tickets and specs on Atlassian Cloud, read only, as a bot user with an API token.
+# An API token is a long-lived key that no mint can shorten: make it for a bot user that only sees the projects and spaces the factory
+# needs, give it an expiry date in Atlassian, and set rotate_by once reviewed.
+name: jira
+description: Jira issues and Confluence pages on Atlassian Cloud, read only, through the REST APIs
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/jira/src/server.mts"]
+hosts:
+  - "${ATLASSIAN_SITE}.atlassian.net"
+settings:
+  ATLASSIAN_SITE: { label: Site name, help: "The part before .atlassian.net, such as acme" }
+  ATLASSIAN_EMAIL: { label: Bot user email }
+keys:
+  ATLASSIAN_API_TOKEN: { label: API token, help: "id.atlassian.com, Security, API tokens, signed in as the bot user" }
+secrets:
+  - ATLASSIAN_API_TOKEN
+check: jira_list_projects
+
+tools:
+  read:
+    - jira_list_projects
+    - jira_search
+    - jira_get_issue
+    - confluence_search
+    - confluence_get_page
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - jira_search
+    - jira_get_issue
+  untrusted_input:
+    - jira_search
+    - jira_get_issue
+    - confluence_search
+    - confluence_get_page

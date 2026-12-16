@@ -1,0 +1,46 @@
+# SAP S/4HANA connector: ERP, read only, through SAP's OData APIs (business partners, products, sales and purchase orders, journal items).
+# SAP_HOST sandbox.api.sap.com uses SAP's free read-only sandbox with an API key. Any other host is the company's own system, reached as a
+# communication user. Those are long-lived keys for now: drafts only, until the system's owner gives an OAuth client or a rotate_by date.
+name: sap-s4
+description: SAP S/4HANA ERP (business partners, products, sales and purchase orders, journal entry items), read only, through OData
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/sap-s4/src/server.mts"]
+hosts:
+  - "${SAP_HOST}"
+settings:
+  SAP_HOST: { label: Host, default: sandbox.api.sap.com, help: "sandbox.api.sap.com for SAP's sandbox, or your test system's API host" }
+keys:
+  SAP_API_KEY: { label: API key for the sandbox, help: "api.sap.com, sign in, Settings, Show API Key" }
+  SAP_USER: { label: Communication user, help: "Your own system only. From the communication arrangement" }
+  SAP_PASSWORD: { label: Password, help: "Your own system only" }
+secrets:
+  - SAP_API_KEY
+  - SAP_USER
+  - SAP_PASSWORD
+check: sap_list_business_partners
+
+tools:
+  read:
+    - sap_list_business_partners
+    - sap_get_business_partner
+    - sap_list_products
+    - sap_list_sales_orders
+    - sap_get_sales_order
+    - sap_list_purchase_orders
+    - sap_list_journal_entry_items
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - sap_list_business_partners
+    - sap_get_business_partner
+    - sap_list_sales_orders
+    - sap_get_sales_order
+    - sap_list_purchase_orders
+    - sap_list_journal_entry_items

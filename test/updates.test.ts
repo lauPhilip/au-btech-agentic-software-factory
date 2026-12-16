@@ -1,5 +1,5 @@
 // Tests for the Wizard update check: reading versions and release notes, which releases count, when checks may run, the saved switch and
-// skipped version, and the hub messages the UI sends. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
+// skipped version, the hub messages the UI sends, and when the Update button shows. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
 // and test/agents.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,9 +8,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { checkAllowed, latestRelease, newer, parseVersion, readNotes, registerUpdates, toRelease, Updates } from "../wizard/server/updates.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
+import { aboutText, notice } from "../wizard/ui/update.ts";
 
-const RELEASE = { tag_name: "v0.2.0", html_url: "https://github.com/o/r/releases/tag/v0.2.0", body: "Intro\n- Taskbar order is **saved**\n* Fixes from [#700](https://x)\n" };
-const fake = (body: unknown, ok = true) => async () => ({ ok, json: async () => body });
+const RELEASE = {
+  tag_name: "v0.2.0",
+  html_url: "https://github.com/o/r/releases/tag/v0.2.0",
+  body: "Intro\n- Taskbar order is **saved**\n* Fixes from [#700](https://x)\n",
+};
+const fake =
+  (body: unknown, ok = true) =>
+  async () => ({ ok, json: async () => body });
 const file = () => join(mkdtempSync(join(tmpdir(), "updates-")), "updates.json");
 
 test("versions compare as x.y.z numbers, and other tags never count as newer", () => {
@@ -47,7 +55,10 @@ test("checks run in the installed app or with a test URL, unless turned off for 
   assert.deepEqual(checkAllowed({ packaged: false, url: "http://127.0.0.1:1/latest" }), { allowed: true });
   assert.equal(checkAllowed({ packaged: false }).allowed, false);
   assert.equal(checkAllowed({ packaged: true, env: "off" }).allowed, false);
-  assert.deepEqual(checkAllowed({ packaged: true, store: true, url: "http://127.0.0.1:1/latest" }), { allowed: false, why: "The Microsoft Store keeps this app up to date." });
+  assert.deepEqual(checkAllowed({ packaged: true, store: true, url: "http://127.0.0.1:1/latest" }), {
+    allowed: false,
+    why: "The Microsoft Store keeps this app up to date.",
+  });
 });
 
 test("a newer release shows, the same one does not, and a failed check keeps the last answer", async () => {
@@ -90,4 +101,19 @@ test("the hub answers update.get, saves update.set and update.skip, and tells ev
   client.receive({ type: "update.get" });
   assert.equal(last().on, false);
   stop();
+});
+
+test("the Update button shows for a newer version until it is skipped or put off, and About says where you stand", () => {
+  const latest = { version: "0.2.0", url: "https://github.com/o/r/releases/tag/v0.2.0", notes: ["Fixes"] };
+  const view = { current: "0.1.0", allowed: true, on: true, latest };
+  const state = reduce(initial, { type: "update", data: view });
+  assert.equal(notice(state.update)?.version, "0.2.0");
+  assert.equal(notice(state.update, "0.2.0"), undefined);
+  assert.equal(notice({ ...view, skipped: "0.2.0" }), undefined);
+  assert.equal(notice({ ...view, on: false }), undefined);
+  assert.equal(aboutText(view), "Version 0.2.0 is out.");
+  assert.equal(aboutText({ ...view, latest: undefined }), "You have the latest version.");
+  assert.equal(aboutText({ ...view, on: false }), "Update checks are off. Turn them on in Settings.");
+  assert.equal(aboutText({ ...view, allowed: false, on: false, why: "Checks run in the installed app." }), "Checks run in the installed app.");
+  assert.equal(aboutText(undefined), "");
 });
