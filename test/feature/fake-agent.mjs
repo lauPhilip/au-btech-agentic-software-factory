@@ -4,7 +4,7 @@
 // the setting sources, untrusted text rule and deny rules the session asked for). A prompt with "steps" first sends a thought and two tool
 // calls; one with "markdown" adds a code block to the answer. A prompt whose last line is "start thread: <task>" starts a thread through
 // the Wizard MCP server, as a lead would ("start thread in <owner/name> as <change> after <owner/name>: <task>" names the repo, a linked change and the part it waits on, and the reply then says why it did not start), and one whose last line is "call tool: <name> <json>" calls that Wizard tool and says
-// "Tool: <result>" ("call tool: <server>/<name> <json>" calls a tool of another MCP server the session got, such as a connector). With FAKE_ASK=yes it first asks to run a command, or to read .env when the prompt says "secret".
+// "Tool: <result>" ("call tool: <server>/<name> <json>" calls a tool of another MCP server the session got, such as a connector). With FAKE_ASK=yes it first asks to run a command, to read .env when the prompt says "secret", or to call the Jira write tool jira_create_issue when its last line starts with "Open a ticket".
 // "make a plan" sends a two-step plan and marks the second step done 4 s later. "write a proposal" writes one in its folder, "run tests" reports a finished npm test command with output, and "hang" stays quiet until
 // the turn is cancelled. "add a helper" commits src/money.ts with one function; "add a config" commits src/config.ts with a fake GitHub token. "proxy" says whether the agent runs behind the Wizard's host proxy. A Verify station prompt runs "npm test" and gets one minor finding, a major duplicate finding per listed new function, a met line per domain example, a "run npm test" proof line per criterion (plus a storyboard it writes and cites when the task says "story")
 // and "Verdict: verified" as its last line. One whose last line says "context news" says whether the prompt starts with "Project context changed". One whose last line says "github" adds the prompt's "GitHub:" line, or "no GitHub line". One that says "ripgrep" says whether
@@ -65,13 +65,15 @@ const app = acp
         sessionId: params.sessionId,
         toolCall: last.includes("secret")
           ? { toolCallId: "env", title: "Read .env", kind: "read", status: "pending", locations: [{ path: ".env" }] }
-          : {
-              toolCallId: "run",
-              title: `Run ${process.env.FAKE_ASK_COMMAND ?? "npm test"}`,
-              kind: "execute",
-              status: "pending",
-              locations: [{ path: "src/cli.ts" }],
-            },
+          : last.startsWith("Open a ticket")
+            ? { toolCallId: "jira", title: "mcp__jira__jira_create_issue", kind: "other", status: "pending", rawInput: { project: "SHOP", summary: "Fix VAT" } }
+            : {
+                toolCallId: "run",
+                title: `Run ${process.env.FAKE_ASK_COMMAND ?? "npm test"}`,
+                kind: "execute",
+                status: "pending",
+                locations: [{ path: "src/cli.ts" }],
+              },
         options: [
           { optionId: "always", name: "Always allow", kind: "allow_always" },
           { optionId: "once", name: "Allow", kind: "allow_once" },
@@ -195,8 +197,12 @@ const app = acp
       mkdirSync(join(cwd, "proof"), { recursive: true });
       writeFileSync(join(cwd, "proof/story.yaml"), "page: /\nsteps:\n  - expect: Before\n");
     }
-    const proofs = [...text.matchAll(/^(C\d+): /gm)].map((m) => `\nProof: ${m[1]} run npm test${story ? `\nProof: ${m[1]} story proof/story.yaml` : ""}`).join("");
-    const verdict = verifying ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}${proofs}\nVerdict: verified` : "";
+    const proofs = [...text.matchAll(/^(C\d+): /gm)]
+      .map((m) => `\nProof: ${m[1]} run npm test${story ? `\nProof: ${m[1]} story proof/story.yaml` : ""}`)
+      .join("");
+    const verdict = verifying
+      ? `\n\nFinding: minor docs README.md:1 The title could be clearer. Fix: name the demo${dupes}${examples}${proofs}\nVerdict: verified`
+      : "";
     const reply = verdict ? done + verdict : last.includes("markdown") ? `${done}\n\nRun **this**:\n\n\`\`\`bash\nnpm test\n\`\`\`` : done;
     await update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: reply } });
     if (process.env.FAKE_USAGE !== "yes") return { stopReason: "end_turn" };
