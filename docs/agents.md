@@ -94,6 +94,8 @@ Local profiles use the slim prompt unless you set `prompt: full`. Claude Code's 
 
 The first request drops to about 2,500 tokens for the lead and 3,500 for a thread. The zone gate, closed zones and approvals work the same.
 
+To see the sizes yourself, for example after an agent upgrade, run `npx tsx test/demo/prompt-size.ts`. It runs the local profile's agent against a fake model server on this machine. It prints a table for the lead and a thread, full and slim.
+
 ```yaml
 agents:
   local:
