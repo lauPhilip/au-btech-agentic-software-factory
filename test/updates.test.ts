@@ -1,5 +1,6 @@
 // Tests for the Wizard update check: reading versions and release notes, which releases count, when checks may run, the saved switch and
-// skipped version, the hub messages the UI sends, and when the Update button shows. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
+// skipped version, the hub messages the UI sends, and when the Update button shows. Also auto-update (install.ts): where it may install, the
+// download folder, the download and restart steps with a fake updater, and plain error text. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
 // and test/agents.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { canInstall, feedFor, Install, message, registerInstall, type InstallView, type Updater } from "../wizard/server/install.ts";
 import { checkAllowed, latestRelease, newer, parseVersion, readNotes, registerUpdates, toRelease, Updates } from "../wizard/server/updates.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { aboutText, notice } from "../wizard/ui/update.ts";
@@ -116,4 +118,103 @@ test("the Update button shows for a newer version until it is skipped or put off
   assert.equal(aboutText({ ...view, on: false }), "Update checks are off. Turn them on in Settings.");
   assert.equal(aboutText({ ...view, allowed: false, on: false, why: "Checks run in the installed app." }), "Checks run in the installed app.");
   assert.equal(aboutText(undefined), "");
+});
+
+class FakeUpdater implements Updater {
+  autoDownload = true;
+  autoInstallOnAppQuit = false;
+  feed?: string;
+  installed?: boolean[];
+  fail?: Error;
+  private readonly listeners = new Map<string, (arg: never) => void>();
+  setFeedURL(options: { url: string }): void {
+    this.feed = options.url;
+  }
+  async checkForUpdates(): Promise<unknown> {
+    if (this.fail) throw this.fail;
+    return {};
+  }
+  async downloadUpdate(): Promise<unknown> {
+    this.emit("download-progress", { percent: 42.7 });
+    this.emit("update-downloaded", {});
+    return [];
+  }
+  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void {
+    this.installed = [isSilent === true, isForceRunAfter === true];
+  }
+  on(event: string, listener: (arg: never) => void): unknown {
+    this.listeners.set(event, listener);
+    return this;
+  }
+  emit(event: string, arg: unknown): void {
+    this.listeners.get(event)?.(arg as never);
+  }
+}
+
+test("Windows, AppImage and .deb can install; Mac, the Store, other Linux and a checkout keep Download", () => {
+  assert.deepEqual(canInstall({ platform: "win32", packaged: true }), { can: true });
+  assert.equal(canInstall({ platform: "linux", packaged: true, appImage: "/home/a/Factory.AppImage" }).can, true);
+  assert.equal(canInstall({ platform: "linux", packaged: true, packageType: "deb" }).can, true);
+  assert.equal(canInstall({ platform: "linux", packaged: true, packageType: "rpm" }).can, false);
+  assert.match(canInstall({ platform: "darwin", packaged: true }).why ?? "", /paid Apple signature/);
+  assert.equal(canInstall({ platform: "win32", packaged: true, store: true }).why, "The Microsoft Store keeps this app up to date.");
+  assert.equal(canInstall({ platform: "win32", packaged: false }).why, "From a checkout, update with git pull.");
+  assert.equal(canInstall({ platform: "linux", packaged: false, testUrl: "http://127.0.0.1:1/latest" }).can, true);
+});
+
+test("the update files come from the release's download folder, or the test server", () => {
+  assert.equal(feedFor("https://github.com/o/r/releases/tag/v0.2.0", "0.2.0"), "https://github.com/o/r/releases/download/v0.2.0");
+  assert.equal(feedFor("https://x/releases/tag/v0.2.0", "0.2.0", "http://127.0.0.1:9/latest"), "http://127.0.0.1:9/download/v0.2.0");
+  assert.match(message(new Error("getaddrinfo ENOTFOUND github.com")), /Could not reach/);
+  assert.match(message(new Error("sha512 checksum mismatch")), /Nothing was installed/);
+  assert.equal(message("odd\nsecond line"), "odd");
+});
+
+test("Update now downloads once with progress, and Restart asks first while agents work", async () => {
+  const fake = new FakeUpdater();
+  const seen: InstallView[] = [];
+  let made = 0;
+  const install = new Install(() => (made++, fake), { can: true }, (v) => seen.push(v));
+  const done = await install.start("0.2.0", "https://x/download/v0.2.0");
+  assert.deepEqual([done.phase, done.version, fake.feed, fake.autoDownload, fake.autoInstallOnAppQuit], ["ready", "0.2.0", "https://x/download/v0.2.0", false, true]);
+  assert.deepEqual(seen.map((v) => [v.phase, v.percent]), [["downloading", 0], ["downloading", 42], ["ready", undefined]]);
+  await install.start("0.2.0", "https://x/download/v0.2.0");
+  assert.equal(seen.length, 3);
+  assert.equal(install.restart(false, true).busy, true);
+  assert.equal(fake.installed, undefined);
+  install.restart(true, true);
+  assert.deepEqual(fake.installed, [true, true]);
+  const blocked = new Install(() => (made++, fake), { can: false, why: "Mac" });
+  assert.deepEqual(await blocked.start("0.2.0", "f"), { can: false, why: "Mac", phase: "idle" });
+  assert.equal(made, 2);
+});
+
+test("a failed download says why in plain words and can be tried again", async () => {
+  const fake = new FakeUpdater();
+  fake.fail = new Error("connect ECONNREFUSED 127.0.0.1:1");
+  const install = new Install(() => fake, { can: true });
+  const failed = await install.start("0.2.0", "f");
+  assert.deepEqual([failed.phase, failed.error], ["error", "Could not reach the download. Check your connection and try again."]);
+  assert.equal(install.restart(true, false).phase, "error");
+  fake.fail = undefined;
+  assert.equal((await install.start("0.2.0", "f")).phase, "ready");
+});
+
+test("the hub starts the download for the version the check found, and answers install.get", async () => {
+  const hub = new Hub(() => ({ type: "hello" }));
+  const seen: DeskEvent[] = [];
+  const client = hub.attach((e) => seen.push(e));
+  const updates = new Updates(file(), "0.1.0", { packaged: true }, fake(RELEASE));
+  await updates.check();
+  const fakeUpdater = new FakeUpdater();
+  const install = new Install(() => fakeUpdater, { can: true }, (data) => hub.broadcast({ type: "install", data }));
+  registerInstall(hub, install, updates, () => true);
+  client.receive({ type: "install.start" });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fakeUpdater.feed, "https://github.com/o/r/releases/download/v0.2.0");
+  client.receive({ type: "install.restart" });
+  const last = () => seen.filter((e) => e.type === "install").at(-1)?.data as InstallView;
+  assert.deepEqual([last().phase, last().busy], ["ready", true]);
+  client.receive({ type: "install.get" });
+  assert.equal(last().busy, undefined);
 });
