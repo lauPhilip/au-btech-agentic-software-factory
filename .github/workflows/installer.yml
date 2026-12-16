@@ -1,5 +1,10 @@
 # Builds the Windows setup .exe (with the branded art from npm run brand:art), installs it, runs a feature test on the installed app, uninstalls it, and keeps the setup file as a
 # download for 7 days, with the release banner and the Microsoft Store package (.appx, unsigned: the Store signs it, so upload it in Partner Center). Runs on every push to main, and on pull requests that touch packaging, to keep Windows runners free.
+# The linux job builds the .deb and AppImage on Ubuntu, installs the .deb, runs the same feature test on the installed app (also with a short PATH,
+# as from a desktop menu), checks the AppImage holds the app and ripgrep, removes the .deb, and keeps both files as factory-wizard-linux for 7 days.
+# The mac job builds the Apple silicon .dmg on macOS, copies the app out of it into ~/Applications, checks its ad-hoc signature and ripgrep, runs
+# the feature test on it, deletes it, and keeps the .dmg as factory-wizard-mac for 7 days. electron-builder skips signing on pull requests, so
+# CSC_FOR_PULL_REQUEST turns the ad-hoc signature on there too (it uses no secret); an unsigned Apple silicon app does not start. macOS runners are free for public repos.
 # release.yml calls it and publishes what it keeps.
 name: Installer
 
@@ -13,6 +18,7 @@ on:
       - src/brand/**
       - wizard/main.ts
       - wizard/paths.ts
+      - wizard/server/shell-path.ts
       - wizard/preload.ts
       - wizard/vite.config.ts
       - test/installer.test.ts
@@ -93,5 +99,101 @@ jobs:
             dist/installer/Factory-Wizard-Setup-*.exe
             dist/installer/Factory-Wizard-Store-*.appx
             dist/brand/banner.png
+          retention-days: 7
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Build the .deb and AppImage
+        run: npm run wizard:dist
+
+      - name: Install the .deb
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ./dist/installer/Factory-Wizard-*-linux-amd64.deb
+          test -x "/opt/Factory Wizard/factory-wizard"
+          test -x "/opt/Factory Wizard/resources/ripgrep/rg"
+          test -f /usr/share/applications/factory-wizard.desktop
+          test -f /usr/share/icons/hicolor/1024x1024/apps/factory-wizard.png
+          echo "WIZARD_EXE=$(readlink -f /usr/bin/factory-wizard)" >> "$GITHUB_ENV"
+
+      - name: Feature test on the installed app
+        run: npx tsx --test --test-timeout=180000 test/feature/app.feature.test.ts
+
+      - name: The AppImage holds the app and ripgrep
+        run: |
+          mkdir appimage && cd appimage
+          ../dist/installer/Factory-Wizard-*-linux-x86_64.AppImage --appimage-extract > /dev/null
+          test -x squashfs-root/factory-wizard
+          test -x squashfs-root/resources/ripgrep/rg
+
+      - name: Remove the .deb
+        run: |
+          sudo apt-get remove -y -q factory-wizard
+          test ! -e "/opt/Factory Wizard/factory-wizard"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-wizard-linux
+          path: |
+            dist/installer/Factory-Wizard-*-linux-amd64.deb
+            dist/installer/Factory-Wizard-*-linux-x86_64.AppImage
+          retention-days: 7
+          if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - name: Build the .dmg
+        run: npm run wizard:dist
+        env:
+          CSC_FOR_PULL_REQUEST: "true"
+
+      - name: Copy the app out of the .dmg, as people do
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/factory-wizard dist/installer/Factory-Wizard-*-mac-arm64.dmg
+          mkdir -p ~/Applications
+          cp -R "/tmp/factory-wizard/Factory Wizard.app" ~/Applications/
+          test -L /tmp/factory-wizard/Applications
+          hdiutil detach /tmp/factory-wizard
+          app="$HOME/Applications/Factory Wizard.app"
+          codesign --verify --deep --strict "$app"
+          test -x "$app/Contents/Resources/ripgrep/rg"
+          test -f "$app/Contents/Resources/icon.icns"
+          echo "WIZARD_EXE=$app/Contents/MacOS/Factory Wizard" >> "$GITHUB_ENV"
+
+      - name: Feature test on the installed app
+        run: npx tsx --test --test-timeout=180000 test/feature/app.feature.test.ts
+
+      - name: Delete it
+        run: |
+          rm -rf "$HOME/Applications/Factory Wizard.app"
+          test ! -e "$WIZARD_EXE"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: factory-wizard-mac
+          path: dist/installer/Factory-Wizard-*-mac-arm64.dmg
           retention-days: 7
           if-no-files-found: error
