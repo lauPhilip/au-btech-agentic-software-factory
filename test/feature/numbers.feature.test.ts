@@ -2,7 +2,7 @@
 // page shows the measures from that log and git, cost per zone, autonomy advice per zone, and the measures that need GitHub. Three more logs fail the same
 // lint rule, so the page shows it as a repeated mistake and logs lesson.suggested once. A permission answered after 3 minutes shows as decision latency.
 // The Project page's readiness box names what blocks agents in that repo: it has no tests check, and lint runs an npm script it lacks.
-// Try each check runs the checks once in the background and shows the one that already fails. A saved replay run shows under Replay,
+// Try each check runs the checks once in the background, with the loading ticker, and shows the one that already fails. A saved replay run shows under Replay,
 // and Replay 10 changes says it needs a check with a related command.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -77,7 +77,9 @@ test("the Project page's readiness box says what blocks agents", async () => {
   assert.match(page, /Fix: add a check with run: and tests: under checks in factory\/wizard\.yaml/);
   assert.match(page, /✓ zones: agents may work in/);
   assert.match(page, /✗ check lint: runs the npm script "lint", which package\.json does not have/);
+  await wizard.eval(`(() => { window.seen = []; new MutationObserver(() => { for (const el of document.querySelectorAll(".loader[role=status]")) window.seen.push(el.textContent.trim() + "|" + el.querySelectorAll(".tick b").length); }).observe(document.body, { childList: true, subtree: true }); })()`);
   assert.ok(await wizard.click("Try each check"));
   const tried = await wizard.waitFor(/✗ check style: fails before any agent change/);
   assert.doesNotMatch(tried, /Press Try each check/);
+  assert.ok((await wizard.eval<string[]>("window.seen")).includes("Trying each check. This can take a few minutes.|3"), "the loading ticker shows while checks run");
 });

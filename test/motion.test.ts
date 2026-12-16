@@ -18,6 +18,8 @@ import { morningView } from "../wizard/ui/morning.ts";
 import { triggersPage } from "../wizard/ui/triggers.ts";
 import { deliverTab } from "../wizard/ui/deliver.ts";
 import { replayView } from "../wizard/ui/replay.ts";
+import { readinessBox } from "../wizard/ui/readiness.ts";
+import { updateSettings } from "../wizard/ui/update.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 
 const css = compile("wizard/ui/wizard.scss").css;
@@ -178,9 +180,11 @@ test("loading shows the 3-block ticker, and screen readers still hear the words"
   const pages: [TemplateResult, string][] = [
     [triggersPage(undefined, null, () => undefined), "Reading the triggers"],
     [deliverTab(undefined, () => undefined), "Loading environments"],
+    [updateSettings(undefined, () => undefined), "Checking for updates"],
   ];
   for (const [view, words] of pages) assert.match(flat(view), new RegExp(`role="status">.*sr-only">${words}<`));
   assert.match(flat(deliverTab({ environments: [], running: "staging" }, () => undefined)), /role="status">.*<span>Working on staging<\/span>/);
   assert.match(flat(replayView({ runs: [], running: true }, () => undefined)), /aria-busy=.*class="tick.*sr-only">Replaying</);
+  assert.match(flat(readinessBox([], () => undefined, true)), /role="status">.*<span>Trying each check\. This can take a few minutes\.<\/span>/);
   assert.match(css, /\.loader \{\s*display: inline-flex;/);
 });
