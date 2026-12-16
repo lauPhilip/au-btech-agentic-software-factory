@@ -4,6 +4,7 @@
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 // With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
 // A second start for a project whose lead is still starting is refused, so clicking Start twice makes one lead, not two.
+// A slim agent profile (local models) gets a short system prompt with only the thread tools; see slim.ts.
 // After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 // The primer carries the project context (wizard/server/context.ts), read fresh at each start. Claude agents get it in the system prompt, others
 // in the first message. Threads never get it; the lead puts what a thread needs into its task brief. Before each later message the lead reads
@@ -84,7 +85,8 @@ export class Lead {
     this.inPrompt = !readsSystemPrompt(agent.profile);
     const { target, stop } = this.connect(agent.profile, this.repo);
     this.stop = stop;
-    await this.runner.start(target, this.mcpServers, this.inPrompt ? "" : primer(this.project, this.repos()));
+    const slim = agent.profile.slim ? "lead" : undefined;
+    await this.runner.start(target, this.mcpServers, this.inPrompt ? "" : primer(this.project, this.repos()), slim);
     const { hash, items } = contextBlock(this.project);
     this.hash = hash;
     this.emit("lead.started", {
@@ -92,6 +94,7 @@ export class Lead {
       repo: this.repo,
       agent: agent.name,
       local: this.local,
+      ...(slim && { slim: true }),
       context: { hash, items: items.map((i) => i.name) },
     });
   }
