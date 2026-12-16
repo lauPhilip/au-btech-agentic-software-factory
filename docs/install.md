@@ -1,17 +1,17 @@
-# Install Factory Wizard on Windows
+# Install Factory Wizard
 
-Factory Wizard can be installed like any Windows program, so people do not need a terminal to use it.
+Factory Wizard installs like any other program on Windows, Mac and Linux. People do not need a terminal to use it. Windows is below; see [Mac](#mac) and [Linux](#linux) further down.
 
 ## Get the setup file
 
 1. Open the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest).
-2. Download `Factory-Wizard-Setup-<version>.exe`.
-3. To check it, compare `Get-FileHash .\Factory-Wizard-Setup-<version>.exe` in PowerShell with the line in `SHA256SUMS.txt`.
+2. Download `Factory-Wizard-Setup-<version>.exe` (Windows), `Factory-Wizard-<version>-mac-arm64.dmg` (Mac with Apple silicon), or `Factory-Wizard-<version>-linux-amd64.deb` or `-linux-x86_64.AppImage` (Linux).
+3. To check it on Windows, compare `Get-FileHash .\Factory-Wizard-Setup-<version>.exe` in PowerShell with the line in `SHA256SUMS.txt`. On Mac and Linux, put `SHA256SUMS.txt` next to it and run `shasum -a 256 -c SHA256SUMS.txt --ignore-missing`.
 
-For a build of the newest `main`, open the latest green **Installer** run in the Actions tab. It keeps **factory-wizard-setup** for 7 days.
-To build it yourself on Windows: `npm ci`, then `npm run wizard:dist`. The file lands in `dist/installer/`.
+For a build of the newest `main`, open the latest green **Installer** run in the Actions tab. It keeps **factory-wizard-setup** (Windows), **factory-wizard-mac** and **factory-wizard-linux** for 7 days.
+To build it yourself: `npm ci`, then `npm run wizard:dist` on the system you build for. The files land in `dist/installer/`.
 
-## Install
+## Install on Windows
 
 Run the setup file and click **Install**. It installs for your user only, so it needs no admin rights. It adds Factory Wizard to the Start menu and the desktop. IT can install it silently with `/S`.
 
@@ -35,9 +35,32 @@ See the [code signing policy](code-signing.md) for how builds are signed.
 
 To remove it, use **Settings > Apps > Installed apps > Factory Wizard > Uninstall**.
 
+## Mac
+
+Factory Wizard for Mac runs on Apple silicon (M1 and newer). Intel Macs are not built yet.
+
+1. Open the `.dmg` and drag **Factory Wizard** to **Applications**.
+2. Open it from Applications. The first time, macOS says **"Factory Wizard" Not Opened**. The app is not notarized by Apple, which costs $99 a year. Click **Done**.
+3. Open **System Settings > Privacy & Security**, scroll down, and click **Open Anyway** next to Factory Wizard. Confirm with your password. You only do this once.
+
+If your Mac is managed by IT, it may not show **Open Anyway**. Ask IT to allow the app, or run `xattr -dr com.apple.quarantine "/Applications/Factory Wizard.app"` in Terminal after you checked the file against `SHA256SUMS.txt`.
+
+To remove it, drag it from Applications to the Trash.
+
+## Linux
+
+Factory Wizard for Linux runs on x64.
+
+- **Ubuntu or Debian:** `sudo apt install ./Factory-Wizard-<version>-linux-amd64.deb`. It adds Factory Wizard to the app menu and `factory-wizard` to your PATH. Remove it with `sudo apt remove factory-wizard`.
+- **Other distros:** make the AppImage executable (`chmod +x Factory-Wizard-*.AppImage`) and run it. On Ubuntu 24.04 and newer, the AppImage stops at start because Ubuntu blocks its sandbox; use the `.deb` there.
+
+## Tools from your shell
+
+On Mac and Linux, an app started from the Dock or a menu does not see your terminal's PATH. So the Wizard reads PATH from your login shell once at start. It then finds Node, git and gh from Homebrew, nvm or `~/.local/bin`.
+
 ## Updates
 
-The Store version updates through the Store. The setup file version checks GitHub once a day for the latest release. When a newer one is out, an **Update** button shows on the taskbar. **Download** opens the release page; run the new setup file to update. Turn the check off on the Settings page, or for every computer with the environment variable `FACTORY_WIZARD_UPDATES=off`.
+The Store version updates through the Store. The setup file, Mac and Linux versions check GitHub once a day for the latest release. When a newer one is out, an **Update** button shows on the taskbar. **Download** opens the release page; install the new file the same way to update. Turn the check off on the Settings page, or for every computer with the environment variable `FACTORY_WIZARD_UPDATES=off`.
 
 ## What to install first
 
@@ -48,6 +71,8 @@ The installer does not include these, because most companies already manage them
 | Node 22 or later (with npx) | Starts the agents | nodejs.org/en/download |
 | git | Branches and worktrees for threads | git-scm.com/downloads |
 | GitHub CLI (`gh`) | Opens draft pull requests | cli.github.com, then `gh auth login` |
+
+On a Mac, `brew install node git gh` gets all three. On Ubuntu, `sudo apt install git gh`, and Node 22 from nodejs.org, since apt's Node is often older.
 
 Your factory repo also needs `npm ci` once, so the Wizard can run its checks. If anything is missing, the Wizard shows it in a bar under the header.
 

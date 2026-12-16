@@ -2,13 +2,11 @@
 # Take a file off this list in the change that splits it.
 wizard/ui/state.ts
 wizard/server/sessions.ts
-wizard/main.ts
 test/ui.test.ts
 test/checks.test.ts
 test/wizard.test.ts
 test/agents.test.ts
 test/connectors.test.ts
-test/verify.test.ts
 
 # Generated from brand/tokens/tokens.json; test/tokens.test.ts compares it word for word.
 brand/tokens/_tokens.scss

@@ -19,7 +19,7 @@ export interface Violation {
 export const TAGS = ["add", "fix", "refactor", "test", "docs", "chore"] as const;
 export const MIN_FILES = 2;
 export const MAX_FILES = 3;
-export const EXEMPT_BOTS = ["dependabot[bot]"];
+const EXEMPT_BOTS = ["dependabot[bot]"];
 export const COPIER_ANSWERS = ".copier-answers.yml";
 
 const TAG_PATTERN = new RegExp(`^\\((${TAGS.join("|")})\\): \\S`);
