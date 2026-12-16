@@ -163,6 +163,14 @@
       "count": 1
     }
   },
+  "wizard/ui/conversation.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "wizard/ui/doing.ts": {
     "complexity": {
       "count": 1
@@ -188,10 +196,10 @@
   },
   "wizard/ui/state.ts": {
     "complexity": {
-      "count": 2
+      "count": 1
     },
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "wizard/ui/store.ts": {
