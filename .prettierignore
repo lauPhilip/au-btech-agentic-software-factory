@@ -1,7 +1,6 @@
 # Files Prettier at width 160 would push past the 300-line limit (rules/code.md). `factory format` skips them until each is split (#844).
 # Take a file off this list in the change that splits it.
 wizard/ui/state.ts
-wizard/server/sessions.ts
 
 # Generated from brand/tokens/tokens.json; test/tokens.test.ts compares it word for word.
 brand/tokens/_tokens.scss
