@@ -11,15 +11,13 @@ import type { Log } from "./log.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { verifyPrompt } from "./verify.ts";
 import { closesLine } from "./review.ts";
-import { proofSection, type ProofRecord } from "./proofrecord.ts";
-import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
+import { proofSection, type ProofRecord, type Verifying } from "./proofrecord.ts";
+import { redGreen, saveRedGreen, testStep, type RedGreen } from "./redgreen.ts";
 import { RunLog } from "./proof.ts";
 import { runMutation, type MutationResult } from "./mutation.ts";
-import { testStep } from "./redgreen.ts";
 import { playStory, type StoryRecord } from "./storyboard.ts";
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { Verifying } from "./proofrecord.ts";
 import type * as acp from "@agentclientprotocol/sdk";
 
 export interface Thread {

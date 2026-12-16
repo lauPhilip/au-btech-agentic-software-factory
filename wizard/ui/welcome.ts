@@ -4,9 +4,8 @@
 // sign-in is unknown, or GitHub not signed in, is not done. A step with a page is a button that opens it. STARTERS are the lead chat's first-run tasks.
 // A line on the triggers that are on says how many issues they took today and which paused, with a button to the Triggers page.
 import { html, nothing, type TemplateResult } from "lit";
-import type { AgentStatusView, LocalModelsView } from "./types.ts";
+import type { AgentStatusView, ConversationView, LocalModelsView, State } from "./types.ts";
 import { waiting } from "./attention.ts";
-import type { ConversationView, State } from "./types.ts";
 
 export const STARTERS = [
   "Explain this repo to me in plain words",
