@@ -61,14 +61,20 @@ export function checkAnswers(a: Answers): string | undefined {
   return undefined;
 }
 
+export async function folderProblem(dir: string, run: Run): Promise<string | undefined> {
+  const git = (...args: string[]) => run("git", args, dir);
+  if ((await git("rev-parse", "--is-inside-work-tree")).code !== 0) return "This folder is not a git repo. Pick the top folder of your repo.";
+  if ((await git("status", "--porcelain")).out.trim()) return "The repo has unsaved changes. Commit or stash them first.";
+  if (existsSync(join(dir, "factory"))) return "This repo already has a factory/ folder. Open it in the Wizard instead.";
+  return undefined;
+}
+
 async function branch(ctx: Context): Promise<StepResult> {
   const git = (...args: string[]) => ctx.run("git", args, ctx.dir);
-  if ((await git("rev-parse", "--is-inside-work-tree")).code !== 0)
-    return done("branch", false, ["This folder is not a git repo. Pick the top folder of your repo."]);
   const current = (await git("rev-parse", "--abbrev-ref", "HEAD")).out.trim();
   if (current === BRANCH) return done("branch", true, [`Already on ${BRANCH}.`]);
-  if ((await git("status", "--porcelain")).out.trim()) return done("branch", false, ["The repo has unsaved changes. Commit or stash them first."]);
-  if (existsSync(join(ctx.dir, "factory"))) return done("branch", false, ["This repo already has a factory/ folder. Open it in the Wizard instead."]);
+  const problem = await folderProblem(ctx.dir, ctx.run);
+  if (problem) return done("branch", false, [problem]);
   const made = await git("switch", "-c", BRANCH);
   if (made.code !== 0)
     return done("branch", false, [...lines(made.out), `Could not make branch ${BRANCH}. If it is left from an earlier try, delete it first.`]);
