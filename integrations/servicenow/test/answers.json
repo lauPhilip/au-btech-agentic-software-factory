@@ -29,5 +29,42 @@
     { "tool": "sn_get_incident", "args": { "number": "INC1^ORnumberSTARTSWITHINC" }, "match": "must look like INC0010001" },
     { "tool": "sn_list_changes", "args": { "limit": 5000 }, "match": "at most 1000" }
   ],
-  "missing": "set SN_INSTANCE, SN_TOKEN"
+  "missing": "set SN_INSTANCE, SN_TOKEN",
+  "writes": [
+    {
+      "tool": "sn_create_incident",
+      "args": { "short_description": "Invoice export fails", "urgency": 2 },
+      "method": "POST",
+      "url": "https://dev12345.service-now.com/api/now/table/incident",
+      "body": { "short_description": "Invoice export fails", "urgency": "2", "impact": "3" },
+      "answer": { "result": { "number": "INC0010042", "sys_id": "a9e30c7dc61122760116894de7bcc7bd", "state": "1" } },
+      "result": { "number": "INC0010042", "sys_id": "a9e30c7dc61122760116894de7bcc7bd" }
+    },
+    {
+      "tool": "sn_add_work_note",
+      "args": { "sys_id": "a9e30c7dc61122760116894de7bcc7bd", "text": "Fix is in PR 7." },
+      "method": "PATCH",
+      "url": "https://dev12345.service-now.com/api/now/table/incident/a9e30c7dc61122760116894de7bcc7bd",
+      "body": { "work_notes": "Fix is in PR 7." },
+      "answer": { "result": { "number": "INC0010042", "sys_id": "a9e30c7dc61122760116894de7bcc7bd" } },
+      "result": { "number": "INC0010042", "sys_id": "a9e30c7dc61122760116894de7bcc7bd" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "sn_add_work_note",
+      "args": { "sys_id": "../sys_user", "text": "x" },
+      "match": "must be the 32-character id"
+    },
+    {
+      "tool": "sn_create_incident",
+      "args": { "short_description": "x", "urgency": 4 },
+      "match": "may be at most 3"
+    },
+    {
+      "tool": "sn_create_incident",
+      "args": {},
+      "match": "needs \\\"short_description\\\""
+    }
+  ]
 }
