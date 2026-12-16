@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { BRANCH, checkAnswers, PACKAGE, realRun, runSetup, setupSteps, undoSetup, type Answers, type Context, type Run } from "../src/setup/steps.ts";
 import { ownVersion, readAnswers } from "../src/setup/cli.ts";
-import { addInstallDirs, installCommand, npxCache, registerInstall } from "../wizard/server/install.ts";
+import { addInstallDirs, installCommand, npxCache, registerInstall } from "../wizard/server/tool-install.ts";
 import { checkTools, SETUP_TOOLS } from "../wizard/server/setup.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { npxBroken } from "../wizard/ui/tools.ts";
