@@ -33,3 +33,5 @@ Feature tests use the fake ACP agent in `test/feature/fake-agent.mjs`, never a r
 ## Evidence
 
 Paste the failing run before the fix and the passing run after it, or link to the CI runs.
+
+A test that runs commands puts their output in its assert message, so a CI failure shows why.
