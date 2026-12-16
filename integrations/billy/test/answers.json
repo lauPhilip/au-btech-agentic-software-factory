@@ -1,0 +1,33 @@
+{
+  "note": "Shaped from Billy's API v2 docs, not recorded from a live company.",
+  "env": { "BILLY_ACCESS_TOKEN": "test-token" },
+  "headers": { "x-access-token": "test-token" },
+  "calls": [
+    {
+      "tool": "billy_get_organization",
+      "args": {},
+      "url": "https://api.billysbilling.com/v2/organization",
+      "answer": { "meta": { "statusCode": 200 }, "organization": { "id": "Qz5vR3aRSg2iK2", "name": "Testfirma ApS" } },
+      "result": { "meta": { "statusCode": 200 }, "organization": { "id": "Qz5vR3aRSg2iK2", "name": "Testfirma ApS" } }
+    },
+    {
+      "tool": "billy_list_invoices",
+      "args": { "page": 2 },
+      "url": "https://api.billysbilling.com/v2/invoices?page=2&pageSize=20",
+      "answer": { "meta": { "paging": { "page": 2, "pageCount": 3, "pageSize": 20, "total": 45 } }, "invoices": [{ "id": "a1B2c3", "amount": 1250 }] },
+      "result": { "meta": { "paging": { "page": 2, "pageCount": 3, "pageSize": 20, "total": 45 } }, "invoices": [{ "id": "a1B2c3", "amount": 1250 }] }
+    },
+    {
+      "tool": "billy_get_invoice",
+      "args": { "id": "a1B2c3" },
+      "url": "https://api.billysbilling.com/v2/invoices/a1B2c3",
+      "answer": { "invoice": { "id": "a1B2c3", "state": "approved" } },
+      "result": { "invoice": { "id": "a1B2c3", "state": "approved" } }
+    }
+  ],
+  "refused": [
+    { "tool": "billy_get_invoice", "args": { "id": "../contacts" }, "match": "must be a Billy id" },
+    { "tool": "billy_list_postings", "args": { "pageSize": 5000 }, "match": "at most 1000" }
+  ],
+  "missing": "set BILLY_ACCESS_TOKEN"
+}

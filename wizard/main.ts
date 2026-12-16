@@ -5,7 +5,7 @@
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/start-path.ts).
-// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
+// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks. Update now installs it (server/install.ts).
 // While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
@@ -71,6 +71,7 @@ import { SCHEME } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { openWindow, serveUi } from "./window.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
+import { startInstall } from "./server/install-start.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const PATHS = appPaths(import.meta.dirname);
@@ -199,7 +200,8 @@ function start(repo: string): void {
     packaged: app.isPackaged,
     store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1",
   };
-  registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
+  const updates = new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source);
+  registerUpdates(hub, updates);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();
@@ -211,6 +213,7 @@ function start(repo: string): void {
   };
   const busy = () =>
     leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  startInstall(hub, updates, busy, source.store);
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
