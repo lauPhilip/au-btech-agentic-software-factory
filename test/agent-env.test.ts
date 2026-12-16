@@ -1,6 +1,7 @@
 // Unit tests for the agent env: the Wizard's own ripgrep first on PATH with USE_BUILTIN_RIPGREP=0, and the agent's folder recorded as trusted
 // in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there. For Gemini: workspace trust by env and its rg lookup off.
-// Every process the Wizard starts hides its console window.
+// Every process the Wizard starts hides its console window. Agent profiles come from wizard.yaml, commercial and local.
+// An agent that crashes before it answers shows its last error line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,6 +13,8 @@ import { agentEnv, geminiGrep, ripgrepDir, trustFolder, trustKeys } from "../wiz
 import { hiddenArgs, hideConsoleWindows, type Starters } from "../wizard/server/consoles.ts";
 import * as childProcess from "node:child_process";
 import { promisify } from "node:util";
+import { readConfig } from "../wizard/server/sessions.ts";
+import { isLocal, pickAgent, readAgents } from "../wizard/server/agents.ts";
 
 test("an agent starts with the shipped ripgrep first on PATH and its folder trusted in its own Claude login folder", async () => {
   const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
@@ -105,6 +108,32 @@ test(
     assert.deepEqual([stopped, stopAll(), Date.now() - started < 20_000], [2, 0, true]);
   },
 );
+
+test("agent profiles: commercial and local agents from wizard.yaml, the old single agent form, and env for the agent process", async () => {
+  const { agents, quietMinutes } = readConfig(".");
+  assert.equal(quietMinutes, 10);
+  assert.equal(agents.default, "claude");
+  assert.deepEqual(Object.keys(agents.profiles), ["claude", "codex", "gemini", "local"]);
+  assert.equal(pickAgent(agents, "local").profile.env?.ANTHROPIC_BASE_URL, "http://localhost:11434");
+  assert.ok(isLocal(pickAgent(agents, "local").profile) && !isLocal(pickAgent(agents).profile));
+  const local = pickAgent(agents, "local").profile;
+  assert.ok(isLocal({ ...local, env: { OLLAMA_HOST: "127.0.0.1:11434" } }));
+  assert.ok(!isLocal({ ...local, env: { ANTHROPIC_BASE_URL: "https://ollama.com" } }));
+  assert.throws(() => pickAgent(agents, "nope"), /no agent profile "nope"/);
+  assert.equal(pickAgent(agents, "local", "qwen3:8b").profile.env?.ANTHROPIC_MODEL, "qwen3:8b");
+  assert.equal(local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
+  assert.equal(pickAgent(agents, "codex", "gpt-x").profile, agents.profiles.codex);
+  assert.deepEqual(readAgents({ command: "my-agent", args: ["acp"] }, undefined).profiles, {
+    claude: { command: "my-agent", args: ["acp"], env: {}, local: false },
+  });
+  assert.throws(() => readAgents("codex", {}), /agent "codex" is not in agents/);
+  assert.throws(() => readAgents("x", { x: { args: [] } }), /needs a command/);
+  const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
+  const script = "require('fs').writeFileSync('env.txt', process.env.ANTHROPIC_BASE_URL)";
+  const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { ANTHROPIC_BASE_URL: "http://localhost:1234" } }, dir);
+  await new Promise((done) => child.on("exit", done));
+  assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
+});
 
 test("an agent that crashes before it answers shows its last error line in its row", async () => {
   const { probe, errorLine } = await import("../wizard/server/signin.ts");
