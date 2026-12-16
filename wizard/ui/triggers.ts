@@ -17,7 +17,7 @@ const source = (t: Row) =>
       ? `${t.start ?? ""}–${t.end ?? ""}`
       : `${t.on}, ${t.from === "label" ? `label "${t.label}"` : t.from}`;
 const then = (t: Row) => (t.then === "tool" ? `call ${t.tool}${t.last ? `. Last: ${t.last}` : ""}` : `${t.then}, stops at ${t.stopAt}`);
-const today = (t: Row) => (t.then === "tool" ? `${t.today} runs` : `${t.today} of ${t.maxADay}`);
+const today = (t: Row) => (t.then === "tool" ? `${t.today} run${t.today === 1 ? "" : "s"}` : `${t.today} of ${t.maxADay}`);
 
 function row(t: Row, send: (event: DeskEvent) => void): TemplateResult {
   const flip = () => send({ type: "trigger.toggle", data: { name: t.name, enabled: !t.enabled } });

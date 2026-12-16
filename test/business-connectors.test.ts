@@ -22,7 +22,22 @@ type Answers = {
 };
 type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
-const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira", "sap-s4", "sharepoint", "dinero", "sap-b1"];
+const CONNECTORS = [
+  "business-central",
+  "salesforce",
+  "hubspot",
+  "servicenow",
+  "jira",
+  "sap-s4",
+  "sharepoint",
+  "dinero",
+  "sap-b1",
+  "uniconta",
+  "xero",
+  "odoo",
+  "shopify",
+  "netsuite",
+];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 
 function login(): Response {

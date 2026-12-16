@@ -64,7 +64,7 @@ npm run factory -- check all
 
 Copier prints the exact install line, with the commit it copied from. npm adds the CLI to `package.json` as a dev dependency (it makes a `package.json` if you have none) and does not download Electron or the Wizard.
 
-`factory init` puts your owner in `.github/CODEOWNERS` and on every zone in `factory/autonomy.yaml`, and sets your starting mode. It also keeps only the checks in `factory/wizard.yaml` that your repo can run. Each top folder of your code gets its own zone, in your starting mode. Every check should show a tick. If one fails, read its message; it names the rule.
+`factory init` puts your owner in `.github/CODEOWNERS`, on every zone in `factory/autonomy.yaml` and on every connector, and sets your starting mode. It also keeps only the checks in `factory/wizard.yaml` that your repo can run; the format check needs Prettier. It adds `.factory/` to `.gitignore`, since Factory Wizard keeps its local log there. Each top folder of your code gets its own zone, in your starting mode. Every check should show a tick. If one fails, read its message; it names the rule.
 
 Then check the repo is ready for agents:
 

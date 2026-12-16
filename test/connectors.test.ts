@@ -285,13 +285,13 @@ test("feature: an agent's git reaches an allowed host through the proxy with the
   }
 });
 
-test("a new connector is copied from a template with its name, tool prefix and secret filled in", () => {
+test("a new connector is copied from a template with its name, tool prefix, secret and owner filled in", () => {
   const root = mkdtempSync(join(tmpdir(), "templates-"));
   cpSync("integrations", root, { recursive: true });
-  assert.deepEqual(newIntegration("sap-orders", "typescript", root), []);
+  assert.deepEqual(newIntegration("sap-orders", "typescript", root, "@acme/erp"), []);
   const made = loadConnector("sap-orders", root);
   assert.deepEqual([made.name, made.status, made.secrets, made.tools.read], ["sap-orders", "draft", ["SAP_ORDERS_TOKEN"], ["sap_orders_list_items"]]);
-  assert.deepEqual(checkConnector(made, schema, "sap-orders"), []);
+  assert.deepEqual([checkConnector(made, schema, "sap-orders"), made.owner], [[], "@acme/erp"]);
   assert.match(readFileSync(join(root, "sap-orders/src/server.mts"), "utf8"), /registerTool\("sap_orders_list_items"/);
   assert.match(newIntegration("sap-orders", "typescript", root)[0], /already exists/);
   assert.match(newIntegration("SAP", "typescript", root)[0], /may only use/);
