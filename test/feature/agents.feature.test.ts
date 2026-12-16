@@ -1,5 +1,5 @@
 // Feature tests for picking and signing in to agents: the real Wizard runs on a fresh test repo with four fake ACP agents: one signed in,
-// one not, one local, and one signed in with the slim prompt for small models, which the lead runs on. The tests click through the Agent box on the Project page (there is no Agents tab) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page fills in the GitHub repo from origin, writes a project and selects it.
+// one not, one local, and one signed in with the slim prompt for small models, which the lead runs on. The tests click through the Agent box on the Project page (the Settings page lists every agent too) and the lead chat (with its folded steps and Markdown), and check what lands on disk: an API key goes to the OS secure store and is read back from disk after a reload, or, with no secure store, is not saved at all. The setup bar lists what the test repo is missing. The page has a main heading, a keyboard-reachable transcript, readable inactive titles and the pixel font. New project on the Project page fills in the GitHub repo from origin, writes a project and selects it.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -56,7 +56,7 @@ test("the Desktop's Today window shows the first-run steps, ticked from what is 
   );
   assert.deepEqual(ticks, ["ok", "ok", "", ""]);
   await wizard.eval(`document.querySelector(".welcome__steps li:nth-child(2) button").click()`);
-  await wizard.waitFor(/Agent for this project|New project/);
+  await wizard.waitFor(/Each project picks its agent on the Project page/);
   assert.ok(await wizard.click("Desktop"));
 });
 

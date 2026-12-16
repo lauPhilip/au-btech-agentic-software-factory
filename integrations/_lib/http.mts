@@ -1,8 +1,9 @@
-// Shared HTTP client for our connectors: GET only, JSON only, and only to the one origin the connector was started for (its host from
-// connector.yaml, filled from settings). Headers come from a function, so a connector can send a minted bearer token, an API key or a
+// Shared HTTP client for our connectors: JSON only, and only to the one origin the connector was started for (its host from
+// connector.yaml, filled from settings). It sends GET, or POST when a read tool gives a body it built itself, for systems that only read
+// over POST (a GraphQL query, a SuiteQL select, an Odoo search_read). Headers come from a function, so a connector can send a minted bearer token, an API key or a
 // session cookie. An error names the status and the system's own message, never the headers.
 export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
-export type Get = (path: string) => Promise<unknown>;
+export type Get = (path: string, body?: unknown) => Promise<unknown>;
 export type Headers = () => Promise<Record<string, string>> | Record<string, string>;
 
 export function need(env: Record<string, string | undefined>, names: string[]): Record<string, string> {
@@ -44,16 +45,21 @@ async function reason(response: Response): Promise<string> {
 
 export function makeGet(base: string, headers: Headers, fetcher: Fetch = fetch, retry?: () => Promise<void>): Get {
   const allowed = origin(base);
-  const call = async (url: URL) => fetcher(url.href, { headers: { accept: "application/json", ...(await headers()) } });
-  return async (path) => {
+  return async (path, body) => {
     const url = new URL(path, `${base.replace(/\/$/, "")}/`);
     if (url.origin !== allowed) throw new Error(`refusing to call ${url.origin}: only ${allowed} is allowed`);
-    let response = await call(url);
+    const method = body === undefined ? "GET" : "POST";
+    const call = async () => {
+      const sent = { accept: "application/json", ...(await headers()) };
+      if (body === undefined) return fetcher(url.href, { headers: sent });
+      return fetcher(url.href, { method, headers: { ...sent, "content-type": "application/json" }, body: JSON.stringify(body) });
+    };
+    let response = await call();
     if (response.status === 401 && retry) {
       await retry();
-      response = await call(url);
+      response = await call();
     }
-    if (!response.ok) throw new Error(`GET ${url.pathname}: ${response.status} ${await reason(response)}`);
+    if (!response.ok) throw new Error(`${method} ${url.pathname}: ${response.status} ${await reason(response)}`);
     return response.status === 204 ? {} : response.json();
   };
 }

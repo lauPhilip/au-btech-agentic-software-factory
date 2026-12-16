@@ -1,0 +1,47 @@
+# NetSuite connector: ERP, read only, through SuiteTalk REST web services (record API and SuiteQL) for one account.
+# The Wizard signs a short JWT with your certificate's private key and swaps it for a 60-minute token; the connector never sees the key.
+name: netsuite
+description: NetSuite ERP (customers, vendors, items, sales orders, invoices, SuiteQL selects), read only, through REST web services
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/netsuite/src/server.mts"]
+hosts:
+  - "${NETSUITE_ACCOUNT}.suitetalk.api.netsuite.com"
+settings:
+  NETSUITE_ACCOUNT: { label: Account ID, help: "Your sandbox account in lower case with - for _, such as 1234567-sb1" }
+  NETSUITE_CERT_ID: { label: Certificate ID, help: "Setup, Integration, OAuth 2.0 Client Credentials (M2M) Setup" }
+keys:
+  NETSUITE_CLIENT_ID: { label: Client ID, help: "From the integration record. Turn on Client Credentials (M2M) Grant" }
+  NETSUITE_PRIVATE_KEY: { label: Private key, help: "The PEM private key of the certificate you uploaded" }
+secrets:
+  - NETSUITE_TOKEN
+mint:
+  NETSUITE_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://${NETSUITE_ACCOUNT}.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token
+    --client-id NETSUITE_CLIENT_ID --key NETSUITE_PRIVATE_KEY --kid NETSUITE_CERT_ID --jwt-scope rest_webservices
+check: netsuite_list_customers
+
+tools:
+  read:
+    - netsuite_list_customers
+    - netsuite_list_vendors
+    - netsuite_list_items
+    - netsuite_list_sales_orders
+    - netsuite_list_invoices
+    - netsuite_get_record
+    - netsuite_query
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - netsuite_list_customers
+    - netsuite_list_vendors
+    - netsuite_list_sales_orders
+    - netsuite_list_invoices
+    - netsuite_get_record
+    - netsuite_query
