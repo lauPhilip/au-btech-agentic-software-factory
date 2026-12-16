@@ -38,7 +38,12 @@ function keep(event: KeyboardEvent, close: () => unknown): void {
   items[next].focus();
 }
 
-export function updateWindow(view: UpdateView | undefined, later: string | undefined, close: (later?: string) => unknown, send: (e: DeskEvent) => void): TemplateResult | typeof nothing {
+export function updateWindow(
+  view: UpdateView | undefined,
+  later: string | undefined,
+  close: (later?: string) => unknown,
+  send: (e: DeskEvent) => void,
+): TemplateResult | typeof nothing {
   const latest = notice(view, later);
   if (!view || !latest) return nothing;
   const title = `Factory Wizard ${latest.version} is out`;

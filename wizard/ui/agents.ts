@@ -26,8 +26,10 @@ function picker(a: AgentStatusView, state: State): TemplateResult {
   return html`<label>Model
     <select class="field" @change=${pick}>
       <option value="" ?selected=${!chosen}>as set in wizard.yaml</option>
-      ${found.map((m) => html`<option value=${m.id} ?disabled=${!m.fits} ?selected=${m.id === chosen}>
-        ${m.id}${m.bytes ? ` (${(m.bytes / GB).toFixed(1)} GB)` : ""}${m.fits ? "" : `, too big: ${m.reason}`}</option>`)}
+      ${found.map(
+        (m) => html`<option value=${m.id} ?disabled=${!m.fits} ?selected=${m.id === chosen}>
+        ${m.id}${m.bytes ? ` (${(m.bytes / GB).toFixed(1)} GB)` : ""}${m.fits ? "" : `, too big: ${m.reason}`}</option>`,
+      )}
     </select></label>`;
 }
 
@@ -45,7 +47,8 @@ function signInFor(a: AgentStatusView, waiting: boolean): TemplateResult | typeo
   if (a.local || a.state === "authenticated" || a.state === "not_required") return nothing;
   const ways = a.methods.filter((m) => !KEY_METHOD.test(`${m.id} ${m.name}`));
   const go = (method: string) => store.send({ type: "agents.signin", data: { name: a.name, method } });
-  if (ways.length === 1) return html`<button class="button" type="button" title=${ways[0].description} ?disabled=${waiting} @click=${() => go(ways[0].id)}>${ways[0].name}</button>`;
+  if (ways.length === 1)
+    return html`<button class="button" type="button" title=${ways[0].description} ?disabled=${waiting} @click=${() => go(ways[0].id)}>${ways[0].name}</button>`;
   if (ways.length === 0) return nothing;
   const chosen = (e: Event) => ((e.target as HTMLElement).parentElement?.querySelector("select") as HTMLSelectElement).value;
   return html`<label>Sign in with
@@ -79,13 +82,15 @@ export function agentBox(project: ProjectView, state: State): TemplateResult {
       ${agents.map((x) => html`<option value=${x.name} ?selected=${x.name === name}>${agentOption(x, models)}</option>`)}
       ${a ? nothing : html`<option value=${name ?? ""} selected>${name} · not in wizard.yaml</option>`}
     </select>
-    ${a
-      ? html`<p class="agent__status">${statusLine(a, state)}</p>
+    ${
+      a
+        ? html`<p class="agent__status">${statusLine(a, state)}</p>
         <div class="agent__signin">${signInFor(a, state.signingIn === a.name)}</div>
         ${a.key ? keyFold(a, state) : nothing}
         ${a.local && a.model ? picker(a, state) : nothing}
         <button class="button" type="button" @click=${loadAgents}>Check again</button>`
-      : nothing}
+        : nothing
+    }
     <p>The pick is saved in project.yaml, so commit it. Sign-ins and keys stay on this computer.</p>
   </div>`;
 }
