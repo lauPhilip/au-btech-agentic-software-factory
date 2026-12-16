@@ -2,6 +2,7 @@
 # Any agent that speaks the Agent Client Protocol works, see https://agentclientprotocol.com. Pin the version so a review sees every upgrade.
 # agent names the default profile in agents. Commercial profiles use your own sign-in; local profiles point an agent at a model server on this machine.
 # model_env and key_env name where the Wizard puts the model and API key you pick in its Agents view; those choices stay on your machine.
+# prompt: slim gives Claude agents a short prompt, few tools and no thinking, so small local models cope; full keeps Claude Code's own. Local profiles default to slim.
 # home_env names the folder setting where the agent keeps its login. The Wizard points it at its own folder, so its sign-ins are apart from the CLI.
 # event_log writes every prompt, tool call, decision and stop to .factory/wizard/<session>.jsonl (git-ignored, never sent anywhere).
 # off: no log. local: the default, for your own review. research: adds your participant code, after you say yes on first start.

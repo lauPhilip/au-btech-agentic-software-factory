@@ -1,0 +1,51 @@
+# Zendesk connector: customer support, read only, through the Zendesk Support API for one account (subdomain).
+# The Wizard swaps an OAuth client's ID and secret for a 30-minute token with scope read; the connector never sees the secret.
+name: zendesk
+description: Zendesk Support (tickets, comments, users, organizations, search), read only, through the Support API
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/zendesk/src/server.mts"]
+hosts:
+  - "${ZENDESK_SUBDOMAIN}.zendesk.com"
+settings:
+  ZENDESK_SUBDOMAIN: { label: Subdomain, help: "The part before .zendesk.com, for your sandbox or trial" }
+keys:
+  ZENDESK_CLIENT_ID: { label: Client ID, help: "Admin Center, Apps and integrations, APIs, OAuth clients. Use the unique identifier" }
+  ZENDESK_CLIENT_SECRET: { label: Client secret }
+secrets:
+  - ZENDESK_TOKEN
+mint:
+  ZENDESK_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://${ZENDESK_SUBDOMAIN}.zendesk.com/oauth/tokens
+    --client-id ZENDESK_CLIENT_ID --client-secret ZENDESK_CLIENT_SECRET --scope read
+check: zendesk_who_am_i
+
+tools:
+  read:
+    - zendesk_who_am_i
+    - zendesk_list_tickets
+    - zendesk_get_ticket
+    - zendesk_list_ticket_comments
+    - zendesk_search
+    - zendesk_list_users
+    - zendesk_list_organizations
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - zendesk_list_tickets
+    - zendesk_get_ticket
+    - zendesk_list_ticket_comments
+    - zendesk_search
+    - zendesk_list_users
+    - zendesk_list_organizations
+  untrusted_input:
+    - zendesk_list_tickets
+    - zendesk_get_ticket
+    - zendesk_list_ticket_comments
+    - zendesk_search
