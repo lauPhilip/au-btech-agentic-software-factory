@@ -40,5 +40,57 @@
     { "tool": "bc_get_customer", "args": { "company": "4f1d3e8a-1b2c-4d5e-8f90-123456789abc", "id": "1 or 1=1" }, "match": "must be an id" },
     { "tool": "bc_list_items", "args": { "company": "4f1d3e8a-1b2c-4d5e-8f90-123456789abc", "top": 5000 }, "match": "at most 1000" }
   ],
-  "missing": "set BC_TENANT, BC_ENVIRONMENT, BC_TOKEN"
+  "missing": "set BC_TENANT, BC_ENVIRONMENT, BC_TOKEN",
+  "writes": [
+    {
+      "tool": "bc_create_customer",
+      "args": { "company": "9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d", "name": "Adatum A/S", "email": "ap@adatum.example" },
+      "method": "POST",
+      "url": "https://api.businesscentral.dynamics.com/v2.0/contoso.onmicrosoft.com/sandbox/api/v2.0/companies(9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d)/customers",
+      "body": { "displayName": "Adatum A/S", "email": "ap@adatum.example" },
+      "answer": { "id": "5d115c9c-44e3-ea11-bb43-000d3a2feca1", "number": "C00100", "displayName": "Adatum A/S", "email": "ap@adatum.example" },
+      "result": { "id": "5d115c9c-44e3-ea11-bb43-000d3a2feca1", "number": "C00100", "displayName": "Adatum A/S" }
+    },
+    {
+      "tool": "bc_create_sales_invoice",
+      "args": {
+        "company": "9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d",
+        "customer": "10000",
+        "date": "2026-12-16",
+        "lines": [
+          { "item": "1896-S", "quantity": 2 },
+          { "item": "1900-S", "quantity": 1, "price": 99.5 }
+        ]
+      },
+      "method": "POST",
+      "url": "https://api.businesscentral.dynamics.com/v2.0/contoso.onmicrosoft.com/sandbox/api/v2.0/companies(9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d)/salesInvoices",
+      "body": {
+        "customerNumber": "10000",
+        "invoiceDate": "2026-12-16",
+        "salesInvoiceLines": [
+          { "lineType": "Item", "lineObjectNumber": "1896-S", "quantity": 2 },
+          { "lineType": "Item", "lineObjectNumber": "1900-S", "quantity": 1, "unitPrice": 99.5 }
+        ]
+      },
+      "answer": { "id": "f1c3b2a0-55e3-ea11-bb43-000d3a2feca1", "number": "S-INV102300", "status": "Draft", "customerNumber": "10000" },
+      "result": { "id": "f1c3b2a0-55e3-ea11-bb43-000d3a2feca1", "number": "S-INV102300", "status": "Draft" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "bc_create_customer",
+      "args": { "company": "x)/../../", "name": "A" },
+      "match": "must be an id"
+    },
+    {
+      "tool": "bc_create_sales_invoice",
+      "args": { "company": "9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d", "customer": "10000", "lines": [{ "item": "1896-S" }] },
+      "match": "needs \"quantity\""
+    },
+    {
+      "tool": "bc_create_sales_invoice",
+      "args": { "company": "9b3a1c2e-4d5f-4a6b-8c7d-0e1f2a3b4c5d", "customer": "10000", "date": "16/12/2026", "lines": [{ "item": "1896-S", "quantity": 1 }] },
+      "match": "must look like 2026-12-31"
+    }
+  ]
 }

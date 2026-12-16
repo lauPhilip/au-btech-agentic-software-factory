@@ -26,7 +26,7 @@ const runGh: Run = (args) =>
     });
   });
 
-const openConsole: Open = (command, args) =>
+export const openConsole: Open = (command, args) =>
   new Promise((done) => {
     spawn(command, args, { stdio: "ignore", windowsVerbatimArguments: true })
       .on("exit", () => done())

@@ -36,5 +36,50 @@
     { "tool": "dinero_get_invoice", "args": { "guid": "../../contacts" }, "match": "must be an id" },
     { "tool": "dinero_list_entries", "args": { "fromDate": "last year", "toDate": "2026-01-31" }, "match": "must be dates" }
   ],
-  "missing": "set DINERO_ORG_ID, DINERO_TOKEN"
+  "missing": "set DINERO_ORG_ID, DINERO_TOKEN",
+  "writes": [
+    {
+      "tool": "dinero_create_contact",
+      "args": { "name": "Adatum ApS", "email": "bogholderi@adatum.example" },
+      "method": "POST",
+      "url": "https://api.dinero.dk/v1/123456/contacts",
+      "body": { "Name": "Adatum ApS", "CountryKey": "DK", "IsPerson": false, "Email": "bogholderi@adatum.example" },
+      "answer": { "ContactGuid": "7a1c3e2b-9d4f-4b6a-8c5d-1e2f3a4b5c6d" },
+      "result": { "guid": "7a1c3e2b-9d4f-4b6a-8c5d-1e2f3a4b5c6d" }
+    },
+    {
+      "tool": "dinero_create_draft_invoice",
+      "args": {
+        "contact": "7a1c3e2b-9d4f-4b6a-8c5d-1e2f3a4b5c6d",
+        "date": "2026-12-16",
+        "lines": [{ "text": "Consulting", "quantity": 3, "price": 950, "account": 1000 }]
+      },
+      "method": "POST",
+      "url": "https://api.dinero.dk/v1/123456/invoices",
+      "body": {
+        "ContactGuid": "7a1c3e2b-9d4f-4b6a-8c5d-1e2f3a4b5c6d",
+        "Date": "2026-12-16",
+        "ProductLines": [{ "Description": "Consulting", "Quantity": 3, "BaseAmountValue": 950, "AccountNumber": 1000, "Unit": "parts", "LineType": "Product" }]
+      },
+      "answer": { "Guid": "0f3e2d1c-5b4a-4c3d-9e8f-7a6b5c4d3e2f", "TimeStamp": "0000000000001F4A" },
+      "result": { "guid": "0f3e2d1c-5b4a-4c3d-9e8f-7a6b5c4d3e2f" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "dinero_create_contact",
+      "args": { "name": "A", "country": "Denmark" },
+      "match": "two-letter code"
+    },
+    {
+      "tool": "dinero_create_draft_invoice",
+      "args": { "contact": "abc", "lines": [{ "text": "x", "quantity": 1, "price": 1, "account": 1000 }] },
+      "match": "\"contact\" must be an id"
+    },
+    {
+      "tool": "dinero_create_draft_invoice",
+      "args": { "contact": "7a1c3e2b-9d4f-4b6a-8c5d-1e2f3a4b5c6d", "lines": [{ "text": "x", "quantity": 1, "price": 1 }] },
+      "match": "needs \"account\""
+    }
+  ]
 }

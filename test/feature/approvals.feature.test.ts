@@ -101,10 +101,16 @@ test("the lead may not run a command, and Decline on its Start card starts nothi
 test("a connector write tool asks a person and says it changes data in a connected system", async () => {
   await wizard.waitFor(/Lead · factory · claude · idle/, 120_000);
   await wizard.startThread("Open a ticket");
-  const open = `[...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes("Open a ticket"))?.click() ?? false`;
-  for (let i = 0; i < 100 && (await wizard.eval(open)) === false; i++) await new Promise((r) => setTimeout(r, 200));
-  const card = await wizard.waitFor(/mcp__jira__jira_create_issue[\s\S]*Allow/);
+  const open = `(() => { const b = [...document.querySelectorAll('wizard-threads ul.list button')].find((b) => b.textContent.includes("Open a ticket")); b?.click(); return !!b; })()`;
+  let clicked = false;
+  for (let i = 0; i < 600 && !clicked; i++) {
+    clicked = await wizard.eval<boolean>(open);
+    if (!clicked) await new Promise((r) => setTimeout(r, 200));
+  }
+  const list = await wizard.eval<string>(`document.querySelector("wizard-threads ul.list")?.innerText ?? ""`);
+  assert.ok(clicked, `the thread "Open a ticket" never showed in the list within 2 minutes; the list says:\n${list}`);
+  const card = await wizard.waitFor(/mcp__jira__jira_create_issue[\s\S]*Allow/, 120_000);
   assert.match(card, /This connector action changes data in a connected system\. Allow it only for a test account; you can change it back\./);
   assert.ok(await wizard.click("Reject"));
-  await wizard.waitFor(/Got: no\.[\s\S]*Done: Open a ticket/);
+  await wizard.waitFor(/Got: no\.[\s\S]*Done: Open a ticket/, 120_000);
 });
