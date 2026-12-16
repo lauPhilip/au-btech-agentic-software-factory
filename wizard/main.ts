@@ -11,11 +11,10 @@
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
 import "./server/start-path.ts";
-import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell, type IpcMainEvent, type WebContents } from "electron";
+import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage } from "electron";
 import { join, resolve } from "node:path";
-import { watchFile } from "node:fs";
 import { parseArgs } from "node:util";
-import { Hub, type Client } from "./server/hub.ts";
+import { Hub } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
 import { registerGitHub } from "./server/github.ts";
@@ -43,7 +42,16 @@ import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } fro
 import { electronCapture, electronPlay } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
-import { ProjectStore, readProject, readProjects, originRepo, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
+import {
+  ProjectStore,
+  readProject,
+  readProjects,
+  originRepo,
+  registerProjectAgent,
+  registerProjectCreate,
+  repoStates,
+  type Project,
+} from "./server/projects.ts";
 import { addRecent, startRepo } from "./server/repos.ts";
 import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
@@ -59,81 +67,13 @@ import { randomBytes } from "node:crypto";
 import type { Server } from "node:net";
 import { stopAll, type AgentCommand } from "./server/runner.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
-import { SCHEME, uiResponse } from "./protocol.ts";
+import { SCHEME } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
-import { zoomStep } from "./zoom.ts";
-import { external } from "./links.ts";
-import { windowAction } from "./frame.ts";
+import { openWindow, serveUi } from "./window.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const PATHS = appPaths(import.meta.dirname);
-const QUIT_MS = 1000;
-
-function serveUi(): void {
-  protocol.handle(SCHEME, (request) => uiResponse(PATHS.ui, request.url));
-}
-
-function openWindow(hub: Hub): void {
-  const win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1024,
-    minHeight: 640,
-    title: "Factory Wizard",
-    icon: PATHS.icon,
-    backgroundColor: "#3a6b4c",
-    titleBarStyle: "hidden",
-    webPreferences: { preload: PATHS.preload, contextIsolation: true, sandbox: true, nodeIntegration: false },
-  });
-  const contents: WebContents = win.webContents;
-  if (process.env.FACTORY_WIZARD_DEV) watchFile(PATHS.reloadStamp, { interval: 500 }, () => contents.reload());
-  let client: Client | undefined;
-  const ready = (event: IpcMainEvent) => {
-    if (event.sender !== contents) return;
-    client?.detach();
-    client = hub.attach((e) => contents.send("wizard:event", e));
-  };
-  let closing = false;
-  const shut = () => {
-    closing = true;
-    if (!win.isDestroyed()) win.close();
-  };
-  win.on("close", (event) => {
-    if (closing) return;
-    event.preventDefault();
-    contents.send("wizard:event", { type: "window.closing" });
-    setTimeout(shut, QUIT_MS);
-  });
-  const receive = (event: IpcMainEvent, raw: unknown) => {
-    if (event.sender !== contents) return;
-    const type = (raw as { type?: string } | undefined)?.type;
-    if (type === "window.close") shut();
-    else if (!windowAction(win, type)) client?.receive(raw);
-  };
-  ipcMain.on("wizard:ready", ready);
-  ipcMain.on("wizard:send", receive);
-  contents.setWindowOpenHandler(({ url }) => {
-    if (external(url)) void shell.openExternal(url);
-    return { action: "deny" };
-  });
-  contents.on("before-input-event", (event, input) => {
-    const step = zoomStep(input);
-    if (step === undefined) return;
-    event.preventDefault();
-    contents.setZoomLevel(step === 0 ? 0 : Math.min(3, Math.max(-2, contents.getZoomLevel() + step)));
-  });
-  contents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(`${SCHEME}://`)) event.preventDefault();
-  });
-  win.on("closed", () => {
-    client?.detach();
-    ipcMain.off("wizard:ready", ready);
-    ipcMain.off("wizard:send", receive);
-  });
-  const page = process.env.FACTORY_WIZARD_PAGE;
-  void win.loadURL(`${SCHEME}://app/index.html${page ? `#${encodeURIComponent(page)}` : ""}`);
-}
 
 function main(): void {
   const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" } }, strict: false });
@@ -160,7 +100,7 @@ async function pickRepo(flag: string | undefined): Promise<string | undefined> {
 }
 
 function start(repo: string): void {
-  serveUi();
+  serveUi(PATHS);
   const config = askConsent(repo, readConfig(repo));
   const vault = new Vault(takeSecrets(secretNames(repo)), join(app.getPath("userData"), "connector-keys.json"), safeStorage);
   const log = openLog(repo, config.eventLog, config.research);
@@ -176,9 +116,21 @@ function start(repo: string): void {
   setMineRoot(app.getPath("userData"));
   const checkouts = new ProjectStore(join(app.getPath("userData"), "checkouts.json"));
   const states = (p: Pick<Project, "repos">) => repoStates(p, repo, checkouts.repos());
-  const projects = () => readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({ name, description, agent, model, repos: states({ repos }), threads, connectors }));
+  const projects = () =>
+    readProjects(repo).map(({ name, description, agent, model, repos, threads, connectors }) => ({
+      name,
+      description,
+      agent,
+      model,
+      repos: states({ repos }),
+      threads,
+      connectors,
+    }));
   const status = logStatus(repo, config.eventLog, config.research);
-  const hub: Hub = new Hub(() => ({ type: "hello", data: { repo, sessions: sessions.list(), projects: projects(), origin: originRepo(repo), setup: checkSetup(repo), log: status } }));
+  const hub: Hub = new Hub(() => ({
+    type: "hello",
+    data: { repo, sessions: sessions.list(), projects: projects(), origin: originRepo(repo), setup: checkSetup(repo), log: status },
+  }));
   const sessions: Sessions = new Sessions(repo, hub, config, connect);
   const approvals = new Approvals(hub);
   const token = randomBytes(24).toString("hex");
@@ -187,7 +139,19 @@ function start(repo: string): void {
   const toolServer = async (project: Project): Promise<McpServer[]> => {
     const path = socketPath();
     const hosts = await proxy;
-    const tools = new ThreadTools(sessions, project, approvals.ask(project.name), () => projectServers(repo, readProject(repo, project.name), vault, hosts), () => leads.outside(project.name), new RepoClassifiers(() => states(readProject(repo, project.name)), (path) => new Classifier(ghIn(path), loadClassify(path), log)), () => states(readProject(repo, project.name)), () => brake.stopped());
+    const tools = new ThreadTools(
+      sessions,
+      project,
+      approvals.ask(project.name),
+      () => projectServers(repo, readProject(repo, project.name), vault, hosts),
+      () => leads.outside(project.name),
+      new RepoClassifiers(
+        () => states(readProject(repo, project.name)),
+        (path) => new Classifier(ghIn(path), loadClassify(path), log),
+      ),
+      () => states(readProject(repo, project.name)),
+      () => brake.stopped(),
+    );
     toolsByProject.set(project.name, tools);
     servers.push(await serveTools(path, token, (name, args) => tools.call(name, args)));
     const env = { ELECTRON_RUN_AS_NODE: "1", WIZARD_SOCKET: path, WIZARD_TOKEN: token };
@@ -229,7 +193,12 @@ function start(repo: string): void {
   registerSetup(hub, repo);
   registerDeliver(hub, repo, undefined, vault.env);
   registerNotes(hub, log);
-  const source = { url: process.env.FACTORY_WIZARD_UPDATE_URL, env: process.env.FACTORY_WIZARD_UPDATES, packaged: app.isPackaged, store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1" };
+  const source = {
+    url: process.env.FACTORY_WIZARD_UPDATE_URL,
+    env: process.env.FACTORY_WIZARD_UPDATES,
+    packaged: app.isPackaged,
+    store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1",
+  };
   registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
@@ -240,7 +209,8 @@ function start(repo: string): void {
     await choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () =>
+    leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
@@ -253,7 +223,11 @@ function start(repo: string): void {
     check: (id) => sessions.check(id),
     verify: (id) => sessions.verify(id),
     cancel: (id) => sessions.cancel(id),
-    keepAwake: () => ((blocker) => () => powerSaveBlocker.stop(blocker))(powerSaveBlocker.start("prevent-app-suspension")),
+    keepAwake: () =>
+      (
+        (blocker) => () =>
+          powerSaveBlocker.stop(blocker)
+      )(powerSaveBlocker.start("prevent-app-suspension")),
     log,
   });
   hub.attach((e) => night.onEvent(e));
@@ -264,7 +238,11 @@ function start(repo: string): void {
     look: () => poller.look(),
     since: () => poller.seen().updated ?? new Date().toISOString(),
     triggers: () => readConfig(repo).triggers ?? [],
-    classify: leadClassifier(leads, () => readProjects(repo)[0]?.name, () => readLogs(repo)),
+    classify: leadClassifier(
+      leads,
+      () => readProjects(repo)[0]?.name,
+      () => readLogs(repo),
+    ),
     modes: () => readModes(repo),
     events: () => readLogs(repo),
     stopped: () => brake.stopped(),
@@ -279,13 +257,16 @@ function start(repo: string): void {
   hub.attach((e) => triggers.onEvent(e));
   const jobs = repoJobs(repo, () => readConfig(repo).triggers ?? [], vault, proxy, log);
   const runNow = (name: string) => (brake.stopped() ? Promise.reject(new Error("the factory is stopped")) : jobs.runNow(name));
-  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }), { runNow, paused: (n) => jobs.paused(n) });
+  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }), {
+    runNow,
+    paused: (n) => jobs.paused(n),
+  });
   const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick(), jobs.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
   const merges = new MergeWatch(gh, ghComment);
   setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
-  openWindow(hub);
+  openWindow(hub, PATHS);
   app.on("window-all-closed", () => {
     approvals.declineAll();
     for (const server of servers) server.close();
