@@ -4,17 +4,19 @@
 // ran (its logged tool calls, collected by RunLog) that ended well; the Wizard runs it again when the gate would allow it, else it is
 // "seen, not replayed". A shot must be a file in the verifier's worktree or the evidence folder, and gets a SHA-256. A criterion with
 // no proof line, or only failed ones, is a gap. A bug fix needs one test that went red then green. A replay goes through the same gate
-// rules as the agent's own calls, in an auto zone only, and stops after 5 minutes.
+// rules as the agent's own calls, in an auto zone only, and stops after 5 minutes. A story is a storyboard (storyboard.ts) the Wizard plays
+// itself against the app at the verified commit; it counts only when every step passed.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 import type * as acp from "@agentclientprotocol/sdk";
 import type { Criteria, Criterion } from "./criteria.ts";
 import type { RedGreen } from "./redgreen.ts";
+import type { StoryRecord } from "./storyboard.ts";
 import { shell } from "./checks.ts";
 import { judge, readGate } from "./gate.ts";
 
-type ProofKind = "test" | "run" | "shot" | "gap";
+type ProofKind = "test" | "run" | "shot" | "story" | "gap";
 type Status = "proven" | "weak" | "gap";
 export interface ProofLine {
   id: string;
@@ -44,9 +46,10 @@ export interface ProofInputs {
   runs: Run[];
   folders: string[];
   replay?: (run: Run) => Promise<{ ok: boolean } | undefined>;
+  story?: (ref: string) => Promise<StoryRecord | undefined>;
 }
 
-const LINE = /^\W*proof\W*\s*(C\d+)\s*:?\s+(test|run|shot|gap)\s+(.+?)\s*$/i;
+const LINE = /^\W*proof\W*\s*(C\d+)\s*:?\s+(test|run|shot|story|gap)\s+(.+?)\s*$/i;
 const RANK: Record<Status, number> = { proven: 2, weak: 1, gap: 0 };
 const squash = (s: string) =>
   s
@@ -112,6 +115,16 @@ function checkShot(ref: string, folders: string[]): Evidence {
   return { kind: "shot", ref, status: "proven", note: "file saved", sha256: hashOf(path) };
 }
 
+async function checkStory(ref: string, story: ProofInputs["story"]): Promise<Evidence> {
+  const e = (status: Status, note: string, sha256?: string): Evidence => ({ kind: "story", ref, status, note, ...(sha256 ? { sha256 } : {}) });
+  if (!story) return e("gap", "no screenshots setup in factory/wizard.yaml to play it");
+  const played = await story(ref);
+  if (!played) return e("gap", "no such storyboard in the verifier's worktree");
+  const failed = played.frames.find((f) => !f.ok);
+  if (played.ok) return e("proven", `played ${played.frames.length} step${played.frames.length === 1 ? "" : "s"}`, played.frames.at(-1)?.sha256);
+  return e("gap", played.error ?? (failed ? `${failed.step}: ${failed.note}` : "no steps played"));
+}
+
 export async function checkProof(inputs: ProofInputs): Promise<Checked[]> {
   const checked: Checked[] = [];
   for (const c of inputs.criteria.list) {
@@ -120,6 +133,7 @@ export async function checkProof(inputs: ProofInputs): Promise<Checked[]> {
       if (line.kind === "test") evidence.push(checkTest(line.ref, inputs.redgreen, inputs.folders));
       else if (line.kind === "run") evidence.push(await checkRun(line.ref, inputs.runs, inputs.replay));
       else if (line.kind === "shot") evidence.push(checkShot(line.ref, inputs.folders));
+      else if (line.kind === "story") evidence.push(await checkStory(line.ref, inputs.story));
       else evidence.push({ kind: "gap", ref: line.ref, status: "gap", note: line.ref });
     }
     if (evidence.length === 0) evidence.push({ kind: "gap", ref: "", status: "gap", note: "no proof line" });

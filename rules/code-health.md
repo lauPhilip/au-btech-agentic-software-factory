@@ -53,6 +53,6 @@ tools:
 
 An old repo has many findings on day one. Run `factory health --baseline` once to save them in `factory/health/baseline.json`. From then on, only new findings fail. The old ones show as a cleanup list.
 
-The baseline can only shrink. When you fix an old finding, run `factory health --baseline` again to lock that in. A finding cannot be added back that way.
+The baseline can only shrink. When you fix an old finding, run `factory health --baseline` again to lock that in. A finding cannot be added back that way. Before you drop an old export, merge main and run the type check. New code may use it now.
 
 The whole picture, with the tools per stack, is in [Keep the code healthy](../docs/code-health.md).
