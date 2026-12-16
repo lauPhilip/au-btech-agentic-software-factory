@@ -148,7 +148,8 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   }
   const may = mayRollBack(repo, env, previous, sha);
   const yes =
-    may.auto || (previous !== undefined && (await (o.ask ?? (async () => false))(`Smoke check failed on ${env.name}. Roll back to ${previous.slice(0, 7)}?`)));
+    may.auto ||
+    (previous !== undefined && (await (o.ask ?? (() => Promise.resolve(false)))(`Smoke check failed on ${env.name}. Roll back to ${previous.slice(0, 7)}?`)));
   if (!yes) return finish({ ok: false, rolledBack: false, reason: `smoke check failed and nothing was rolled back (${may.reason})` });
   const back = await run("rollback", env.rollback);
   log(
@@ -159,7 +160,7 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   return finish({
     ok: false,
     rolledBack: back,
-    reason: back ? `smoke check failed, rolled back to ${previous!.slice(0, 7)}` : "smoke check failed and the rollback failed too",
+    reason: back ? `smoke check failed, rolled back to ${previous.slice(0, 7)}` : "smoke check failed and the rollback failed too",
   });
 }
 
