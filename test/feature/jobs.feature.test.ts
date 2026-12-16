@@ -133,6 +133,17 @@ test("a failing job with issue: failed opens one GitHub issue, and a second fail
   assert.equal(log.split("POST repos/{owner}/{repo}/issues ").length, 2);
   assert.match(log, /title=Job \\?"Down check\\?" failed"? -f "?body=<!-- factory-job: down-check -->/);
   assert.match(log, /db down[\s\S]*labels\[\]=factory-job --jq \.number/);
-  const state = JSON.parse(readFileSync(join(wizard.repo, ".factory/jobs/issues.json"), "utf8")) as { open: Record<string, { number: number }> };
-  assert.equal(state.open["Down check"].number, 41);
+  const file = join(wizard.repo, ".factory/jobs/issues.json");
+  const state = await until(
+    async () => {
+      try {
+        return JSON.parse(readFileSync(file, "utf8")) as { open: Record<string, { number: number }> };
+      } catch {
+        return undefined;
+      }
+    },
+    (s) => s?.open["Down check"]?.number === 41,
+    10_000,
+  );
+  assert.equal(state?.open["Down check"].number, 41);
 });
