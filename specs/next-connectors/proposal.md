@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-16
-- **Status:** approved (Lau, 2026-12-16: build overnight with the recommended answers)
+- **Status:** built (2026-12-16 night). All five new connectors are drafts until a person reviews each one.
 
 ## Problem
 
