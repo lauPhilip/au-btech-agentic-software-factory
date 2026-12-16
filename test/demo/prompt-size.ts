@@ -2,7 +2,7 @@
 // this machine, runs the local profile's pinned agent from factory/wizard.yaml against it with the Wizard's own session options, and saves
 // the main request for the user's message (the biggest one; a short title request goes alongside it). Prints system prompt, tools and message sizes; tokens are characters / 4.
 // Run it after an agent upgrade: a prompt that grows past the slim numbers in docs/agents.md hurts small local models first.
-// Usage: npx tsx test/demo/prompt-size.ts [repo] (default: this repo, its first project). Needs npx to fetch the agent once.
+// Usage: npm run prompt-size -- [repo] (default: this repo, its first project). Needs npx to fetch the agent once.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,7 +64,11 @@ async function measure(kind: Slim, slim: boolean): Promise<Body | undefined> {
       .client({ name: "prompt-size" })
       .onRequest(acp.methods.client.session.requestPermission, () => ({ outcome: { outcome: "cancelled" as const } }))
       .connectWith(target, async (context) => {
-        await context.request(acp.methods.agent.initialize, { protocolVersion: acp.PROTOCOL_VERSION, clientCapabilities: {}, clientInfo: { name: "prompt-size", version: "0" } });
+        await context.request(acp.methods.agent.initialize, {
+          protocolVersion: acp.PROTOCOL_VERSION,
+          clientCapabilities: {},
+          clientInfo: { name: "prompt-size", version: "0" },
+        });
         const session = await context.request(acp.methods.agent.session.new, { cwd: repo, mcpServers: servers, _meta: meta });
         await context.request(acp.methods.agent.session.prompt, { sessionId: session.sessionId, prompt: [{ type: "text", text }] });
       });
@@ -80,7 +84,12 @@ async function measure(kind: Slim, slim: boolean): Promise<Body | undefined> {
 
 const size = (value: unknown) => (typeof value === "string" ? value.length : JSON.stringify(value ?? "").length);
 const rows = ["| Session | System prompt | Tools | Messages | Total |", "| --- | --- | --- | --- | --- |"];
-for (const [kind, slim] of [["lead", false], ["lead", true], ["thread", false], ["thread", true]] as [Slim, boolean][]) {
+for (const [kind, slim] of [
+  ["lead", false],
+  ["lead", true],
+  ["thread", false],
+  ["thread", true],
+] as [Slim, boolean][]) {
   const body = await measure(kind, slim);
   const name = `${kind === "lead" ? "Lead" : "Thread"}, ${slim ? "slim" : "full"}`;
   if (!body) {
