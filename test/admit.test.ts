@@ -78,7 +78,7 @@ test("a trigger pauses itself after two Verify rejects in a row or a revert", ()
   assert.equal(paused("Team", [...started, pr, ev("change.reverted", { pr: 43 }, "git")]), undefined);
 });
 
-test("trust stages: low, high after 8 of the last 10 verified, factory when also auto", async () => {
+test("trust stages: low, high after 8 of the last 10 verified with no proof gaps, factory when also auto", async () => {
   const verdicts = (ok: number, total = 10) =>
     Array.from({ length: total }, (_, i) =>
       ev("verify.verdict", { verdict: i < ok ? "verified" : "not verified" }, `t${i}`, `2030-01-01T10:${String(i).padStart(2, "0")}:00Z`),
@@ -87,6 +87,12 @@ test("trust stages: low, high after 8 of the last 10 verified, factory when also
   assert.equal(trustStage(verdicts(7), "auto"), "low");
   assert.equal(trustStage(verdicts(8), "manual"), "high");
   assert.equal(trustStage(verdicts(8), "auto"), "factory");
+  const proof = (i: number, status: string, commit = "c1") => ev("proof.checked", { commit, status }, `t${i}`, "2030-01-01T11:00:00Z");
+  const withCommit = verdicts(8).map((e) => ({ ...e, data: { ...(e.data as object), commit: "c1" } }));
+  assert.equal(trustStage([...withCommit, proof(0, "proven")], "auto"), "factory");
+  assert.equal(trustStage([...withCommit, proof(0, "gaps")], "auto"), "low");
+  assert.equal(trustStage([...withCommit, proof(1, "not proven")], "auto"), "low");
+  assert.equal(trustStage([...withCommit, proof(1, "gaps", "c0")], "auto"), "factory");
   const modes = { docs: "auto", billing: "manual" } as const;
   assert.equal(blockedZone(["docs"], modes, verdicts(10)), undefined);
   assert.equal(blockedZone(["docs", "billing"], modes, verdicts(10)), "zone billing is at the high trust stage, not factory");
