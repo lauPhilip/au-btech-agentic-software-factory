@@ -45,8 +45,11 @@ test("copier leaves out this project's own licence, community files, specs and t
   for (const file of [...ours, ...tooling, ...workflows]) assert.ok(!existsSync(join(dir, file)), file);
   const checks = parseYaml(readFileSync(join(dir, ".github/workflows/factory.yml"), "utf8"));
   const steps = checks.jobs.checks.steps;
-  assert.equal(steps.at(-1).run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
-  assert.equal(steps.at(-1).env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  const step = (name: string) => steps.find((s: { name?: string }) => s.name === name);
+  assert.equal(step("Rule checks").run, 'npm run factory -- check all "origin/${BASE_REF}..HEAD"');
+  assert.equal(step("Rule checks").env.PR_OPENER, "${{ github.event.pull_request.user.login }}");
+  assert.equal(step("Secret scan (every commit in the PR)").run, 'npm run factory -- secrets "origin/${BASE_REF}..HEAD"');
+  assert.equal(step("New packages").run, 'npm run factory -- packages "origin/${BASE_REF}..HEAD"');
   const order = parseYaml(readFileSync(join(dir, ".github/workflows/depends-on.yml"), "utf8"));
   assert.equal(order.jobs["depends-on"].steps.at(-1).run, "npm run factory -- depends-on");
   assert.equal(order.concurrency.group, "depends-on-${{ github.event.pull_request.number }}");
