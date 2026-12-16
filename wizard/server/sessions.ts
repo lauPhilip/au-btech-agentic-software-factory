@@ -145,13 +145,14 @@ export class Sessions {
       if (slot.queued) this.log(id, "thread.dequeued", { seconds: Math.round(waited / 1000) });
       const { target, stop } = this.connect(agent.profile, worktree);
       s.stop = stop;
-      await runner.start(target, mcpServers);
+      await runner.start(target, mcpServers, "", agent.profile.slim ? "thread" : undefined);
       emit("session.started", {
         branch,
         worktree,
         prompt,
         agent: agent.name,
         local,
+        ...(agent.profile.slim && { slim: true }),
         budget: { minutes: this.budget.threadMinutes, tokens: this.budget.threadTokens },
       });
       void guard.prompt(prompt + this.hint(prompt, repo)).catch((err: Error) => emit("error", err.message));
