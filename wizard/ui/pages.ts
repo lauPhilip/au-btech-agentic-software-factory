@@ -14,6 +14,7 @@ import type { DeskEvent, State } from "./types.ts";
 
 export const LOADS: Record<string, string[]> = {
   desktop: ["triggers.get"],
+  settings: ["agents.get", "models.get", "choices.get"],
   numbers: ["metrics.get", "replay.list"],
   deliver: ["deliver.get"],
   store: ["connector.keys"],
