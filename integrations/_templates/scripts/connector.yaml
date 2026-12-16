@@ -1,0 +1,19 @@
+# __NAME__ connector: made from the scripts template with `npm run factory -- integrations new __NAME__ scripts`.
+# Your scripts are the tools. List them in tools.yaml, sort every tool into a class below, and run `npm run factory -- integrations verify __NAME__`.
+# run starts the factory's built-in script server; keep it as it is.
+name: __NAME__
+description: __NAME__ (describe the system in one line)
+owner: "@your-github-handle"
+environment: sandbox
+status: draft
+run:
+  command: factory
+  args: ["integrations", "serve", "__NAME__"]
+hosts: []
+secrets: []
+tools:
+  read:
+    - __TOOL___hello
+  write: []
+  irreversible: []
+  deny: []

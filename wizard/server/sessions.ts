@@ -28,13 +28,11 @@ import { ghComment, linkParts, tellParts, type Comment } from "./changes.ts";
 import type { Capture } from "./screenshots.ts";
 import { prText, startVerify } from "./handover.ts";
 import type { Criteria } from "./criteria.ts";
-import { afterPr, autoVerify, proofGate, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
+import { afterPr, autoVerify, proofGate, proofSummary, proveVerdict, type ProofRecord, type Verifying } from "./proofrecord.ts";
 import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
-
-const TRANSCRIPT = 4000;
 
 export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
 
@@ -110,7 +108,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, branch, worktree, state }) => ({ id, repo, name, change, after, branch, worktree, state }));
+  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; url?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, url, branch, worktree, state }) => ({ id, repo, name, change, after, url, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -142,7 +140,7 @@ export class Sessions {
       this.hub.broadcast({ type, session: id, data });
       const s = this.sessions.get(id);
       if (s) {
-        s.transcript = (s.transcript + said(type, data)).slice(-TRANSCRIPT);
+        s.transcript = (s.transcript + said(type, data)).slice(-4000);
         s.turn += type === "agent.stop" ? "" : said(type, data);
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
@@ -254,14 +252,13 @@ export class Sessions {
     if (held) throw new Error(held);
     proofGate(s, checks.commit, reason, this.log);
     await this.unique(s.prompt, "No new pull request", s);
-    const { title, body } = prText(s, checks);
+    const { title, body } = prText(s, checks, reason);
     const { parts, section } = linkParts(s, [...this.sessions.values()]);
-    const url = await openDraftPr(s.worktree, s.branch, title, section ? `${body}\n\n${section}` : body);
-    s.url = url;
+    const url = (s.url = await openDraftPr(s.worktree, s.branch, title, section ? `${body}\n\n${section}` : body));
     await afterPr(s, checks.commit, url).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     if (s.change) await tellParts(s.change, s.name, url, parts, this.comment).catch((err: Error) => this.hub.broadcast({ type: "error", session: s.id, data: err.message }));
     this.log(s.id, "pr.opened", { url });
-    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url }));
+    this.log(s.id, "acceptance", acceptance("change", s.worktree, "draft PR", checks, s.verdict, { url, proof: proofSummary(s.proof, checks.commit) }));
     this.hub.broadcast({ type: "pr.opened", session: s.id, data: { url } });
     this.track(s, "pr.opened");
     return url;
