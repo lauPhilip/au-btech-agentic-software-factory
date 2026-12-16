@@ -1,4 +1,4 @@
-// Unit tests for what every connector shares: the GET-only client and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
+// Unit tests for what every connector shares: the client (GET, or POST with a body the tool built) and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
 // server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts). All calls go to fakes.
 // New file because these are new modules used by every connector.
 import { test } from "node:test";
@@ -16,9 +16,9 @@ import { CLI } from "./cli-repo.ts";
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
 
 test("the shared client sends GET with the connector's headers, stays on its one origin, and names the system's error", async () => {
-  const calls: { url: string; headers: Record<string, string> }[] = [];
+  const calls: { url: string; method?: string; headers: Record<string, string>; body?: string }[] = [];
   const answers = [json({ value: [1] }), json({ error: { message: "Company not found" } }, 404), json({ errorMessages: ["JQL is wrong"] }, 400)];
-  const fetcher: Fetch = async (url, init) => (calls.push({ url, headers: init.headers }), answers.shift()!);
+  const fetcher: Fetch = async (url, init) => (calls.push({ url, ...init }), answers.shift() ?? json({ data: 2 }));
   const get = makeGet("https://api.example.com/v2.0/sandbox", () => ({ authorization: "Bearer t" }), fetcher);
   assert.deepEqual(await get("companies?$top=5"), { value: [1] });
   assert.equal(calls[0]?.url, "https://api.example.com/v2.0/sandbox/companies?$top=5");
@@ -28,6 +28,16 @@ test("the shared client sends GET with the connector's headers, stays on its one
   await assert.rejects(get("https://evil.example.com/x"), /refusing to call https:\/\/evil\.example\.com/);
   await assert.rejects(get("//evil.example.com/x"), /refusing to call/);
   assert.equal(calls.length, 3);
+  assert.equal(calls[0]?.method, undefined, "a read without a body is a GET");
+  assert.deepEqual(await get("graphql.json", { query: "{ shop { name } }", variables: { first: 5 } }), { data: 2 });
+  assert.deepEqual(calls[3], {
+    url: "https://api.example.com/v2.0/sandbox/graphql.json",
+    method: "POST",
+    headers: { accept: "application/json", authorization: "Bearer t", "content-type": "application/json" },
+    body: '{"query":"{ shop { name } }","variables":{"first":5}}',
+  });
+  await assert.rejects(get("https://evil.example.com/graphql", {}), /refusing to call/);
+  assert.equal(calls.length, 4);
   assert.equal(origin("dev1.service-now.com"), "https://dev1.service-now.com");
   assert.throws(() => origin("http://plain.example.com"), /only https/);
   assert.equal(query("/search", { q: "a b", top: 5, skip: undefined }), "/search?q=a+b&top=5");
@@ -50,8 +60,16 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
       path: (a) => `/things/${encodeURIComponent(a.id as string)}`,
       shape: (b) => (b as { value: unknown }).value,
     },
+    {
+      name: "x_search",
+      description: "Search over POST.",
+      inputs: { name: { type: "string", description: "Name.", required: true } },
+      path: () => "/search",
+      body: (a) => ({ domain: [["name", "ilike", a.name]] }),
+    },
   ];
-  const server = readServer("x", tools, async (p) => (paths.push(p), { value: { id: 1 } }));
+  const bodies: unknown[] = [];
+  const server = readServer("x", tools, async (p, body) => (paths.push(p), bodies.push(body), { value: { id: 1 } }));
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "t", version: "1" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -61,6 +79,7 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
     [
       ["x_list", true, []],
       ["x_get", true, ["id"]],
+      ["x_search", true, ["name"]],
     ],
   );
   const call = async (name: string, args: object) => (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
@@ -69,7 +88,10 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
   assert.match((await call("x_list", { top: 500 })).content[0]?.text ?? "", /at most 100/);
   assert.match((await call("x_list", { top: "5" })).content[0]?.text ?? "", /whole number/);
   assert.equal((await call("x_delete", {})).isError, true);
-  assert.deepEqual(paths, ["/things/a%2Fb"]);
+  await call("x_search", { name: "Ada" });
+  assert.match((await call("x_search", { name: 5 })).content[0]?.text ?? "", /must be a text/);
+  assert.deepEqual(paths, ["/things/a%2Fb", "/search"]);
+  assert.deepEqual(bodies, [undefined, { domain: [["name", "ilike", "Ada"]] }]);
   await client.close();
 });
 
