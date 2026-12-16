@@ -48,4 +48,5 @@ Issues, comments and pages hold text people wrote, so every read tool is tagged 
 ## Things to know
 
 - Test answers in `test/answers.json` are shaped from Atlassian's API docs, not recorded from a live site.
+- The connector runs from TypeScript through `tsx`. Its first start can take half a minute on a slow Windows PC.
 - With write tools, Jira alone reads private data, reads outside text and can send data out: the lethal trio. A project that adds it needs `allow_trio` and a decision record.
