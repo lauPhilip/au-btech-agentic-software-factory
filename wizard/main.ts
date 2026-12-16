@@ -39,7 +39,7 @@ import { fixPath } from "./server/shell-path.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install, readLocks } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
-import { electronCapture } from "./capture.ts";
+import { electronCapture, electronPlay } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, originRepo, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -197,7 +197,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
-  sessions.capture = electronCapture;
+  sessions.capture = Object.assign(electronCapture, { play: electronPlay });
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
