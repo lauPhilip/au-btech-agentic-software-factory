@@ -1,6 +1,7 @@
 // Feature test for connector write tools: a project adds the real Jira connector, and the fake lead calls its write tool through the
 // Wizard. Writes are off by default, so the call answers "writes are off" and nothing is sent. Jira now reads private data and outside
 // text and can write, so the project forms the lethal trio and the lead may start no thread until allow_trio names a decision record.
+// The connector runs from TypeScript through tsx, which can take a while to start on Windows CI, so each answer gets two minutes.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -31,7 +32,8 @@ async function lastLine(text: string, pattern: RegExp): Promise<string> {
   const { page } = wizard;
   const before = await page.getByText(pattern).count();
   await tellLead(page, text);
-  for (let i = 0; i < 120 && (await page.getByText(pattern).count()) === before; i++) await page.waitForTimeout(250);
+  for (let i = 0; i < 480 && (await page.getByText(pattern).count()) === before; i++) await page.waitForTimeout(250);
+  assert.ok((await page.getByText(pattern).count()) > before, `no answer to "${text}" in 2 minutes; page says:\n${await page.innerText("body")}`);
   return page.getByText(pattern).last().innerText();
 }
 
