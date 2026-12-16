@@ -51,8 +51,24 @@ export const DEFAULT_CONFIG: DeskConfig = {
   checkSeconds: 60,
   research: { participant: "", study: "" },
   agentHosts: [
-    "api.anthropic.com", "*.anthropic.com", "claude.ai", "*.claude.ai", "*.claude.com", "api.openai.com", "*.openai.com", "chatgpt.com",
-    "*.googleapis.com", "accounts.google.com", "github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org",
+    "api.anthropic.com",
+    "*.anthropic.com",
+    "claude.ai",
+    "*.claude.ai",
+    "*.claude.com",
+    "api.openai.com",
+    "*.openai.com",
+    "chatgpt.com",
+    "*.googleapis.com",
+    "accounts.google.com",
+    "github.com",
+    "*.github.com",
+    "*.githubusercontent.com",
+    "registry.npmjs.org",
+    "api.nuget.org",
+    "globalcdn.nuget.org",
+    "pypi.org",
+    "files.pythonhosted.org",
   ],
   checks: DEFAULT_CHECKS,
   stations: {},
@@ -86,5 +102,14 @@ export function readConfig(repo: string): DeskConfig {
 export function repoConfig(home: DeskConfig, homeRepo: string, repo: string): DeskConfig {
   if (resolve(repo) === resolve(homeRepo)) return home;
   const own = readConfig(repo);
-  return { ...home, worktrees: own.worktrees, branchPrefix: own.branchPrefix, checks: own.checks, repairTries: own.repairTries, verifyAgent: own.verifyAgent, stations: own.stations, screenshots: own.screenshots };
+  return {
+    ...home,
+    worktrees: own.worktrees,
+    branchPrefix: own.branchPrefix,
+    checks: own.checks,
+    repairTries: own.repairTries,
+    verifyAgent: own.verifyAgent,
+    stations: own.stations,
+    screenshots: own.screenshots,
+  };
 }
