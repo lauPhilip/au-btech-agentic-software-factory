@@ -7,7 +7,7 @@
 
 ## Problem
 
-Our business connectors only read. An agent can find an unpaid invoice or an open ticket, but it cannot draft the invoice or add a note to the ticket. Lau asked for write tools, each behind an approval. Tracking issue: #1151.
+Our business connectors only read. An agent can find an unpaid invoice or an open ticket, but it cannot draft the invoice or add a note to the ticket. Lau asked for write tools, each behind an approval. Tracking issue: #1151. Decision record: ADR-0009.
 
 ## Existing work to reuse
 
