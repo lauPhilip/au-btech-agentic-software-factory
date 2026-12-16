@@ -1,70 +1,143 @@
-// Install buttons and the npx cache repair for the Wizard's setup check (setup.ts). On Windows, Install runs `winget install --id <id> -e`
-// in a console window you can watch, so winget asks you about its terms itself; Mac and Linux get a link to the download page (setup.ts). A tool that winget
-// just installed is not on the Wizard's PATH until a restart, so after each install addInstallDirs adds the folders these tools install into.
-// Repair deletes the npx cache (npm-cache/_npx), which a broken `npx -y` install leaves half written; the UI asks first. Both answer with a
-// fresh setup list, so the bar updates.
-import { existsSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+// Auto-update for the Wizard (specs/auto-update/proposal.md): after the person clicks Update now, electron-updater downloads the new version
+// that the update check (updates.ts) found, checks its sha512 against the release's latest.yml, and installs it on Restart to update or when the
+// Wizard quits. Nothing downloads or installs without that click. Windows (per-user NSIS, silent) and Linux (AppImage, .deb) can install;
+// Mac needs a paid Apple signature and the Store updates its own build, so both keep the Download button. When agents are working, Restart asks
+// first. The updater is passed in (install-start.ts makes the real one), so unit tests use a fake.
 import type { Hub } from "./hub.ts";
-import { terminalCommand } from "./signin.ts";
-import type { Open } from "./github.ts";
+import type { Updates } from "./updates.ts";
 
-const WINGET: Record<string, string> = { Node: "OpenJS.NodeJS.LTS", git: "Git.Git", uv: "astral-sh.uv", "GitHub CLI": "GitHub.cli" };
-export const PAGES: Record<string, string> = {
-  Node: "https://nodejs.org/en/download",
-  npx: "https://nodejs.org/en/download",
-  git: "https://git-scm.com/downloads",
-  uv: "https://docs.astral.sh/uv/getting-started/installation/",
-  "GitHub CLI": "https://cli.github.com",
-};
+export type Phase = "idle" | "downloading" | "ready" | "error";
 
-export function installCommand(name: string, platform = process.platform): [string, string[]] | undefined {
-  const id = WINGET[name];
-  if (platform !== "win32" || !id) return undefined;
-  const method = { id: "install", name: `Install ${name}`, description: "", terminal: true, args: ["install", "--id", id, "-e"], env: {} };
-  return terminalCommand({ command: "winget", args: [], env: {}, local: false }, method, platform);
+export interface InstallView {
+  can: boolean;
+  why?: string;
+  phase: Phase;
+  version?: string;
+  percent?: number;
+  error?: string;
+  busy?: boolean;
 }
 
-function installDirs(env: NodeJS.ProcessEnv = process.env, home = homedir()): string[] {
-  const program = env.ProgramFiles ?? "C:\\Program Files";
-  const local = env.LOCALAPPDATA ?? join(home, "AppData", "Local");
-  return [
-    join(local, "Microsoft", "WinGet", "Links"),
-    join(home, ".local", "bin"),
-    join(program, "nodejs"),
-    join(program, "Git", "cmd"),
-    join(program, "GitHub CLI"),
-  ];
+export interface Updater {
+  autoDownload: boolean;
+  autoInstallOnAppQuit: boolean;
+  setFeedURL(options: { provider: "generic"; url: string }): void;
+  checkForUpdates(): Promise<unknown>;
+  downloadUpdate(): Promise<unknown>;
+  quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
+  on(event: string, listener: (arg: never) => void): unknown;
 }
 
-export function addInstallDirs(env: NodeJS.ProcessEnv = process.env, exists = existsSync): string {
-  const key = "Path" in env ? "Path" : "PATH";
-  const now = (env[key] ?? "").split(delimiter).filter(Boolean);
-  const more = installDirs(env).filter((dir) => exists(dir) && !now.includes(dir));
-  env[key] = [...now, ...more].join(delimiter);
-  return env[key];
+export interface InstallSource {
+  platform: NodeJS.Platform;
+  packaged: boolean;
+  store?: boolean;
+  testUrl?: string;
+  appImage?: string;
+  packageType?: string;
 }
 
-export function npxCache(env: NodeJS.ProcessEnv = process.env, platform = process.platform, home = homedir()): string {
-  if (env.npm_config_cache) return join(env.npm_config_cache, "_npx");
-  if (platform === "win32") return join(env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "npm-cache", "_npx");
-  return join(home, ".npm", "_npx");
+export function canInstall(source: InstallSource): { can: boolean; why?: string } {
+  if (source.store) return { can: false, why: "The Microsoft Store keeps this app up to date." };
+  if (source.platform === "darwin")
+    return { can: false, why: "On a Mac, download the new version from the release page. Mac updates need a paid Apple signature." };
+  if (!source.packaged && !source.testUrl) return { can: false, why: "From a checkout, update with git pull." };
+  if (source.platform === "win32" || source.testUrl) return { can: true };
+  if (source.platform === "linux" && (source.appImage || source.packageType === "deb")) return { can: true };
+  return { can: false, why: "Install the new version from the release page." };
 }
 
-export function registerInstall(hub: Hub, again: () => unknown, open: Open, cache = npxCache()): void {
-  const answer = (reply: (e: { type: string; data: unknown }) => void) => reply({ type: "setup", data: again() });
-  hub.on("setup.install", (e, reply) => {
-    const name = String((e.data as { name?: string } | undefined)?.name ?? "");
-    const command = installCommand(name);
-    if (!command) return reply({ type: "error", data: `Install ${name} from ${PAGES[name] ?? "its website"}, then click Check again.` });
-    void open(...command).then(() => {
-      addInstallDirs();
-      answer(reply);
+export function feedFor(releaseUrl: string, version: string, testUrl?: string): string {
+  if (testUrl) return new URL(`download/v${version}`, testUrl).href;
+  return releaseUrl.replace("/releases/tag/", "/releases/download/");
+}
+
+export function message(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error);
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::/.test(text)) return "Could not reach the download. Check your connection and try again.";
+  if (/sha512|checksum/i.test(text)) return "The download did not match the release. Nothing was installed.";
+  if (/404|Cannot find/i.test(text)) return "This release has no update file. Use Download instead.";
+  return text.split("\n")[0].slice(0, 200);
+}
+
+export class Install {
+  private phase: Phase = "idle";
+  private version?: string;
+  private percent?: number;
+  private error?: string;
+  private hooked = false;
+
+  constructor(
+    private readonly make: () => Updater,
+    private readonly allowed: { can: boolean; why?: string },
+    private readonly changed: (view: InstallView) => void = () => {},
+    private readonly onQuit = true,
+  ) {}
+
+  view(busy?: boolean): InstallView {
+    const view: InstallView = { ...this.allowed, phase: this.phase };
+    if (this.version) view.version = this.version;
+    if (this.percent !== undefined) view.percent = this.percent;
+    if (this.error) view.error = this.error;
+    if (busy) view.busy = true;
+    return view;
+  }
+
+  async start(version: string, feed: string): Promise<InstallView> {
+    if (!this.allowed.can) return this.view();
+    if (this.version === version && (this.phase === "downloading" || this.phase === "ready")) return this.view();
+    const updater = this.updater();
+    this.set("downloading", version, 0);
+    try {
+      updater.setFeedURL({ provider: "generic", url: feed });
+      await updater.checkForUpdates();
+      await updater.downloadUpdate();
+      if (this.phase === "downloading") this.set("ready", version);
+    } catch (error) {
+      this.set("error", version, undefined, message(error));
+    }
+    return this.view();
+  }
+
+  restart(force: boolean, busy: boolean): InstallView {
+    if (this.phase !== "ready") return this.view();
+    if (busy && !force) return this.view(true);
+    this.updater().quitAndInstall(true, true);
+    return this.view();
+  }
+
+  private updater(): Updater {
+    const updater = this.make();
+    if (this.hooked) return updater;
+    this.hooked = true;
+    updater.autoDownload = false;
+    updater.autoInstallOnAppQuit = this.onQuit;
+    updater.on("download-progress", (p: { percent?: number }) => {
+      if (this.phase === "downloading") this.set("downloading", this.version, Math.floor(p.percent ?? 0));
     });
+    updater.on("update-downloaded", () => this.set("ready", this.version));
+    updater.on("error", (error: unknown) => {
+      if (this.phase === "downloading") this.set("error", this.version, undefined, message(error));
+    });
+    return updater;
+  }
+
+  private set(phase: Phase, version?: string, percent?: number, error?: string): void {
+    const same = phase === this.phase && percent === this.percent && version === this.version && error === this.error;
+    this.phase = phase;
+    this.version = version;
+    this.percent = phase === "downloading" ? percent : undefined;
+    this.error = error;
+    if (!same) this.changed(this.view());
+  }
+}
+
+export function registerInstall(hub: Hub, install: Install, updates: Updates, busy: () => boolean, testUrl?: string): void {
+  const tell = (data: InstallView) => hub.broadcast({ type: "install", data });
+  hub.on("install.get", (_e, reply) => reply({ type: "install", data: install.view() }));
+  hub.on("install.start", () => {
+    const latest = updates.view().latest;
+    if (latest) void install.start(latest.version, feedFor(latest.url, latest.version, testUrl));
   });
-  hub.on("setup.repair", (_e, reply) => {
-    rmSync(cache, { recursive: true, force: true });
-    answer(reply);
-  });
+  hub.on("install.restart", (event) => tell(install.restart((event.data as { force?: unknown } | undefined)?.force === true, busy())));
 }

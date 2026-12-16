@@ -91,16 +91,28 @@ test("factory init fills in the Copier owner and mode, and says when it has no a
   writeFileSync(join(dir, ".github/CODEOWNERS"), readFileSync(join(ROOT, ".github/CODEOWNERS"), "utf8").replace(/\r?\n/g, "\r\n"));
   writeFileSync(join(dir, ".copier-answers.yml"), "owner: '@acme/platform'\nstarting_mode: auto\n");
   writeFileSync(join(dir, "factory/wizard.yaml"), readFileSync(join(ROOT, "factory/wizard.yaml"), "utf8"));
-  writeFileSync(join(dir, "package.json"), '{ "scripts": { "test": "node --test", "lint": "eslint ." } }\n');
+  writeFileSync(join(dir, "package.json"), '{ "scripts": { "test": "node --test", "lint": "eslint .", "factory": "factory" } }\n');
+  mkdirSync(join(dir, "integrations/crm"), { recursive: true });
+  writeFileSync(join(dir, "integrations/crm/connector.yaml"), '# CRM.\nname: crm\nowner: "@lauPhilip"\n');
+  writeFileSync(join(dir, ".gitignore"), "bin/");
   const run = factory(dir, "init");
   assert.equal(run.code, 0, run.err);
-  assert.match(run.out, /✓ init: updated .github\/CODEOWNERS, factory\/autonomy.yaml, factory\/wizard.yaml, factory\/health\/tools.yaml/);
+  assert.match(
+    run.out,
+    /✓ init: updated .github\/CODEOWNERS, factory\/autonomy.yaml, factory\/wizard.yaml, integrations\/crm\/connector.yaml, .gitignore, factory\/health\/tools.yaml/,
+  );
+  assert.equal(readFileSync(join(dir, "integrations/crm/connector.yaml"), "utf8"), '# CRM.\nname: crm\nowner: "@acme/platform"\n');
+  assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "bin/\n.factory/\n", "the local event log and worktrees stay out of git");
   assert.deepEqual(
     parseYaml(readFileSync(join(dir, "factory/health/tools.yaml"), "utf8")).tools.map((t: { name: string }) => t.name),
     ["knip"],
   );
   const checks = parseYaml(readFileSync(join(dir, "factory/wizard.yaml"), "utf8")).checks;
-  assert.deepEqual(checks, [{ name: "lint", run: "npm run lint" }, { name: "tests", run: "npm test" }, { name: "factory" }]);
+  assert.deepEqual(
+    checks.map((c: { name: string }) => c.name),
+    ["lint", "tests", "deadcode", "secrets", "packages", "factory"],
+    "no format check without Prettier",
+  );
   const owners = readFileSync(join(dir, ".github/CODEOWNERS"), "utf8");
   assert.match(owners, /^\*\s+@acme\/platform\r$/m);
   assert.ok(!/[^\r]\n/.test(owners), "keeps Windows line endings");
