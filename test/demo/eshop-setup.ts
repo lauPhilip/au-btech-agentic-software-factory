@@ -2,10 +2,12 @@
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that unless a run
 // before did, opens the real Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
 // cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
-// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. askLead waits up to ms for the lead's box,
+// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. gh keeps its own config folder too, since
+// the test home moves XDG_CONFIG_HOME and gh would look signed out. askLead waits up to ms for the lead's box,
 // since a local agent can take minutes to start. A screenshot that fails once is tried again, as a busy Xvfb sometimes refuses one.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import type { Page } from "playwright-core";
@@ -26,6 +28,12 @@ export interface Run {
   shot: (name: string) => Promise<void>;
 }
 
+function ghConfig(): string {
+  if (process.env.GH_CONFIG_DIR) return process.env.GH_CONFIG_DIR;
+  if (process.platform === "win32" && process.env.APPDATA) return join(process.env.APPDATA, "GitHub CLI");
+  return join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "gh");
+}
+
 export async function startRun(agent: string, settings: Record<string, unknown>): Promise<Run> {
   if (!process.env.DEMO_REPO) throw new Error("Set DEMO_REPO to a repo that has the factory copied in");
   const repo = resolve(process.env.DEMO_REPO);
@@ -42,7 +50,7 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   if (git("status", "--porcelain").length > 0)
     git("commit", "-qm", "(add): eShop project for Factory Wizard", "-m", "Co-authored-by: eShop Owner <owner@example.com>");
   mkdirSync(shots, { recursive: true });
-  const wizard = await openWizard({ dir: repo, env: process.env.APPDATA ? { APPDATA: process.env.APPDATA } : {} });
+  const wizard = await openWizard({ dir: repo, env: { ...(process.env.APPDATA ? { APPDATA: process.env.APPDATA } : {}), GH_CONFIG_DIR: ghConfig() } });
   let n = 0;
   const shot = async (name: string) => {
     await wizard.page.waitForTimeout(400);
