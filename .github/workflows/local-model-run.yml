@@ -1,0 +1,84 @@
+# Local model run (#904, option 2): runs only when a person starts it. It copies the factory into eShopOnWeb, as the guide says, starts Ollama
+# with a small model, and lets test/demo/eshop-local.ts drive the real Factory Wizard like a person who says yes to everything. It keeps the
+# screenshots, the Wizard's event logs and summary.md for 30 days, so the worked example can show what a small local model does with a real task.
+name: Local model run
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model
+        default: qwen3:4b
+      ollama:
+        description: Ollama image tag
+        default: "0.24.0"
+      minutes:
+        description: Minutes the thread may run
+        default: "120"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: template
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Start Ollama and pull the model
+        env:
+          MODEL: ${{ inputs.model }}
+          TAG: ${{ inputs.ollama }}
+        run: |
+          docker run -d --name ollama -p 11434:11434 -e OLLAMA_CONTEXT_LENGTH=65536 "ollama/ollama:$TAG"
+          for i in $(seq 60); do curl -sf http://localhost:11434/api/version && break; sleep 2; done
+          docker exec ollama ollama pull "$MODEL"
+
+      - name: Get eShopOnWeb and copy the factory in
+        run: |
+          python -m pip install --user uv==0.9.*
+          dotnet --list-sdks
+          git config --global user.name "Demo"
+          git config --global user.email "demo@example.com"
+          git clone --quiet --filter=blob:none https://github.com/dotnet-architecture/eShopOnWeb eshop
+          cd eshop
+          git checkout --quiet -b factory-setup 4da8212117e87d808d4bbc7da6286fd2147ce606
+          python -m uv tool run copier copy --vcs-ref HEAD --defaults --overwrite \
+            --data organisation=eShop --data owner=@eshop-owner --data starting_mode=manual "$GITHUB_WORKSPACE/template" .
+          pack=$(npm pack --silent --pack-destination "$RUNNER_TEMP" "$GITHUB_WORKSPACE/template")
+          npm install --save-dev "$RUNNER_TEMP/$pack"
+          npm pkg set scripts.factory=factory
+          npm run factory -- init
+          npm run factory -- health --baseline
+          git add -A
+          git commit --quiet -m "(add): factory setup" -m "Co-authored-by: Demo <demo@example.com>"
+
+      - name: Build Factory Wizard
+        working-directory: template
+        run: |
+          npm ci
+          npm run wizard:build
+
+      - name: Let the local model do the task
+        working-directory: template
+        env:
+          DEMO_REPO: ${{ github.workspace }}/eshop
+          DEMO_SHOTS: ${{ runner.temp }}/local-run
+          DEMO_MODEL: ${{ inputs.model }}
+          DEMO_MINUTES: ${{ inputs.minutes }}
+        run: xvfb-run -a -s "-screen 0 1600x1000x24" npx tsx test/demo/eshop-local.ts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: local-model-run
+          path: ${{ runner.temp }}/local-run
+          retention-days: 30

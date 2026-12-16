@@ -2,7 +2,7 @@
 // (or triage) access, checked with GitHub's permission API, or a person with triage access added the trigger's label. An issue is handled
 // once: edits never restart it. Each trigger has a daily limit, and the factory/STOP file stops all. A trigger pauses itself after two Verify
 // rejects in a row from its threads, or a revert of one of its pull requests. trustStage says how far a zone has come: low trust, high
-// trust (Verify accepted 8 of the last 10 threads) or factory (high trust and the zone is auto). Only the factory stage lets a trigger start.
+// trust (Verify accepted 8 of the last 10 threads, and their proof had no gaps) or factory (high trust and the zone is auto). Only the factory stage lets a trigger start.
 import type { FactoryEvent } from "../../src/events/history.ts";
 import type { Mode } from "./gate.ts";
 import type { PolledIssue } from "./poll.ts";
@@ -47,12 +47,20 @@ export function paused(trigger: string, events: FactoryEvent[]): string | undefi
   return revert ? `pull request #${String(data(revert).pr)} was reverted` : undefined;
 }
 
-export function trustStage(events: FactoryEvent[], mode: Mode | undefined): Stage {
-  const last = events
+export function lastVerdicts(events: FactoryEvent[]): { at: string; ok: boolean }[] {
+  const unproven = new Set(
+    events.filter((e) => e.type === "proof.checked" && data(e).status !== "proven").map((e) => `${e.session}@${String(data(e).commit)}`),
+  );
+  return events
     .filter((e) => e.type === "verify.verdict")
     .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-TRUST_WINDOW);
-  const high = last.length === TRUST_WINDOW && last.filter((e) => data(e).verdict === "verified").length >= TRUST_PASS;
+    .slice(-TRUST_WINDOW)
+    .map((e) => ({ at: e.at, ok: data(e).verdict === "verified" && !unproven.has(`${e.session}@${String(data(e).commit)}`) }));
+}
+
+export function trustStage(events: FactoryEvent[], mode: Mode | undefined): Stage {
+  const last = lastVerdicts(events);
+  const high = last.length === TRUST_WINDOW && last.filter((v) => v.ok).length >= TRUST_PASS;
   return !high ? "low" : mode === "auto" ? "factory" : "high";
 }
 

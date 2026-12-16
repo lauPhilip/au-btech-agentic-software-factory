@@ -1,0 +1,38 @@
+# HubSpot connector: CRM, read only, through the CRM API v3 with a service key.
+# A service key cannot be minted shorter, so it is a long-lived key: give it only CRM read scopes, and set rotate_by once reviewed.
+name: hubspot
+description: HubSpot CRM (contacts, companies, deals, tickets, properties), read only, through the CRM API v3
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/hubspot/src/server.mts"]
+hosts:
+  - api.hubapi.com
+keys:
+  HUBSPOT_SERVICE_KEY: { label: Service key, help: "Settings, Integrations, Service Keys. Read scopes only" }
+secrets:
+  - HUBSPOT_SERVICE_KEY
+check: hubspot_list_contacts
+
+tools:
+  read:
+    - hubspot_list_contacts
+    - hubspot_list_companies
+    - hubspot_list_deals
+    - hubspot_list_tickets
+    - hubspot_get_object
+    - hubspot_list_properties
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - hubspot_list_contacts
+    - hubspot_list_deals
+    - hubspot_list_tickets
+    - hubspot_get_object
+  untrusted_input:
+    - hubspot_list_tickets

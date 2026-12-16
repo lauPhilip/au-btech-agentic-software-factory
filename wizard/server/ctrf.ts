@@ -51,7 +51,16 @@ function toCtrf(run: CheckRun, previous?: CtrfReport, now = new Date()): CtrfRep
     generatedBy: "factory-wizard",
     results: {
       tool: { name: "factory-wizard" },
-      summary: { tests: tests.length, passed: count("passed"), failed: count("failed"), pending: 0, skipped: count("skipped"), other: 0, start, stop: now.getTime() },
+      summary: {
+        tests: tests.length,
+        passed: count("passed"),
+        failed: count("failed"),
+        pending: 0,
+        skipped: count("skipped"),
+        other: 0,
+        start,
+        stop: now.getTime(),
+      },
       tests,
       environment: { commit: run.commit, extra: { scope: run.scope } },
     },
