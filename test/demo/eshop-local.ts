@@ -1,12 +1,11 @@
 // Simulated first agent task on eShopOnWeb with a small local model (#904, option 2): the same setup as test/demo/eshop.ts, but the "local"
 // profile runs DEMO_MODEL (default qwen3:4b) through Ollama, and this script acts as an autopilot person: it starts the thread the lead offers,
 // allows every ask, approves a proposal when one shows up, nudges an idle thread twice, then runs all checks. It never fails on what the model
-// does; it writes summary.md, screenshots and the Wizard's event logs to DEMO_SHOTS so a person can judge the run.
+// does; it writes summary.md (also printed to the log), screenshots and the Wizard's event logs to DEMO_SHOTS so a person can judge the run.
 // Usage: DEMO_REPO=<adopted eShopOnWeb repo> npx tsx test/demo/eshop-local.ts. Needs npm run wizard:build, Ollama with the model, and .NET 8.
 import { cpSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { tellLead } from "../feature/wizard.ts";
-import { ASK, startRun } from "./eshop-setup.ts";
+import { ASK, askLead, startRun } from "./eshop-setup.ts";
 
 const MODEL = process.env.DEMO_MODEL ?? "qwen3:4b";
 const end = Date.now() + Number(process.env.DEMO_MINUTES ?? 120) * 60_000;
@@ -24,12 +23,14 @@ const note = (line: string) => {
 };
 
 try {
-  await tellLead(page, ASK, "eshop");
+  await askLead(page, ASK, 20 * 60_000);
+  const asked = Date.now();
+  note("Asked the lead");
   const card = page.locator(".card", { hasText: "Start a thread?" });
   await card.waitFor({ timeout: 45 * 60_000 });
   await shot("start-card");
   await card.getByRole("button", { name: "Start", exact: true }).click();
-  note("Lead offered a thread; started it");
+  note(`Lead offered a thread after ${Math.round((Date.now() - asked) / 60_000)} min; started it`);
   const thread = page.getByRole("list", { name: "Threads" }).getByRole("button").first();
   await thread.waitFor({ timeout: 60_000 });
   await thread.click();
@@ -89,11 +90,13 @@ try {
   notes.push("", "Thread text:", "", (await pane.innerText()).slice(-6000));
 } catch (e) {
   note(`Run broke: ${e instanceof Error ? e.message.split("\n")[0] : String(e)}`);
+  notes.push("", "Page text:", "", (await page.innerText("body").catch(() => "")).slice(-4000));
   await page.screenshot({ path: join(shots, "error.png") }).catch(() => undefined);
 } finally {
   await wizard.close();
   const logs = join(repo, ".factory/wizard");
   if (existsSync(logs)) cpSync(logs, join(shots, "wizard-logs"), { recursive: true, filter: (f) => !f.includes("worktrees") });
   writeFileSync(join(shots, "summary.md"), `# Local model run on eShopOnWeb\n\n${notes.join("\n")}\n`);
+  console.log(notes.join("\n"));
 }
 console.log(`Saved the screenshots and summary in ${shots}`);
