@@ -3,6 +3,7 @@
 // Once a turn has run a command, fetched a page, used a connector or listed new issues, the lead has read outside text, so its next threads need a person's OK.
 // Each user message carries the GitHub sign-in state when it is new, so the lead asks for sign-in before issue or PR work.
 // With several repos the lead learns each one's about line and state, may read the checked-out ones, and never reads a zone closed in that repo.
+// A second start for a project whose lead is still starting is refused, so clicking Start twice makes one lead, not two.
 // After the project's review_by date, the primer tells the lead to ask once whether the context is still right.
 // The primer carries the project context (wizard/server/context.ts), read fresh at each start. Claude agents get it in the system prompt, others
 // in the first message. Threads never get it; the lead puts what a thread needs into its task brief. Before each later message the lead reads
@@ -200,6 +201,7 @@ export class Lead {
 
 export class Leads {
   private readonly leads = new Map<string, Lead>();
+  private readonly starting = new Set<string>();
 
   constructor(
     private readonly repo: string,
@@ -229,13 +231,19 @@ export class Leads {
   }
 
   async start(name: string): Promise<string> {
-    const project = readProject(this.repo, name);
-    const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () =>
-      this.repos(project),
-    );
-    this.leads.set(lead.id, lead);
-    await lead.start();
-    return lead.id;
+    if (this.starting.has(name)) throw new Error(`The lead for ${name} is still starting`);
+    this.starting.add(name);
+    try {
+      const project = readProject(this.repo, name);
+      const lead = new Lead(project, this.repo, this.hub, this.config, this.connect, this.log, await this.mcpServers(project), this.gh, () =>
+        this.repos(project),
+      );
+      this.leads.set(lead.id, lead);
+      await lead.start();
+      return lead.id;
+    } finally {
+      this.starting.delete(name);
+    }
   }
 
   report(project: string, text: string, ask = true, thread?: string): void {
