@@ -5,6 +5,7 @@
 # Two short steps (Welcome, Finish) in our look: the side panel and header come from npm run brand:art, the pages from brand/installer/installer.nsh.
 # main.js, mcp.js and factory.js carry their packages (esbuild bundles them in wizard:build), so no node_modules ship: about 40 MB less unpacked and a faster start.
 # ripgrep ships as an extra resource (resources/ripgrep), since agents run it as a program.
+# Linux gets a .deb (sets up the Chromium sandbox, the pick on Ubuntu) and an AppImage, x64, with the 1024 px icon from npm run brand:art (specs/mac-linux-installers/proposal.md).
 # Electron fuses lock the packaged app: it loads only its own app.asar and checks its hash, ignores NODE_OPTIONS and encrypts cookies.
 # runAsNode stays on, since the Wizard runs its tool server (mcp.js) and the factory CLI (factory.js) with ELECTRON_RUN_AS_NODE. --inspect
 # stays on too: Playwright needs it to drive the packaged app in the installer test (installer.yml).
@@ -17,6 +18,8 @@ directories:
 extraMetadata:
   name: factory-wizard
   main: dist/wizard/main.js
+  homepage: https://github.com/lauPhilip/au-btech-agentic-software-factory
+  description: Run and review coding agents in your own repo
 electronFuses:
   runAsNode: true
   enableCookieEncryption: true
@@ -67,5 +70,16 @@ linux:
   extraResources:
     - from: node_modules/@vscode/ripgrep-linux-x64/bin
       to: ripgrep
-  target: dir
+  target:
+    - target: deb
+      arch: [x64]
+    - target: AppImage
+      arch: [x64]
   executableName: factory-wizard
+  icon: dist/brand/icon.png
+  category: Development
+  synopsis: Run and review coding agents in your own repo
+  maintainer: Factory Wizard <92298088+lauPhilip@users.noreply.github.com>
+  artifactName: Factory-Wizard-${version}-linux-${arch}.${ext}
+deb:
+  packageCategory: devel
