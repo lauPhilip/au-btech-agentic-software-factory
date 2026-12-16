@@ -1,6 +1,6 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
 // the host proxy (git included), new connectors from a template, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard
-// project, the store's search and shelves, and the e-conomic connector against recorded answers.
+// project, the store's search, shelves and saved keys, and the e-conomic connector against recorded answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
@@ -149,6 +149,8 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
   const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
   const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
   assert.deepEqual(state.projects[0].connectors, ["economic"]);
+  const saved = { sap: { settings: { SAP_HOST: "s4.example.com" }, keys: ["SAP_PASSWORD"] } };
+  assert.deepEqual(reduce({ ...state, error: "old" }, { type: "connector.keys", data: saved }).connectorKeys, saved);
 });
 
 const connectorHostsFor = connectorHosts(".");

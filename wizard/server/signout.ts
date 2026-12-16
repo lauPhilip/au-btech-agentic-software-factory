@@ -67,14 +67,21 @@ export class IdleWatch {
   }
 }
 
-export function registerSignOut(hub: Hub, settings: SignOutSettings, idle: Idle, busy: () => boolean, stopAgents: () => Promise<void>, forget: () => void): IdleWatch {
+export function registerSignOut(
+  hub: Hub,
+  settings: SignOutSettings,
+  idle: Idle,
+  busy: () => boolean,
+  stopAgents: () => Promise<void>,
+  forget: () => Promise<void>,
+): IdleWatch {
   const watch = new IdleWatch(
     settings,
     idle,
     busy,
     async (reason) => {
       await stopAgents();
-      forget();
+      await forget();
       hub.broadcast({ type: "signout.done", data: { reason, minutes: settings.minutes } });
     },
     (seconds) => hub.broadcast({ type: "signout.warning", data: { seconds } }),
