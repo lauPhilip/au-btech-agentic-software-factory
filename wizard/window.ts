@@ -1,5 +1,6 @@
 // Factory Wizard main window: serves the built UI over the app scheme and opens the window, wiring IPC to the hub, zoom keys,
 // external links and the close handshake (the UI plays its switch-off, then sends window.close, or it closes after QUIT_MS).
+// The setup window (setup-window.ts) uses the same code with its own page, setup.html; serveUi only serves the scheme once.
 import { BrowserWindow, ipcMain, protocol, shell, type IpcMainEvent, type WebContents } from "electron";
 import { watchFile } from "node:fs";
 import type { Client, Hub } from "./server/hub.ts";
@@ -12,10 +13,10 @@ import { windowAction } from "./frame.ts";
 const QUIT_MS = 1000;
 
 export function serveUi(paths: AppPaths): void {
-  protocol.handle(SCHEME, (request) => uiResponse(paths.ui, request.url));
+  if (!protocol.isProtocolHandled(SCHEME)) protocol.handle(SCHEME, (request) => uiResponse(paths.ui, request.url));
 }
 
-export function openWindow(hub: Hub, paths: AppPaths): void {
+export function openWindow(hub: Hub, paths: AppPaths, file = "index.html"): BrowserWindow {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -72,6 +73,6 @@ export function openWindow(hub: Hub, paths: AppPaths): void {
     ipcMain.off("wizard:ready", ready);
     ipcMain.off("wizard:send", receive);
   });
-  const page = process.env.FACTORY_WIZARD_PAGE;
-  void win.loadURL(`${SCHEME}://app/index.html${page ? `#${encodeURIComponent(page)}` : ""}`);
+  void win.loadURL(`${SCHEME}://app/${file}${process.env.FACTORY_WIZARD_PAGE ? `#${encodeURIComponent(process.env.FACTORY_WIZARD_PAGE)}` : ""}`);
+  return win;
 }
