@@ -14,6 +14,8 @@ import { checkTools, SETUP_TOOLS } from "../wizard/server/setup.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { npxBroken } from "../wizard/ui/tools.ts";
 import { cloneTarget, registerSetupFlow, type Folder } from "../wizard/server/setup-flow.ts";
+import { checkProject, hostHints, projectName, projectStep } from "../wizard/server/setup-project.ts";
+import { answersProblem, questions } from "../wizard/ui/setup-form.ts";
 import type { AgentStatusView } from "../wizard/ui/types.ts";
 
 const ANSWERS: Answers = { organisation: "Acme Corp", owner: "@acme-lead", mode: "manual", ref: "v9.9.9" };
@@ -183,6 +185,7 @@ test("the setup page picks a repo or clones one, and says whether it can be set 
   const picks = [clean, dirty, parent];
   const run: Run = (command, args, cwd) => {
     if (command !== "gh") return realRun(command, args, cwd);
+    if (args[0] === "api") return Promise.resolve({ code: 0, out: "acme-lead\n" });
     const dest = args[3];
     mkdirSync(dest);
     execFileSync("git", ["init", "-q"], { cwd: dest });
@@ -199,13 +202,57 @@ test("the setup page picks a repo or clones one, and says whether it can be set 
   client.receive({ type: "setup.get" });
   assert.ok((got.at(-1)?.data as { name: string }[]).some((t) => t.name === "uv"));
   client.receive({ type: "setup.pick" });
-  assert.deepEqual(await next("setup.folder"), { path: clean, github: "acme/shop" });
+  assert.deepEqual(await next("setup.folder"), { path: clean, github: "acme/shop", name: projectName(clean), hosts: [] });
   got.length = 0;
   client.receive({ type: "setup.pick" });
   assert.equal(((await next("setup.folder")) as Folder).problem, "The repo has unsaved changes. Commit or stash them first.");
   client.receive({ type: "setup.clone", data: { github: "not a repo" } });
   assert.deepEqual(got.at(-1), { type: "error", data: "Write the repo as owner/name, as on GitHub." });
   client.receive({ type: "setup.clone", data: { github: "acme/shop" } });
-  assert.deepEqual(await next("setup.folder"), { path: join(parent, "shop") });
+  assert.deepEqual(await next("setup.folder"), { path: join(parent, "shop"), name: "shop", hosts: [] });
+  client.receive({ type: "setup.whoami" });
+  assert.equal(await next("setup.whoami"), "@acme-lead");
   assert.equal(cloneTarget("acme/shop", "/p"), join("/p", "shop"));
+});
+
+test("the first project step adds the project with its agent, and agent_hosts gets the defaults plus what the build needs", async () => {
+  const dir = repo({ "app/pom.xml": "<project/>", "web/libman.json": "{}", "factory/wizard.yaml": "# Wizard settings\nagent: claude\n" });
+  assert.deepEqual(hostHints(dir), [
+    "repo.maven.apache.org",
+    "repo1.maven.org",
+    "services.gradle.org",
+    "plugins.gradle.org",
+    "api.cdnjs.com",
+    "cdnjs.cloudflare.com",
+  ]);
+  assert.equal(projectName("/code/My Shop_2"), "my-shop-2");
+  const p = { name: "shop", description: "The web shop.", agent: "claude", github: "acme/shop", hosts: ["api.cdnjs.com"] };
+  assert.equal(checkProject(p), undefined);
+  assert.match(checkProject({ ...p, github: "" })!, /GitHub remote/);
+  assert.match(checkProject({ ...p, name: "My Shop" })!, /small letters/);
+  const r = await projectStep(p).run(ctx(dir, fake().run));
+  assert.ok(r.ok, r.log.join());
+  const project = readFileSync(join(dir, "factory/projects/shop/project.yaml"), "utf8");
+  assert.match(project, /^agent: claude$/m);
+  assert.match(project, /github: acme\/shop/);
+  const wizard = readFileSync(join(dir, "factory/wizard.yaml"), "utf8");
+  assert.match(wizard, /^# Wizard settings$/m);
+  assert.match(wizard, /- api\.cdnjs\.com/);
+  assert.match(wizard, /- registry\.npmjs\.org/);
+  assert.ok((await projectStep(p).run(ctx(dir, fake().run))).ok, "runs again without error");
+});
+
+test("the questions come from copier.yml, and the answers must be whole before setup can run", () => {
+  const qs = questions(readFileSync(join(import.meta.dirname, "../copier.yml"), "utf8"));
+  assert.deepEqual(
+    qs.map((q) => q.key),
+    ["organisation", "owner", "starting_mode"],
+  );
+  assert.deepEqual(qs[2].choices, ["manual", "auto"]);
+  const good = { values: { organisation: "Acme", owner: "@acme-lead" }, name: "shop", description: "The web shop.", hosts: true };
+  assert.equal(answersProblem(good, "acme/shop", qs), undefined, "starting_mode falls back to its default");
+  assert.match(answersProblem({ ...good, values: { owner: "@a" } }, "acme/shop", qs)!, /Name of your organisation/);
+  assert.match(answersProblem({ ...good, values: { ...good.values, owner: "acme" } }, "acme/shop", qs)!, /starts with @/);
+  assert.match(answersProblem({ ...good, name: "Shop" }, "acme/shop", qs)!, /small letters/);
+  assert.match(answersProblem(good, undefined, qs)!, /no GitHub remote/);
 });
