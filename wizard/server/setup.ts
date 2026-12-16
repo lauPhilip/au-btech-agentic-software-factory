@@ -1,10 +1,10 @@
 // Setup check for the Wizard: finds Node, npx, git and gh on PATH and the repo's own node_modules, which the checks need. A repo with no package.json needs none: its checks use the Wizard's own factory CLI.
 // The installer does not bundle these tools, so the Wizard says what is missing and where to get it, with an Install button on Windows
-// (install.ts). The check itself only looks at files. Setting up a new factory also needs uv, for Copier (SETUP_TOOLS).
+// (tool-install.ts). The check itself only looks at files. Setting up a new factory also needs uv, for Copier (SETUP_TOOLS).
 import { existsSync, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import type { Hub } from "./hub.ts";
-import { addInstallDirs, installCommand, PAGES, registerInstall } from "./install.ts";
+import { addInstallDirs, installCommand, PAGES, registerInstall } from "./tool-install.ts";
 import { openConsole, type Open } from "./github.ts";
 
 export interface SetupItem {

@@ -64,7 +64,7 @@ const checks: Record<string, Check> = {
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error(
-    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
+    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret|--key <VAR>",
   );
   console.error("       factory export-events [--content] | factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json]");

@@ -1,7 +1,7 @@
 # Copier configuration: lets companies copy this template into their repository and later pull new versions with `copier update`.
 # It copies only the factory config (rules, skills, factory/, docs, workflows). The CLI comes in with npm as a dev dependency, and Factory Wizard
 # from its installer. It never copies this project's own licence, community files, specs, tooling or samples (domain/refunds, integrations/economic),
-# and keeps the adopter's README, .gitignore and dependabot.yml.
+# and keeps the adopter's README, .gitignore and dependabot.yml. Tooling excludes start with / so they match only the top folder, not a connector's src/.
 _min_copier_version: "9.0.0"
 
 _exclude:
@@ -22,11 +22,11 @@ _exclude:
   - "!specs/templates"
   - "!specs/templates/**"
   - "factory/decisions/0*"
-  - src
-  - test
-  - wizard
-  - bin
-  - brand
+  - /src
+  - /test
+  - /wizard
+  - /bin
+  - /brand
   - package.json
   - package-lock.json
   - tsconfig.json
@@ -43,6 +43,9 @@ _exclude:
   - "domain/refunds"
   - "integrations/economic"
   - knip.json
+  - eslint-suppressions.json
+  - .prettierignore
+  - .dependency-cruiser.cjs
   - "factory/health/tools.yaml"
   - "factory/health/exceptions.yaml"
   - "factory/health/baseline.json"

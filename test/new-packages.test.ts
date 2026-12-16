@@ -143,6 +143,7 @@ test("factory packages checks the packages a range adds, and makes no call when 
     const env = { FACTORY_OSV_URL: server.url, FACTORY_NPM_URL: server.url, FACTORY_DOWNLOADS_URL: server.url };
     const { dir, commit } = repo();
     commit(`(add): app${TRAILER}`, { "package.json": "{}", "package-lock.json": lock({}) });
+    assert.doesNotMatch((await run(dir, env, "packages", "HEAD~1..HEAD")).err, /fatal/, "a new lockfile prints no git error");
     commit(`(add): readme${TRAILER}`, { "README.md": "hi\n" });
     assert.equal((await run(dir, env, "packages", "HEAD~1..HEAD")).code, 0);
     assert.deepEqual(server.hits, []);

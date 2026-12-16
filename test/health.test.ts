@@ -57,14 +57,22 @@ test("factory check health reads the exceptions file from a repo", () => {
   }
 });
 
-test("Knip JSON and Vulture or dotnet lines become findings", () => {
+test("Knip JSON and Vulture or dotnet lines become findings, but not a connector file the Wizard runs", () => {
   const knip = JSON.stringify({
     issues: [
       { file: "src/a.ts", exports: [{ name: "x" }], types: [{ name: "T" }], unlisted: [{ name: "u" }], files: [] },
       { file: "src/b.ts", files: [{ name: "src/b.ts" }], classMembers: { C: [{ name: "m" }] } },
+      { file: "integrations/crm/src/server.mts", files: [{ name: "integrations/crm/src/server.mts" }] },
+      { file: "integrations/crm/src/tools.mts", files: [], exports: [{ name: "old" }] },
     ],
   });
-  assert.deepEqual(parseKnip(knip).map(findingKey), ["knip:src/a.ts:x", "knip:src/a.ts:T", "knip:src/b.ts:src/b.ts", "knip:src/b.ts:m"]);
+  assert.deepEqual(parseKnip(knip).map(findingKey), [
+    "knip:src/a.ts:x",
+    "knip:src/a.ts:T",
+    "knip:src/b.ts:src/b.ts",
+    "knip:src/b.ts:m",
+    "knip:integrations/crm/src/tools.mts:old",
+  ]);
   const lines = "src/app.py:12: unused function 'old' (60% confidence)\r\n.\\Web\\Home.cs(40,17): warning IDE0051: Private member 'Home.Gone' is unused\nnoise";
   assert.deepEqual(parseLines(lines, "x").map(findingKey), ["x:src/app.py:old", "x:Web/Home.cs:Home.Gone"]);
 });

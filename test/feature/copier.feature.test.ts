@@ -37,7 +37,7 @@ test("copier keeps the adopter's LICENSE, README, .gitignore and .gitattributes,
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
-test("copier leaves out this project's own licence, community files, specs and tooling, and adds the checks and depends-on workflows", () => {
+test("copier leaves out this project's own licence, community files, specs, tooling and lint files, keeps connector code, and adds the checks and depends-on workflows", () => {
   const dir = adopterRepo({});
   copy(dir);
   const ours = ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff", "CHANGELOG.md"];
@@ -55,6 +55,9 @@ test("copier leaves out this project's own licence, community files, specs and t
   assert.equal(order.jobs["depends-on"].steps.at(-1).run, "npm run factory -- depends-on");
   assert.equal(order.concurrency.group, "depends-on-${{ github.event.pull_request.number }}");
   for (const folder of ["rules", "skills", "factory", "docs", "integrations"]) assert.ok(existsSync(join(dir, folder)), folder);
+  for (const file of ["eslint-suppressions.json", ".prettierignore", ".dependency-cruiser.cjs"]) assert.ok(!existsSync(join(dir, file)), file);
+  assert.ok(existsSync(join(dir, "integrations/hubspot/src/server.mts")), "connectors keep their code");
+  assert.ok(existsSync(join(dir, "integrations/_lib/http.mts")));
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
 });
@@ -80,6 +83,8 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
   assert.ok(!zones.some((z) => z.name === "tooling" || z.name === "wizard"));
   assert.ok(!existsSync(join(dir, "domain/refunds")) && !existsSync(join(dir, "integrations/economic")), "no samples");
   assert.ok(!readFileSync(join(dir, "factory/wizard.yaml"), "utf8").includes("@lauPhilip"));
+  assert.match(readFileSync(join(dir, "integrations/hubspot/connector.yaml"), "utf8"), /^owner: "@acme\/platform"$/m);
+  assert.match(readFileSync(join(dir, ".gitignore"), "utf8"), /^\.factory\/$/m);
   execFileSync("git", ["add", "."], { cwd: dir });
   execFileSync(
     "git",

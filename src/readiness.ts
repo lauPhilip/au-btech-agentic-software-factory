@@ -2,7 +2,7 @@
 // such as no test command, a program missing from PATH, tracked secret files or no zone agents may work in. No dead-code tool is a warning. With run, it also runs each check
 // once on the current commit, since a check that already fails makes every thread look broken. The probe does the I/O, so tests can fake it.
 // A check that runs an npm script package.json does not have blocks at once, without running, with a plain fix. A failed run's fix shows
-// its last useful line, not npm's "complete log" path.
+// its last useful line, not npm's "complete log" path. {base} becomes HEAD, since no agent has changed anything yet.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -82,7 +82,7 @@ function stepItems(steps: Step[], probe: Probe, run: boolean, scripts: Set<strin
       continue;
     }
     if (!run) continue;
-    const result = probe.run(step.run!);
+    const result = probe.run(step.run!.replaceAll("{base}", "HEAD"));
     items.push(
       result.ok
         ? { name: `check ${step.name}`, level: "ok", detail: "passes on this commit" }
