@@ -65,7 +65,7 @@ triggers:
 - `tool` is the connector folder and the tool name.
 - `args` are the tool's inputs.
 
-The Wizard runs a job while it is open. A job first runs when the Wizard opens, then every `minutes`.
+The Wizard runs a job while it runs, also when its window is closed (see [Keep jobs running](wizard.md#keep-jobs-running)). A job first runs when the Wizard starts, then every `minutes`.
 
 ### What may run
 
