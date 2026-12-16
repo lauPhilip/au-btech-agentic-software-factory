@@ -1,5 +1,5 @@
-// Feature tests for the connector store: the real Wizard runs on a test repo with a draft and a reviewed connector. The tests open the
-// Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
+// Feature tests for the connector store: the real Wizard runs on a test repo with two drafts (e-conomic and signals, not the connectors
+// added later) and a reviewed connector. The tests open the Store page from the Desktop, use the shelves and the search, open a card to see its hosts, the draft warning and what each tool may do, and add a
 // connector to the project with its button, which writes project.yaml and the event log and shows it under Added. The sap connector alone
 // forms the lethal trio, so adding it shows a warning until it is removed.
 import { after, before, test } from "node:test";
@@ -39,7 +39,8 @@ before(async () => {
   repo = mkdtempSync(join(tmpdir(), "wizard-repo-"));
   home = mkdtempSync(join(tmpdir(), "wizard-home-"));
   cpSync("factory", join(repo, "factory"), { recursive: true });
-  cpSync("integrations", join(repo, "integrations"), { recursive: true });
+  const only = (src: string) => !/^integrations[\\/][a-z0-9-]+([\\/]|$)/.test(src) || /^integrations[\\/](economic|signals)([\\/]|$)/.test(src);
+  cpSync("integrations", join(repo, "integrations"), { recursive: true, filter: only });
   mkdirSync(join(repo, "integrations/sap"));
   writeFileSync(join(repo, "integrations/sap/connector.yaml"), sap);
   writeFileSync(join(repo, "factory/wizard.yaml"), `agent: claude\nagents:\n  claude: { command: node, args: [${JSON.stringify(fake)}] }\nevent_log: local\n`);
@@ -92,7 +93,9 @@ test("Add to project writes project.yaml, the tool policy and the event log, and
   assert.match(readFileSync(file, "utf8"), /^connectors:\n {2}- economic$/m);
   assert.ok(existsSync(join(repo, "factory/permissions.json")));
   const logs = join(repo, ".factory/wizard");
-  const lines = readdirSync(logs).filter((f) => f.endsWith(".jsonl")).flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
+  const lines = readdirSync(logs)
+    .filter((f) => f.endsWith(".jsonl"))
+    .flatMap((f) => readFileSync(join(logs, f), "utf8").trim().split("\n"));
   assert.ok(lines.some((l) => /"type":"connector.added".*"actor":"human"|"actor":"human".*"type":"connector.added"/.test(l)));
 });
 
