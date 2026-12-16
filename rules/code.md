@@ -9,7 +9,7 @@ review_by: 2027-06-11
 
 | Rule | Enforced by |
 | --- | --- |
-| Comments only at the top of a file, describing what the file is for | `factory check files` in CI |
+| Comments only at the top of a file, describing what the file is for | `factory check files` in CI, and ESLint `factory/top-comments` in the editor |
 | No comments on functions, classes or individual lines | `factory check files` in CI |
 | At most 300 lines of code per file | `factory check files` in CI, and ESLint `max-lines` for TypeScript |
 | Every promise is awaited or handled, and none is passed where a plain value is expected | ESLint `no-floating-promises` and `no-misused-promises` |
