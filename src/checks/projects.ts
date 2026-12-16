@@ -50,19 +50,19 @@ export function checkProject(
   return violations;
 }
 
-export function agentNames(wizardPath = "factory/wizard.yaml"): string[] {
+function agentNames(wizardPath = "factory/wizard.yaml"): string[] {
   const wizard = existsSync(wizardPath) ? (parse(readFileSync(wizardPath, "utf8")) ?? {}) : {};
   return ["claude", ...Object.keys(wizard.agents ?? {})];
 }
 
-export function modelAgentNames(wizardPath = "factory/wizard.yaml"): string[] {
+function modelAgentNames(wizardPath = "factory/wizard.yaml"): string[] {
   const wizard = existsSync(wizardPath) ? (parse(readFileSync(wizardPath, "utf8")) ?? {}) : {};
   return Object.entries((wizard.agents ?? {}) as Record<string, { model_env?: string }>)
     .filter(([, a]) => a?.model_env)
     .map(([name]) => name);
 }
 
-export function connectorNames(root = "integrations"): string[] {
+function connectorNames(root = "integrations"): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(join(root, d.name, "connector.yaml")))
