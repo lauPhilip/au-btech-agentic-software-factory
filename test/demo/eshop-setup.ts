@@ -1,11 +1,13 @@
 // Shared setup for the simulated eShopOnWeb runs (test/demo/eshop.ts, scripted agent; test/demo/eshop-local.ts, small local model): adds an
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that, opens the real
-// Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS.
+// Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
+// cdnjs when it builds, so agent_hosts gets that host on top of the defaults, as an adopter would add it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { openWizard, pickProject, type Wizard } from "../feature/wizard.ts";
+import { DEFAULT_CONFIG } from "../../wizard/server/config.ts";
 
 export const ROOT = resolve(import.meta.dirname, "../..");
 export const ASK = "Basket totals are untested for empty baskets. Pin down what the code does today before anyone changes it.";
@@ -26,6 +28,7 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   const repo = resolve(process.env.DEMO_REPO);
   const shots = resolve(process.env.DEMO_SHOTS ?? join(ROOT, ".factory/demo/eshop"));
   const yaml = parseDocument(readFileSync(join(repo, "factory/wizard.yaml"), "utf8"));
+  yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com"]);
   for (const [path, value] of Object.entries(settings)) yaml.setIn(path.split("."), value);
   writeFileSync(join(repo, "factory/wizard.yaml"), yaml.toString());
   mkdirSync(join(repo, "factory/projects/eshop"), { recursive: true });
