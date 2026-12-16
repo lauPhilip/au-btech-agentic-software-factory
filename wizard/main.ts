@@ -54,7 +54,7 @@ import {
   type Project,
 } from "./server/projects.ts";
 import { addRecent, startRepo } from "./server/repos.ts";
-import { welcome } from "./welcome.ts";
+import { SETUP, welcome } from "./welcome.ts";
 import { setupWindow } from "./setup-window.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
@@ -88,7 +88,8 @@ function main(): void {
   const hold = () => undefined;
   app.on("window-all-closed", hold);
   void app.whenReady().then(async () => {
-    const repo = setup ? await setupWindow(PATHS).then((r) => r && pickRepo(r)) : await pickRepo(flag);
+    const first = setup ? SETUP : await pickRepo(flag);
+    const repo = first === SETUP ? await setupWindow(PATHS).then((r) => r && pickRepo(r)) : first;
     if (repo) start(repo);
     else app.quit();
     app.off("window-all-closed", hold);
@@ -98,7 +99,7 @@ function main(): void {
 async function pickRepo(flag: string | undefined): Promise<string | undefined> {
   const file = join(app.getPath("userData"), "repos.json");
   const repo = startRepo(flag, process.cwd(), app.isPackaged, file) ?? (await welcome(PATHS.icon));
-  if (repo) addRecent(file, repo);
+  if (repo && repo !== SETUP) addRecent(file, repo);
   return repo;
 }
 

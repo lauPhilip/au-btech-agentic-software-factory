@@ -1,5 +1,5 @@
-// Welcome window page: plain HTML for a data: URL, with no script. It says what a factory repo is and offers Open a factory repo (welcome:open),
-// the setup guide and Quit (welcome:quit); a note, such as "not a factory repo", shows as an alert. No Electron here, so unit tests can render it.
+// Welcome window page: plain HTML for a data: URL, with no script. It says what a factory repo is and offers Set up a new factory
+// (welcome:setup), Open a factory repo (welcome:open), the setup guide and Quit (welcome:quit); a note, such as "not a factory repo", shows as an alert. No Electron here, so unit tests can render it.
 export const GUIDE = "https://github.com/lauPhilip/au-btech-agentic-software-factory/blob/main/docs/getting-started-windows.md";
 export const NOT_A_REPO = "That folder has no factory/ folder, so it is not a factory repo. Pick the top folder of a repo set up with the template.";
 
@@ -24,11 +24,12 @@ a.main{font-weight:600}
 <section>
 <p>Factory Wizard runs coding agents on your code, under your company's rules. A person approves every plan and every change.</p>
 <p>It works on a <b>factory repo</b>: your repository with the template's <code>factory/</code> folder and rules added.</p>
-<p>Already have one? Open it. If not, follow the setup guide (about an hour), then come back and open it.</p>
+<p>No factory repo yet? Set one up here in a few minutes: pick your repo, answer three questions, and the Wizard does the rest.</p>
 ${note ? `<p class="note" role="alert">${esc(note)}</p>` : ""}
 <div class="row">
-<a class="main" href="welcome:open">Open a factory repo</a>
-<a href="${GUIDE}" target="_blank" rel="noreferrer">How to set one up</a>
+<a class="main" href="welcome:setup">Set up a new factory</a>
+<a href="welcome:open">Open a factory repo</a>
+<a href="${GUIDE}" target="_blank" rel="noreferrer">Set up in a terminal</a>
 <a href="welcome:quit">Quit</a>
 </div>
 </section></main></body></html>`;
