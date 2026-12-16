@@ -1,0 +1,46 @@
+# ServiceNow connector: IT service management, read only, through the Table API with OAuth client credentials.
+# The Connect form asks for the instance name and an OAuth client's ID and secret. The Wizard mints a token of at most 60 minutes from
+# them; the connector never sees the secret. See feature-map.md for setup in ServiceNow.
+name: servicenow
+description: ServiceNow (incidents, changes, problems, CMDB, knowledge), read only, through the Table API
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/servicenow/src/server.mts"]
+hosts:
+  - "${SN_INSTANCE}.service-now.com"
+settings:
+  SN_INSTANCE: { label: Instance name, help: "The part before .service-now.com, such as dev12345" }
+keys:
+  SN_CLIENT_ID: { label: Client ID, help: "System OAuth, Application Registry, your client credentials app" }
+  SN_CLIENT_SECRET: { label: Client secret }
+secrets:
+  - SN_TOKEN
+mint:
+  SN_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://${SN_INSTANCE}.service-now.com/oauth_token.do
+    --client-id SN_CLIENT_ID --client-secret SN_CLIENT_SECRET
+check: sn_list_incidents
+
+tools:
+  read:
+    - sn_list_incidents
+    - sn_get_incident
+    - sn_list_changes
+    - sn_list_problems
+    - sn_list_config_items
+    - sn_list_knowledge
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - sn_list_incidents
+    - sn_get_incident
+  untrusted_input:
+    - sn_list_incidents
+    - sn_get_incident
+    - sn_list_knowledge
