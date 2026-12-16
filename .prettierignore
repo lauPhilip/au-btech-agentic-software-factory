@@ -8,7 +8,6 @@ test/checks.test.ts
 test/wizard.test.ts
 test/agents.test.ts
 test/connectors.test.ts
-test/verify.test.ts
 
 # Generated from brand/tokens/tokens.json; test/tokens.test.ts compares it word for word.
 brand/tokens/_tokens.scss
