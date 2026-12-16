@@ -5,15 +5,15 @@
 // model. A thread gets the six tools it needs to read, change and test code, plus the connectors it was given.
 export type Slim = "lead" | "thread";
 
-export const LEAD_LINE = "To get work done, call mcp__wizard__start_thread with a short title and the full task. Never write files yourself.";
+const LEAD_LINE = "To get work done, call mcp__wizard__start_thread with a short title and the full task. Never write files yourself.";
 
-export const THREAD_PROMPT = [
+const THREAD_PROMPT = [
   "You are a coding agent in a git worktree of this repo. Do the task in the first message and nothing else.",
   "Read AGENTS.md and the files you change first. Keep the change small. Run the tests the task or AGENTS.md names.",
   "When it works, commit with git. Then say in two or three short sentences what you changed and how you tested it.",
 ].join(" ");
 
-export const THREAD_TOOLS = ["Read", "Write", "Edit", "Bash", "Glob", "Grep"];
+const THREAD_TOOLS = ["Read", "Write", "Edit", "Bash", "Glob", "Grep"];
 
 export const STATION_TOOLS = ["mcp__wizard__list_new_issues", "mcp__wizard__classify_issue", "mcp__wizard__grill_issue"];
 

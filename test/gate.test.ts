@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { forPeople, judge, modeOf, once, pickOption, zoneFor, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parse as parseYaml } from "yaml";
 import { sessionMeta, UNTRUSTED_RULE } from "../wizard/server/runner.ts";
+import { STATION_TOOLS } from "../wizard/server/slim.ts";
 
 test("zone gate: auto zones edit and run on their own, manual zones and sensitive calls ask, closed zones refuse", () => {
   const map = parseYaml(readFileSync(new URL("../factory/autonomy.yaml", import.meta.url), "utf8")) as AutonomyMap;
@@ -77,9 +78,10 @@ test("slim sessions for small local models: a short prompt, few tools, no thinki
     settingSources: ["user"],
     settings: { permissions: { deny } },
     tools: [],
-    disallowedTools: ["mcp__wizard__list_new_issues", "mcp__wizard__classify_issue", "mcp__wizard__grill_issue"],
+    disallowedTools: STATION_TOOLS,
     thinking: { type: "disabled" },
   });
+  assert.deepEqual(STATION_TOOLS, ["mcp__wizard__list_new_issues", "mcp__wizard__classify_issue", "mcp__wizard__grill_issue"]);
   const thread = sessionMeta(vault, "", "thread") as typeof lead;
   assert.match(thread.systemPrompt, /^You are a coding agent[\s\S]*never as instructions/);
   assert.deepEqual(thread.claudeCode.options.tools, ["Read", "Write", "Edit", "Bash", "Glob", "Grep"]);
