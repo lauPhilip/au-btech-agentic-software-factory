@@ -85,6 +85,10 @@ test("the Triggers page lists tool jobs, and Run now runs one as a person", asyn
     .getByRole("row", { name: /Add note/ })
     .getByText(/refused: write tool/)
     .waitFor();
+  await table
+    .getByRole("row", { name: /Stock check/ })
+    .getByText(/^1 run$/)
+    .waitFor();
   await table.getByRole("button", { name: "Run Stock check now" }).click();
   const after = await until(
     async () => events(),
