@@ -9,8 +9,8 @@ import { parse } from "yaml";
 import { revertHistory, type Gh } from "../events/followup.js";
 import { modeOf, type AutonomyZone, type Mode } from "../autonomy.js";
 
-export const MIN_PRS = 20;
-export const MIN_APPROVAL = 0.9;
+const MIN_PRS = 20;
+const MIN_APPROVAL = 0.9;
 const AGENT = /claude|copilot|codex|gemini|\[bot\]/i;
 
 export interface ZoneAdvice {
