@@ -43,6 +43,16 @@ Every tool the server offers goes in exactly one class:
 | `irreversible` | Cannot be undone, such as booking an invoice | Only with the connector owner's approval |
 | `deny` | Never available to agents, such as raw API passthrough | No |
 
+## Write tools
+
+Connectors built on `_lib` can offer write tools next to the read tools. Each one is a row in a `WRITES` table: inputs, `POST` or `PATCH`, path and JSON body (see `_lib/write.mts`). They follow three rules:
+
+- Only changes a person can undo, such as a draft invoice, a new record, a comment or a field update. Booking, sending, paying and deleting are `irreversible` and not built yet.
+- Each one sits under `write` in `connector.yaml`. The Wizard asks a person before every call, in manual and auto zones.
+- Writes stay off until the person sets the connector's `<NAME>_WRITES` setting to `on` in the Connect form. Turn it on only for a test or sandbox account. While it is off, a write tool answers "writes are off" and calls nothing.
+
+Write tools count as a way out for the lethal trio check (`src/trio.ts`). Some connectors also read private data and untrusted text. A project that adds one of those needs `allow_trio` and a decision record.
+
 ## Making a new connector
 
 ```bash

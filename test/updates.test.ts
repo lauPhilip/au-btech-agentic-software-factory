@@ -1,6 +1,6 @@
 // Tests for the Wizard update check: reading versions and release notes, which releases count, when checks may run, the saved switch and
 // skipped version, the hub messages the UI sends, and when the Update button shows. Also auto-update (install.ts): where it may install, the
-// download folder, the download and restart steps with a fake updater, and plain error text. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
+// download folder, the download and restart steps with a fake updater, plain error text, and the taskbar button text. Uses a fake fetch, so nothing reaches GitHub. A new file because test/wizard.test.ts
 // and test/agents.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { canInstall, feedFor, Install, message, registerInstall, type InstallView, type Updater } from "../wizard/server/install.ts";
 import { checkAllowed, latestRelease, newer, parseVersion, readNotes, registerUpdates, toRelease, Updates } from "../wizard/server/updates.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
-import { aboutText, notice } from "../wizard/ui/update.ts";
+import { aboutText, buttonText, notice } from "../wizard/ui/update.ts";
 
 const RELEASE = {
   tag_name: "v0.2.0",
@@ -118,6 +118,11 @@ test("the Update button shows for a newer version until it is skipped or put off
   assert.equal(aboutText({ ...view, on: false }), "Update checks are off. Turn them on in Settings.");
   assert.equal(aboutText({ ...view, allowed: false, on: false, why: "Checks run in the installed app." }), "Checks run in the installed app.");
   assert.equal(aboutText(undefined), "");
+  const install = { can: true, phase: "downloading" as const, version: "0.2.0", percent: 42 };
+  assert.equal(buttonText("0.2.0", install), "Downloading 42%");
+  assert.equal(buttonText("0.2.0", { ...install, phase: "ready" }), "Restart to update");
+  assert.equal(buttonText("0.3.0", { ...install, phase: "ready" }), "Update 0.3.0");
+  assert.equal(buttonText("0.2.0", { ...install, phase: "error" }), "Update 0.2.0");
 });
 
 class FakeUpdater implements Updater {
