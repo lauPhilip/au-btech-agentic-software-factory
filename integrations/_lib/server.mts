@@ -1,5 +1,6 @@
 // Shared read-only MCP server for our connectors: each connector lists its tools as a table (name, description, inputs, and how to turn
-// the inputs into a GET path), and this file serves them over MCP with readOnlyHint. Every tool here must also sit under `read` in the
+// the inputs into a path, and for systems that read over POST a body), and this file serves them over MCP with readOnlyHint. The tool builds
+// the whole body; the agent only fills in values. Every tool here must also sit under `read` in the
 // connector's connector.yaml; `factory integrations verify <name>` checks that. Inputs are checked before any call is made.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -13,6 +14,7 @@ export interface ReadTool {
   description: string;
   inputs?: Record<string, Input>;
   path: (args: Args) => string;
+  body?: (args: Args) => unknown;
   shape?: (body: unknown) => unknown;
 }
 
@@ -55,7 +57,8 @@ export function readServer(name: string, tools: ReadTool[], get: Get): Server {
     const tool = tools.find((t) => t.name === request.params.name);
     if (!tool) return text(`unknown tool "${request.params.name}"`, true);
     try {
-      const body = await get(tool.path(checkArgs(tool, request.params.arguments ?? {})));
+      const args = checkArgs(tool, request.params.arguments ?? {});
+      const body = await get(tool.path(args), tool.body?.(args));
       return text(tool.shape ? tool.shape(body) : body);
     } catch (err) {
       return text((err as Error).message, true);

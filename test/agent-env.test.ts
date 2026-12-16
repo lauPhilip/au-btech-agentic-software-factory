@@ -128,6 +128,10 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   });
   assert.throws(() => readAgents("codex", {}), /agent "codex" is not in agents/);
   assert.throws(() => readAgents("x", { x: { args: [] } }), /needs a command/);
+  assert.ok(local.slim && !pickAgent(agents).profile.slim, "local profiles are slim by default, commercial ones full");
+  const big = readAgents("big", { big: { command: "npx", local: true, prompt: "full" }, tiny: { command: "npx", prompt: "slim" } }).profiles;
+  assert.deepEqual([big.big.slim, big.tiny.slim], [undefined, true]);
+  assert.throws(() => readAgents("x", { x: { command: "npx", prompt: "small" } }), /prompt is slim or full/);
   const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
   const script = "require('fs').writeFileSync('env.txt', process.env.ANTHROPIC_BASE_URL)";
   const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { ANTHROPIC_BASE_URL: "http://localhost:1234" } }, dir);
