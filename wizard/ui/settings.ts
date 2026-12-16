@@ -1,8 +1,7 @@
 // Settings page: what the Wizard is set to on this computer. The event log mode in plain words, the config line that sets it and the
 // export command (docs-style code blocks with Copy, docblock.ts), Add note to write a note to the log (notes.ts), each agent with
-// its state (sign-in is on the Project page), the update check switch (update.ts), the Motion setting for animations, and the keys as key caps.
+// its state and its sign-in (agents.ts), the update check switch (update.ts), the Motion setting for animations, and the keys as key caps.
 import { html, type TemplateResult } from "lit";
-import { agentOption } from "./state.ts";
 import { loadMotion, MOTIONS, saveMotion, type Motion } from "./motion.ts";
 import { noteForm } from "./notes.ts";
 import { codeBlock, keyTable } from "./docblock.ts";
@@ -44,8 +43,7 @@ export function settingsBody(state: State, send: (event: DeskEvent) => void): Te
     ${codeBlock("npm run factory -- export-events", "export command")}
     ${noteForm(state, (text) => send({ type: "note.add", session: state.selected, data: { text } }))}
     <h3>Agents</h3>
-    <ul>${(state.agents ?? []).map((a) => html`<li>${agentOption(a, state.models)}</li>`)}</ul>
-    <p>Pick an agent and sign in on the Project page.</p>
+    <wizard-agents></wizard-agents>
     ${updateSettings(state.update, send)}
     <h3>Motion</h3>
     ${motionField()}
