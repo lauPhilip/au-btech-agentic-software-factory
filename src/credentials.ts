@@ -59,7 +59,7 @@ export function resolveSecrets(
       env[name] = minted.value;
       expiresAt = !expiresAt || minted.expiresAt < expiresAt ? minted.expiresAt : expiresAt;
     } else if (vault[name]) {
-      env[name] = vault[name] as string;
+      env[name] = vault[name];
     }
   }
   return { env, ...(expiresAt ? { expiresAt } : {}) };
