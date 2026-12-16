@@ -1,7 +1,7 @@
 // Factory Wizard motion: small stepped animations that each show a real state (see specs/motion/proposal.md). Only transform, opacity and colour move.
 // Desktop icons invert while pressed, page windows zoom open and closed in 3 steps, and the Waiting button and the Workbench taskbar button (or Desktop, when Workbench is not on the taskbar) flash 3 times.
 // The header logo puffs smoke while agents work; Stop all dims it in 2 steps and the stop line drops in.
-// Run all checks shows a filling pixel bar, working threads get a 3-block ticker (slower when quiet), and the lead chat a block caret that blinks while idle.
+// Run all checks shows a filling pixel bar, working threads and anything loading get a 3-block ticker (slower when quiet), and the lead chat a block caret that blinks while idle.
 // A Verify verdict lands like a rubber stamp, and a plan step that is done ticks in and lights up once.
 // The budget meter fills a cell at a time, turns amber past 80 % and blinks twice when the budget is hit.
 // The taskbar light blinks amber while the Wizard reconnects, and the Night page title fades to dusk in 4 steps as a pixel moon comes up.
@@ -175,6 +175,8 @@ $fds-blink: 1.06s;
   &--quiet b:nth-child(2) { animation-delay: 0.8s; }
   &--quiet b:nth-child(3) { animation-delay: 1.6s; }
 }
+
+.loader { display: inline-flex; align-items: center; min-height: 1.5em; }
 
 .lead__caret {
   padding: 0 8px;
