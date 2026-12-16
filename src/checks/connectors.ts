@@ -1,6 +1,7 @@
 // Connector check: every integrations/*/connector.yaml validates against its schema and lists each tool in one class only.
 // Tags (private_data, untrusted_input; see src/trio.ts) only name listed tools. A reviewed connector gets only short-lived tokens: each secret needs a mint command,
-// or a rotate_by date that has not passed, and mint may only name listed secrets. ${NAME} in hosts and mint must name a setting, and check must be a read tool.
+// or a rotate_by date that has not passed, and mint may only name listed secrets. ${NAME} in hosts, mint and signin must name a setting, and check must be a read tool.
+// A browser sign-in (signin) must name keys for its client and refresh token, and settings for values it takes from the redirect.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Ajv2020 } from "ajv/dist/2020.js";
@@ -18,6 +19,17 @@ interface Field {
   default?: string;
 }
 
+export interface Signin {
+  authorize: string;
+  token: string;
+  scope: string;
+  client_id: string;
+  client_secret?: string;
+  refresh: string;
+  port: number;
+  from_callback?: Record<string, string>;
+}
+
 export interface Connector {
   name: string;
   description: string;
@@ -32,9 +44,18 @@ export interface Connector {
   settings?: Record<string, Field>;
   keys?: Record<string, Field>;
   rotate_by?: Record<string, string>;
+  signin?: Signin;
   check?: string;
   tools: Record<ToolClass, string[]>;
   tags?: { private_data?: string[]; untrusted_input?: string[] };
+}
+
+function signinProblems(c: Connector): string[] {
+  const s = c.signin;
+  if (!s) return [];
+  const keys = [s.client_id, s.client_secret, s.refresh].filter((n): n is string => !!n && !c.keys?.[n]);
+  const settings = Object.values(s.from_callback ?? {}).filter((n) => !c.settings?.[n]);
+  return [...keys.map((n) => `${n} is not in keys`), ...settings.map((n) => `${n} is not in settings`)];
 }
 
 export function checkConnector(connector: unknown, schema: object, source: string, today = new Date().toISOString().slice(0, 10)): Violation[] {
@@ -47,9 +68,12 @@ export function checkConnector(connector: unknown, schema: object, source: strin
   const repeated = new Set(tools.filter((t, i) => tools.indexOf(t) !== i));
   const unknown = Object.keys(c.mint ?? {}).filter((n) => !c.secrets.includes(n));
   const lasting = c.status === "reviewed" ? longLived(c.secrets, c.mint, c.rotate_by, today) : [];
-  const unset = [...c.hosts, ...Object.values(c.mint ?? {})].flatMap(placeholders).filter((n, i, all) => !c.settings?.[n] && all.indexOf(n) === i);
+  const unset = [...c.hosts, ...Object.values(c.mint ?? {}), c.signin?.authorize ?? "", c.signin?.token ?? ""]
+    .flatMap(placeholders)
+    .filter((n, i, all) => !c.settings?.[n] && all.indexOf(n) === i);
   const stale = Object.keys(c.rotate_by ?? {}).filter((n) => !c.secrets.includes(n));
   const check = c.check && !c.tools.read.includes(c.check) ? [c.check] : [];
+  const signin = signinProblems(c);
   const untagged = Object.values(c.tags ?? {})
     .flat()
     .filter((t) => !tools.includes(t));
@@ -61,6 +85,7 @@ export function checkConnector(connector: unknown, schema: object, source: strin
     ...unset.map((n) => ({ sha: source, rule: "connector-setting", detail: `\${${n}} is used, but ${n} is not in settings` })),
     ...stale.map((n) => ({ sha: source, rule: "connector-rotate", detail: `rotate_by names ${n}, which is not in secrets` })),
     ...check.map((t) => ({ sha: source, rule: "connector-check", detail: `check names "${t}", which is not a read tool` })),
+    ...signin.map((d) => ({ sha: source, rule: "connector-signin", detail: `signin: ${d}` })),
   ];
 }
 

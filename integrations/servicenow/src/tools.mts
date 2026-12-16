@@ -1,8 +1,10 @@
-// ServiceNow tools: read only, through the Table API on the company's own instance. The connector gets a token minted with OAuth client
-// credentials (`factory token oauth`, see connector.yaml) and the instance name as a setting. Only the tables below can be read, never
-// any table by name. Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
-import type { Input, ReadTool } from "../../_lib/server.mts";
+// ServiceNow tools, through the Table API on the company's own instance. The connector gets a token minted with OAuth client credentials
+// (`factory token oauth`, see connector.yaml) and the instance name as a setting. Only the tables below can be used, never any table by
+// name. TOOLS are listed under `read` in connector.yaml and WRITES under `write`: they open an incident or add a work note to one, and
+// stay off until SN_WRITES is on.
+import { makeGet, makeSend, need, query, type Fetch, type Get, type Send } from "../../_lib/http.mts";
+import type { Args, Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const PAGE: Record<string, Input> = {
   query: { type: "string", description: "Encoded query, such as active=true^priority=1." },
@@ -52,10 +54,68 @@ export const TOOLS: ReadTool[] = [
   listOf("sn_list_knowledge", "knowledge articles", "kb_knowledge"),
 ];
 
+function sysId(a: Args): string {
+  if (typeof a.sys_id !== "string" || !/^[0-9a-f]{32}$/.test(a.sys_id)) throw new Error(`"sys_id" must be the 32-character id of the incident`);
+  return a.sys_id;
+}
+
+const LEVEL = (what: string): Input => ({ type: "integer", description: `${what}: 1 high, 2 medium, 3 low. 3 if left out.`, max: 3 });
+const result = (b: unknown) => {
+  const { number, sys_id } = (b as { result?: { number?: string; sys_id?: string } }).result ?? {};
+  return { number, sys_id };
+};
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "sn_create_incident",
+    description: "Open an incident. It can be edited or cancelled again.",
+    inputs: {
+      short_description: { type: "string", description: "One-line title.", required: true },
+      description: { type: "string", description: "Plain text details." },
+      urgency: LEVEL("Urgency"),
+      impact: LEVEL("Impact"),
+    },
+    method: "POST",
+    path: () => "api/now/table/incident",
+    body: (a) => ({
+      short_description: a.short_description,
+      ...(a.description ? { description: a.description } : {}),
+      urgency: String((a.urgency as number | undefined) || 3),
+      impact: String((a.impact as number | undefined) || 3),
+    }),
+    shape: result,
+  },
+  {
+    name: "sn_add_work_note",
+    description: "Add a work note to an incident. Only people who work the incident see it.",
+    inputs: {
+      sys_id: { type: "string", description: "The incident's sys_id, from sn_get_incident.", required: true },
+      text: { type: "string", description: "Plain text note.", required: true },
+    },
+    method: "PATCH",
+    path: (a) => `api/now/table/incident/${sysId(a)}`,
+    body: (a) => ({ work_notes: a.text }),
+    shape: result,
+    updates: true,
+  },
+];
+
+function instance(env: Record<string, string | undefined>) {
+  const v = need(env, ["SN_INSTANCE", "SN_TOKEN"]);
+  if (!/^[a-z0-9-]+$/.test(v.SN_INSTANCE!)) throw new Error("SN_INSTANCE must be the part before .service-now.com");
+  return { base: `https://${v.SN_INSTANCE}.service-now.com`, headers: () => ({ authorization: `Bearer ${v.SN_TOKEN}` }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path) => {
-    const v = need(env, ["SN_INSTANCE", "SN_TOKEN"]);
-    if (!/^[a-z0-9-]+$/.test(v.SN_INSTANCE!)) throw new Error("SN_INSTANCE must be the part before .service-now.com");
-    return makeGet(`https://${v.SN_INSTANCE}.service-now.com`, () => ({ authorization: `Bearer ${v.SN_TOKEN}` }), fetcher)(path);
+    const i = instance(env);
+    return makeGet(i.base, i.headers, fetcher)(path);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const i = instance(env);
+    return makeSend(i.base, i.headers, fetcher)(method, path, body);
   };
 }

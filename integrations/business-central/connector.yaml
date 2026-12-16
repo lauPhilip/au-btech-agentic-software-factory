@@ -1,8 +1,9 @@
-# Business Central connector: Microsoft Dynamics 365 Business Central, read only, through API v2.0 with service-to-service sign-in.
+# Business Central connector: Microsoft Dynamics 365 Business Central through API v2.0 with service-to-service sign-in. It can add
+# customers and draft sales invoices (write), each after a person approves, and only once BC_WRITES is on. Nothing is posted.
 # The Connect form asks for the tenant, the environment and an Entra app's client ID and secret. The Wizard mints a token of at most
 # 60 minutes from them; the connector never sees the secret. See feature-map.md for setup in Entra and Business Central.
 name: business-central
-description: Business Central ERP (companies, customers, vendors, items, orders, invoices, ledger), read only, through API v2.0
+description: Business Central ERP (companies, customers, vendors, items, orders, invoices, ledger) through API v2.0; can add customers and draft invoices
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -15,6 +16,7 @@ hosts:
 settings:
   BC_TENANT: { label: Tenant ID, help: "Entra admin center, Overview, Tenant ID" }
   BC_ENVIRONMENT: { label: Environment name, default: sandbox, help: "Use a sandbox environment, never production" }
+  BC_WRITES: { label: Allow changes, help: "on lets agents add customers and draft sales invoices, after you approve each one. Sandbox only.", default: "off" }
 keys:
   BC_CLIENT_ID: { label: Client ID, help: The Application (client) ID of your Entra app registration }
   BC_CLIENT_SECRET: { label: Client secret, help: A client secret of that app }
@@ -38,7 +40,9 @@ tools:
     - bc_list_purchase_invoices
     - bc_list_accounts
     - bc_list_general_ledger_entries
-  write: []
+  write:
+    - bc_create_customer
+    - bc_create_sales_invoice
   irreversible: []
   deny: []
 tags:
