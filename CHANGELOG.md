@@ -12,6 +12,7 @@ Mac and Linux installers (#937):
 Wizard upkeep (#893):
 
 - Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
+- Saved API keys use the async OS secure store. The old sync calls go away in Electron 46.
 
 Merge order across repos (#931):
 
