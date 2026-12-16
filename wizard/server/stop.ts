@@ -89,6 +89,7 @@ interface Threads {
 
 export async function stopThreads(threads: Threads, approvals: { declineAll(): void }): Promise<void> {
   approvals.declineAll();
-  const stop = (t: { id: string; state: string }) => (t.state === "queued" ? threads.close(t.id) : ["working", "waiting"].includes(t.state) ? threads.cancel(t.id) : Promise.resolve());
+  const stop = (t: { id: string; state: string }) =>
+    t.state === "queued" ? threads.close(t.id) : ["working", "waiting"].includes(t.state) ? threads.cancel(t.id) : Promise.resolve();
   await Promise.all(threads.list().map((t) => stop(t).catch(() => undefined)));
 }

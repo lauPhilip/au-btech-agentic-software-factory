@@ -1,4 +1,5 @@
-# Factory checks: on every pull request, run the rule checks from rules/ with the factory CLI (a dev dependency in package.json).
+# Factory checks: on every pull request, run the rule checks from rules/, the secret scan and the new-package check with the factory CLI
+# (a dev dependency in package.json).
 # Copier writes this file into your repository. Factory Wizard runs the same checks on your machine; this is the backstop on GitHub.
 name: Factory checks
 
@@ -30,3 +31,17 @@ jobs:
           PR_OPENER: ${{ github.event.pull_request.user.login }}
 {%- endraw %}
         run: npm run factory -- check all "origin/${BASE_REF}..HEAD"
+
+      - name: Secret scan (every commit in the PR)
+        env:
+{%- raw %}
+          BASE_REF: ${{ github.base_ref }}
+{%- endraw %}
+        run: npm run factory -- secrets "origin/${BASE_REF}..HEAD"
+
+      - name: New packages
+        env:
+{%- raw %}
+          BASE_REF: ${{ github.base_ref }}
+{%- endraw %}
+        run: npm run factory -- packages "origin/${BASE_REF}..HEAD"

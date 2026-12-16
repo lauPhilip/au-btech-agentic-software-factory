@@ -1,0 +1,47 @@
+# SharePoint connector: documents, lists and pages on one SharePoint site, read only, through Microsoft Graph with client credentials.
+# The Entra app has Sites.Selected, so it sees only the site an admin granted it. The Wizard mints a token of at most 60 minutes from the
+# client ID and secret; the connector never sees the secret. See docs/connect-microsoft.md and feature-map.md.
+name: sharepoint
+description: SharePoint site (lists, libraries, files, pages), read only, through Microsoft Graph
+owner: "@lauPhilip"
+environment: test
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/sharepoint/src/server.mts"]
+hosts:
+  - graph.microsoft.com
+settings:
+  GRAPH_TENANT: { label: Tenant ID, help: "Entra admin center, Overview, Tenant ID" }
+  SP_SITE: { label: Site, help: "Such as contoso.sharepoint.com:/sites/factory-test" }
+keys:
+  GRAPH_CLIENT_ID: { label: Client ID, help: "The Application (client) ID of your Entra app" }
+  GRAPH_CLIENT_SECRET: { label: Client secret }
+secrets:
+  - GRAPH_TOKEN
+mint:
+  GRAPH_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://login.microsoftonline.com/${GRAPH_TENANT}/oauth2/v2.0/token
+    --client-id GRAPH_CLIENT_ID --client-secret GRAPH_CLIENT_SECRET --scope https://graph.microsoft.com/.default
+check: sharepoint_get_site
+
+tools:
+  read:
+    - sharepoint_get_site
+    - sharepoint_list_lists
+    - sharepoint_list_items
+    - sharepoint_list_drives
+    - sharepoint_list_files
+    - sharepoint_list_pages
+    - sharepoint_get_page
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - sharepoint_list_items
+    - sharepoint_list_files
+  untrusted_input:
+    - sharepoint_list_items
+    - sharepoint_get_page

@@ -41,33 +41,50 @@ function pullRequestOf(repo: string, sha: string): number | undefined {
 function filesOf(repo: string, sha: string): string[] {
   const parents = git(repo, ["log", "-1", "--format=%P", sha]).trim().split(" ");
   const range = parents.length > 1 ? [`${sha}^1`, sha] : [`${sha}^`, sha];
-  return git(repo, ["diff", "--name-only", ...range]).split("\n").filter(Boolean);
+  return git(repo, ["diff", "--name-only", ...range])
+    .split("\n")
+    .filter(Boolean);
 }
 
 export function revertHistory(repo = "."): FactoryEvent[] {
   const log = git(repo, ["log", "--reverse", "--no-merges", "--format=%x00%H%x09%aI%x09%an%x09%B"]);
-  return log.split("\0").filter((b) => b.trim()).flatMap((block) => {
-    const [sha, at, author, body = ""] = block.split("\t");
-    const target = REVERTS.exec(body)?.[1];
-    if (!target) return [];
-    let original: string;
-    try {
-      original = git(repo, ["rev-parse", "--verify", `${target}^{commit}`]).trim();
-    } catch {
-      return [];
-    }
-    const zone = strictestZone(repo, filesOf(repo, original));
-    const pr = pullRequestOf(repo, original);
-    const event: FactoryEvent = {
-      schema: 1, at, session: "git", type: "change.reverted", actor: AGENT.test(author) ? "agent" : "human",
-      source: `commit ${sha.slice(0, 7)}`, on_behalf_of: author, ...(zone ?? {}),
-      data: { revert: sha, original, ...(pr ? { pr } : {}) },
-    };
-    return [event];
-  });
+  return log
+    .split("\0")
+    .filter((b) => b.trim())
+    .flatMap((block) => {
+      const [sha, at, author, body = ""] = block.split("\t");
+      const target = REVERTS.exec(body)?.[1];
+      if (!target) return [];
+      let original: string;
+      try {
+        original = git(repo, ["rev-parse", "--verify", `${target}^{commit}`]).trim();
+      } catch {
+        return [];
+      }
+      const zone = strictestZone(repo, filesOf(repo, original));
+      const pr = pullRequestOf(repo, original);
+      const event: FactoryEvent = {
+        schema: 1,
+        at,
+        session: "git",
+        type: "change.reverted",
+        actor: AGENT.test(author) ? "agent" : "human",
+        source: `commit ${sha.slice(0, 7)}`,
+        on_behalf_of: author,
+        ...(zone ?? {}),
+        data: { revert: sha, original, ...(pr ? { pr } : {}) },
+      };
+      return [event];
+    });
 }
 
-type IssueEvent = { event: string; created_at: string; actor?: { login: string }; issue?: { number: number; pull_request?: unknown }; commit_id?: string | null };
+type IssueEvent = {
+  event: string;
+  created_at: string;
+  actor?: { login: string };
+  issue?: { number: number; pull_request?: unknown };
+  commit_id?: string | null;
+};
 
 export function reopenedIssues(repo: string, gh: Gh): FactoryEvent[] {
   const events = (gh("issues/events?per_page=100") as IssueEvent[]).filter((e) => e.event === "reopened" && e.issue && !e.issue.pull_request);
@@ -87,8 +104,14 @@ export function reopenedIssues(repo: string, gh: Gh): FactoryEvent[] {
       }
     }
     return {
-      schema: 1, at: e.created_at, session: "github", type: "issue.reopened", actor: "human",
-      source: `issue #${n}`, on_behalf_of: e.actor?.login ?? "unknown", ...(zone ?? {}),
+      schema: 1,
+      at: e.created_at,
+      session: "github",
+      type: "issue.reopened",
+      actor: "human",
+      source: `issue #${n}`,
+      on_behalf_of: e.actor?.login ?? "unknown",
+      ...(zone ?? {}),
       data: { issue: n, ...(pr ? { pr } : {}), ...(closed?.commit_id ? { closed_by: closed.commit_id } : {}) },
     } satisfies FactoryEvent;
   });

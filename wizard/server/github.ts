@@ -28,7 +28,9 @@ const runGh: Run = (args) =>
 
 const openConsole: Open = (command, args) =>
   new Promise((done) => {
-    spawn(command, args, { stdio: "ignore", windowsVerbatimArguments: true }).on("exit", () => done()).on("error", () => done());
+    spawn(command, args, { stdio: "ignore", windowsVerbatimArguments: true })
+      .on("exit", () => done())
+      .on("error", () => done());
   });
 
 export async function githubStatus(run: Run = runGh): Promise<GitHubStatus> {
@@ -36,7 +38,10 @@ export async function githubStatus(run: Run = runGh): Promise<GitHubStatus> {
   if (code === "missing") return { installed: false, signedIn: false };
   const account = /account (\S+)/.exec(out)?.[1] ?? /Logged in to github\.com as (\S+)/.exec(out)?.[1];
   if (code === 0) return { installed: true, signedIn: true, ...(account ? { account } : {}) };
-  const problem = out.split("\n").map((l) => l.trim()).find((l) => /invalid|expired|failed/i.test(l));
+  const problem = out
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => /invalid|expired|failed/i.test(l));
   return { installed: true, signedIn: false, ...(problem ? { error: problem.replace(/^[X✗-]\s*/, "") } : {}) };
 }
 

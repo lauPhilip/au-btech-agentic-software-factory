@@ -57,7 +57,10 @@ function pathFor(tool: Read, args: Record<string, unknown>): string {
   return listPath(tool.path, { page: page as number, pageSize: pageSize as number, filter: filter as string });
 }
 
-const text = (value: unknown, isError = false) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) }], isError });
+const text = (value: unknown, isError = false) => ({
+  content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) }],
+  isError,
+});
 
 export function createServer(get: Get): Server {
   const server = new Server({ name: "economic", version: "0.1.0" }, { capabilities: { tools: {} } });

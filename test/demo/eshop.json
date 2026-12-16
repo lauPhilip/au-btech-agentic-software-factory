@@ -1,0 +1,84 @@
+{
+  "turns": [
+    {
+      "role": "lead",
+      "steps": [
+        {
+          "wait": 500,
+          "say": "The basket code has no owner left and is a legacy zone. I'll start one thread that only adds tests, and asks you before each edit.\n\n"
+        },
+        {
+          "start": {
+            "title": "Pin down TotalItems for empty and cleaned baskets",
+            "task": "Add characterisation tests for Basket.TotalItems: 0 for an empty basket, and the same total after RemoveEmptyItems. Extend tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs. Write a proposal first."
+          }
+        }
+      ]
+    },
+    {
+      "role": "report",
+      "once": false,
+      "steps": [
+        {
+          "wait": 300,
+          "say": "Noted. Review the diff and the checks before you open the PR."
+        }
+      ]
+    },
+    {
+      "role": "thread",
+      "match": "approved the proposal",
+      "steps": [
+        {
+          "think": "Approved. Now extend the existing test, then run only the basket tests."
+        },
+        {
+          "edit": "tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs",
+          "find": "        Assert.Equal(_testQuantity*3, result);\n    }\n}",
+          "text": "        Assert.Equal(_testQuantity*3, result);\n    }\n\n    [Fact]\n    public void ReturnsZeroForEmptyBasket()\n    {\n        var basket = new Basket(_buyerId);\n\n        Assert.Equal(0, basket.TotalItems);\n    }\n\n    [Fact]\n    public void KeepsTotalAfterRemovingEmptyItems()\n    {\n        var basket = new Basket(_buyerId);\n        basket.AddItem(_testCatalogItemId, _testUnitPrice, _testQuantity);\n        basket.AddItem(456, _testUnitPrice, 0);\n\n        basket.RemoveEmptyItems();\n\n        Assert.Equal(_testQuantity, basket.TotalItems);\n    }\n}"
+        },
+        {
+          "run": "dotnet test tests/UnitTests/UnitTests.csproj --filter FullyQualifiedName~BasketTotalItems",
+          "path": "tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs"
+        },
+        {
+          "commit": "(test): pin down TotalItems for empty and cleaned baskets\n\nCo-authored-by: eShop Owner <owner@example.com>",
+          "files": [
+            "specs/basket-total-items/proposal.md",
+            "tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs"
+          ]
+        },
+        {
+          "say": "Done. Two new cases in BasketTotalItems, committed with the proposal."
+        }
+      ]
+    },
+    {
+      "role": "thread",
+      "steps": [
+        {
+          "think": "Look at the basket and its tests before proposing anything."
+        },
+        {
+          "wait": 400,
+          "read": "src/ApplicationCore/Entities/BasketAggregate/Basket.cs"
+        },
+        {
+          "wait": 400,
+          "read": "tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs"
+        },
+        {
+          "wait": 400,
+          "read": "tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketRemoveEmptyItems.cs"
+        },
+        {
+          "edit": "specs/basket-total-items/proposal.md",
+          "text": "# Proposal: Pin down TotalItems for empty and cleaned baskets\n\n- **Author:** demo-agent (scripted)\n- **Accountable human:** @eshop-owner\n- **Date:** 2026-12-15\n- **Status:** draft\n\n## Problem\n\n`Basket.TotalItems` has tests for one and for several items, but none for an empty basket or for a basket after `RemoveEmptyItems`. The basket code is a legacy zone, so its behaviour should be pinned down before anyone changes it.\n\n## Existing work to reuse\n\n| Project, standard or pattern | Link | What we would reuse | Licence |\n| --- | --- | --- | --- |\n| The existing test | `tests/UnitTests/ApplicationCore/Entities/BasketTests/BasketTotalItems.cs` | Its fields and style | MIT |\n\n## Options\n\n1. **Extend the existing test file** with two cases. Small, no new file.\n2. **New test file.** Splits the same behaviour over two files.\n3. **Do nothing.** A later change could break these cases unseen.\n\n## Recommendation\n\nOption 1. Add `ReturnsZeroForEmptyBasket` and `KeepsTotalAfterRemovingEmptyItems` to `BasketTotalItems`, then run the unit tests.\n\n## Zones and autonomy\n\n`tests/` is a manual zone, so every edit and command asks a person. No product code changes.\n\n## Open questions\n\n- [ ] None.\n"
+        },
+        {
+          "say": "Proposal ready in specs/basket-total-items/proposal.md. Please approve it before I touch the tests."
+        }
+      ]
+    }
+  ]
+}

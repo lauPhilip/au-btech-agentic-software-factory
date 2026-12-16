@@ -16,7 +16,8 @@ import { promisify } from "node:util";
 test("an agent starts with the shipped ripgrep first on PATH and its folder trusted in its own Claude login folder", async () => {
   const dir = mkdtempSync(join(tmpdir(), "agent-env-"));
   const config = join(dir, "claude-home");
-  const script = "const e = process.env; require('fs').writeFileSync('env.txt', [e.USE_BUILTIN_RIPGREP, (e.PATH ?? e.Path).split(require('path').delimiter)[0]].join(' '))";
+  const script =
+    "const e = process.env; require('fs').writeFileSync('env.txt', [e.USE_BUILTIN_RIPGREP, (e.PATH ?? e.Path).split(require('path').delimiter)[0]].join(' '))";
   const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { CLAUDE_CONFIG_DIR: config, USE_BUILTIN_RIPGREP: "" } }, dir);
   await new Promise((done) => child.on("exit", done));
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), `0 ${ripgrepDir()}`);
@@ -30,7 +31,10 @@ test("trust is added once, keeps the rest of .claude.json, and uses Claude Code'
   writeFileSync(join(config, ".claude.json"), JSON.stringify({ oauthAccount: { email: "a@b.dk" }, projects: { "/repo": { allowedTools: ["x"] } } }));
   assert.equal(trustFolder(config, "/repo", "linux"), true);
   assert.equal(trustFolder(config, "/repo", "linux"), false);
-  assert.deepEqual(JSON.parse(readFileSync(join(config, ".claude.json"), "utf8")), { oauthAccount: { email: "a@b.dk" }, projects: { "/repo": { allowedTools: ["x"], hasTrustDialogAccepted: true } } });
+  assert.deepEqual(JSON.parse(readFileSync(join(config, ".claude.json"), "utf8")), {
+    oauthAccount: { email: "a@b.dk" },
+    projects: { "/repo": { allowedTools: ["x"], hasTrustDialogAccepted: true } },
+  });
   writeFileSync(join(config, ".claude.json"), "{ not json");
   assert.equal(trustFolder(config, "/repo", "linux"), false);
   assert.deepEqual(trustKeys("C:\\Users\\lau\\repo", "win32"), ["C:/Users/lau/repo", "C:\\Users\\lau\\repo"]);
@@ -57,11 +61,16 @@ test("every process the Wizard starts hides its console window, keeps the caller
   const { stdout } = await promisify(target.execFile as typeof childProcess.execFile)(process.execPath, ["-e", "console.log('hidden')"]);
   assert.equal(stdout.trim(), "hidden");
   const seen: unknown[][] = [];
-  const fake = Object.fromEntries(["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"].map((n) => [n, (...a: unknown[]) => seen.push(a)])) as unknown as Starters;
+  const fake = Object.fromEntries(
+    ["spawn", "spawnSync", "exec", "execSync", "execFile", "execFileSync", "fork"].map((n) => [n, (...a: unknown[]) => seen.push(a)]),
+  ) as unknown as Starters;
   hideConsoleWindows(fake);
   fake.spawn("npx", ["agent"], { cwd: "/r" });
   fake.execSync("git status");
-  assert.deepEqual(seen, [["npx", ["agent"], { windowsHide: true, cwd: "/r" }], ["git status", { windowsHide: true }]]);
+  assert.deepEqual(seen, [
+    ["npx", ["agent"], { windowsHide: true, cwd: "/r" }],
+    ["git status", { windowsHide: true }],
+  ]);
 });
 
 test("a Gemini agent with a Wizard-owned home trusts its folder and skips the rg lookup, keeping settings someone chose", () => {
@@ -76,19 +85,35 @@ test("a Gemini agent with a Wizard-owned home trusts its folder and skips the rg
   assert.equal(agentEnv({}, home, {}, null).GEMINI_CLI_TRUST_WORKSPACE, undefined);
 });
 
-test("stopping an agent ends its whole process tree on Windows, where it runs under cmd.exe, and kills it elsewhere; quitting stops all", { timeout: 60_000 }, async () => {
-  const runs: string[][] = [];
-  const fake = ((command: string, args: string[]) => (runs.push([command, ...args]), { on: () => undefined })) as unknown as typeof spawn;
-  const wait = ["-e", "setTimeout(() => {}, 30000)"];
-  const exited = (c: ChildProcess) => new Promise((done) => (c.exitCode !== null || c.signalCode !== null ? done(0) : c.on("exit", done)));
-  const { child } = spawnAgent({ command: "node", args: wait }, tmpdir());
-  stopAgent(child, "win32", fake);
-  assert.deepEqual(runs, [["taskkill", "/pid", String(child.pid), "/T", "/F"]]);
-  const started = Date.now();
-  stopAgent(child);
-  await exited(child);
-  const left = [spawnAgent({ command: "node", args: wait }, tmpdir()).child, track(spawn("node", wait))];
-  const stopped = stopAll();
-  await Promise.all(left.map(exited));
-  assert.deepEqual([stopped, stopAll(), Date.now() - started < 20_000], [2, 0, true]);
+test(
+  "stopping an agent ends its whole process tree on Windows, where it runs under cmd.exe, and kills it elsewhere; quitting stops all",
+  { timeout: 60_000 },
+  async () => {
+    const runs: string[][] = [];
+    const fake = ((command: string, args: string[]) => (runs.push([command, ...args]), { on: () => undefined })) as unknown as typeof spawn;
+    const wait = ["-e", "setTimeout(() => {}, 30000)"];
+    const exited = (c: ChildProcess) => new Promise((done) => (c.exitCode !== null || c.signalCode !== null ? done(0) : c.on("exit", done)));
+    const { child } = spawnAgent({ command: "node", args: wait }, tmpdir());
+    stopAgent(child, "win32", fake);
+    assert.deepEqual(runs, [["taskkill", "/pid", String(child.pid), "/T", "/F"]]);
+    const started = Date.now();
+    stopAgent(child);
+    await exited(child);
+    const left = [spawnAgent({ command: "node", args: wait }, tmpdir()).child, track(spawn("node", wait))];
+    const stopped = stopAll();
+    await Promise.all(left.map(exited));
+    assert.deepEqual([stopped, stopAll(), Date.now() - started < 20_000], [2, 0, true]);
+  },
+);
+
+test("an agent that crashes before it answers shows its last error line in its row", async () => {
+  const { probe, errorLine } = await import("../wizard/server/signin.ts");
+  const { spawnConnect } = await import("../wizard/server/worktree.ts");
+  const script =
+    "console.error('npm warn something'); console.error(\"Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'agent-command.js'\"); console.error('  at x'); process.exit(1)";
+  const profile = { command: "node", args: ["-e", script], env: {}, local: false };
+  const status = await probe(spawnConnect, "claude", profile, tmpdir(), 30_000);
+  assert.match(status.error ?? "", /: Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module 'agent-command.js'$/);
+  assert.equal(errorLine("first\nlast\n"), "last");
+  assert.equal(errorLine(""), "");
 });

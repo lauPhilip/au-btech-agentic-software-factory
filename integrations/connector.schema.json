@@ -21,14 +21,37 @@
       }
     },
     "source": { "type": "string", "pattern": "^https://" },
-    "hosts": { "type": "array", "items": { "type": "string", "pattern": "^(\\*\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+$" } },
+    "hosts": {
+      "description": "Hosts the connector may call. ${NAME} is filled from settings, as a whole host or as its first part",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^(\\$\\{[A-Z0-9_]+\\}|(\\*\\.)?(\\$\\{[A-Z0-9_]+\\}\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+)$" }
+    },
     "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
+    "settings": {
+      "description": "Plain values the user fills in once, such as a tenant or instance name. The connector gets them as environment variables, and ${NAME} in hosts and mint is filled from them",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
+      "additionalProperties": { "$ref": "#/$defs/field" }
+    },
+    "keys": {
+      "description": "What the user types in the Connect dialog, kept encrypted on the PC. Mint commands read them; a secret with the same name and no mint gets the value as is",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
+      "additionalProperties": { "$ref": "#/$defs/field" }
+    },
     "mint": {
       "description": "Per secret, a command that prints a short-lived token: {\"value\": \"...\", \"expires_at\": \"<ISO time>\"} or just the token",
       "type": "object",
       "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
       "additionalProperties": { "type": "string", "minLength": 1 }
     },
+    "rotate_by": {
+      "description": "Per long-lived secret, the date by which it must be replaced. Lets a reviewed connector keep a static key that no mint can shorten",
+      "type": "object",
+      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
+      "additionalProperties": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+    },
+    "check": { "description": "A read tool that tests the connection, such as listing companies", "type": "string", "pattern": "^[a-z0-9_]+$" },
     "tools": {
       "type": "object",
       "required": ["read", "write", "irreversible", "deny"],
@@ -51,6 +74,12 @@
     }
   },
   "$defs": {
-    "names": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]+$" } }
+    "names": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]+$" } },
+    "field": {
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "properties": { "label": { "type": "string", "minLength": 1 }, "help": { "type": "string" }, "default": { "type": "string" } }
+    }
   }
 }

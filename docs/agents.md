@@ -56,7 +56,7 @@ An agent with no lock still installs, but nothing checks its hashes.
 The Wizard signs you out of its agents after 30 idle minutes with no agent running. It also signs out when the screen locks while no agent runs. It deletes its own agent logins and forgets typed API keys. Your model picks stay. It never signs out while a lead or thread is working. It also waits while a [night shift](wizard.md#night-shift) runs or has ready issues for tonight. The idle clock starts when the last one stops. Two minutes before, it shows a warning, and any use of the computer resets the clock.
 
 ```yaml
-sign_out_after_minutes: 30   # 0 turns off the idle sign-out
+sign_out_after_minutes: 30   # 0 turns off the idle sign-out; a fraction such as 0.5 works too
 sign_out_on_lock: true
 ```
 
@@ -96,7 +96,7 @@ A shell command that names no file still goes to a person, so check commands lik
 
 ## Limit where agents can connect
 
-The Wizard starts every agent behind its local proxy. Agents can reach only the hosts in `agent_hosts` in `factory/wizard.yaml`, plus this machine. Left out, the list is the model APIs (Anthropic, OpenAI, Google), GitHub and npm. A refused host is logged as `agent.blocked`, so you can see what to add. Git uses the proxy too, so a thread can `git push` its branch and open its draft PR from inside the Wizard; the Wizard sets `GIT_HTTP_PROXY_AUTHMETHOD=basic` for that.
+The Wizard starts every agent behind its local proxy. Agents can reach only the hosts in `agent_hosts` in `factory/wizard.yaml`, plus this machine. Left out, the list is the model APIs (Anthropic, OpenAI, Google) and GitHub. It also has the npm, NuGet and PyPI package registries, so a thread can restore packages and run tests. A refused host is logged as `agent.blocked`, so you can see what to add. Git uses the proxy too, so a thread can `git push` its branch and open its draft PR from the Wizard. For that, the Wizard sets `GIT_HTTP_PROXY_AUTHMETHOD=basic`.
 
 This stops an agent that read a harmful page from sending your code somewhere else. Set `agent_hosts: any` to turn it off.
 

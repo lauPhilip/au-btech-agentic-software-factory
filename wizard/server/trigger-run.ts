@@ -60,7 +60,7 @@ export class TriggerRunner {
   ) {}
 
   private issueTriggers(): Trigger[] {
-    return this.deps.triggers().filter((t) => t.enabled && t.on !== "schedule");
+    return this.deps.triggers().filter((t) => t.enabled && t.on.startsWith("issue."));
   }
 
   async tick(): Promise<void> {
