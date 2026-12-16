@@ -3,7 +3,9 @@
 // It also trims the checks in factory/wizard.yaml to npm scripts the adopter's package.json has, since ours (lint, typecheck, architecture)
 // would fail every first thread; the test check loses our tsx inner loop (related, tests), so it runs the adopter's own npm test.
 // Our own zones (tooling, wizard) go, and each top folder of the adopter's code gets a manual zone, so their code never starts in auto.
-// The agent cards in factory/wizard.yaml get the Copier owner too, and factory/health/tools.yaml gets the dead-code tools for the stack (recipes.ts).
+// The agent cards in factory/wizard.yaml and every integrations/*/connector.yaml get the Copier owner too, and factory/health/tools.yaml gets
+// the dead-code tools for the stack (recipes.ts). The format check goes when package.json has no Prettier, and .gitignore gets .factory/,
+// since the Wizard keeps its local event log, job results and worktrees there.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, parseDocument, YAMLMap, YAMLSeq } from "yaml";
@@ -89,14 +91,26 @@ export function scriptOf(run: string): string | undefined {
   return m ? (m[1] ?? "test") : undefined;
 }
 
-export function readScripts(dir: string): Set<string> {
-  const path = join(dir, "package.json");
-  if (!existsSync(path)) return new Set();
-  const scripts = (JSON.parse(readFileSync(path, "utf8")) as { scripts?: Record<string, string> }).scripts ?? {};
-  return new Set(Object.keys(scripts));
+interface Pkg {
+  scripts?: Record<string, string>;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
 }
 
-function setChecks(text: string, scripts: Set<string>): string {
+const readPkg = (dir: string): Pkg => (existsSync(join(dir, "package.json")) ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as Pkg) : {});
+
+export function readScripts(dir: string): Set<string> {
+  return new Set(Object.keys(readPkg(dir).scripts ?? {}));
+}
+
+const hasPrettier = (dir: string): boolean => {
+  const pkg = readPkg(dir);
+  return "prettier" in { ...pkg.dependencies, ...pkg.devDependencies };
+};
+
+const FORMAT = /\bfactory\s+--\s+format\b/;
+
+function setChecks(text: string, scripts: Set<string>, prettier = true): string {
   return keepEol(text, (lf) => {
     const doc = parseDocument(lf);
     const checks = doc.get("checks");
@@ -104,6 +118,7 @@ function setChecks(text: string, scripts: Set<string>): string {
     checks.items = checks.items.filter((item) => {
       if (!(item instanceof YAMLMap)) return true;
       const run = item.get("run");
+      if (!prettier && typeof run === "string" && FORMAT.test(run)) return false;
       const script = typeof run === "string" ? scriptOf(run) : undefined;
       if (script === undefined) return true;
       if (!scripts.has(script)) return false;
@@ -114,6 +129,21 @@ function setChecks(text: string, scripts: Set<string>): string {
     return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
   });
 }
+
+const IGNORED = /^\/?\.factory(\/(\*\*?)?)?\s*$/m;
+
+function ignoreFactory(text: string): string {
+  if (IGNORED.test(text)) return text;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  return `${text}${text === "" || text.endsWith("\n") ? "" : eol}.factory/${eol}`;
+}
+
+const connectorFiles = (dir: string): string[] =>
+  existsSync(join(dir, "integrations"))
+    ? readdirSync(join(dir, "integrations"), { withFileTypes: true })
+        .filter((e) => e.isDirectory() && existsSync(join(dir, "integrations", e.name, "connector.yaml")))
+        .map((e) => `integrations/${e.name}/connector.yaml`)
+    : [];
 
 export function initFactory(dir: string): string[] | string {
   const answers = readAnswers(dir);
@@ -131,7 +161,10 @@ export function initFactory(dir: string): string[] | string {
   };
   update(".github/CODEOWNERS", (text) => setCodeowners(text, answers.owner));
   update("factory/autonomy.yaml", (text) => setAutonomy(text, answers, codeFolders(dir)));
-  update("factory/wizard.yaml", (text) => setCardOwners(setChecks(text, readScripts(dir)), answers.owner));
+  update("factory/wizard.yaml", (text) => setCardOwners(setChecks(text, readScripts(dir), hasPrettier(dir)), answers.owner));
+  for (const file of connectorFiles(dir)) update(file, (text) => text.replace(/^owner: .*$/m, `owner: "${answers.owner}"`));
+  if (!existsSync(join(dir, ".gitignore"))) writeFileSync(join(dir, ".gitignore"), "");
+  update(".gitignore", ignoreFactory);
   const tools = writeTools(dir);
   return tools ? [...changed, tools] : changed;
 }

@@ -31,7 +31,7 @@ export function steps(state: State): Step[] {
   const tools = state.setup !== undefined && state.setup.every((s) => s.ok) && state.github?.signedIn === true;
   return [
     { label: "Make a project on the Project page, or pick one in the header", done: project, page: "project" },
-    { label: "Sign in to an agent on the Project page", done: agent, page: "project" },
+    { label: "Sign in to an agent on the Settings page", done: agent, page: "settings" },
     { label: "Install what the bar at the top asks for, and sign in to GitHub", done: tools },
     { label: "Ask the lead for a first task on the Workbench", done: false, page: "workbench" },
   ];
