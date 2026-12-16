@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-15
-- **Status:** approved
+- **Status:** built. All nine new connectors are drafts until a person reviews each one.
 
 ## Problem
 
