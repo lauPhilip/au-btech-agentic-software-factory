@@ -1,5 +1,6 @@
 // Agent profiles for the Wizard: named ACP agents from factory/wizard.yaml. A commercial profile uses your own sign-in (Claude, ChatGPT, Google),
 // a local profile points an agent at a model server on this machine through env. model_env, key_env and home_env name the env vars for a chosen model, an API key and the folder where the agent keeps its login, and only counts as local when every *_BASE_URL or *_HOST in env is this machine. A project's fixed model wins over the one picked on this machine. `agent` names the default profile; the old `agent: {command, args}` form still works.
+// prompt: slim (the default for local profiles) gives Claude agents a short system prompt, few tools and no thinking, so small models cope; full keeps Claude Code's own.
 import type { AgentCommand } from "./runner.ts";
 
 export interface AgentProfile extends AgentCommand {
@@ -7,6 +8,7 @@ export interface AgentProfile extends AgentCommand {
   modelEnv?: string;
   keyEnv?: string;
   homeEnv?: string;
+  slim?: boolean;
 }
 
 export interface Agents {
@@ -23,8 +25,10 @@ function profile(name: string, raw: unknown): AgentProfile {
   const p = (raw ?? {}) as Partial<AgentProfile>;
   if (typeof p.command !== "string" || !p.command) throw new Error(`agent profile "${name}" needs a command`);
   const env = Object.fromEntries(Object.entries(p.env ?? {}).map(([k, v]) => [k, String(v)]));
-  const r = raw as { model_env?: string; key_env?: string; home_env?: string };
+  const r = raw as { model_env?: string; key_env?: string; home_env?: string; prompt?: string };
+  if (r.prompt !== undefined && r.prompt !== "slim" && r.prompt !== "full") throw new Error(`agent profile "${name}": prompt is slim or full`);
   const profile: AgentProfile = { command: p.command, args: (p.args ?? []).map(String), env, local: p.local === true };
+  if ((r.prompt ?? (profile.local ? "slim" : "full")) === "slim") profile.slim = true;
   if (r.model_env) profile.modelEnv = r.model_env;
   if (r.key_env) profile.keyEnv = r.key_env;
   if (r.home_env) profile.homeEnv = r.home_env;
@@ -32,7 +36,11 @@ function profile(name: string, raw: unknown): AgentProfile {
 }
 
 export function readAgents(agent: unknown, agents: unknown): Agents {
-  if (agent && typeof agent === "object") return { default: DEFAULT_AGENTS.default, profiles: { [DEFAULT_AGENTS.default]: profile(DEFAULT_AGENTS.default, { ...DEFAULT_AGENTS.profiles.claude, ...agent }) } };
+  if (agent && typeof agent === "object")
+    return {
+      default: DEFAULT_AGENTS.default,
+      profiles: { [DEFAULT_AGENTS.default]: profile(DEFAULT_AGENTS.default, { ...DEFAULT_AGENTS.profiles.claude, ...agent }) },
+    };
   const listed = Object.entries((agents ?? {}) as Record<string, unknown>).map(([name, raw]) => [name, profile(name, raw)]);
   const profiles = { ...DEFAULT_AGENTS.profiles, ...Object.fromEntries(listed) };
   const name = typeof agent === "string" && agent ? agent : DEFAULT_AGENTS.default;
