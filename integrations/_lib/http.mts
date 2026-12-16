@@ -1,8 +1,11 @@
-// Shared HTTP client for our connectors: GET only, JSON only, and only to the one origin the connector was started for (its host from
-// connector.yaml, filled from settings). Headers come from a function, so a connector can send a minted bearer token, an API key or a
-// session cookie. An error names the status and the system's own message, never the headers.
+// Shared HTTP client for our connectors: JSON only, and only to the one origin the connector was started for (its host from
+// connector.yaml, filled from settings). makeGet reads; makeSend is for write tools (POST or PATCH with a JSON body). Headers come from a
+// function, so a connector can send a minted bearer token, an API key or a session cookie. An error names the status and the system's own
+// message, never the headers.
 export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
 export type Get = (path: string) => Promise<unknown>;
+export type Method = "POST" | "PATCH";
+export type Send = (method: Method, path: string, body: unknown) => Promise<unknown>;
 export type Headers = () => Promise<Record<string, string>> | Record<string, string>;
 
 export function need(env: Record<string, string | undefined>, names: string[]): Record<string, string> {
@@ -42,18 +45,33 @@ async function reason(response: Response): Promise<string> {
   }
 }
 
-export function makeGet(base: string, headers: Headers, fetcher: Fetch = fetch, retry?: () => Promise<void>): Get {
+function client(base: string, headers: Headers, fetcher: Fetch, retry?: () => Promise<void>) {
   const allowed = origin(base);
-  const call = async (url: URL) => fetcher(url.href, { headers: { accept: "application/json", ...(await headers()) } });
-  return async (path) => {
+  return async (method: "GET" | Method, path: string, body?: unknown) => {
     const url = new URL(path, `${base.replace(/\/$/, "")}/`);
     if (url.origin !== allowed) throw new Error(`refusing to call ${url.origin}: only ${allowed} is allowed`);
-    let response = await call(url);
+    const json = body === undefined ? {} : { "content-type": "application/json" };
+    const init = async () => ({
+      ...(method === "GET" ? {} : { method, body: JSON.stringify(body) }),
+      headers: { accept: "application/json", ...json, ...(await headers()) },
+    });
+    let response = await fetcher(url.href, await init());
     if (response.status === 401 && retry) {
       await retry();
-      response = await call(url);
+      response = await fetcher(url.href, await init());
     }
-    if (!response.ok) throw new Error(`GET ${url.pathname}: ${response.status} ${await reason(response)}`);
-    return response.status === 204 ? {} : response.json();
+    if (!response.ok) throw new Error(`${method} ${url.pathname}: ${response.status} ${await reason(response)}`);
+    const text = response.status === 204 ? "" : await response.text();
+    return text ? JSON.parse(text) : {};
   };
+}
+
+export function makeGet(base: string, headers: Headers, fetcher: Fetch = fetch, retry?: () => Promise<void>): Get {
+  const call = client(base, headers, fetcher, retry);
+  return (path) => call("GET", path);
+}
+
+export function makeSend(base: string, headers: Headers, fetcher: Fetch = fetch, retry?: () => Promise<void>): Send {
+  const call = client(base, headers, fetcher, retry);
+  return (method, path, body) => call(method, path, body);
 }
