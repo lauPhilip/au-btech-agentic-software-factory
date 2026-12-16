@@ -47,15 +47,19 @@ test("checks come from wizard.yaml, and each one needs a name and a command", ()
 
 test("a check run names its commit, runs every check at the same time in order, and keeps the tail of each failure", async () => {
   const { dir, git } = tempRepo();
+  const marks = mkdtempSync(join(tmpdir(), "marks-")).replace(/\\/g, "/");
+  const meet = (me: string, other: string, done: string) =>
+    node(
+      `const fs = require('fs'); fs.writeFileSync('${marks}/${me}', ''); const t = Date.now(); ` +
+        `const w = () => fs.existsSync('${marks}/${other}') ? (${done}) : Date.now() - t > 20000 ? (console.log('ran alone'), process.exit(2)) : setTimeout(w, 20); w();`,
+    );
   const steps = [
-    { name: "lint", run: node("setTimeout(() => console.log('fine'), 1000)") },
-    { name: "tests", run: node("setTimeout(() => { console.log('1 failed'); process.exit(1) }, 1000)") },
+    { name: "lint", run: meet("lint", "tests", "console.log('fine')") },
+    { name: "tests", run: meet("tests", "lint", "console.log('1 failed'), process.exit(1)") },
     { name: "base", run: `git cat-file -t {base}` },
   ];
   const base = headOf(dir).commit;
-  const started = Date.now();
   const run = await runChecks(dir, dir, base, steps);
-  assert.ok(Date.now() - started < 1900, "two 1 s checks take about 1 s, not 2 s");
   assert.equal(run.commit, base);
   assert.equal(run.clean, true);
   assert.equal(run.ok, false);

@@ -59,8 +59,19 @@ export interface Connector {
   hosts: string[];
   tools: Record<"read" | "write" | "irreversible" | "deny", string[]>;
   tags?: { private_data?: string[]; untrusted_input?: string[] };
+  settings?: Record<string, ConnectField>;
+  keys?: Record<string, ConnectField>;
+  check?: string;
   added: boolean;
 }
+
+export interface ConnectField {
+  label: string;
+  help?: string;
+  default?: string;
+}
+
+export type ConnectorKeys = Record<string, { settings: Record<string, string>; keys: string[] }>;
 
 export interface FactoryView {
   autonomy: { default_mode?: string; sensitive_commands?: string[]; zones: Zone[] } | null;
@@ -194,6 +205,7 @@ export interface State {
   agents?: AgentStatusView[];
   models?: LocalModelsView;
   choices?: { models: Record<string, string>; keys: string[] };
+  connectorKeys?: ConnectorKeys;
   signingIn?: string;
   github?: GitHubView;
   setup?: SetupItemView[];

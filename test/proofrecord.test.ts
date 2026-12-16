@@ -125,7 +125,7 @@ test("a verdict runs the proof check, saves the record and logs proof.checked, o
 test("the PR body gets a Proof table and a Gaps list, and the acceptance record a short summary", () => {
   const run = {
     ...ok("C1"),
-    text: "Export | CSV",
+    text: "Export | CSV \\ TSV",
     evidence: [{ kind: "run" as const, ref: "npm test", status: "proven" as const, note: "seen, not replayed" }],
   };
   const record = makeRecord(C, "verified", "v", [run, gap("C2")], {
@@ -136,7 +136,7 @@ test("the PR body gets a Proof table and a Gaps list, and the acceptance record 
   });
   const body = proofSection(record, C);
   assert.match(body, /^## Proof\n\nProof at ccccccc: \*\*gaps\*\*\. Verify said "verified"/);
-  assert.match(body, /^\| C1 Export \\\| CSV \| proven \| run `npm test`: seen, not replayed \|$/m);
+  assert.match(body, /^\| C1 Export \\\| CSV \\\\ TSV \| proven \| run `npm test`: seen, not replayed \|$/m);
   assert.match(body, /^\| C2 C2 \| gap \| no proof line \|$/m);
   assert.match(body, /Tests on the base commit: 1 red-green\./);
   assert.match(body, /### Gaps\n\n- C2 C2: no proof line/);
