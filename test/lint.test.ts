@@ -49,3 +49,8 @@ test("feature: npm run lint flags a function comment with our rule, loose equali
     "3 no-duplicate-imports",
   ]);
 });
+
+test("feature: in src and wizard, lint flags an async function with no await and an unknown value in a template", () => {
+  const text = "// Header.\nexport const f = async (): Promise<number> => 1;\nexport const g = (x: unknown) => `${x}`;\n";
+  assert.deepEqual(lint(text, "src/format.ts"), ["2 @typescript-eslint/require-await", "3 @typescript-eslint/restrict-template-expressions"]);
+});
