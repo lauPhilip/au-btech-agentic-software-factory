@@ -1,0 +1,33 @@
+{
+  "note": "Shaped from SAP's Service Layer docs, not recorded from a live server. The login is answered by the test's fake too.",
+  "env": { "B1_HOST": "b1.test.example.com", "B1_PORT": "50000", "B1_COMPANY_DB": "SBODEMOGB", "B1_USER": "factory", "B1_PASSWORD": "pw" },
+  "headers": { "cookie": "B1SESSION=test-session; ROUTEID=.node1" },
+  "calls": [
+    {
+      "tool": "b1_list_items",
+      "args": { "top": 2 },
+      "url": "https://b1.test.example.com:50000/b1s/v2/Items?$top=2",
+      "answer": { "value": [{ "ItemCode": "A00001", "ItemName": "J.B. Officeprint 1420" }] },
+      "result": { "items": [{ "ItemCode": "A00001", "ItemName": "J.B. Officeprint 1420" }] }
+    },
+    {
+      "tool": "b1_get_business_partner",
+      "args": { "code": "C20000" },
+      "url": "https://b1.test.example.com:50000/b1s/v2/BusinessPartners('C20000')",
+      "answer": { "CardCode": "C20000", "CardName": "Norm Thompson" },
+      "result": { "CardCode": "C20000", "CardName": "Norm Thompson" }
+    },
+    {
+      "tool": "b1_list_invoices",
+      "args": { "filter": "DocTotal gt 1000" },
+      "url": "https://b1.test.example.com:50000/b1s/v2/Invoices?$top=20&$filter=DocTotal%20gt%201000",
+      "answer": { "value": [{ "DocEntry": 1, "DocTotal": 1500 }], "@odata.nextLink": "Invoices?$skip=20" },
+      "result": { "items": [{ "DocEntry": 1, "DocTotal": 1500 }], "more": true }
+    }
+  ],
+  "refused": [
+    { "tool": "b1_get_business_partner", "args": { "code": "" }, "match": "needs \"code\"" },
+    { "tool": "b1_list_orders", "args": { "skip": -1 }, "match": "whole number" }
+  ],
+  "missing": "set B1_HOST, B1_PORT, B1_COMPANY_DB, B1_USER, B1_PASSWORD"
+}
