@@ -1,7 +1,7 @@
 // Shared setup for the simulated eShopOnWeb runs (test/demo/eshop.ts, scripted agent; test/demo/eshop-local.ts, small local model): adds an
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that, opens the real
 // Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
-// cdnjs when it builds, so agent_hosts gets that host on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
+// cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
 // real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,7 +29,7 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   const repo = resolve(process.env.DEMO_REPO);
   const shots = resolve(process.env.DEMO_SHOTS ?? join(ROOT, ".factory/demo/eshop"));
   const yaml = parseDocument(readFileSync(join(repo, "factory/wizard.yaml"), "utf8"));
-  yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com"]);
+  yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com", "api.cdnjs.com"]);
   for (const [path, value] of Object.entries(settings)) yaml.setIn(path.split("."), value);
   writeFileSync(join(repo, "factory/wizard.yaml"), yaml.toString());
   mkdirSync(join(repo, "factory/projects/eshop"), { recursive: true });
