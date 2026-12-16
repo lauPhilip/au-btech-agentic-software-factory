@@ -1,6 +1,6 @@
 // Unit tests for the review loop (wizard/server/rounds.ts) with fake deps: clean in one round, fixes then clean, the round cap with the
 // needs-human label, a round that changed nothing, a finding that comes back, failing checks after fixes, and minor findings that do not
-// count. Also the PR actions in trigger-deps.ts (push, comment, label by branch in the worktree). A new file because no test covers the loop.
+// count, and each round's findings logged for lessons. Also the PR actions in trigger-deps.ts (push, comment, label by branch in the worktree). A new file because no test covers the loop.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixPrompt, ReviewLoop, type ReviewFinding, type RoundDeps } from "../wizard/server/rounds.ts";
@@ -35,6 +35,7 @@ test("only minor findings end the loop clean in round one", async () => {
     "logged review.done",
   ]);
   assert.deepEqual(logged.at(-1), ["review.done", { rounds: 1, human: false, reason: "clean after 1 round(s)" }]);
+  assert.deepEqual(logged[1], ["review.findings", { round: 1, findings: [{ severity: "minor", file: "src/a.ts", message: "problem 1" }] }]);
   assert.ok(!loop.busy());
 });
 

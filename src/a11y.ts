@@ -4,7 +4,7 @@
 // test runs it on the Wizard window. SFF-RFC-0004 lists accessibility as part of design interchange.
 import type { Violation } from "./checks/commits.js";
 
-export const IMPACTS = ["minor", "moderate", "serious", "critical"] as const;
+const IMPACTS = ["minor", "moderate", "serious", "critical"] as const;
 export type Impact = (typeof IMPACTS)[number];
 
 interface AxeNode {
@@ -25,17 +25,15 @@ interface AxeResult {
 
 export function a11yViolations(results: AxeResult | AxeResult[], min: Impact = "serious"): Violation[] {
   const floor = IMPACTS.indexOf(min);
-  return [results]
-    .flat()
-    .flatMap((r) =>
-      (r.violations ?? [])
-        .filter((v) => IMPACTS.indexOf((v.impact ?? "minor") as Impact) >= floor)
-        .map((v) => ({
-          sha: r.url ?? "page",
-          rule: `a11y-${v.id}`,
-          detail: `${v.impact} on ${v.nodes.length} element(s), first ${String(v.nodes[0]?.target?.join(" ") ?? "?")}: ${v.help ?? ""}`.trim(),
-        })),
-    );
+  return [results].flat().flatMap((r) =>
+    (r.violations ?? [])
+      .filter((v) => IMPACTS.indexOf((v.impact ?? "minor") as Impact) >= floor)
+      .map((v) => ({
+        sha: r.url ?? "page",
+        rule: `a11y-${v.id}`,
+        detail: `${v.impact} on ${v.nodes.length} element(s), first ${String(v.nodes[0]?.target?.join(" ") ?? "?")}: ${v.help ?? ""}`.trim(),
+      })),
+  );
 }
 
 export function readImpact(value: string | undefined): Impact {
