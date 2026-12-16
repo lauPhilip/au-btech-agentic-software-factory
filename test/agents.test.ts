@@ -65,15 +65,20 @@ test("the Wizard reads an agent's sign-in methods and status, and signs in throu
   assert.deepEqual([broken.state, broken.error], ["unknown", "npx not found"]);
 });
 
-test("each agent is checked on its own, and one that never answers shows an error on its own row", async () => {
+test("each agent is checked on its own, one that never answers shows an error on its own row, and a shared command is checked one at a time", async () => {
   const silent = () => acp.agent({ name: "silent" }).onRequest(acp.methods.agent.initialize, () => new Promise<never>(() => undefined));
   const stuck = await probe(() => ({ target: silent() }), "codex", PROFILE, ".", 100);
   assert.match(stuck.error ?? "", /no answer in 0.1 seconds/);
 
   const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
   const hub = { on: (type: string, fn: (typeof handlers)[string]) => (handlers[type] = fn), broadcast: () => undefined };
-  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] } };
-  const connect = (p: { args: string[] }) => ({ target: p.args[0] === "stuck" ? silent() : signInAgent({ authenticated: [], terminal: [] }) });
+  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] }, work: PROFILE };
+  let [open, most] = [0, 0];
+  const connect = (p: { args: string[] }) => {
+    if (p.args[0] === "stuck") return { target: silent() };
+    most = Math.max(most, ++open);
+    return { target: signInAgent({ authenticated: [], terminal: [] }), stop: () => open-- };
+  };
   registerAgents(hub as never, { default: "claude", profiles }, ".", connect as never, 0.2);
   const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
   handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
@@ -83,29 +88,32 @@ test("each agent is checked on its own, and one that never answers shows an erro
     [
       ["checking", true],
       ["checking", false],
+      ["checking", false],
     ],
   );
-  for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
+  for (let i = 0; i < 100 && sent.length < 4; i++) await new Promise((r) => setTimeout(r, 10));
   assert.deepEqual(
     sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]),
     [
       ["agents.one", "claude", "authenticated", false],
+      ["agents.one", "work", "authenticated", false],
       ["agents.one", "codex", "unknown", true],
     ],
   );
+  assert.equal(most, 1);
 
   const { reduce, initial, signInText, agentReady } = await import("../wizard/ui/state.ts");
   const checking = reduce(initial, sent[0] as never);
   assert.equal(signInText(checking.agents![1]), "Checking…");
   assert.equal(agentReady(checking.agents![0]), false);
   const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
-  assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
+  assert.match(signInText(done.agents!.find((a) => a.name === "codex")!), /^Could not start: no answer/);
   assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
 
   const { agentOption } = await import("../wizard/ui/state.ts");
   assert.deepEqual(
     [...checking.agents!, ...done.agents!].map((a) => agentOption(a)),
-    ["claude (default) · checking", "codex · checking", "claude (default) · signed in", "codex · can't start"],
+    ["claude (default) · checking", "codex · checking", "work · checking", "claude (default) · signed in", "codex · can't start", "work · signed in"],
   );
   const local = { name: "local", local: true, state: "unknown", accounts: [], methods: [] };
   assert.equal(agentOption(local), "local · no model server");

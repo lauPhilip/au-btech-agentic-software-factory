@@ -2,7 +2,7 @@
 // test/answers.json: the calls an agent makes, the exact URL and headers the connector must send, the system's answer and what the
 // tool returns. The tests run each connector over MCP against those answers, check that refused inputs never reach the network, that a
 // missing key is named, that variants (another host or sign-in) send the right request, and that connector.yaml lists exactly the tools
-// the server offers. No test calls a real system.
+// the server offers. A session login (SAP Business One) gets a fake cookie. No test calls a real system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -22,8 +22,15 @@ type Answers = {
 };
 type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
-const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira", "sap-s4", "sharepoint", "dinero"];
+const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira", "sap-s4", "sharepoint", "dinero", "sap-b1"];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
+
+function login(): Response {
+  const headers = new Headers();
+  headers.append("set-cookie", "B1SESSION=test-session; path=/b1s; HttpOnly");
+  headers.append("set-cookie", "ROUTEID=.node1; path=/b1s");
+  return new Response("{}", { headers });
+}
 
 async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -49,6 +56,7 @@ for (const name of CONNECTORS) {
     const answers = JSON.parse(readFileSync(`integrations/${name}/test/answers.json`, "utf8")) as Answers;
     const sent: { url: string; headers: Record<string, string> }[] = [];
     const fetcher: Fetch = async (url, init) => {
+      if (init.method === "POST" && url.endsWith("/Login")) return login();
       sent.push({ url, headers: init.headers });
       const hit = answers.calls.find((c) => c.url === url);
       return new Response(JSON.stringify(hit?.answer ?? { error: { message: `no recorded answer for ${url}` } }), { status: hit ? 200 : 404 });

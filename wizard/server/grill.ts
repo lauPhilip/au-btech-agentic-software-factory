@@ -4,9 +4,9 @@
 import type { Gh } from "./classify.ts";
 import type { Log } from "./log.ts";
 
-export const GRILL_VERDICTS = ["go", "reshape", "kill"] as const;
-export type GrillVerdict = (typeof GRILL_VERDICTS)[number];
-export const KILLED = "killed";
+const GRILL_VERDICTS = ["go", "reshape", "kill"] as const;
+type GrillVerdict = (typeof GRILL_VERDICTS)[number];
+const KILLED = "killed";
 
 const HEAD: Record<GrillVerdict, string> = { go: "Grill: go", reshape: "Grill: reshape", kill: "Grill: kill" };
 
@@ -19,7 +19,13 @@ export async function grillIssue(gh: Gh, log: Log, args: Record<string, unknown>
   if (!GRILL_VERDICTS.includes(verdict)) throw new Error(`verdict is one of ${GRILL_VERDICTS.join(", ")}`);
   if (!reason) throw new Error("grill_issue needs a reason");
   const fit = goals.length > 0 ? `\n\nGoals: ${goals.join(", ")}` : "";
-  await gh(["issue", "comment", String(issue), "--body", `${HEAD[verdict]}: ${reason}${fit}\n\n_Grilled against factory/intent.yaml by the lead agent in Factory Wizard._`]);
+  await gh([
+    "issue",
+    "comment",
+    String(issue),
+    "--body",
+    `${HEAD[verdict]}: ${reason}${fit}\n\n_Grilled against factory/intent.yaml by the lead agent in Factory Wizard._`,
+  ]);
   if (verdict === "kill") {
     await gh(["label", "create", KILLED]).catch(() => undefined);
     await gh(["issue", "edit", String(issue), "--add-label", KILLED]);

@@ -1,6 +1,7 @@
 // Unit tests for the agent env: the Wizard's own ripgrep first on PATH with USE_BUILTIN_RIPGREP=0, and the agent's folder recorded as trusted
 // in a Wizard-owned CLAUDE_CONFIG_DIR, keeping what Claude Code already saved there. For Gemini: workspace trust by env and its rg lookup off.
 // Every process the Wizard starts hides its console window. Agent profiles come from wizard.yaml, commercial and local.
+// An agent that crashes before it answers shows its last error line.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -132,4 +133,16 @@ test("agent profiles: commercial and local agents from wizard.yaml, the old sing
   const { child } = spawnAgent({ command: "node", args: ["-e", script], env: { ANTHROPIC_BASE_URL: "http://localhost:1234" } }, dir);
   await new Promise((done) => child.on("exit", done));
   assert.equal(readFileSync(join(dir, "env.txt"), "utf8"), "http://localhost:1234");
+});
+
+test("an agent that crashes before it answers shows its last error line in its row", async () => {
+  const { probe, errorLine } = await import("../wizard/server/signin.ts");
+  const { spawnConnect } = await import("../wizard/server/worktree.ts");
+  const script =
+    "console.error('npm warn something'); console.error(\"Error [ERR_MODULE_NOT_FOUND]: Cannot find module 'agent-command.js'\"); console.error('  at x'); process.exit(1)";
+  const profile = { command: "node", args: ["-e", script], env: {}, local: false };
+  const status = await probe(spawnConnect, "claude", profile, tmpdir(), 30_000);
+  assert.match(status.error ?? "", /: Error \[ERR_MODULE_NOT_FOUND\]: Cannot find module 'agent-command.js'$/);
+  assert.equal(errorLine("first\nlast\n"), "last");
+  assert.equal(errorLine(""), "");
 });
