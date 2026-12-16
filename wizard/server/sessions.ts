@@ -34,8 +34,6 @@ import { dayGate, Guard, readBudget, type Budget } from "./budget.ts";
 export { branchName, spawnConnect, type Connect } from "./worktree.ts";
 export { DEFAULT_CONFIG, readConfig, type DeskConfig } from "./config.ts";
 
-const TRANSCRIPT = 4000;
-
 export type Where = { repo?: string; name?: string; change?: string; after?: string[] };
 
 interface Session {
@@ -110,7 +108,7 @@ export class Sessions {
 
   transcript = (session: string | undefined): string => this.get(session).transcript;
 
-  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, branch, worktree, state }) => ({ id, repo, name, change, after, branch, worktree, state }));
+  list = (): { id: string; repo: string; name: string; change?: string; after?: string[]; url?: string; branch: string; worktree: string; state: ThreadState }[] => [...this.sessions.values()].map(({ id, repo, name, change, after, url, branch, worktree, state }) => ({ id, repo, name, change, after, url, branch, worktree, state }));
 
   async prompt(session: string | undefined, text: string): Promise<void> {
     const s = this.get(session);
@@ -142,7 +140,7 @@ export class Sessions {
       this.hub.broadcast({ type, session: id, data });
       const s = this.sessions.get(id);
       if (s) {
-        s.transcript = (s.transcript + said(type, data)).slice(-TRANSCRIPT);
+        s.transcript = (s.transcript + said(type, data)).slice(-4000);
         s.turn += type === "agent.stop" ? "" : said(type, data);
         if (type === "agent.stop") [s.reply, s.turn] = [s.turn.trim(), ""];
         this.track(s, type, data);
