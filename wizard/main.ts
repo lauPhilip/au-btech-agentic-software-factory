@@ -11,9 +11,10 @@
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
 import "./server/start-path.ts";
-import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage } from "electron";
+import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { execFile } from "node:child_process";
 import { Hub } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
@@ -56,6 +57,7 @@ import { addRecent, startRepo } from "./server/repos.ts";
 import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
+import { registerSignin } from "./server/connector-signin.ts";
 import { takeSecrets } from "../src/credentials.ts";
 import { Vault } from "./server/keys.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
@@ -186,6 +188,8 @@ function start(repo: string): void {
     parent: (github) => folder(`Clone ${github} into which folder?`),
   });
   registerProjectConnector(hub, repo, log, vault, proxy);
+  const browser = process.env.FACTORY_WIZARD_BROWSER;
+  registerSignin(hub, repo, log, vault, (url) => (browser ? execFile(browser, [url]) : shell.openExternal(url)));
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
