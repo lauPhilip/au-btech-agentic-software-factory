@@ -190,7 +190,8 @@ function start(repo: string): void {
   });
   registerProjectConnector(hub, repo, log, vault, proxy);
   const browser = process.env.FACTORY_WIZARD_BROWSER;
-  registerSignin(hub, repo, log, vault, (url) => (browser ? execFile(browser, [url]) : shell.openExternal(url)));
+  const runAsNode = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
+  registerSignin(hub, repo, log, vault, (url) => (browser ? execFile(process.execPath, [browser, url], { env: runAsNode }) : shell.openExternal(url)));
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
