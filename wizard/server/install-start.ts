@@ -1,7 +1,7 @@
 // Wires auto-update (install.ts) into the running app with the real electron-updater. It reads where the app runs: the platform, the Store,
 // the AppImage path and the package type (deb) that electron-builder writes into resources. With FACTORY_WIZARD_UPDATE_URL (feature tests) it
 // runs from a checkout too: forceDevUpdateConfig on, a small update config in the data folder, and any other version counts, so tests do not
-// depend on the app's own version.
+// depend on the app's own version. On Linux it acts as an AppImage in the data folder, and it never installs on quit, so tests replace nothing.
 import { app } from "electron";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,6 +28,7 @@ function makeUpdater(testUrl?: string): () => Updater {
       updater.updateConfigPath = config;
       updater.disableDifferentialDownload = true;
       updater.allowDowngrade = true;
+      if (process.platform === "linux") process.env.APPIMAGE ??= join(app.getPath("userData"), "test.AppImage");
     }
     return updater as unknown as Updater;
   };
@@ -43,6 +44,6 @@ export function startInstall(hub: Hub, updates: Updates, busy: () => boolean, st
     appImage: process.env.APPIMAGE,
     packageType: packageType(),
   });
-  const install = new Install(makeUpdater(testUrl), allowed, (data) => hub.broadcast({ type: "install", data }));
+  const install = new Install(makeUpdater(testUrl), allowed, (data) => hub.broadcast({ type: "install", data }), !testUrl);
   registerInstall(hub, install, updates, busy, testUrl);
 }

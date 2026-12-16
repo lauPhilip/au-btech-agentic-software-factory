@@ -71,6 +71,7 @@ export class Install {
     private readonly make: () => Updater,
     private readonly allowed: { can: boolean; why?: string },
     private readonly changed: (view: InstallView) => void = () => {},
+    private readonly onQuit = true,
   ) {}
 
   view(busy?: boolean): InstallView {
@@ -110,7 +111,7 @@ export class Install {
     if (this.hooked) return updater;
     this.hooked = true;
     updater.autoDownload = false;
-    updater.autoInstallOnAppQuit = true;
+    updater.autoInstallOnAppQuit = this.onQuit;
     updater.on("download-progress", (p: { percent?: number }) => {
       if (this.phase === "downloading") this.set("downloading", this.version, Math.floor(p.percent ?? 0));
     });
