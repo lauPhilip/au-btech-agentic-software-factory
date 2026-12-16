@@ -60,3 +60,7 @@ wizard-setup { display: block; height: 100%; }
   > .appbar { display: flex; align-items: center; gap: map.get($fds-space, 3); }
   > .appbar > .caption { margin-left: auto; }
 }
+
+.setup-question { margin: 0 0 map.get($fds-space, 2); .field { width: 100%; max-width: 520px; } }
+
+.setup-hint { color: $fds-accent-factory; }

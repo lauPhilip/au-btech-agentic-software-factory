@@ -1,6 +1,7 @@
 // Setup window page (setup.html): sets up a new factory in six steps, shown as a strip at the top: 1 your code (pick a folder or clone
-// from GitHub), 2 tools (with Install and Repair, tools.ts), 3 agent, 4 questions, 5 set up, 6 check and share. Next stays off until a step
-// is done. It reuses the Wizard's store for the tool list and errors, and keeps its own state for what only setup has (the folder).
+// from GitHub), 2 tools (with Install and Repair, tools.ts), 3 questions (setup-form.ts, from copier.yml), 4 set up, 5 agent, 6 check and
+// share. The agent comes after the setup, so its sign-in uses the new factory's own agent settings and carries over to the Wizard.
+// Next stays off until a step is done. It reuses the Wizard's store for the tool list and errors, and keeps its own state for the rest.
 // The main process side is wizard/server/setup-flow.ts.
 import "@fontsource/pixelify-sans/latin-400.css";
 import "@fontsource/pixelify-sans/latin-600.css";
@@ -14,14 +15,19 @@ import { setupItem, repairItem, npxBroken } from "./tools.ts";
 import { captionButtons } from "./caption.ts";
 import type { Bridge } from "./state.ts";
 import type { DeskEvent } from "./types.ts";
+import { answersProblem, questions, questionsBody, type Answers } from "./setup-form.ts";
+import copierYml from "../../copier.yml?raw";
 
-export const STEPS = ["Your code", "Tools", "Agent", "Questions", "Set up", "Check and share"];
+export const STEPS = ["Your code", "Tools", "Questions", "Set up", "Agent", "Check and share"];
+const QUESTIONS = questions(copierYml);
 const NEEDED = ["Node", "npx", "git", "uv"];
 
 export interface Folder {
   path: string;
   problem?: string;
   github?: string;
+  name?: string;
+  hosts?: string[];
 }
 
 export interface SetupState {
@@ -29,10 +35,15 @@ export interface SetupState {
   folder?: Folder;
   cloning?: string;
   github: string;
+  answers: Answers;
 }
 
 export function reduceSetup(s: SetupState, e: DeskEvent): SetupState {
-  if (e.type === "setup.folder") return { ...s, folder: e.data as Folder, cloning: undefined };
+  if (e.type === "setup.folder") {
+    const folder = e.data as Folder;
+    return { ...s, folder, cloning: undefined, answers: { ...s.answers, name: folder.name ?? s.answers.name } };
+  }
+  if (e.type === "setup.whoami" && !s.answers.values.owner) return { ...s, answers: { ...s.answers, values: { ...s.answers.values, owner: String(e.data) } } };
   if (e.type === "setup.cloning") return { ...s, cloning: String(e.data) };
   if (e.type === "error") return { ...s, cloning: undefined };
   return s;
@@ -41,11 +52,12 @@ export function reduceSetup(s: SetupState, e: DeskEvent): SetupState {
 export function canGoOn(s: SetupState, tools = store.state.setup): boolean {
   if (s.step === 0) return !!s.folder && !s.folder.problem;
   if (s.step === 1) return !!tools && NEEDED.every((n) => tools.find((t) => t.name === n)?.ok);
+  if (s.step === 2) return !answersProblem(s.answers, s.folder?.github, QUESTIONS);
   return false;
 }
 
 export class WizardSetup extends Light {
-  private s: SetupState = { step: 0, github: "" };
+  private s: SetupState = { step: 0, github: "", answers: { values: {}, name: "", description: "", hosts: true } };
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -60,6 +72,11 @@ export class WizardSetup extends Light {
   private set(next: Partial<SetupState>): void {
     this.s = { ...this.s, ...next };
     this.requestUpdate();
+  }
+
+  private next(): void {
+    if (this.s.step === 1) store.send({ type: "setup.whoami" });
+    this.set({ step: this.s.step + 1 });
   }
 
   private code(): TemplateResult {
@@ -98,6 +115,11 @@ export class WizardSetup extends Light {
   private body(): TemplateResult {
     if (this.s.step === 0) return this.code();
     if (this.s.step === 1) return this.tools();
+    if (this.s.step === 2) {
+      const problem = answersProblem(this.s.answers, this.s.folder?.github, QUESTIONS);
+      return html`${questionsBody(this.s.answers, this.s.folder?.hosts ?? [], (answers) => this.set({ answers }), QUESTIONS)}
+        ${problem ? html`<p class="setup-hint" role="status">${problem}</p>` : nothing}`;
+    }
     return html`<p>Coming soon.</p>`;
   }
 
@@ -119,7 +141,7 @@ export class WizardSetup extends Light {
           html`${this.body()}
           <div class="setup-nav">
             <button class="button" type="button" ?disabled=${step === 0} @click=${() => this.set({ step: step - 1 })}>Back</button>
-            <button class="button" type="button" ?disabled=${!canGoOn(this.s)} @click=${() => this.set({ step: step + 1 })}>Next</button>
+            <button class="button" type="button" ?disabled=${!canGoOn(this.s)} @click=${() => this.next()}>Next</button>
           </div>`,
         )}
       </main>
