@@ -2,7 +2,8 @@
 // Entry point for the factory CLI. Usage: factory check <name> [range] | factory integrations add|verify|new|serve <name> | factory token oauth | factory export-events [--content]
 // | factory follow-up | factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json] | factory deliver <env> [sha] | factory deliver <env> --rollback | factory init
 // | factory signals pull [--dry-run] | factory decisions | factory manifest | factory a11y <axe.json> [--min impact] | factory lessons [--days N] [--rules] | factory readiness [--run] [--json] | factory health [--baseline]
-// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url] | factory secrets|packages [range]. Exits non-zero on failure.
+// | factory conventions --test | factory format [range] [--write] | factory depends-on [pr-url] | factory secrets|packages [range]
+// | factory setup --organisation <name> --owner @<handle> [--mode manual|auto] [--ref <tag>]. Exits non-zero on failure.
 import { checkCommits, readCommits, type Violation } from "./checks/commits.js";
 import { changedFiles, checkPrSize } from "./checks/pr-size.js";
 import { checkFiles } from "./checks/files.js";
@@ -30,6 +31,7 @@ import { readConventions, readConventionsCheck, testConventions } from "./checks
 import { readHealthCheck } from "./checks/health.js";
 import { health } from "./health/run.js";
 import { security } from "./security/cli.js";
+import { setup } from "./setup/cli.js";
 import { cliGh, issueFor, listSignals, pullSignals, readDeploys } from "./signals.js";
 import { deliver, rollBack, type DeliverResult } from "./delivery/run.js";
 import { formatReadiness, readiness, realProbe } from "./readiness.js";
@@ -62,11 +64,11 @@ const checks: Record<string, Check> = {
 function usage(): never {
   console.error(`Usage: factory check <${Object.keys(checks).join("|")}|all> [range]`);
   console.error(
-    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret <VAR>",
+    "       factory integrations add|verify|new|serve <name> [template] | factory token oauth --url <https> --client-id <VAR> --client-secret|--key <VAR>",
   );
   console.error("       factory export-events [--content] | factory follow-up [--no-github]");
   console.error("       factory metrics [--json] [--github] [--before <date> [--days N]] | factory replay --plan [--count N] [--json]");
-  console.error("       factory init | factory format [range] [--write]");
+  console.error("       factory init | factory format [range] [--write] | factory setup --organisation <name> --owner @<handle> [--mode manual|auto]");
   console.error("       factory depends-on [pr-url] | factory conventions --test");
   console.error("       factory health [--baseline] | factory secrets|packages [range]");
   console.error("       factory deliver <env> [sha] | factory deliver <env> --rollback");
@@ -250,6 +252,7 @@ if (args[0] === "health") {
   process.exit(r.code);
 }
 if (args[0] === "secrets" || args[0] === "packages") process.exit(await security(args));
+if (args[0] === "setup") process.exit(await setup(args));
 if (args[0] === "metrics") {
   const approvals = args.includes("--github")
     ? approvalsFrom(

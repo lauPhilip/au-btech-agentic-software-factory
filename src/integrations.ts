@@ -1,5 +1,5 @@
 // Adds a connector module to the agent configuration: its MCP server goes in .mcp.json, its tool policy in factory/permissions.json.
-// Also makes a new connector folder from a language template in integrations/_templates/.
+// Also makes a new connector folder from a language template in integrations/_templates/, with the Copier owner when the repo has one.
 import { cpSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConnector, readConnectors, type Connector } from "./checks/connectors.js";
@@ -55,7 +55,12 @@ export function addIntegration(name: string, mcpPath = ".mcp.json", permissionsP
   return [];
 }
 
-export function newIntegration(name: string, template = "typescript", root = "integrations"): string[] {
+function copierOwner(dir = "."): string | undefined {
+  const path = join(dir, ".copier-answers.yml");
+  return existsSync(path) ? /^owner:\s*['"]?(@[^'"\s]+)/m.exec(readFileSync(path, "utf8"))?.[1] : undefined;
+}
+
+export function newIntegration(name: string, template = "typescript", root = "integrations", owner = copierOwner()): string[] {
   if (!/^[a-z0-9-]+$/.test(name)) return [`name "${name}" may only use a-z, 0-9 and -`];
   const from = join(root, "_templates", template);
   const to = join(root, name);
@@ -63,7 +68,10 @@ export function newIntegration(name: string, template = "typescript", root = "in
   if (existsSync(to)) return [`${to} already exists`];
   cpSync(from, to, { recursive: true });
   const fill = (text: string) =>
-    text.replaceAll("__TOOL__", name.replaceAll("-", "_")).replaceAll("__SECRET__", `${name.replaceAll("-", "_").toUpperCase()}_TOKEN`).replaceAll("__NAME__", name);
+    (owner ? text.replace(/^owner: .*$/m, `owner: "${owner}"`) : text)
+      .replaceAll("__TOOL__", name.replaceAll("-", "_"))
+      .replaceAll("__SECRET__", `${name.replaceAll("-", "_").toUpperCase()}_TOKEN`)
+      .replaceAll("__NAME__", name);
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f)) : [join(dir, f)]));
   for (const file of walk(to)) writeFileSync(file, fill(readFileSync(file, "utf8")));
   return [];

@@ -1,5 +1,5 @@
 // Unit tests for tool jobs (wizard/server/jobs.ts): when a job is due, that a refused run never calls the tool, that a run is logged and
-// saved, that three fails in a row pause a job until a person's run works, and callTool against a real script connector.
+// saved, that three fails in a row pause a job until a person's run works, that each outcome goes to `after`, and callTool against a real script connector.
 // A new file because no existing test covers tool jobs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -40,15 +40,17 @@ function runner(result: JobResult | (() => JobResult), cls: JobTarget["cls"] = "
   const events: { type: string; data: Record<string, unknown>; actor?: string }[] = [];
   const calls: unknown[] = [];
   const saved: Record<string, unknown>[] = [];
+  const outcomes: unknown[][] = [];
   const deps: JobDeps = {
     triggers: () => jobs,
     target: () => target(cls),
     call: async (_t, args) => (calls.push(args), typeof result === "function" ? result() : result),
     save: (_name, record) => void saved.push(record as Record<string, unknown>),
     log: (_s, type, data, who) => void events.push({ type, data: data as Record<string, unknown>, actor: who?.actor }),
+    after: async (j, o) => void outcomes.push([j.name, o.ok, o.fails, o.paused]),
   };
   const run = new JobRunner(deps, () => now);
-  return { run, events, calls, saved, at: (minutes: number) => (now = minutes * 60_000) };
+  return { run, events, calls, saved, outcomes, at: (minutes: number) => (now = minutes * 60_000) };
 }
 
 test("a job runs on the first look, then again only after its minutes", async () => {
@@ -84,7 +86,7 @@ test("a refused job never calls the tool; jobs that are off or not tool jobs nev
   );
 });
 
-test("three fails in a row pause a job; a person's run that works starts it again", async () => {
+test("three fails in a row pause a job; a person's run that works starts it again; each outcome goes to after", async () => {
   let ok = false;
   const r = runner(() => ({ text: ok ? "fine" : "db down", isError: !ok }));
   for (let i = 0; i < 4; i++) {
@@ -98,6 +100,12 @@ test("three fails in a row pause a job; a person's run that works starts it agai
   await r.run.runNow("Stock");
   assert.equal(r.run.paused("Stock"), false);
   assert.deepEqual([r.events.at(-1)?.type, r.events.at(-1)?.actor], ["job.ran", "human"]);
+  assert.deepEqual(r.outcomes, [
+    ["Stock", false, 1, false],
+    ["Stock", false, 2, false],
+    ["Stock", false, 3, true],
+    ["Stock", true, 0, false],
+  ]);
   await assert.rejects(r.run.runNow("Nope"), /no tool job named "Nope"/);
 });
 
