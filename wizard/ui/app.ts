@@ -109,6 +109,7 @@ export class WizardApp extends Light {
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
     store.send({ type: "update.get" });
+    store.send({ type: "install.get" });
     for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
     addEventListener("keydown", this.onKey);
   }
@@ -259,7 +260,7 @@ export class WizardApp extends Light {
         this.bar(),
         need.count > 0,
         state.connected,
-        updateButton(state.update, this.later, () => this.showUpdate(true)),
+        updateButton(state.update, this.later, () => this.showUpdate(true), state.install),
       )}
       <p class="sr-only wizard__announce" role="status">${announce(need)}</p>
       ${this.about ? aboutWindow(() => this.showAbout(false), aboutLine(state.update)) : nothing}
@@ -270,6 +271,7 @@ export class WizardApp extends Light {
               this.later,
               (later) => this.showUpdate(false, later),
               (e) => store.send(e),
+              state.install,
             )
           : nothing
       }
@@ -283,7 +285,7 @@ export class WizardApp extends Light {
     this.later = later ?? this.later;
     this.requestUpdate();
     await this.updateComplete;
-    if (open) this.querySelector<HTMLElement>(".update a")?.focus();
+    if (open) this.querySelector<HTMLElement>(".update .button")?.focus();
     else this.querySelector<HTMLElement>(".taskbar__item--update")?.focus();
   }
 
