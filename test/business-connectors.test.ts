@@ -20,7 +20,7 @@ type Answers = {
   refused: { tool: string; args: object; match: string }[];
   missing: string;
 };
-type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
+type Module = { TOOLS: ReadTool[]; WRITES?: { name: string }[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
 const CONNECTORS = ["business-central", "salesforce", "hubspot", "servicenow", "jira", "sap-s4", "sharepoint", "dinero", "sap-b1"];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
@@ -42,12 +42,12 @@ async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {
 }
 
 for (const name of CONNECTORS) {
-  test(`${name}: connector.yaml is valid and lists exactly the read tools the server offers`, async () => {
+  test(`${name}: connector.yaml is valid and lists exactly the read and write tools the server offers`, async () => {
     const yaml = loadConnector(name);
     assert.deepEqual(checkConnector(yaml, schema, name), []);
     const m = (await import(`../integrations/${name}/src/tools.mts`)) as Module;
     assert.deepEqual(m.TOOLS.map((t) => t.name).sort(), [...yaml.tools.read].sort());
-    assert.deepEqual([yaml.tools.write, yaml.tools.irreversible], [[], []]);
+    assert.deepEqual([[...yaml.tools.write].sort(), yaml.tools.irreversible], [(m.WRITES ?? []).map((t) => t.name).sort(), []]);
     assert.ok(yaml.check && yaml.tools.read.includes(yaml.check));
   });
 
