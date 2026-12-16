@@ -1,0 +1,40 @@
+{
+  "note": "Shaped from Dinero's API docs, not recorded from a live organisation.",
+  "env": { "DINERO_ORG_ID": "123456", "DINERO_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "dinero_list_accounts",
+      "args": {},
+      "url": "https://api.dinero.dk/v1/123456/accounts/entry",
+      "answer": [{ "AccountNumber": 1000, "Name": "Salg af varer" }],
+      "result": [{ "AccountNumber": 1000, "Name": "Salg af varer" }]
+    },
+    {
+      "tool": "dinero_list_contacts",
+      "args": { "queryFilter": "Name contains 'Adatum'" },
+      "url": "https://api.dinero.dk/v1/123456/contacts?pageSize=20&queryFilter=Name+contains+%27Adatum%27",
+      "answer": { "Collection": [{ "ContactGuid": "c1", "Name": "Adatum ApS" }], "Pagination": { "Result": 1, "Page": 0 } },
+      "result": { "items": [{ "ContactGuid": "c1", "Name": "Adatum ApS" }], "total": 1, "page": 0 }
+    },
+    {
+      "tool": "dinero_get_invoice",
+      "args": { "guid": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d" },
+      "url": "https://api.dinero.dk/v1/123456/invoices/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "answer": { "Guid": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "TotalInclVat": 1250 },
+      "result": { "Guid": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "TotalInclVat": 1250 }
+    },
+    {
+      "tool": "dinero_list_entries",
+      "args": { "fromDate": "2026-01-01", "toDate": "2026-01-31" },
+      "url": "https://api.dinero.dk/v1/123456/entries?fromDate=2026-01-01&toDate=2026-01-31",
+      "answer": [{ "AccountNumber": 1000, "Amount": -1000 }],
+      "result": [{ "AccountNumber": 1000, "Amount": -1000 }]
+    }
+  ],
+  "refused": [
+    { "tool": "dinero_get_invoice", "args": { "guid": "../../contacts" }, "match": "must be an id" },
+    { "tool": "dinero_list_entries", "args": { "fromDate": "last year", "toDate": "2026-01-31" }, "match": "must be dates" }
+  ],
+  "missing": "set DINERO_ORG_ID, DINERO_TOKEN"
+}
