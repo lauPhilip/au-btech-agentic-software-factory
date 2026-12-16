@@ -2,6 +2,7 @@
 // is, offers Open a factory repo and the setup guide, and says in the window when a folder is not a factory repo. It resolves with the repo,
 // or undefined when the window closes. The page (welcome-page.ts) has no script; its welcome:open and welcome:quit links are caught on navigation.
 // FACTORY_WIZARD_PICK (tests only) answers the folder picker with these paths in turn, split by the path delimiter, since a native dialog can't be clicked.
+// The setup window (setup-window.ts) uses the same picker.
 import { BrowserWindow, dialog, shell } from "electron";
 import { readFileSync } from "node:fs";
 import { delimiter } from "node:path";
@@ -9,10 +10,10 @@ import { external } from "./links.ts";
 import { isFactoryRepo } from "./server/repos.ts";
 import { NOT_A_REPO, welcomeHtml } from "./welcome-page.ts";
 
-function picker(win: BrowserWindow): () => Promise<string | undefined> {
+export function picker(win: BrowserWindow, title = "Open your factory repo"): () => Promise<string | undefined> {
   const queue = process.env.FACTORY_WIZARD_PICK?.split(delimiter).filter(Boolean);
   if (queue) return () => Promise.resolve(queue.shift());
-  return async () => (await dialog.showOpenDialog(win, { title: "Open your factory repo", properties: ["openDirectory"] })).filePaths[0];
+  return async () => (await dialog.showOpenDialog(win, { title, properties: ["openDirectory", "createDirectory"] })).filePaths[0];
 }
 
 export function welcome(icon: string): Promise<string | undefined> {
