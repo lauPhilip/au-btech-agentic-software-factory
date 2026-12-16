@@ -1,6 +1,29 @@
 # Getting started on Windows
 
-From a clean Windows 10 or 11 machine to your first agent proposal, in about an hour. You need a GitHub account and an existing repository you may change. Run every command in PowerShell.
+From a clean Windows 10 or 11 machine to your first agent proposal, in about an hour. You need a GitHub account and an existing repository you may change. ## The easy way: set up in Factory Wizard
+
+1. Download `Factory-Wizard-Setup-<version>.exe` from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest) and run it. [Install](install.md) has the details.
+2. Start Factory Wizard. In the Welcome window press **Set up a new factory**.
+3. Follow the six steps:
+   - **Your code:** pick your repo folder, or clone it from GitHub. It must have no unsaved changes.
+   - **Tools:** press **Install** next to each missing tool (git, Node, uv, GitHub CLI). If an agent fails with an npx cache error, press **Repair**.
+   - **Questions:** your company name, the owner (filled in from GitHub), the starting mode (keep `manual`) and the first project.
+   - **Set up:** copies the factory with Copier on a new branch `factory-setup`, runs `factory init` and the checks, and shows each step in a log. **Try again** starts at a failed step; **Undo** puts your repo back.
+   - **Agent:** sign in to an agent and pick it for the project.
+   - **Check and share:** read the files and zones it added, then press **Commit and open a draft PR**, or **Commit only**.
+4. Press **Open the Wizard**, then go on with [step 6, Map your zones](#6-map-your-zones) and [step 8, Your first task](#8-your-first-task).
+
+The same setup runs in one terminal command, in your repo folder:
+
+```powershell
+npx -y github:lauPhilip/au-btech-agentic-software-factory#v<version> setup --organisation "Your company" --owner @you
+```
+
+The steps below do it by hand.
+
+## In a terminal
+
+Run every command in PowerShell.
 
 ## 1. Install the tools
 
