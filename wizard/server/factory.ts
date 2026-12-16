@@ -33,7 +33,7 @@ export function readFactory(repo: string): FactoryView {
   return { autonomy, connectors };
 }
 
-export function proposalStatus(text: string): string {
+function proposalStatus(text: string): string {
   return STATUS_LINE.exec(text)?.[0].replace("- **Status:** ", "").trim() ?? "unknown";
 }
 

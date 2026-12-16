@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import type { Gh } from "../events/followup.js";
 
-export const TEST_FILE = /(^|\/)(test|tests|__tests__)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/;
+const TEST_FILE = /(^|\/)(test|tests|__tests__)\/.+\.[cm]?[jt]sx?$|\.(test|spec)\.[cm]?[jt]sx?$/;
 
 export interface Change {
   pr: number;
@@ -48,10 +48,17 @@ export function pickChanges(repo = ".", count = 10, isTest = TEST_FILE): Change[
     const files = git(repo, ["diff", "--name-only", parent, merge]).split("\n").filter(Boolean);
     const tests = files.filter((f) => isTest.test(f));
     const code = files.filter((f) => !isTest.test(f));
-    const subjects = git(repo, ["log", "--format=%s", `${parent}..${merge}^2`]).split("\n").filter(Boolean);
+    const subjects = git(repo, ["log", "--format=%s", `${parent}..${merge}^2`])
+      .split("\n")
+      .filter(Boolean);
     const issue = subjects.map((s) => [...s.matchAll(/#(\d+)/g)].map((m) => Number(m[1])).find((n) => n !== pr)).find(Boolean);
     if (tests.length === 0 || code.length === 0 || !issue) continue;
-    const title = subjects.at(-1)?.replace(/^\([a-z]+\):\s*/, "").replace(/,? *refs #\d+/g, "").replace(/\s*\(#\d+\)$/, "") ?? "";
+    const title =
+      subjects
+        .at(-1)
+        ?.replace(/^\([a-z]+\):\s*/, "")
+        .replace(/,? *refs #\d+/g, "")
+        .replace(/\s*\(#\d+\)$/, "") ?? "";
     picked.push({ pr, issue, title, merge, parent, tests, code, lines: changeLines(repo, parent, merge, isTest) });
   }
   return picked;
