@@ -2,6 +2,7 @@
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread;
 // with Workbench removed from the taskbar, Desktop flashes instead.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
+// The Numbers page shows the loading ticker, with the words for screen readers, until its numbers come; a watcher set up first catches it.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // Run all checks waits for the checks after the turn first: a late result from those replaced the run's bar before the test saw it on Windows.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
@@ -60,6 +61,23 @@ const playing = (page: Page, selector: string, pseudo = "") =>
     ([s, p]) => [...document.querySelectorAll(s)].map((el) => getComputedStyle(el, p || null).animationName).filter((n) => n !== "none"),
     [selector, pseudo],
   );
+
+test("the Numbers page shows the loading ticker until its numbers come", async () => {
+  const { page } = wizard;
+  await page.evaluate(() => {
+    const w = window as unknown as { seen: string[] };
+    w.seen = [];
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll(".loader[role=status]"))
+        w.seen.push(`${el.textContent?.trim()}|${getComputedStyle(el.querySelector(".tick b")!).animationName}`);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await openPage(page, "Numbers");
+  await page.getByRole("table", { name: "Numbers" }).waitFor();
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  assert.ok(seen.includes("Reading the event log|fds-tick"), `seen: ${seen.join(", ")}`);
+  assert.equal(await page.getByText("Reading the event log…").count(), 0);
+});
 
 test("a page window zooms open and closed, and the Waiting buttons flash when the lead needs an OK", async () => {
   const { page } = wizard;
