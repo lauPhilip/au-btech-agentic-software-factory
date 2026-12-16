@@ -3,12 +3,22 @@
 // and how far a thread goes (stop after Verify, or a draft PR plus up to review_rounds review rounds). Read from `triggers:` in
 // factory/wizard.yaml. The old `night_shift` block still loads as a schedule trigger named Night, so existing setups keep working.
 // A tool job (ADR-0008) is a trigger with on: every and then: tool: every `minutes` (5 or more) it calls one connector tool with `args`, no agent.
+// A tool job can open a GitHub issue (specs/job-issues): `issue` says when (paused, failed, or a result that matches `issue_match`),
+// `issue_label` adds a label, and `issue_output: false` keeps the result text out of the issue.
 import type { NightConfig } from "./night.ts";
 
 const ONS = ["issue.opened", "issue.labeled", "schedule", "every"] as const;
 const FROMS = ["write", "triage", "label"] as const;
 const THENS = ["classify", "start", "tool"] as const;
 const STOPS = ["verify", "review"] as const;
+const WHENS = ["paused", "failed", "match"] as const;
+
+interface JobIssue {
+  when: (typeof WHENS)[number];
+  match?: string;
+  label?: string;
+  output: boolean;
+}
 
 export interface Trigger {
   name: string;
@@ -25,6 +35,7 @@ export interface Trigger {
   minutes?: number;
   tool?: string;
   args?: Record<string, unknown>;
+  issue?: JobIssue;
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -85,7 +96,30 @@ function toolJob(r: Record<string, unknown>, trigger: Trigger): Trigger {
   if (typeof r.tool !== "string" || !TOOL.test(r.tool)) throw new Error(`trigger "${name}": tool is <connector>/<tool>, like erp/erp_stock_level`);
   const args = r.args ?? {};
   if (typeof args !== "object" || Array.isArray(args)) throw new Error(`trigger "${name}": args is a map of inputs`);
-  return { ...trigger, minutes, tool: r.tool, args: args as Record<string, unknown> };
+  const issue = jobIssue(r, name);
+  return { ...trigger, minutes, tool: r.tool, args: args as Record<string, unknown>, ...(issue ? { issue } : {}) };
+}
+
+const LABEL = /^[\w .:/-]{1,50}$/;
+
+function jobIssue(r: Record<string, unknown>, name: string): JobIssue | undefined {
+  if (r.issue === undefined || r.issue === false || r.issue === "off") return undefined;
+  const when = pick(r.issue, WHENS, "paused", "issue", name);
+  const issue: JobIssue = { when, output: r.issue_output !== false };
+  if (when === "match") {
+    if (typeof r.issue_match !== "string" || !r.issue_match) throw new Error(`trigger "${name}": issue: match needs issue_match, a pattern`);
+    try {
+      new RegExp(r.issue_match);
+    } catch {
+      throw new Error(`trigger "${name}": issue_match is not a valid pattern`);
+    }
+    issue.match = r.issue_match;
+  }
+  if (r.issue_label !== undefined) {
+    if (typeof r.issue_label !== "string" || !LABEL.test(r.issue_label)) throw new Error(`trigger "${name}": issue_label is a short label name`);
+    issue.label = r.issue_label;
+  }
+  return issue;
 }
 
 function nightTrigger(night: NightConfig): Trigger {
