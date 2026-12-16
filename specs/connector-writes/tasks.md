@@ -2,7 +2,7 @@
 
 One pull request per issue. Every feature has unit tests in `test/` and a feature test in `test/feature/`.
 
-- [ ] #1152 This proposal
+- [ ] #1152 This proposal and ADR-0009
 - [ ] #1153 Shared write tools, writes lock and approval reason
 - [ ] #1154 e-conomic
 - [ ] #1155 Dinero
