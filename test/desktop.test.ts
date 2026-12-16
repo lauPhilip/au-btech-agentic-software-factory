@@ -1,5 +1,6 @@
-// Tests for the Wizard desktop: which page opens first, keys and taskbar moves between pages, and the first-run steps and Today list.
+// Tests for the Wizard desktop: which page opens first, keys and taskbar moves between pages, the first-run steps and Today list, and how the UI folds projects, the lead chat, approval cards and threads into one state.
 import type { State } from "../wizard/ui/types.ts";
+import type { DeskEvent } from "../wizard/server/hub.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { initial } from "../wizard/ui/state.ts";
@@ -92,4 +93,76 @@ test("the Wizard opens on the hash page, else the last page used, else the Deskt
   assert.equal(focusAfter("settings", "desktop"), '.home__icon[data-page="settings"]');
   assert.equal(focusAfter("desktop", "settings"), "main h2");
   assert.equal(focusAfter("desktop", "desktop"), undefined);
+});
+
+test("the Wizard UI folds projects, the lead chat, approval cards and thread states into one state", async () => {
+  const { agentLabel, agentReady, reduce, initial, signInText, stateLabel, Store } = await import("../wizard/ui/state.ts");
+  const events: DeskEvent[] = [
+    {
+      type: "hello",
+      data: { repo: "/r", projects: [{ name: "factory", description: "d", repos: [], threads: { approval: "ask", workspace: "local" } }], sessions: [] },
+    },
+    { type: "lead.started", session: "lead-1", data: { project: "factory", agent: "claude", local: false } },
+    { type: "lead.prompt", session: "lead-1", data: { text: "Plan the installer" } },
+    { type: "lead.agent.update", session: "lead-1", data: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "On it" } } },
+    { type: "thread.approval", session: "factory", data: { id: "a1", title: "Add installer", task: "t" } },
+    { type: "thread.approved", data: { id: "a1", ok: true } },
+    { type: "session.started", session: "t1", data: { branch: "wizard/add-installer-1", prompt: "Add installer\n\nt", agent: "local", local: true } },
+    { type: "thread.state", session: "t1", data: { state: "working" } },
+    { type: "lead.report", session: "lead-1", data: { text: "Thread t1 is now review." } },
+    { type: "lead.agent.stop", session: "lead-1", data: "end_turn" },
+  ];
+  const state = events.reduce(reduce, initial);
+  assert.equal(state.project, "factory");
+  assert.equal(state.lead, "lead-1");
+  const lead = state.leads["lead-1"];
+  assert.deepEqual(
+    lead.items.map((i) => i.kind),
+    ["message", "message", "approval", "report"],
+  );
+  assert.equal(lead.state, "idle");
+  assert.deepEqual(state.approvals, [{ id: "a1", project: "factory", title: "Add installer", task: "t", answer: true }]);
+  assert.equal(state.threads.t1.title, "Add installer");
+  assert.equal(state.threads.t1.state, "working");
+  assert.deepEqual([agentLabel(lead), agentLabel(state.threads.t1)], ["claude", "local (local model)"]);
+  const quiet = [
+    { type: "agent.waiting", session: "t1", data: { seconds: 180 } },
+    { type: "agent.timeout", session: "t1", data: { minutes: 10 } },
+  ];
+  assert.equal(stateLabel(reduce(state, quiet[0]).threads.t1), "working, no reply for 3 min");
+  assert.equal(stateLabel(reduce(state, { ...quiet[0], data: { seconds: 3 } }).threads.t1), "working, no reply for 3 s");
+  const claude = { name: "claude", local: false, state: "authenticated", accounts: ["a@b.dk"], methods: [] };
+  const agents = [
+    { type: "agents.signin", data: { name: "claude" } },
+    { type: "agents", data: [claude] },
+    { type: "models", data: { ollama: false, lmstudio: false, models: [] } },
+  ].reduce(reduce, state);
+  assert.deepEqual([reduce(state, { type: "agents.signin", data: { name: "claude" } }).signingIn, agents.signingIn], ["claude", undefined]);
+  assert.equal(signInText(claude), "Signed in as a@b.dk.");
+  assert.deepEqual(
+    [agentReady(claude), agentReady({ ...claude, state: "unauthenticated" }), agentReady({ ...claude, local: true }, agents.models)],
+    [true, false, false],
+  );
+  assert.equal(reduce(state, { type: "project.agent", data: { name: "factory", agent: "codex" } }).projects[0].agent, "codex");
+  assert.deepEqual(
+    [signInText({ ...claude, state: "unauthenticated" }), signInText({ ...claude, local: true }, agents.models)],
+    ["Not signed in.", "No model server found. Install Ollama from ollama.com."],
+  );
+  const stopped = quiet.reduce(reduce, state).threads.t1;
+  assert.deepEqual([stopped.quiet, stopped.items.at(-1)?.kind], [undefined, "report"]);
+
+  const sent: DeskEvent[] = [];
+  let listener: (e: DeskEvent) => void = () => undefined;
+  const store = new Store({ send: (e) => void sent.push(e), onEvent: (l) => (listener = l) });
+  let renders = 0;
+  store.subscribe(() => renders++);
+  listener({ type: "hello", data: { repo: "/r" } });
+  store.send({ type: "select", session: "t1" });
+  store.send({ type: "lead.prompt", session: "lead-1", data: { text: "hi" } });
+  assert.equal(store.state.selected, "t1");
+  assert.deepEqual(
+    sent.map((e) => e.type),
+    ["lead.prompt"],
+  );
+  assert.equal(renders, 2);
 });

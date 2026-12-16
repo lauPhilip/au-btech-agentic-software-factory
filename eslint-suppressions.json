@@ -61,6 +61,11 @@
       "count": 1
     }
   },
+  "test/desktop.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
   "test/feature/fake-agent.mjs": {
     "complexity": {
       "count": 1
@@ -75,6 +80,11 @@
     }
   },
   "test/verify.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/wizard.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
