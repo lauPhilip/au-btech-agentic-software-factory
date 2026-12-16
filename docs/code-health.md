@@ -37,7 +37,7 @@ An old repo has many findings on day one. Nobody can fix them all before the che
 npm run factory -- health --baseline
 ```
 
-From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller.
+From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller. Merge main before you drop an old export, since new code may use it.
 
 ## Keep a finding on purpose
 
