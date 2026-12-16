@@ -185,7 +185,7 @@ function start(repo: string): void {
     checkout: (github) => folder(`Where is ${github} checked out?`),
     parent: (github) => folder(`Clone ${github} into which folder?`),
   });
-  registerProjectConnector(hub, repo, log, vault);
+  registerProjectConnector(hub, repo, log, vault, proxy);
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);

@@ -1,14 +1,16 @@
 // Unit tests for the Wizard's connector vault (wizard/server/keys.ts) and how a connector starts with what a person saved: settings as
 // plain text, keys encrypted with a fake secure store, ${NAME} filled into hosts and mint commands, and the Store's connector.save message
-// with its event log entry. New file because the vault is a new module; test/connectors.test.ts covers the rest of the connector code.
+// with its event log entry, and Test connection against a small fake connector. New file because the vault is a new module;
+// test/connectors.test.ts covers the rest of the connector code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { NO_KEY_STORE, Vault, type SafeStore } from "../wizard/server/keys.ts";
-import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "../wizard/server/connectors.ts";
+import { connectorHosts, projectServers, registerProjectConnector, secretNames, testConnector } from "../wizard/server/connectors.ts";
 import type { Handler, Hub } from "../wizard/server/hub.ts";
 import { event } from "../wizard/server/log.ts";
 
@@ -130,4 +132,38 @@ test("the Store's Connect form saves through connector.save, logs connector.conn
   assert.ok(valid(logged[0]), JSON.stringify(valid.errors));
   assert.equal((logged[0] as { type: string }).type, "connector.connected");
   assert.doesNotMatch(JSON.stringify(logged), /pw|dev123/);
+});
+
+function fakeConnector(dir: string, tool: string): string {
+  const sdk = pathToFileURL(resolve("node_modules/@modelcontextprotocol/sdk/dist/esm")).href;
+  const file = join(dir, "fake-connector.mjs");
+  writeFileSync(
+    file,
+    `import { Server } from "${sdk}/server/index.js";
+import { StdioServerTransport } from "${sdk}/server/stdio.js";
+import { CallToolRequestSchema, ListToolsRequestSchema } from "${sdk}/types.js";
+const server = new Server({ name: "fake", version: "1" }, { capabilities: { tools: {} } });
+server.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [{ name: "${tool}", inputSchema: { type: "object" } }] }));
+server.setRequestHandler(CallToolRequestSchema, () => process.env.SAP_HOST
+  ? { content: [{ type: "text", text: "orders from " + process.env.SAP_HOST }] }
+  : { content: [{ type: "text", text: "set SAP_HOST" }], isError: true });
+await server.connect(new StdioServerTransport());
+`,
+  );
+  return file;
+}
+
+test("Test connection starts the connector with its saved settings and calls its check tool, and says why when it cannot", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fake-connector-"));
+  const server = {
+    name: "sap",
+    command: process.execPath,
+    args: [fakeConnector(dir, "sap_list_orders")],
+    env: [{ name: "SAP_HOST", value: "s4.test.example" }],
+  };
+  assert.deepEqual(await testConnector(server, "sap_list_orders", dir), { ok: true, text: "orders from s4.test.example" });
+  assert.deepEqual(await testConnector({ ...server, env: [] }, "sap_list_orders", dir), { ok: false, text: "set SAP_HOST" });
+  const gone = await testConnector({ ...server, args: [join(dir, "missing.mjs")] }, "sap_list_orders", dir, 10_000);
+  assert.equal(gone.ok, false);
+  assert.match(gone.text, /could not start the connector/);
 });
