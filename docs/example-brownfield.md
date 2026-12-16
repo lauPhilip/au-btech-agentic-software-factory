@@ -140,4 +140,4 @@ Getting there found six problems. Each is now fixed, and the job fails if one co
 
 ## Next
 
-Run the same task with a real agent, on a machine with an agent sign-in (#108). Record where it differs from the scripted run, and the draft PR. To try a small local model instead, start the "Local model run" workflow by hand. It runs the task with Ollama and keeps the screenshots and a summary.
+Run the same task with a real agent, on a machine with an agent sign-in (#108). Record where it differs from the scripted run, and the draft PR. To try a small local model instead, start the "Local model run" workflow by hand. It runs the task with Ollama and keeps the screenshots and a summary. On a CI machine without a GPU, qwen3:4b did not answer within 45 minutes. On your own PC, install Ollama and pull the model. Set `DEMO_REPO` to your set-up copy of the shop and `DEMO_MODEL` to the model. Then run `npx tsx test/demo/eshop-local.ts` from the template. It writes `summary.md` and screenshots to `DEMO_SHOTS`, and you can run it again.

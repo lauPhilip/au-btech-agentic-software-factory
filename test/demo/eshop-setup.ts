@@ -1,6 +1,6 @@
 // Shared setup for the simulated eShopOnWeb runs (test/demo/eshop.ts, scripted agent; test/demo/eshop-local.ts, small local model): adds an
-// "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that, opens the real
-// Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
+// "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that unless a run
+// before did, opens the real Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
 // cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
 // real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. askLead waits up to ms for the lead's box,
 // since a local agent can take minutes to start. A screenshot that fails once is tried again, as a busy Xvfb sometimes refuses one.
@@ -39,7 +39,8 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   writeFileSync(join(repo, "factory/projects/eshop/context.md"), context);
   const git = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=demo", "-c", "user.email=demo@example.com", ...args]);
   git("add", "factory/wizard.yaml", "factory/projects/eshop");
-  git("commit", "-qm", "(add): eShop project for Factory Wizard", "-m", "Co-authored-by: eShop Owner <owner@example.com>");
+  if (git("status", "--porcelain").length > 0)
+    git("commit", "-qm", "(add): eShop project for Factory Wizard", "-m", "Co-authored-by: eShop Owner <owner@example.com>");
   mkdirSync(shots, { recursive: true });
   const wizard = await openWizard({ dir: repo, env: process.env.APPDATA ? { APPDATA: process.env.APPDATA } : {} });
   let n = 0;
