@@ -1,7 +1,7 @@
 {
   "note": "Shaped from Xero's Accounting API docs, not recorded from a live organisation.",
-  "env": { "XERO_TOKEN": "test-token" },
-  "headers": { "authorization": "Bearer test-token" },
+  "env": { "XERO_TOKEN": "test-token", "XERO_TENANT_ID": "70784a63-d24b-46a9-a4db-0e70a274b056" },
+  "headers": { "authorization": "Bearer test-token", "xero-tenant-id": "70784a63-d24b-46a9-a4db-0e70a274b056" },
   "calls": [
     {
       "tool": "xero_get_organisation",
@@ -42,5 +42,12 @@
     { "tool": "xero_get_invoice", "args": { "id": "../Contacts" }, "match": "must be an id" },
     { "tool": "xero_list_contacts", "args": { "pageSize": 5000 }, "match": "at most 1000" }
   ],
-  "missing": "set XERO_TOKEN"
+  "missing": "set XERO_TOKEN",
+  "variants": [
+    {
+      "env": { "XERO_TOKEN": "test-token" },
+      "url": "https://api.xero.com/api.xro/2.0/Organisation",
+      "headers": { "authorization": "Bearer test-token" }
+    }
+  ]
 }

@@ -109,7 +109,7 @@ signin:
   from_callback: { realmId: QBO_REALM_ID }
 ```
 
-The Connect form then shows **Sign in**. The Wizard opens your browser and waits on `http://localhost:<port>/callback`, so add that address to the app at the vendor. It uses PKCE and checks the state. It saves the refresh token encrypted, and values named in `from_callback` as settings.
+The Connect form then shows **Sign in with the browser**. The Wizard opens your browser and waits on `http://localhost:<port>/callback`, so add that address to the app at the vendor. It uses PKCE and checks the state. It saves the refresh token encrypted, and values named in `from_callback` as settings.
 
 The mint then uses `factory token oauth --refresh <VAR>`. That swaps the refresh token for a short token and hands back the new refresh token, which the Wizard saves. Add `--grant refresh_token` when the system has no other way in.
 
