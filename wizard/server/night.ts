@@ -74,7 +74,14 @@ export function pickIssues(issues: NightIssue[], deps: Pick<NightDeps, "events" 
   for (const issue of issues.filter((i) => i.labels.some((l) => l.name === deps.readyLabel))) {
     const touched = zones.get(issue.number) ?? [];
     const manual = touched.find((z) => modes[z] !== "auto");
-    const reason = touched.length === 0 ? "Classify named no zones" : manual ? `zone ${manual} is ${modes[manual] ?? "unknown"}, not auto` : picked.length >= config.maxIssues ? `limit of ${config.maxIssues} a night` : "";
+    const reason =
+      touched.length === 0
+        ? "Classify named no zones"
+        : manual
+          ? `zone ${manual} is ${modes[manual] ?? "unknown"}, not auto`
+          : picked.length >= config.maxIssues
+            ? `limit of ${config.maxIssues} a night`
+            : "";
     if (reason) skipped.push({ issue: issue.number, reason });
     else picked.push(issue);
   }
@@ -82,8 +89,12 @@ export function pickIssues(issues: NightIssue[], deps: Pick<NightDeps, "events" 
 }
 
 export const nightPrompt = (issue: NightIssue) =>
-  [`Work on issue #${issue.number}: ${issue.title}`, "", "This is a night shift run: nobody is at the desk until morning. Follow AGENTS.md and commit your work on this branch in small commits.",
-    "Do not push or open a pull request. If something needs a person, say so in your last message and stop."].join("\n");
+  [
+    `Work on issue #${issue.number}: ${issue.title}`,
+    "",
+    "This is a night shift run: nobody is at the desk until morning. Follow AGENTS.md and commit your work on this branch in small commits.",
+    "Do not push or open a pull request. If something needs a person, say so in your last message and stop.",
+  ].join("\n");
 
 export class NightShift {
   private running = false;
@@ -93,7 +104,11 @@ export class NightShift {
   private waiting = 0;
   private looked = 0;
 
-  constructor(private readonly config: NightConfig, private readonly deps: NightDeps, private readonly now = () => new Date()) {}
+  constructor(
+    private readonly config: NightConfig,
+    private readonly deps: NightDeps,
+    private readonly now = () => new Date(),
+  ) {}
 
   async tick(): Promise<void> {
     const inside = this.config.enabled && inWindow(this.now(), this.config.start, this.config.end);
@@ -121,7 +136,10 @@ export class NightShift {
     if (e.type === "thread.state" && d.state === "idle" && !this.checked.has(e.session)) {
       this.checked.add(e.session);
       const id = e.session;
-      void this.deps.check(id).then((run) => (run.ok ? this.deps.verify(id) : undefined)).catch((err: Error) => this.deps.log(id, "night.skipped", { reason: err.message }));
+      void this.deps
+        .check(id)
+        .then((run) => (run.ok ? this.deps.verify(id) : undefined))
+        .catch((err: Error) => this.deps.log(id, "night.skipped", { reason: err.message }));
     }
   }
 
@@ -177,22 +195,24 @@ export function morningReport(events: FactoryEvent[]): MorningReport | undefined
   if (!start) return undefined;
   const night = sorted.slice(sorted.indexOf(start));
   const data = (e: FactoryEvent) => (e.data ?? {}) as Record<string, unknown>;
-  const threads = night.filter((e) => e.type === "session.started" && NIGHT_PROMPT.test(String(data(e).prompt))).map((e): MorningThread => {
-    const mine = night.filter((x) => x.session === e.session);
-    const last = (type: string) => mine.filter((x) => x.type === type).at(-1);
-    const usage = mine.filter((x) => x.type === "agent.usage");
-    const checks = last("checks");
-    return {
-      session: e.session,
-      issue: Number(NIGHT_PROMPT.exec(String(data(e).prompt))![1]),
-      state: String(data(last("thread.state") ?? e).state ?? "working"),
-      checks: checks ? { ok: data(checks).ok === true, commit: String(data(checks).commit ?? "") } : undefined,
-      verdict: last("verify.verdict") ? String(data(last("verify.verdict")!).verdict) : undefined,
-      tokens: usage.reduce((sum, x) => sum + Number((data(x).tokens as { total?: number } | undefined)?.total ?? 0), 0),
-      minutes: Math.round(usage.reduce((sum, x) => sum + Number(data(x).seconds ?? 0), 0) / 60),
-      parked: mine.filter((x) => x.type === "permission.parked").map((x) => String(data(x).title)),
-    };
-  });
+  const threads = night
+    .filter((e) => e.type === "session.started" && NIGHT_PROMPT.test(String(data(e).prompt)))
+    .map((e): MorningThread => {
+      const mine = night.filter((x) => x.session === e.session);
+      const last = (type: string) => mine.filter((x) => x.type === type).at(-1);
+      const usage = mine.filter((x) => x.type === "agent.usage");
+      const checks = last("checks");
+      return {
+        session: e.session,
+        issue: Number(NIGHT_PROMPT.exec(String(data(e).prompt))![1]),
+        state: String(data(last("thread.state") ?? e).state ?? "working"),
+        checks: checks ? { ok: data(checks).ok === true, commit: String(data(checks).commit ?? "") } : undefined,
+        verdict: last("verify.verdict") ? String(data(last("verify.verdict")!).verdict) : undefined,
+        tokens: usage.reduce((sum, x) => sum + Number((data(x).tokens as { total?: number } | undefined)?.total ?? 0), 0),
+        minutes: Math.round(usage.reduce((sum, x) => sum + Number(data(x).seconds ?? 0), 0) / 60),
+        parked: mine.filter((x) => x.type === "permission.parked").map((x) => String(data(x).title)),
+      };
+    });
   return { at: start.at, finished: night.some((e) => e.type === "night.finished"), skipped: (data(start).skipped ?? []) as MorningReport["skipped"], threads };
 }
 

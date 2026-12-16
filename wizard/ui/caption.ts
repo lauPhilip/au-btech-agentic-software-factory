@@ -12,7 +12,9 @@ const CAPTION = [
 export function captionButtons(mac: boolean, send: (event: { type: string }) => void): TemplateResult | typeof nothing {
   if (mac) return nothing;
   return html`<nav class="caption" aria-label="Window">
-    ${CAPTION.map((b) => html`<button type="button" class="caption__button" title=${b.name} aria-label=${b.name}
-      @click=${() => send({ type: b.type })}>${icon(b.icon, 16)}</button>`)}
+    ${CAPTION.map(
+      (b) => html`<button type="button" class="caption__button" title=${b.name} aria-label=${b.name}
+      @click=${() => send({ type: b.type })}>${icon(b.icon, 16)}</button>`,
+    )}
   </nav>`;
 }

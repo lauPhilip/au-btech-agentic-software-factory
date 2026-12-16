@@ -58,7 +58,12 @@ export function readNotes(body: string): string[] {
     .split(/\r?\n/)
     .map((line) => /^\s*[-*]\s+(.+)$/.exec(line)?.[1])
     .filter((line): line is string => !!line)
-    .map((line) => line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim())
+    .map((line) =>
+      line
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/[*_`]/g, "")
+        .trim(),
+    )
     .slice(0, MAX_NOTES);
 }
 

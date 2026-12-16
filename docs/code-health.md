@@ -9,6 +9,7 @@ These guardrails catch that while the change is still small. They run in Factory
 | Guardrail | Catches | Command |
 | --- | --- | --- |
 | Lint and types | Bugs a compiler or linter can see, like a promise nobody waits for | `npm run lint`, `npm run typecheck` |
+| Size | Functions that are too complex, too long or take too many arguments | `npm run lint` |
 | Format | Changed files that are not formatted | `factory format [range] [--write]` |
 | Dead code | Unused files, exports and packages | `factory health` |
 | Exceptions | Findings kept on purpose, each with a reason | `factory check health` |
@@ -37,7 +38,15 @@ An old repo has many findings on day one. Nobody can fix them all before the che
 npm run factory -- health --baseline
 ```
 
-From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller.
+From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller. Merge main before you drop an old export, since new code may use it.
+
+The size rules in ESLint work the same way. They catch functions that are too complex (over 15), too long (over 60 lines), or take more than 5 arguments. The old ones are listed in `eslint-suppressions.json`. A new one fails. When you fix an old one, `npm run lint` fails until you shrink the file:
+
+```sh
+npx eslint . --prune-suppressions
+```
+
+Never add to the file by hand. To save a new old-repo baseline, run `npx eslint . --suppress-rule complexity --suppress-rule max-params --suppress-rule max-lines-per-function` once.
 
 ## Keep a finding on purpose
 
@@ -60,6 +69,14 @@ npm run factory -- conventions --test
 ```
 
 Add a rule when an agent makes the same mistake twice. The format follows [rulecast](https://github.com/syv-ai/rulecast), so you can move to it later on Linux or macOS.
+
+The review loop logs what its reviewer finds. When a finding comes back, in two pull requests or in two files of one, `factory lessons` lists it. Then this prints a draft rule for it:
+
+```sh
+npm run factory -- lessons --rules
+```
+
+A person fills in the pattern and the examples, and opens it as a draft PR. Nothing is added by itself.
 
 ## Slow checks
 

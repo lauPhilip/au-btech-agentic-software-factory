@@ -35,11 +35,15 @@ async function ask(get: Fetch, url: string): Promise<unknown> {
 
 function fit(bytes: number | undefined, free: number): Pick<LocalModel, "fits" | "reason"> {
   if (bytes === undefined || bytes * 1.2 <= free) return { fits: true };
-  return { fits: false, reason: `needs about ${(bytes * 1.2 / GB).toFixed(1)} GB, ${(free / GB).toFixed(1)} GB free` };
+  return { fits: false, reason: `needs about ${((bytes * 1.2) / GB).toFixed(1)} GB, ${(free / GB).toFixed(1)} GB free` };
 }
 
-export async function findLocalModels(get: Fetch = (url) => fetch(url, { signal: AbortSignal.timeout(1500) }), free = freemem(), total = totalmem()): Promise<LocalModels> {
-  const [ollama, lmstudio] = await Promise.all([ask(get, SERVERS.ollama), ask(get, SERVERS.lmstudio)]) as [
+export async function findLocalModels(
+  get: Fetch = (url) => fetch(url, { signal: AbortSignal.timeout(1500) }),
+  free = freemem(),
+  total = totalmem(),
+): Promise<LocalModels> {
+  const [ollama, lmstudio] = (await Promise.all([ask(get, SERVERS.ollama), ask(get, SERVERS.lmstudio)])) as [
     { models?: { name: string; size?: number }[] } | undefined,
     { data?: { id: string }[] } | undefined,
   ];

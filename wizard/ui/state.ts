@@ -191,6 +191,8 @@ function conversation(state: State, pool: Pool, id: string, type: string, data: 
       return update(state, pool, id, () => ({
         verdict: { commit: String(data.commit), verifier: String(data.verifier), verdict: data.verdict === undefined ? undefined : String(data.verdict), findings: Array.isArray(data.findings) ? (data.findings as Finding[]) : undefined },
       }));
+    case "proof.checked":
+      return update(state, pool, id, () => ({ proof: data as unknown as ConversationView["proof"] }));
     case "verify.screenshots":
       return update(state, pool, id, () => ({ shots: data as unknown as ConversationView["shots"] }));
     case "pr.opened":
@@ -252,6 +254,10 @@ export function reduce(state: State, event: DeskEvent): State {
     }
     case "project.agent":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, agent: data.agent === undefined ? undefined : String(data.agent) } : p)) };
+    case "connector.tested":
+      return { ...state, connectorTest: data as State["connectorTest"] };
+    case "connector.keys":
+      return { ...state, connectorKeys: data as State["connectorKeys"], error: undefined };
     case "project.connector":
       return { ...state, projects: state.projects.map((p) => (p.name === data.name ? { ...p, connectors: data.connectors as string[] } : p)) };
     case "hello": {

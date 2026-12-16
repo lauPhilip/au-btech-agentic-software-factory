@@ -12,7 +12,7 @@
 # classify: the Classify station. The lead may add only these labels, plus one verdict label: ready, needs-info or out-of-scope.
 # classify.require_done_when: an issue without "Done when" criteria (see .github/ISSUE_TEMPLATE) cannot be ready; the lead asks for them.
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
-# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
+# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub, npm, NuGet and PyPI. "any" turns it off.
 # This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
 # checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
 # related: the command for the inner loop, with {files} for the tests that import a changed file; tests: which files are tests. The full run comes before a PR.
@@ -23,8 +23,10 @@
 # thread; a station left out uses the project's agent. stations.verify wins over verify_agent. Classify runs in the lead, so it uses the lead's agent.
 # card on each agent profile: its owner, status (draft, active or retired) and review_by date. `factory check cards` checks them.
 # deadcode runs `factory health`: dead-code tools from factory/health/tools.yaml against the baseline (see rules/code-health.md).
+# secrets and packages are the security checks from factory/security.yaml (see rules/security.md). packages needs the network, so it runs before a PR only.
 # "factory" with no run command is the built-in `factory check all <base>..HEAD`. {base} in a command is the commit the thread started from.
 # screenshots: for UI changes, Verify starts the app with start at the base and the thread's commit, opens pages at widths, saves before and after.
+# It also plays the verifier's storyboards. mutation: opt-in mutation testing on changed files, with run ({files}), report and min_score.
 # night_shift: off unless enabled. Between start and end, threads for ready issues whose zones are all auto, up to max_issues a night.
 # Questions are denied and kept for the morning report; threads stop before a pull request. See docs/wizard.md.
 # triggers: when the factory picks up issues by itself (ADR-0006). Each has name, on (issue.opened, issue.labeled, schedule), from (write,
@@ -84,6 +86,11 @@ checks:
     run: npm run -s factory -- format {base}..HEAD
   - name: deadcode
     run: npm run -s factory -- health
+  - name: secrets
+    run: npm run -s factory -- secrets {base}..HEAD
+  - name: packages
+    run: npm run -s factory -- packages {base}..HEAD
+    stage: pr
   - name: factory
 repair_tries: 3
 worktrees: .factory/worktrees

@@ -31,7 +31,8 @@ function git(repo: string, args: string[]): string {
 }
 
 export function deliverView(repo: string): DeliverView {
-  if (!existsSync(join(repo, "factory/delivery.yaml"))) return { environments: [], error: "No factory/delivery.yaml yet. Copy it from the template and fill in your own deploy commands." };
+  if (!existsSync(join(repo, "factory/delivery.yaml")))
+    return { environments: [], error: "No factory/delivery.yaml yet. Copy it from the template and fill in your own deploy commands." };
   try {
     const config = loadDelivery(repo);
     const head = git(repo, ["rev-parse", "--verify", `${config.branch}^{commit}`]);

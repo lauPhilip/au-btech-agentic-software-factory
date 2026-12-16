@@ -1,0 +1,52 @@
+# Business Central connector: Microsoft Dynamics 365 Business Central, read only, through API v2.0 with service-to-service sign-in.
+# The Connect form asks for the tenant, the environment and an Entra app's client ID and secret. The Wizard mints a token of at most
+# 60 minutes from them; the connector never sees the secret. See feature-map.md for setup in Entra and Business Central.
+name: business-central
+description: Business Central ERP (companies, customers, vendors, items, orders, invoices, ledger), read only, through API v2.0
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/business-central/src/server.mts"]
+hosts:
+  - api.businesscentral.dynamics.com
+settings:
+  BC_TENANT: { label: Tenant ID, help: "Entra admin center, Overview, Tenant ID" }
+  BC_ENVIRONMENT: { label: Environment name, default: sandbox, help: "Use a sandbox environment, never production" }
+keys:
+  BC_CLIENT_ID: { label: Client ID, help: The Application (client) ID of your Entra app registration }
+  BC_CLIENT_SECRET: { label: Client secret, help: A client secret of that app }
+secrets:
+  - BC_TOKEN
+mint:
+  BC_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://login.microsoftonline.com/${BC_TENANT}/oauth2/v2.0/token
+    --client-id BC_CLIENT_ID --client-secret BC_CLIENT_SECRET --scope https://api.businesscentral.dynamics.com/.default
+check: bc_list_companies
+
+tools:
+  read:
+    - bc_list_companies
+    - bc_list_customers
+    - bc_get_customer
+    - bc_list_vendors
+    - bc_list_items
+    - bc_list_sales_orders
+    - bc_list_sales_invoices
+    - bc_list_purchase_invoices
+    - bc_list_accounts
+    - bc_list_general_ledger_entries
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - bc_list_customers
+    - bc_get_customer
+    - bc_list_vendors
+    - bc_list_sales_orders
+    - bc_list_sales_invoices
+    - bc_list_purchase_invoices
+    - bc_list_general_ledger_entries

@@ -71,7 +71,8 @@ export function localOnly(map: AutonomyMap, call: acp.ToolCallUpdate, root: stri
   const paths = (call.locations ?? []).map((l) => (isAbsolute(l.path) ? relative(root, l.path) : l.path));
   const hit = zones.find((z) => paths.some((p) => z.paths.some((g) => matchesGlob(p, g))));
   if (hit) return { verdict: "deny", rule: "local-only", reason: `zone ${hit.name} only runs on a local model`, zone: hit.name };
-  if (paths.length === 0 && call.kind !== "think") return { verdict: "ask", rule: "local-only", reason: "this repo has local-only zones and the call names no file" };
+  if (paths.length === 0 && call.kind !== "think")
+    return { verdict: "ask", rule: "local-only", reason: "this repo has local-only zones and the call names no file" };
   return undefined;
 }
 
@@ -110,7 +111,8 @@ const WIZARD_TOOLS = "mcp__wizard__";
 export function judgeLead(call: acp.ToolCallUpdate): Verdict {
   const label = `${call.name ?? ""} ${call.title ?? ""}`;
   if (label.includes(WIZARD_TOOLS)) return { verdict: "allow", rule: "lead", reason: "Wizard thread tool" };
-  if (call.kind === "read" || call.kind === "search" || call.kind === "think") return { verdict: "allow", rule: "lead", reason: `${call.kind} allowed for the lead` };
+  if (call.kind === "read" || call.kind === "search" || call.kind === "think")
+    return { verdict: "allow", rule: "lead", reason: `${call.kind} allowed for the lead` };
   if (call.kind && ["edit", "delete", "move", "execute"].includes(call.kind)) {
     return { verdict: "deny", rule: "lead", reason: "the lead coordinates and does not change code; start a thread for it" };
   }
@@ -152,7 +154,13 @@ export function once(options: acp.PermissionOption[], outcome: acp.RequestPermis
   return picked?.kind === "allow_always" && single ? { outcome: "selected", optionId: single.optionId } : outcome;
 }
 
-export function threadGate(repo: string, worktree: string, pending: Map<string, (o: acp.RequestPermissionOutcome) => void>, emit: (type: string, data: unknown) => void, local: boolean): Decide {
+export function threadGate(
+  repo: string,
+  worktree: string,
+  pending: Map<string, (o: acp.RequestPermissionOutcome) => void>,
+  emit: (type: string, data: unknown) => void,
+  local: boolean,
+): Decide {
   const { map, tools } = readGate(repo);
   return async (request) => {
     const verdict = judge(map, tools, request.toolCall, worktree, local);

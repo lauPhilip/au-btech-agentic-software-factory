@@ -2,7 +2,8 @@
 // read threads with their state, message or stop a thread, and read the project context. New threads go through the project's approval setting,
 // and always ask a person when the lead has read outside text in this turn. A thread on an issue that an open thread or pull request
 // already works on is not started; the answer says which one to continue. In a project with several repos the lead names the repo, and only a
-// repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name.
+// repo that is checked out here and has a factory/ folder takes threads. Work across repos is one thread per repo with the same change name;
+// `after` names the repos whose part merges first (see changes.ts).
 // For the Classify station the lead lists new issues and classifies them; the Wizard writes the labels (see classify.ts).
 // start_thread may name context items (context.ts pickContext); only those reach the thread, under its brief. Threads get no other project context.
 // start_thread may name a station (propose or implement); the thread then gets that station's agent from stations in factory/wizard.yaml.
@@ -10,7 +11,7 @@
 // A project whose connectors form the lethal trio without a decision record that accepts it starts no threads (see connectors.ts).
 import type { Project, RepoStatus } from "./projects.ts";
 import type { Sessions, Where } from "./sessions.ts";
-import { changeName } from "./changes.ts";
+import { afterRepos, changeName } from "./changes.ts";
 import type { McpServer } from "@agentclientprotocol/sdk";
 import type { Station as Classify } from "./classify.ts";
 import { readConfig, type Station } from "./config.ts";
@@ -37,6 +38,7 @@ export const TOOLS: ToolDef[] = [
         task: str("The full task brief for the sub-agent"),
         repo: str("owner/name of the repo to work in, from the project's repos; needed when it has several"),
         change: str("For work across repos: the same short change name, like new-checkout, on each repo's thread"),
+        after: list("For work across repos: the repos (owner/name) whose part must merge before this one, like the database before the API"),
         station: str("propose to write a proposal, implement to build an approved one; picks that station's agent"),
         context: list(
           "Project context items the thread needs, word for word, by the names read_context shows, like AGENTS.md or notes/release.md. Threads get no other project context.",
@@ -143,14 +145,14 @@ export class ThreadTools {
           text("title"),
           text("task"),
           typeof args.repo === "string" ? args.repo : undefined,
-          args.change,
+          { change: args.change, after: args.after },
           args.station === "propose" || args.station === "implement" ? args.station : undefined,
           args.context,
         );
       case "list_threads": {
         const names = new Map(this.repos().map((r) => [r.path, r.github]));
         return JSON.stringify(
-          this.sessions.list().map(({ id, repo, change, branch, state }) => ({ id, repo: names.get(repo) ?? repo, change, branch, state })),
+          this.sessions.list().map(({ id, repo, change, after, branch, state }) => ({ id, repo: names.get(repo) ?? repo, change, after, branch, state })),
         );
       }
       case "read_thread": {
@@ -192,13 +194,25 @@ export class ThreadTools {
     return { repo: repo.path, name: repo.github };
   }
 
-  private async start(title: string, brief: string, name?: string, change?: unknown, station?: Station, context?: unknown): Promise<string> {
+  private async start(
+    title: string,
+    brief: string,
+    name?: string,
+    link?: { change?: unknown; after?: unknown },
+    station?: Station,
+    context?: unknown,
+  ): Promise<string> {
     const stop = this.stopped();
     if (stop) return `not started: the factory is stopped, ${stop}`;
     let where: Where;
     let task = brief;
     try {
-      where = { ...this.where(name), change: changeName(change) };
+      const at = { ...this.where(name), change: changeName(link?.change) };
+      const parts = this.sessions
+        .list()
+        .filter((t) => t.change && t.change === at.change)
+        .map((t) => ({ repo: t.name, branch: t.branch, after: t.after }));
+      where = { ...at, after: afterRepos(link?.after, at.change, at.name ?? "", parts) };
       task = brief + pickContext(this.project, context);
     } catch (err) {
       return `not started: ${(err as Error).message}`;

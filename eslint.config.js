@@ -1,13 +1,28 @@
-// ESLint setup for the factory tooling: TypeScript rules plus the 300-line file limit from rules/code.md.
+// ESLint setup for the factory tooling: TypeScript rules plus the 300-line file limit and comments-only-at-the-top from rules/code.md (src/lint/).
 // Shipped code (src/, wizard/) also gets two type-aware rules from rules/code.md: every promise is awaited or handled, and none is passed where a plain value is expected.
 import tseslint from "typescript-eslint";
+import factory from "./src/lint/top-comments.ts";
 
 export default tseslint.config(
   { ignores: ["dist/", "node_modules/"] },
   ...tseslint.configs.recommended,
   {
+    plugins: { factory },
     rules: {
       "max-lines": ["error", { max: 300, skipBlankLines: true, skipComments: true }],
+      "factory/top-comments": "error",
+      eqeqeq: ["error", "smart"],
+      "no-var": "error",
+      "prefer-const": "error",
+      "object-shorthand": "error",
+      "no-param-reassign": "error",
+      "max-depth": ["error", 4],
+      "max-nested-callbacks": ["error", 4],
+      complexity: ["error", 15],
+      "max-params": ["error", 5],
+      "max-lines-per-function": ["error", { max: 60, skipBlankLines: true, skipComments: true }],
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
     },
   },
   {
@@ -16,6 +31,7 @@ export default tseslint.config(
     rules: {
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": "error",
+      "@typescript-eslint/await-thenable": "error",
     },
   },
 );

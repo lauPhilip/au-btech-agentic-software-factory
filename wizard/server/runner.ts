@@ -30,17 +30,22 @@ export function track(child: ChildProcess): ChildProcess {
   return child;
 }
 
-export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stream; child: ChildProcess } {
+export function spawnAgent(agent: AgentCommand, cwd: string): { target: acp.Stream; child: ChildProcess; errors: () => string } {
   const [command, args] =
     process.platform === "win32" ? [process.env.ComSpec ?? "cmd.exe", ["/d", "/c", agent.command, ...agent.args]] : [agent.command, agent.args];
-  const child = spawn(command, args, { cwd, env: agentEnv(agent.env, cwd), stdio: ["pipe", "pipe", "inherit"] });
+  const child = spawn(command, args, { cwd, env: agentEnv(agent.env, cwd), stdio: ["pipe", "pipe", "pipe"] });
   track(child);
+  let tail = "";
+  child.stderr!.on("data", (chunk: Buffer) => {
+    process.stderr.write(chunk);
+    tail = (tail + chunk.toString()).slice(-4000);
+  });
   child.stdin!.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code !== "EPIPE") throw err;
   });
   const output = Writable.toWeb(child.stdin!) as WritableStream<Uint8Array>;
   const input = Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>;
-  return { target: acp.ndJsonStream(output, input), child };
+  return { target: acp.ndJsonStream(output, input), child, errors: () => tail };
 }
 
 export function stopAgent(child: ChildProcess, platform = process.platform, run: typeof spawn = spawn): void {
@@ -148,7 +153,7 @@ export class AgentRunner {
   private check(watch: ReturnType<typeof setInterval>, every: number): void {
     const quiet = Date.now() - this.heard;
     if (quiet < this.quietLimit) {
-      if (quiet >= every) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
+      if (quiet >= every * 0.9) this.emit("agent.waiting", { seconds: Math.round(quiet / 1000) });
       return;
     }
     clearInterval(watch);

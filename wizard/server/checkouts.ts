@@ -32,11 +32,13 @@ export async function cloneRepo(store: ProjectStore, github: string, parent: str
 export function registerCheckouts(hub: Hub, store: ProjectStore, project: (name: string) => unknown, pick: Pickers, clone: Clone = ghClone): void {
   const field = (data: unknown, key: string) => String((data as Record<string, unknown> | undefined)?.[key] ?? "");
   const on = (type: string, work: (name: string, github: string) => Promise<boolean> | boolean) =>
-    hub.on(type, (e, reply) =>
-      void Promise.resolve()
-        .then(() => work(field(e.data, "project"), field(e.data, "github")))
-        .then((changed) => changed && hub.broadcast({ type: "project.created", data: project(field(e.data, "project")) }))
-        .catch((err: Error) => reply({ type: "error", data: err.message })),
+    hub.on(
+      type,
+      (e, reply) =>
+        void Promise.resolve()
+          .then(() => work(field(e.data, "project"), field(e.data, "github")))
+          .then((changed) => changed && hub.broadcast({ type: "project.created", data: project(field(e.data, "project")) }))
+          .catch((err: Error) => reply({ type: "error", data: err.message })),
     );
   on("repo.link", (_name, github) => {
     const path = pick.checkout(github);

@@ -1,9 +1,12 @@
 // Connector store in the Wizard: every connector module in integrations/ as a card, with search and Draft, Reviewed or Added filters.
 // Opening a card shows what each of its tools may do, and adds it to or removes it from the current project. Drafts carry a warning. Connectors are our own code; nothing here fetches from outside.
 // When the project's connectors form the lethal trio (src/trio.ts) and project.yaml has no allow_trio, the Store warns that threads will not start.
+// A connector with settings or keys gets a Connect form: settings are shown as saved, keys only as "saved", never their value. Saving sends
+// connector.save; the Wizard keeps keys encrypted on this PC (wizard/server/keys.ts). Test connection sends connector.test, which runs the
+// connector's check tool, and shows what came back.
 import { html, nothing, type TemplateResult } from "lit";
 import { lethalTrio, trioText } from "../../src/trio.ts";
-import type { Connector, FactoryView, ProjectView } from "./types.ts";
+import type { ConnectField, Connector, ConnectorKeys, FactoryView, ProjectView } from "./types.ts";
 
 const icons = new URL("../../brand/icons.svg", import.meta.url).href;
 
@@ -19,6 +22,66 @@ export interface StoreState {
 const CLASS = { read: "allowed", write: "asks", irreversible: "always asks", deny: "denied" } as const;
 
 type Toggle = (connector: string, on: boolean) => void;
+
+export interface Connect {
+  saved?: ConnectorKeys;
+  save: (connector: string, settings: Record<string, string>, keys: Record<string, string>) => void;
+  test?: (connector: string) => void;
+  tested?: { connector: string; ok: boolean; text: string };
+}
+
+function formValues(form: HTMLFormElement, names: string[]): Record<string, string> {
+  return Object.fromEntries(names.map((n) => [n, (form.elements.namedItem(n) as HTMLInputElement | null)?.value ?? ""]));
+}
+
+function field(c: Connector, name: string, f: ConnectField, value: string, secret: boolean, saved: boolean): TemplateResult {
+  const hint = secret ? (saved ? "saved; type a new one to replace it" : "not saved yet") : (f.default ?? "");
+  return html`<label class="store__field">${f.label}
+    <input class="field" name=${name} id=${`${c.name}-${name}`} type=${secret ? "password" : "text"} autocomplete="off" .value=${secret ? "" : value} placeholder=${hint} />
+    ${secret && saved ? html`<span class="label">Saved. Type a new one to replace it.</span>` : nothing}
+    ${f.help ? html`<span class="label">${f.help}</span>` : nothing}</label>`;
+}
+
+function tested(c: Connector, connect: Connect): TemplateResult | typeof nothing {
+  const t = connect.tested;
+  if (t?.connector !== c.name) return nothing;
+  return html`<span class=${t.ok ? "" : "warn"}>${t.ok ? "Connected" : "Not connected"}: ${t.text || "no answer"}</span>`;
+}
+
+function connectForm(c: Connector, connect: Connect): TemplateResult | typeof nothing {
+  const settings = Object.entries(c.settings ?? {});
+  const keys = Object.entries(c.keys ?? {});
+  if (settings.length + keys.length === 0) return nothing;
+  const saved = connect.saved?.[c.name];
+  const submit = (e: Event) => {
+    e.preventDefault();
+    const form = e.target as HTMLFormElement;
+    connect.save(
+      c.name,
+      formValues(
+        form,
+        settings.map(([n]) => n),
+      ),
+      formValues(
+        form,
+        keys.map(([n]) => n),
+      ),
+    );
+    for (const [n] of keys) (form.elements.namedItem(n) as HTMLInputElement).value = "";
+  };
+  const done = keys.length > 0 && keys.every(([n]) => saved?.keys.includes(n));
+  return html`<form class="store__connect" aria-label=${`Connect ${c.name}`} @submit=${submit}>
+    <h3>Connect</h3>
+    <p class="label">Use a test or sandbox account. Keys stay on this PC, encrypted, and never go in the repo.</p>
+    ${settings.map(([n, f]) => field(c, n, f, saved?.settings[n] ?? "", false, false))}
+    ${keys.map(([n, f]) => field(c, n, f, "", true, saved?.keys.includes(n) ?? false))}
+    <div>
+      <button type="submit" class="button">Save</button>
+      ${c.check && connect.test ? html`<button type="button" class="button" @click=${() => connect.test!(c.name)}>Test connection</button>` : nothing}
+    </div>
+    <span role="status">${done ? "Keys saved on this PC." : nothing} ${tested(c, connect)}</span>
+  </form>`;
+}
 
 export function filterConnectors(list: Connector[], query: string, shelf: Shelf, added: string[] = []): Connector[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -37,7 +100,7 @@ function addButton(c: Connector, project: ProjectView | undefined, added: boolea
   return html`<button type="button" class="button" @click=${() => set(c.name, !added)}>${label}</button>`;
 }
 
-function card(c: Connector, open: boolean, toggle: (name: string) => void, project: ProjectView | undefined, set: Toggle): TemplateResult {
+function card(c: Connector, open: boolean, toggle: (name: string) => void, project: ProjectView | undefined, set: Toggle, connect?: Connect): TemplateResult {
   const added = project?.connectors?.includes(c.name) ?? false;
   return html`<li class="store__card ${open ? "store__card--open" : ""}">
     <button type="button" class="store__head" aria-expanded=${open} @click=${() => toggle(c.name)}>
@@ -54,7 +117,7 @@ function card(c: Connector, open: boolean, toggle: (name: string) => void, proje
           <p>Owner ${c.owner}. Runs against: ${c.environment}. Calls: ${c.hosts?.join(", ") || "no hosts"}.</p>
           ${c.status === "draft" ? html`<p class="warn">Draft: not reviewed yet. Use it in the sandbox only.</p>` : nothing}
           <table class="grid"><tbody>${(Object.keys(CLASS) as (keyof typeof CLASS)[]).map((k) => html`<tr><th>${CLASS[k]}</th><td>${c.tools[k]?.join(", ") || "none"}</td></tr>`)}</tbody></table>
-          ${addButton(c, project, added, set)}
+          ${connect ? connectForm(c, connect) : nothing} ${addButton(c, project, added, set)}
         </div>`
         : nothing
     }
@@ -67,6 +130,7 @@ export function storeView(
   change: (next: StoreState) => void,
   project?: ProjectView,
   set: Toggle = () => undefined,
+  connect?: Connect,
 ): TemplateResult {
   const list = filterConnectors(factory?.connectors ?? [], state.query, state.shelf, project?.connectors);
   const toggle = (name: string) => change({ ...state, open: state.open === name ? undefined : name });
@@ -81,6 +145,6 @@ export function storeView(
       </div>
     </div>
     ${list.length === 0 ? html`<p>No connectors match. Add one as a folder in integrations/.</p>` : nothing}
-    <ul class="store__grid" aria-label="Connectors">${list.map((c) => card(c, state.open === c.name, toggle, project, set))}</ul>
+    <ul class="store__grid" aria-label="Connectors">${list.map((c) => card(c, state.open === c.name, toggle, project, set, connect))}</ul>
   </div>`;
 }

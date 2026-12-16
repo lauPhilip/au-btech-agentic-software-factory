@@ -1,0 +1,197 @@
+{
+  "src/checks/conventions.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/checks/decisions.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/checks/projects.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/credentials.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "src/delivery/record.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "src/delivery/run.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/health/run.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "src/metrics/latency.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "test/checks.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/demo/demo-agent.mjs": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "test/feature/fake-agent.mjs": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/projects.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/verify.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "wizard/main.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "wizard/server/checks.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 1
+    }
+  },
+  "wizard/server/gate.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/server/lead.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "wizard/server/repair.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "wizard/server/replay.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "wizard/server/sessions.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-params": {
+      "count": 2
+    }
+  },
+  "wizard/server/signout.ts": {
+    "max-params": {
+      "count": 2
+    }
+  },
+  "wizard/server/states.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/server/tools.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-params": {
+      "count": 2
+    }
+  },
+  "wizard/server/trigger-run.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/server/verify.ts": {
+    "max-params": {
+      "count": 1
+    }
+  },
+  "wizard/ui/context.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/ui/doing.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/ui/items.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/ui/markdown.ts": {
+    "complexity": {
+      "count": 1
+    }
+  },
+  "wizard/ui/review.ts": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "wizard/ui/state.ts": {
+    "complexity": {
+      "count": 2
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "wizard/ui/store.ts": {
+    "max-params": {
+      "count": 3
+    }
+  },
+  "wizard/ui/threads.ts": {
+    "complexity": {
+      "count": 1
+    }
+  }
+}
