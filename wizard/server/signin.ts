@@ -2,7 +2,8 @@
 // Terminal sign-ins run the agent's own login in a console window you can type in; agent-side sign-ins go through ACP authenticate.
 // Each agent is checked on its own with a time limit, so one slow or stuck agent never blocks the others. Profiles that run the
 // same command (say claude and local, both `npx -y <package>`) are checked one after another: two npx installs at once race into
-// one cache folder and can leave the package half installed.
+// one cache folder and can leave the package half installed. When an agent fails before it answers, its row shows the last error line
+// it printed, since "ACP connection closed" alone does not say why.
 import { spawn } from "node:child_process";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentProfile, Agents } from "./agents.ts";
@@ -30,10 +31,18 @@ export interface AgentStatus {
   default?: boolean;
 }
 
+export function errorLine(text: string): string {
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return ([...lines].reverse().find((l) => /error/i.test(l)) ?? lines.at(-1) ?? "").slice(0, 300);
+}
+
 type Talk = (context: acp.ClientContext, init: acp.InitializeResponse) => Promise<void>;
 
 async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: Talk, ms = 0): Promise<void> {
-  const { target, stop } = connect(profile, cwd);
+  const { target, stop, errors } = connect(profile, cwd);
   let timer: NodeJS.Timeout | undefined;
   try {
     const run = acp.client({ name: "factory-wizard" }).connectWith(target, async (context) => {
@@ -49,6 +58,10 @@ async function talk(connect: Connect, profile: AgentProfile, cwd: string, work: 
       if (ms) timer = setTimeout(() => fail(new Error(`no answer in ${ms / 1000} seconds. It may still be downloading, so press Check again in a minute`)), ms);
     });
     await Promise.race([run, late]);
+  } catch (err) {
+    await new Promise((r) => setTimeout(r, 100));
+    const line = errorLine(errors?.() ?? "");
+    throw line && !(err as Error).message.startsWith("no answer") ? new Error(`${(err as Error).message}: ${line}`) : err;
   } finally {
     clearTimeout(timer);
     stop?.();
