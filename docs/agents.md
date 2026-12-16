@@ -92,7 +92,7 @@ Local profiles use the slim prompt unless you set `prompt: full`. Claude Code's 
 - A thread gets a short coding prompt and six tools: Read, Write, Edit, Bash, Glob and Grep, plus its connectors.
 - Thinking is off.
 
-The first request drops to about 2,500 tokens for the lead and 3,500 for a thread. The zone gate, closed zones and approvals work the same.
+The first request drops to about 2,500 tokens for the lead and 3,500 for a thread. The zone gate, closed zones and approvals work the same. In the event log, `lead.started` and `session.started` carry `slim: true`.
 
 To see the sizes yourself, for example after an agent upgrade, run `npx tsx test/demo/prompt-size.ts`. It runs the local profile's agent against a fake model server on this machine. It prints a table for the lead and a thread, full and slim.
 

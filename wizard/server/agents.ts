@@ -36,7 +36,11 @@ function profile(name: string, raw: unknown): AgentProfile {
 }
 
 export function readAgents(agent: unknown, agents: unknown): Agents {
-  if (agent && typeof agent === "object") return { default: DEFAULT_AGENTS.default, profiles: { [DEFAULT_AGENTS.default]: profile(DEFAULT_AGENTS.default, { ...DEFAULT_AGENTS.profiles.claude, ...agent }) } };
+  if (agent && typeof agent === "object")
+    return {
+      default: DEFAULT_AGENTS.default,
+      profiles: { [DEFAULT_AGENTS.default]: profile(DEFAULT_AGENTS.default, { ...DEFAULT_AGENTS.profiles.claude, ...agent }) },
+    };
   const listed = Object.entries((agents ?? {}) as Record<string, unknown>).map(([name, raw]) => [name, profile(name, raw)]);
   const profiles = { ...DEFAULT_AGENTS.profiles, ...Object.fromEntries(listed) };
   const name = typeof agent === "string" && agent ? agent : DEFAULT_AGENTS.default;
