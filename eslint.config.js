@@ -15,6 +15,7 @@ export default tseslint.config(
       "no-var": "error",
       "prefer-const": "error",
       "object-shorthand": "error",
+      "no-duplicate-imports": ["error", { allowSeparateTypeImports: false }],
       "no-param-reassign": "error",
       "max-depth": ["error", 4],
       "max-nested-callbacks": ["error", 4],

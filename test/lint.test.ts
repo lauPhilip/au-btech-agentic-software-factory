@@ -40,9 +40,12 @@ test("top-comments allows the file header and directives, and flags comments aft
   });
 });
 
-test("feature: npm run lint flags a function comment with our rule, loose equality, let that never changes and too many parameters, and a header comment passes", () => {
+test("feature: npm run lint flags a function comment with our rule, loose equality, let that never changes, too many parameters and two imports from one module, and a header comment passes", () => {
   assert.deepEqual(lint("// Header.\nexport const a = 1;\n"), []);
   assert.deepEqual(lint("// Header.\nexport function f(a: number) {\n  let b = a;\n  return b == 1;\n}\n"), ["3 prefer-const", "4 eqeqeq"]);
   assert.deepEqual(lint("// Header.\nexport const a = 1;\n// Says what b is.\nexport const b = a;\n"), ["3 factory/top-comments"]);
   assert.deepEqual(lint("// Header.\nexport const f = (a: 1, b: 1, c: 1, d: 1, e: 1, g: 1) => [a, b, c, d, e, g];\n"), ["2 max-params"]);
+  assert.deepEqual(lint('// Header.\nimport { join } from "node:path";\nimport { sep } from "node:path";\nexport const a = join(sep);\n'), [
+    "3 no-duplicate-imports",
+  ]);
 });

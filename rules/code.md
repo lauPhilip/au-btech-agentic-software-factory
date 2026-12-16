@@ -13,7 +13,7 @@ review_by: 2027-06-11
 | No comments on functions, classes or individual lines | `factory check files` in CI |
 | At most 300 lines of code per file | `factory check files` in CI, and ESLint `max-lines` for TypeScript |
 | Every promise is awaited or handled, and none is passed where a plain value is expected | ESLint `no-floating-promises` and `no-misused-promises` |
-| No loose equality, no `var`, `const` when a value never changes, no reassigned parameters, no `any`, type-only imports marked, at most 4 levels of nesting | ESLint (`eslint.config.js`) |
+| No loose equality, no `var`, `const` when a value never changes, no reassigned parameters, no `any`, type-only imports marked, one import per module, at most 4 levels of nesting | ESLint (`eslint.config.js`) |
 | A function has a complexity of at most 15, at most 60 lines and at most 5 parameters (pass an object instead) | ESLint `complexity`, `max-lines-per-function`, `max-params`; old ones in `eslint-suppressions.json`, which only shrinks |
 | Tooling is TypeScript, styles are SCSS using `brand/tokens/` | Review |
 
