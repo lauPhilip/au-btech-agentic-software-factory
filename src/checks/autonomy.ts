@@ -15,13 +15,14 @@ function oldLevels(map: Old, source: string): Violation[] {
     hints.push({ sha: source, rule: "autonomy-level", detail: `default_level: ${map.default_level} is now default_${asMode(Math.max(map.default_level, 1))}` });
   }
   for (const zone of map.zones ?? []) {
-    if (typeof zone.level === "number") hints.push({ sha: source, rule: "autonomy-level", detail: `zone "${zone.name}" level: ${zone.level} is now ${asMode(zone.level)}` });
+    if (typeof zone.level === "number")
+      hints.push({ sha: source, rule: "autonomy-level", detail: `zone "${zone.name}" level: ${zone.level} is now ${asMode(zone.level)}` });
   }
   return hints;
 }
 
 export function checkAutonomy(map: unknown, schema: object, source = "factory/autonomy.yaml"): Violation[] {
-  const hints = map && typeof map === "object" ? oldLevels(map as Old, source) : [];
+  const hints = map && typeof map === "object" ? oldLevels(map, source) : [];
   if (hints.length > 0) return hints;
   const ajv = new Ajv2020({ allErrors: true });
   const validate = ajv.compile(schema);

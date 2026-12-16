@@ -11,12 +11,12 @@ const FLAGS = ["--url", "--client-id", "--client-secret", "--scope", "--auth", "
 export function tokenFlags(argv: string[]): Record<string, string> {
   const flags: Record<string, string> = {};
   for (let i = 0; i < argv.length; i += 2) {
-    const [flag, value] = [argv[i] as string, argv[i + 1]];
+    const [flag, value] = [argv[i], argv[i + 1]];
     if (!(FLAGS as readonly string[]).includes(flag) || value === undefined) throw new Error(`unknown or empty flag ${flag}; use ${FLAGS.join(", ")}`);
     flags[flag.slice(2)] = value;
   }
   for (const need of ["url", "client-id", "client-secret"]) if (!flags[need]) throw new Error(`--${need} is required`);
-  if (!flags.url!.startsWith("https://")) throw new Error("--url must start with https://");
+  if (!flags.url.startsWith("https://")) throw new Error("--url must start with https://");
   return flags;
 }
 
@@ -47,7 +47,7 @@ export async function oauthToken(
     body.set("client_id", id);
     body.set("client_secret", secret);
   }
-  const response = await post(flags.url!, { method: "POST", headers, body: body.toString() });
+  const response = await post(flags.url, { method: "POST", headers, body: body.toString() });
   const json = (await response.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
   if (!response.ok || !json.access_token)
     throw new Error(`token request failed: ${response.status} ${json.error_description ?? json.error ?? response.statusText}`);

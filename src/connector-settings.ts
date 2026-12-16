@@ -7,7 +7,7 @@ const PLACEHOLDER = /\$\{([A-Z0-9_]+)\}/g;
 const HOST = /^(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 export function placeholders(text: string): string[] {
-  return [...text.matchAll(PLACEHOLDER)].map((m) => m[1] as string);
+  return [...text.matchAll(PLACEHOLDER)].map((m) => m[1]);
 }
 
 export function fill(text: string, values: Values): string {

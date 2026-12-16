@@ -72,7 +72,7 @@ export function readSecurity(root = "."): SecurityConfig {
       min_age_days: num(pk.min_age_days, d.min_age_days),
       min_weekly_downloads: num(pk.min_weekly_downloads, d.min_weekly_downloads),
       registries: Array.isArray(pk.registries) ? list(pk.registries) : d.registries,
-      allow: Array.isArray(pk.allow) ? (pk.allow as Allow[]).map((a) => (a ?? {}) as Allow) : [],
+      allow: Array.isArray(pk.allow) ? (pk.allow as Allow[]).map((a) => a ?? {}) : [],
     },
   };
 }

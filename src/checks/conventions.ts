@@ -47,13 +47,13 @@ export function readConventions(root = "."): { rules: Convention[]; violations: 
     ];
     for (const re of [r?.files ?? ".*", r?.detect?.regex?.pattern].filter((x) => typeof x === "string")) {
       try {
-        new RegExp(re as string, "u");
+        new RegExp(re, "u");
       } catch {
         errs.push(`${re} is not a valid regex`);
       }
     }
     if (errs.length) violations.push(...errs.map((e) => bad(e, where)));
-    else rules.push({ ...(r as Convention), files: r!.files ?? ".*" });
+    else rules.push({ ...(r as Convention), files: r.files ?? ".*" });
   }
   return { rules, violations };
 }
