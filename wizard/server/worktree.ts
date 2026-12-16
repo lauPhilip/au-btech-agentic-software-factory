@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { spawnAgent, stopAgent, type AgentCommand, type Target } from "./runner.ts";
 
-export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void };
+export type Connect = (agent: AgentCommand, cwd: string) => { target: Target; stop?: () => void; errors?: () => string };
 
 export function said(type: string, data: unknown): string {
   const update = data as { sessionUpdate?: string; content?: { type?: string; text?: string } } | undefined;
@@ -13,7 +13,13 @@ export function said(type: string, data: unknown): string {
 }
 
 export function branchName(prefix: string, prompt: string, id: string): string {
-  const words = prompt.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5).join("-");
+  const words = prompt
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .slice(0, 5)
+    .join("-");
   return `${prefix}${words || "session"}-${id.slice(0, 6)}`;
 }
 
@@ -24,6 +30,6 @@ export function addWorktree(repo: string, dir: string, branch: string): string {
 }
 
 export const spawnConnect: Connect = (agent, cwd) => {
-  const { target, child } = spawnAgent(agent, cwd);
-  return { target, stop: () => stopAgent(child) };
+  const { target, child, errors } = spawnAgent(agent, cwd);
+  return { target, stop: () => stopAgent(child), errors };
 };
