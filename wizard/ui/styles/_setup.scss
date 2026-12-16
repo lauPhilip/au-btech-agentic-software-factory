@@ -3,7 +3,10 @@
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
-wizard-setup { display: block; height: 100%; }
+wizard-setup {
+  display: block;
+  height: 100%;
+}
 
 .setup-main {
   display: grid;
@@ -25,24 +28,54 @@ wizard-setup { display: block; height: 100%; }
   padding: 0;
   list-style: none;
 
-  li { @include fds-sunken($fds-surface-light); padding: map.get($fds-space, 2); text-align: center; font-size: 14px; line-height: 1.2; }
-  .done { background: $fds-accent-moss; box-shadow: none; }
-  .now { @include fds-titlebar; font-weight: 600; }
+  li {
+    @include fds-sunken($fds-surface-light);
+    padding: map.get($fds-space, 2);
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .done {
+    background: $fds-accent-moss;
+    box-shadow: none;
+  }
+  .now {
+    @include fds-titlebar;
+    font-weight: 600;
+  }
 }
 
-.setup-clone { display: flex; flex-wrap: wrap; gap: map.get($fds-space, 2); align-items: end; }
+.setup-clone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+  align-items: end;
+}
 
 .setup-folder {
   @include fds-sunken($fds-accent-glow);
   padding: map.get($fds-space, 2) map.get($fds-space, 3);
   overflow-wrap: anywhere;
 
-  &--bad { background: #F3E3B5; }
+  &--bad {
+    background: #f3e3b5;
+  }
 }
 
-.setup-tools { margin: 0; padding-left: map.get($fds-space, 6); li { margin-bottom: map.get($fds-space, 1); } }
+.setup-tools {
+  margin: 0;
+  padding-left: map.get($fds-space, 6);
+  li {
+    margin-bottom: map.get($fds-space, 1);
+  }
+}
 
-.setup-nav { display: flex; justify-content: space-between; gap: map.get($fds-space, 2); margin-top: map.get($fds-space, 3); }
+.setup-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 3);
+}
 
 .setup-log {
   background: $fds-accent-ink;
@@ -59,14 +92,41 @@ wizard-setup { display: block; height: 100%; }
 .setup-page {
   grid-template-rows: auto 1fr;
 
-  > .appbar { display: flex; align-items: center; gap: map.get($fds-space, 3); }
-  > .appbar > .caption { margin-left: auto; }
+  > .appbar {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 3);
+  }
+  > .appbar > .caption {
+    margin-left: auto;
+  }
 }
 
-.setup-question { margin: 0 0 map.get($fds-space, 2); .field { width: 100%; max-width: 520px; } }
+.setup-question {
+  margin: 0 0 map.get($fds-space, 2);
+  .field {
+    width: 100%;
+    max-width: 520px;
+  }
+}
 
-.setup-hint { color: $fds-accent-factory; }
+.setup-hint {
+  color: $fds-accent-factory;
+}
 
-.setup-row { display: flex; flex-wrap: wrap; gap: map.get($fds-space, 2); }
+.setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+}
 
-.setup-zones { border-collapse: collapse; width: 100%; th, td { text-align: left; padding: map.get($fds-space, 1) map.get($fds-space, 2); border-bottom: 1px solid $fds-surface-shadow; } }
+.setup-zones {
+  border-collapse: collapse;
+  width: 100%;
+  th,
+  td {
+    text-align: left;
+    padding: map.get($fds-space, 1) map.get($fds-space, 2);
+    border-bottom: 1px solid $fds-surface-shadow;
+  }
+}
