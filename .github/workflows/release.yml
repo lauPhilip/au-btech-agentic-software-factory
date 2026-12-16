@@ -1,6 +1,6 @@
 # Publishes a Factory Wizard release. Start it by hand from the Actions tab with the version in package.json (for example 0.1.0).
-# It builds, installs and feature-tests the Windows setup .exe (installer.yml), then tags the commit v<version> and makes a GitHub release
-# with the pixel banner, the notes from CHANGELOG.md (src/release/notes.ts), the setup .exe and SHA256SUMS.txt. The installed Wizard's
+# It builds, installs and feature-tests the Windows setup .exe, the Mac .dmg and the Linux .deb and AppImage (installer.yml), then tags the commit
+# v<version> and makes a GitHub release with the pixel banner, the notes from CHANGELOG.md (src/release/notes.ts), those four files and SHA256SUMS.txt. The installed Wizard's
 # update notice reads this release. It stops if the version does not match package.json, the tag already exists, or the changelog has no notes.
 name: Release
 
@@ -67,7 +67,11 @@ jobs:
           VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          (cd out/installer && sha256sum "Factory-Wizard-Setup-$VERSION.exe" > ../SHA256SUMS.txt)
+          mkdir pub
+          find out -type f \( -name "Factory-Wizard-Setup-$VERSION.exe" -o -name "Factory-Wizard-$VERSION-mac-arm64.dmg" \
+            -o -name "Factory-Wizard-$VERSION-linux-amd64.deb" -o -name "Factory-Wizard-$VERSION-linux-x86_64.AppImage" \) -exec cp {} pub/ \;
+          test "$(ls pub | wc -l)" -eq 4 || { ls -R out; echo "expected 4 install files"; exit 1; }
+          (cd pub && sha256sum * > ../SHA256SUMS.txt)
           node --experimental-strip-types src/release/notes.ts "$VERSION" "$GITHUB_REPOSITORY" > notes.md
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Factory Wizard $VERSION" --notes-file notes.md \
-            "out/installer/Factory-Wizard-Setup-$VERSION.exe" out/SHA256SUMS.txt out/brand/banner.png
+            pub/* SHA256SUMS.txt out/brand/banner.png

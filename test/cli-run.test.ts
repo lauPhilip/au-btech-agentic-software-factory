@@ -80,7 +80,7 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
 });
 
-test("factory lessons prints repeated mistakes as Markdown for a show-and-tell", () => {
+test("factory lessons prints repeated mistakes as Markdown for a show-and-tell, and --rules drafts rules from repeated review findings", () => {
   const { dir } = repo();
   mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
   const at = new Date().toISOString();
@@ -98,6 +98,17 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
   assert.match(run.out, /- Threads: a, b, c/);
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
+  for (const s of ["d", "e"]) {
+    const findings = [{ severity: "major", file: `src/${s}.ts`, message: "Swallowed error in catch" }];
+    writeFileSync(
+      join(dir, `.factory/wizard/${s}.jsonl`),
+      JSON.stringify({ schema: 1, at, session: s, type: "review.findings", actor: "factory", data: { round: 1, findings } }),
+    );
+  }
+  const rules = factory(dir, "lessons", "--rules");
+  assert.equal(rules.code, 0, rules.err);
+  assert.match(rules.out, /- id: swallowed-error-in-catch\n/);
+  assert.match(factory(repo().dir, "lessons", "--rules").out, /No review finding repeated/);
 });
 
 test("factory format checks only the changed files, skips ignored ones, keeps html templates, and --write fixes them", () => {
