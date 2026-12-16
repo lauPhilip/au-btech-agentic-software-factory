@@ -75,7 +75,52 @@ Checks, verification and fixes run on your computer, inside the Wizard. GitHub C
    The thread then says "Needs a person:" and why.
 4. **Verify.** When all checks pass at the latest commit, **Verify** starts a verifier thread in a fresh worktree at that commit. It follows `skills/verify`, never sees the author's conversation, and ends with "Verdict: verified", "not verified" or "not verifiable". The verdict shows with its commit and goes out of date when the commit changes. `verify_agent` picks its agent, for example a different vendor than the author's. The verifier writes each problem as a `Finding:` line with severity, category, file and line. The Diff and checks tab lists them, and a click opens the file. They are saved as SARIF in `.factory/results/<commit>-verify.sarif.json`.
 5. **Screenshots.** With `screenshots:` set, a thread that changed UI files also gets screenshots when you press Verify. The Wizard starts your app at the base commit and at the thread's commit. It opens each page at each width (default 1280 and 375) in a hidden window. Diff and checks shows before and after side by side, with the page's console errors. The PNGs stay in `.factory/wizard/evidence/<thread>/`. Each start and each shot waits at most `wait_seconds` (default 60). A step that runs out shows as an error, so Verify never hangs.
-6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event. It records who, what, which commit, and the checks and verdict behind it.
+6. **Acceptance record.** When you approve or reject a proposal, or open the draft PR, the event log gets an `acceptance` event. It records who, what, which commit, and the checks, verdict and proof behind it.
+7. **Proof.** Green checks are not proof that a change works. See [Proof for each change](#proof-for-each-change).
+
+## Proof for each change
+
+Each change must show proof that it does what was asked (ADR-0007). The Wizard checks that proof itself.
+
+1. **Criteria.** The first Verify fixes a numbered list: C1, C2 and so on. The items come from the issue's "Done when", the proposal's "Done when" and the domain examples that apply. With none of these, the prompt's first line is C1. A bug issue also needs a test that fails without the fix.
+2. **Red then green.** The Wizard copies the change's new and changed tests onto the base commit. It runs them there with the `related:` command. A test that fails there and passes now is real proof. A test that passes on both is "always green": it does not test the change. In a legacy zone, it pins old behaviour, which counts.
+3. **Proof lines.** The verifier ends with one line per criterion:
+   - `Proof: C1 test <file>`: a test
+   - `Proof: C2 run <command>`: a command it ran
+   - `Proof: C3 shot <file>`: a file it saved
+   - `Proof: C4 story <file>`: a storyboard (see below)
+   - `Proof: C5 gap <why>`: no way to prove it
+4. **The Wizard checks each line.** A test must have gone red then green. A run must be in the verifier's own tool calls and have ended well. The Wizard runs it again when the gate would allow it in an auto zone. Otherwise it is "seen, not replayed". A shot must exist and gets a hash. A missing or failed line is a gap.
+5. **Proof record.** The result goes to `.factory/results/<commit>-proof.json` and the `proof.checked` event. Diff and checks shows one row per criterion. Status is **proven**, **gaps** or **not proven**.
+6. **The gate.** Without a current proof record, **Open draft PR** waits. You can open it anyway with a reason, which the log keeps as `proof.override`. With gaps, the PR opens with the `done-with-gaps` label. Auto runs (night shift, triggers) stop before the PR instead. The PR body gets a Proof table and a Gaps list.
+7. **Auto Verify.** In a thread whose changed files are all in auto zones, Verify starts by itself once all checks pass.
+
+### Storyboards
+
+For a UI change, the verifier can write a short storyboard and cite it with `Proof: C1 story <file>`:
+
+```yaml
+page: /refunds
+steps:
+  - click: Refund
+  - type: { into: Amount, text: "10" }
+  - expect: Refund sent
+```
+
+The Wizard starts your app with the `screenshots:` command. It plays the steps in a hidden window and saves a shot after each one. A text that never shows fails the story, so it is a gap.
+
+### Mutation testing
+
+Mutation testing checks that your tests notice when the code changes. It is off by default, since it is slow on a laptop. To turn it on, add your tool's command to `factory/wizard.yaml`:
+
+```yaml
+mutation:
+  run: npx stryker run --incremental --mutate {files}
+  report: reports/mutation/mutation.json
+  min_score: 60
+```
+
+`{files}` gets the changed source files. The report must use the mutation-testing-elements format, which Stryker JS and Stryker.NET write. A file under `min_score` shows as low in the Proof section. It never blocks a PR.
 
 ## Night shift
 
@@ -150,6 +195,7 @@ A trigger can also be a tool job: it calls one connector tool every few minutes,
 - `max_threads`: how many threads run at once on this install. Use 1 for a slow local model
 - `classify`: the labels the lead may add in the Classify station, and the verdict labels
 - `checks`, `repair_tries`, `verify_agent` and `screenshots` for the [verify loop](#verify-loop)
+- `mutation` for opt-in [mutation testing](#mutation-testing)
 - `night_shift` for the [night shift](#night-shift)
 - `triggers` for [triggers](#triggers)
 
