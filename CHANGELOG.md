@@ -7,10 +7,14 @@ What changed in each version of the template and Factory Wizard. Newest first. E
 Wizard upkeep (#893):
 
 - Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
+- Saved API keys use the async OS secure store. The old sync calls go away in Electron 46.
 
 Merge order across repos (#931):
 
 - Proposal: a part of a linked change can't merge before the parts it needs (`specs/merge-order/proposal.md`).
+- The lead sets the order with `after`; each part's PR gets `Depends-On:` lines.
+- `factory depends-on` and a `depends-on` workflow stay red until those PRs merge. Make it a required check ([docs/merge-order.md](docs/merge-order.md)).
+- The Wizard re-runs the check when a part merges.
 
 A new company's first run works (#750):
 

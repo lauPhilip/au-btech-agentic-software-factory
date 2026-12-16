@@ -5,6 +5,7 @@
 // autoVerify says when Verify should start by itself: all checks pass at a clean commit, every changed file is in an auto zone, and no
 // verdict or verifier exists for that commit yet. proveVerdict runs the proof checker (proof.ts) when a verifier's verdict comes in, saves
 // the record and logs proof.checked. proofGate and afterPr wrap the draft PR: the hold or the logged override, then the label for gaps.
+// proofSection is the Proof table and Gaps list for the PR body; proofSummary is the short form for the acceptance record.
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,6 +119,33 @@ export async function proveVerdict(
   deps.log(author.id, "proof.checked", record);
   deps.hub.broadcast({ type: "proof.checked", session: author.id, data: record });
   return record;
+}
+
+const cell = (text: string) => text.replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ").trim();
+const said = (c: Checked) => c.evidence.map((e) => (e.kind === "gap" ? e.note : `${e.kind} \`${e.ref}\`: ${e.note}`)).join("; ");
+
+export function proofSection(record: ProofRecord | undefined, commit: string, override?: string): string {
+  if (!record || record.commit !== commit)
+    return `## Proof\n\nNo proof for ${commit.slice(0, 7)}. A person opened it anyway. Reason: ${override ?? "none given"}`;
+  const head = `## Proof\n\nProof at ${commit.slice(0, 7)}: **${record.status}**. Verify said "${record.verdict}". The Wizard checked each line itself.`;
+  const rows = record.criteria.map((c) => `| ${c.id} ${cell(c.text)} | ${c.status} | ${cell(said(c))} |`);
+  const table = ["| Criterion | Status | Proof |", "| --- | --- | --- |", ...rows].join("\n");
+  const gaps = gapsOf(record).map((c) => `- ${c.id} ${c.text}: ${said(c)}`);
+  const kinds = Object.entries(record.redgreen ?? {}).map(([k, n]) => `${n} ${k}`);
+  return [
+    head,
+    table,
+    kinds.length > 0 ? `Tests on the base commit: ${kinds.join(", ")}.` : "",
+    gaps.length > 0 ? `### Gaps\n\n${gaps.join("\n")}` : "",
+    override ? `Opened anyway by a person. Reason: ${override}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export function proofSummary(record: ProofRecord | undefined, commit: string): object {
+  if (!record || record.commit !== commit) return { status: "not proven", current: false };
+  return { status: record.status, current: true, gaps: gapsOf(record).map((c) => c.id), criteria: record.criteria.length };
 }
 
 export function proofGate(s: Proved, commit: string, reason: string | undefined, log: Log): void {

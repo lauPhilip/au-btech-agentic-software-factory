@@ -1,5 +1,5 @@
 // Release art made from brand/: the installer side panel (164 by 314) and header (150 by 57) as BMP files for NSIS, and the release page
-// banner (1280 by 320) as a PNG, and the Microsoft Store tiles (appx/*.png) that electron-builder puts in the Store package. Colours come from brand/tokens/tokens.json and the logo from brand/logo, so the art follows the design system.
+// banner (1280 by 320) as a PNG, and the Microsoft Store tiles (appx/*.png) that electron-builder puts in the Store package, and the 1024 px app icon (icon.png) for Mac and Linux. Colours come from brand/tokens/tokens.json and the logo from brand/logo, so the art follows the design system.
 // Usage: npx tsx src/brand/art.ts <out-dir> (npm run brand:art writes dist/brand, which npm run wizard:dist and electron-builder.yml use).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,9 +17,18 @@ export interface Palette {
 }
 
 export function readPalette(root = ROOT): Palette {
-  const tokens = JSON.parse(readFileSync(join(root, "brand/tokens/tokens.json"), "utf8")) as { color: Record<string, Record<string, { $value: { hex: string } }>> };
+  const tokens = JSON.parse(readFileSync(join(root, "brand/tokens/tokens.json"), "utf8")) as {
+    color: Record<string, Record<string, { $value: { hex: string } }>>;
+  };
   const c = (group: string, name: string) => hex(tokens.color[group][name].$value.hex);
-  return { face: c("surface", "face"), dark: c("surface", "dark"), factory: c("accent", "factory"), moss: c("accent", "moss"), glow: c("accent", "glow"), ink: c("accent", "ink") };
+  return {
+    face: c("surface", "face"),
+    dark: c("surface", "dark"),
+    factory: c("accent", "factory"),
+    moss: c("accent", "moss"),
+    glow: c("accent", "glow"),
+    ink: c("accent", "ink"),
+  };
 }
 
 function scanlines(canvas: Canvas, color: Rgb, from = 0): void {
@@ -85,6 +94,7 @@ export function writeArt(out: string, root = ROOT): string[] {
     ["installer-header.bmp", header(p, light).bmp()],
     ["banner.png", banner(p, onDark, version).png()],
     ...TILES.map(([name, w, h]): [string, Buffer] => [join("appx", name), tile(p, onDark, w, h).png()]),
+    ["icon.png", tile(p, onDark, 1024, 1024).png()],
   ];
   for (const [name, data] of files) writeFileSync(join(out, name), data);
   return files.map(([name]) => join(out, name));
