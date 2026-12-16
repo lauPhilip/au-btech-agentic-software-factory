@@ -3,7 +3,9 @@
 // The lead then starts a thread in the linked repo, whose worktree lands in that repo, and a read-only repo takes no thread. Link folder, Clone and
 // Unlink use the folder dialog (stubbed in the main process) and a fake gh on PATH that makes the clone. The Classify station then lists
 // issues from every linked repo and labels the one in the repo the lead names. Two threads with one change name open pull requests that link
-// each other; the API part waits on the web part, so its body has a Depends-On line, and an order that loops is refused, and the event log names the repo of each thread event. The gh steps skip Windows, where the Wizard runs gh without a shell.
+// each other. The API part waits on the web part, so its body has a Depends-On line, and an order that loops is refused. When the web part
+// merges, the Wizard re-runs the API part's depends-on check. The event log names the repo of each thread event. The gh steps skip Windows,
+// where the Wizard runs gh without a shell.
 import { after, before, test } from "node:test";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -44,10 +46,14 @@ function fakeGh(): string {
 const [what, verb, ...rest] = process.argv.slice(2);
 appendFileSync(join(import.meta.dirname, "gh.log"), \`\${basename(process.cwd())} \${what} \${verb} \${rest.join(" ")}\\n\`);
 if (what === "issue" && verb === "list") console.log(JSON.stringify([{ number: 1, title: "Issue in " + basename(process.cwd()), body: "### Done when\\n\\n- It works.", labels: [] }]));
-else if (what === "pr" && verb === "create") console.log("https://github.com/example/pr/" + (readFileSync(join(import.meta.dirname, "gh.log"), "utf8").split(" pr create ").length - 1));
+else if (what === "pr" && verb === "create") console.log("https://github.com/example/shop/pull/" + (readFileSync(join(import.meta.dirname, "gh.log"), "utf8").split(" pr create ").length - 1));
 else if (what === "repo" && verb === "clone") {
   const dest = rest[1]; mkdirSync(join(dest, "factory"), { recursive: true }); writeFileSync(join(dest, "factory/wizard.yaml"), "agent: claude\\n");
   execFileSync("git", ["init", "-q"], { cwd: dest });
+} else if (what === "api" && ["/pulls/", "actions/runs"].some((p) => (verb === "-X" ? rest[1] : verb).includes(p))) {
+  const path = verb === "-X" ? rest[1] : verb;
+  if (path.includes("actions/runs?")) console.log("77");
+  else if (path.includes("/pulls/")) console.log(rest.includes(".head.sha") ? "abc" : String(path.endsWith("/pulls/1")));
 } else if (what !== "label" && !(what === "issue" && verb === "edit") && !(what === "pr" && verb === "comment")) process.exit(1);`;
   writeFileSync(join(bin, "gh.mjs"), script);
   writeFileSync(join(bin, "gh"), `#!/bin/sh\nexec node "$(dirname "$0")/gh.mjs" "$@"\n`);
@@ -58,6 +64,7 @@ else if (what === "repo" && verb === "clone") {
 
 before(async () => {
   bin = fakeGh();
+  process.env.FACTORY_WIZARD_MERGE_WATCH_MS = "1000";
   process.env.PATH = `${bin}${delimiter}${process.env.PATH}`;
   wizard = await openWizard({ files: { "factory/projects/demo/project.yaml": PROJECT, "factory/wizard.yaml": wizardYaml() + OK } });
   withOrigin(wizard.repo);
@@ -195,8 +202,8 @@ test("two threads with one change name open pull requests that link each other, 
   const log = readFileSync(join(bin, "gh.log"), "utf8");
   const creates = log.split(/^(?=\S+ pr create)/m).filter((l) => l.includes(" pr create "));
   assert.equal(creates.length, 2);
-  assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/pr\/1/);
-  assert.match(creates[1], /Depends-On: https:\/\/github.com\/example\/pr\/1/);
+  assert.match(creates[1], /## Linked change: checkout[\s\S]*- example\/web: https:\/\/github.com\/example\/shop\/pull\/1/);
+  assert.match(creates[1], /Depends-On: https:\/\/github.com\/example\/shop\/pull\/1/);
   assert.doesNotMatch(creates[0], /Depends-On/);
   const events = readdirSync(join(repo, ".factory/wizard"))
     .filter((f) => f.endsWith(".jsonl"))
@@ -210,6 +217,13 @@ test("two threads with one change name open pull requests that link each other, 
   assert.deepEqual(opened.sort(), ["example/demo", "example/web"]);
   assert.match(
     log,
-    /pr comment https:\/\/github.com\/example\/pr\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/pr\/2\./,
+    /pr comment https:\/\/github.com\/example\/shop\/pull\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/shop\/pull\/2\./,
+  );
+  const reran = () => readFileSync(join(bin, "gh.log"), "utf8");
+  for (let i = 0; i < 60 && !reran().includes("actions/runs/77/rerun"); i++) await new Promise((r) => setTimeout(r, 500));
+  assert.match(reran(), /api -X POST repos\/example\/shop\/actions\/runs\/77\/rerun/);
+  assert.match(
+    reran(),
+    /pr comment https:\/\/github.com\/example\/shop\/pull\/2 --body example\/web merged \(https:\/\/github.com\/example\/shop\/pull\/1\), so Factory Wizard re-ran the depends-on check\./,
   );
 });
