@@ -4,7 +4,7 @@
 // screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
 // names refunds, so the verifier gets the domain examples from domain/refunds as criteria and reports each one. A thread that adds a function gets a
 // duplicate hunt in the Verify prompt; the duplicate it reports shows as a finding and holds Open draft PR.
-// A changed test runs on the base commit too, to show it goes red then green.
+// A changed test runs on the base commit too, to show it goes red then green, and a stand-in mutation tool scores the changed source file.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,8 @@ const DOMAIN = {
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const NOOP = JSON.stringify(`"${process.execPath}" -e ""`);
 const RELATED = JSON.stringify(`"${process.execPath}" --test {files}`);
-const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
+const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\nmutation: { run: ${JSON.stringify(`"${process.execPath}" mut.mjs {files}`)}, report: report.json }\n`;
+const MUT = `import { writeFileSync } from "node:fs";\nconst files = process.argv.slice(2);\nwriteFileSync("report.json", JSON.stringify({ files: Object.fromEntries(files.map((f) => [f, { mutants: [{ status: "Killed" }, { status: "Survived" }] }])) }));\n`;
 const TOTAL = (n: number) =>
   `import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.mjs";\ntest("total", () => assert.equal(total, ${n}));\n`;
 const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n  wait_seconds: 20\n`;
@@ -37,6 +38,7 @@ before(async () => {
       "serve.mjs": SERVE,
       "web/index.html": "<h1>Before</h1>",
       "src/total.mjs": "export const total = 1;\n",
+      "mut.mjs": MUT,
       ...DOMAIN,
     },
   });
@@ -167,6 +169,12 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
     ["proven", "C1", "seen, not replayed", { "red-green": 1, "always-green": 1 }],
   );
   assert.ok(readdirSync(join(wizard.repo, ".factory/results")).includes(`${record.commit}-proof.json`));
+  assert.deepEqual(record.mutation, { files: [{ file: "src/total.mjs", score: 50, survived: 1 }], low: ["src/total.mjs"] });
+  await checks()
+    .getByText(`Proof: proven at ${record.commit.slice(0, 7)}`, { exact: true })
+    .waitFor();
+  await checks().getByText("C1 proven: Example refunds/other account", { exact: false }).waitFor();
+  await checks().getByText("run npm test: seen, not replayed", { exact: true }).waitFor();
 });
 
 test("a committed UI change gets before and after screenshots as Verify evidence", async () => {
@@ -232,4 +240,78 @@ test("Verify hunts duplicates of the new functions, shows each one as a finding,
     .getByText(/Verify found code that already exists: src\/money\.ts:1 toCents repeats src\/old\.ts:cents\. Decision: reuse/)
     .first()
     .waitFor();
+});
+
+test("without proof the draft PR waits, and a person can open it anyway with a reason that is logged", async () => {
+  const { page } = wizard;
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: try the gate");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /^try the gate/ })
+    .click();
+  await page.locator("wizard-lead").getByText('Thread "try the gate" is now idle.').waitFor();
+  const tree = join(
+    wizard.repo,
+    ".factory/worktrees",
+    readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => d.includes("try-the-gate"))!,
+  );
+  writeFileSync(join(tree, "NOTES.md"), "# Notes\n");
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "notes"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks()
+    .getByText(/^At commit [0-9a-f]{7}$/)
+    .waitFor();
+  await pane().getByRole("button", { name: "Refresh", exact: true }).click();
+  await pane().getByRole("list", { name: "Changed files" }).getByText("NOTES.md", { exact: false }).waitFor();
+  await pane().getByRole("button", { name: "Open draft PR" }).dispatchEvent("click");
+  await page
+    .getByRole("alert")
+    .getByText(/^Proof: no Verify verdict for [0-9a-f]{7} yet/)
+    .first()
+    .waitFor();
+  const anyway = pane().getByRole("button", { name: "Open anyway" });
+  assert.equal(await anyway.isDisabled(), true);
+  await pane().getByLabel("Reason to open without proof").fill("docs only, nothing to run");
+  await anyway.dispatchEvent("click");
+  for (let i = 0; i < 40 && events("proof.override").length === 0; i++) await new Promise((r) => setTimeout(r, 250));
+  assert.deepEqual(
+    events("proof.override").map((d) => [d.reason, d.by]),
+    [["docs only, nothing to run", "human"]],
+  );
+});
+
+test("a storyboard the verifier cites is played by the Wizard against the app, and counts as proof", async () => {
+  const { page } = wizard;
+  await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: show the story");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page
+    .getByRole("list", { name: "Threads" })
+    .getByRole("button", { name: /^show the story/ })
+    .click();
+  await page.locator("wizard-lead").getByText('Thread "show the story" is now idle.').waitFor();
+  const tree = join(
+    wizard.repo,
+    ".factory/worktrees",
+    readdirSync(join(wizard.repo, ".factory/worktrees")).find((d) => d.includes("show-the-story"))!,
+  );
+  writeFileSync(join(tree, "STORY.md"), "# Story\n");
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "add", "-A"]);
+  execFileSync("git", ["-C", tree, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "story"]);
+  await pane().getByRole("tab", { name: "Diff and checks" }).click();
+  await pane().getByRole("button", { name: "Run all checks" }).click();
+  await checks()
+    .getByText(/^At commit [0-9a-f]{7}$/)
+    .waitFor();
+  await pane().getByRole("button", { name: "Verify", exact: true }).click();
+  const head = execFileSync("git", ["-C", tree, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  const proof = () => events("proof.checked").find((d) => d.commit === head);
+  for (let i = 0; i < 480 && !proof(); i++) await new Promise((r) => setTimeout(r, 250));
+  const story = proof().criteria[0].evidence.find((e: { kind: string }) => e.kind === "story");
+  assert.deepEqual([story.status, story.note, story.ref], ["proven", "played 1 step", "proof/story.yaml"]);
+  assert.match(story.sha256, /^[0-9a-f]{64}$/);
+  const shots = readdirSync(join(wizard.repo, ".factory/wizard/evidence")).flatMap((d) => readdirSync(join(wizard.repo, ".factory/wizard/evidence", d)));
+  assert.ok(shots.includes("story-story-1.png"));
 });

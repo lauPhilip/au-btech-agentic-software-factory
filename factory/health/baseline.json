@@ -1,11 +1,4 @@
 [
-  "knip:integrations/economic/src/api.mts:encodeId",
-  "knip:integrations/economic/src/tools.mts:pathFor",
-  "knip:src/a11y.ts:IMPACTS",
-  "knip:src/checks/commits.ts:EXEMPT_BOTS",
-  "knip:src/checks/connectors.ts:ToolClass",
-  "knip:src/checks/contract.ts:listTools",
-  "knip:src/checks/decisions.ts:STATUSES",
   "knip:src/checks/domain.ts:KINDS",
   "knip:src/checks/domain.ts:readTable",
   "knip:src/checks/files.ts:DEFAULT_LANGUAGES",

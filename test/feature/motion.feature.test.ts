@@ -3,6 +3,7 @@
 // with Workbench removed from the taskbar, Desktop flashes instead.
 // The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
+// Run all checks waits for the checks after the turn first: a late result from those replaced the run's bar before the test saw it on Windows.
 // The taskbar light blinks while the Wizard reconnects, and the Night page fades to dusk.
 // The boot screen plays on a first launch with the real lines, lets clicks through, and a key skips it; reduced motion keeps it still.
 // Closing a third Wizard switches its screen off, then the window really closes.
@@ -126,6 +127,7 @@ test("Run all checks shows a pixel bar until the results come", async () => {
     .getByRole("button", { name: /check the form/ })
     .click();
   await page.getByRole("tab", { name: "Diff and checks" }).click();
+  await page.getByText("✓ slow").waitFor();
   await page.getByRole("button", { name: "Run all checks" }).click();
   await page.getByText("Running checks").waitFor();
   assert.deepEqual(await playing(page, ".checkbar__cells", "::before"), ["fds-fill"]);
