@@ -1,5 +1,5 @@
 // Tests for agents in the Wizard: reading an agent's sign-in methods and status over ACP, agent-side sign-in, the console command
-// for terminal sign-in on each platform, GitHub CLI sign-in, signing out after idle time, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, the recent repos list and which repo the Wizard opens, and setting a project's agent. Uses an in-process ACP agent. A new file because test/wizard.test.ts is near the 300-line limit.
+// for terminal sign-in on each platform, GitHub CLI sign-in, checking each agent on its own with a time limit, finding local models in Ollama and LM Studio, the machine-local model and key choices, the setup check for tools on this machine, the recent repos list and which repo the Wizard opens, and setting a project's agent. Uses an in-process ACP agent. Signing out is in test/signout.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as acp from "@agentclientprotocol/sdk";
@@ -7,7 +7,6 @@ import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server
 import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
 import { AgentChoices, NO_STORE, registerChoices, storeCrypt } from "../wizard/server/choices.ts";
-import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, originRepo, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
@@ -44,12 +43,25 @@ test("the Wizard reads an agent's sign-in methods and status, and signs in throu
   const status = await probe(connect, "claude", PROFILE, ".");
   assert.equal(status.state, "authenticated");
   assert.deepEqual(status.accounts, ["a@b.dk"]);
-  assert.deepEqual(status.methods.map((m) => [m.id, m.terminal, m.args.join(" ")]), [["sub", true, "--cli auth login"], ["key", false, ""]]);
+  assert.deepEqual(
+    status.methods.map((m) => [m.id, m.terminal, m.args.join(" ")]),
+    [
+      ["sub", true, "--cli auth login"],
+      ["key", false, ""],
+    ],
+  );
   assert.equal(seen.terminal[0], true);
   assert.equal(await signIn(connect, PROFILE, status.methods[1], "."), true);
   assert.deepEqual(seen.authenticated, ["key"]);
 
-  const broken = await probe(() => { throw new Error("npx not found"); }, "codex", PROFILE, ".");
+  const broken = await probe(
+    () => {
+      throw new Error("npx not found");
+    },
+    "codex",
+    PROFILE,
+    ".",
+  );
   assert.deepEqual([broken.state, broken.error], ["unknown", "npx not found"]);
 });
 
@@ -66,9 +78,21 @@ test("each agent is checked on its own, and one that never answers shows an erro
   const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
   handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
   assert.deepEqual(sent[0].type, "agents");
-  assert.deepEqual((sent[0].data as unknown as { state: string; default?: boolean }[]).map((a) => [a.state, !!a.default]), [["checking", true], ["checking", false]]);
+  assert.deepEqual(
+    (sent[0].data as unknown as { state: string; default?: boolean }[]).map((a) => [a.state, !!a.default]),
+    [
+      ["checking", true],
+      ["checking", false],
+    ],
+  );
   for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [["agents.one", "claude", "authenticated", false], ["agents.one", "codex", "unknown", true]]);
+  assert.deepEqual(
+    sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]),
+    [
+      ["agents.one", "claude", "authenticated", false],
+      ["agents.one", "codex", "unknown", true],
+    ],
+  );
 
   const { reduce, initial, signInText, agentReady } = await import("../wizard/ui/state.ts");
   const checking = reduce(initial, sent[0] as never);
@@ -79,7 +103,10 @@ test("each agent is checked on its own, and one that never answers shows an erro
   assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
 
   const { agentOption } = await import("../wizard/ui/state.ts");
-  assert.deepEqual([...checking.agents!, ...done.agents!].map((a) => agentOption(a)), ["claude (default) · checking", "codex · checking", "claude (default) · signed in", "codex · can't start"]);
+  assert.deepEqual(
+    [...checking.agents!, ...done.agents!].map((a) => agentOption(a)),
+    ["claude (default) · checking", "codex · checking", "claude (default) · signed in", "codex · can't start"],
+  );
   const local = { name: "local", local: true, state: "unknown", accounts: [], methods: [] };
   assert.equal(agentOption(local), "local · no model server");
   assert.equal(agentOption(local, { ollama: true, lmstudio: false, models: [] }), "local · ready");
@@ -110,7 +137,11 @@ test("the Agents view shows whether the GitHub CLI is installed and signed in, a
   let key = "out";
   const opened: string[][] = [];
   const hub = { on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn), broadcast: (e: { type: string; data: unknown }) => sent.push(e) };
-  registerGitHub(hub as never, async () => answers[key], async (command, args) => void (opened.push([command, ...args]), (key = "in")));
+  registerGitHub(
+    hub as never,
+    async () => answers[key],
+    async (command, args) => void (opened.push([command, ...args]), (key = "in")),
+  );
   handlers["github.signin"]({}, () => undefined);
   for (let i = 0; i < 50 && sent.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
   assert.ok(opened[0].join(" ").includes(LOGIN.join(" ")));
@@ -135,13 +166,25 @@ test("terminal sign-in runs the agent's login in its own console window", () => 
 test("the Wizard finds local models in Ollama and LM Studio and marks the ones too big for free memory", async () => {
   const GB = 1024 ** 3;
   const answers: Record<string, unknown> = {
-    "http://localhost:11434/api/tags": { models: [{ name: "qwen3:4b", size: 2.5 * GB }, { name: "qwen3-coder:30b", size: 19 * GB }] },
+    "http://localhost:11434/api/tags": {
+      models: [
+        { name: "qwen3:4b", size: 2.5 * GB },
+        { name: "qwen3-coder:30b", size: 19 * GB },
+      ],
+    },
     "http://localhost:1234/v1/models": { data: [{ id: "devstral-small" }] },
   };
   const get = async (url: string) => (url in answers ? { ok: true, json: async () => answers[url] } : Promise.reject(new Error("down")));
   const found = await findLocalModels(get, 4 * GB, 16 * GB);
   assert.deepEqual([found.ollama, found.lmstudio], [true, true]);
-  assert.deepEqual(found.models.map((m) => [m.server, m.id, m.fits]), [["ollama", "qwen3:4b", true], ["ollama", "qwen3-coder:30b", false], ["lmstudio", "devstral-small", true]]);
+  assert.deepEqual(
+    found.models.map((m) => [m.server, m.id, m.fits]),
+    [
+      ["ollama", "qwen3:4b", true],
+      ["ollama", "qwen3-coder:30b", false],
+      ["lmstudio", "devstral-small", true],
+    ],
+  );
   assert.match(found.models[1].reason ?? "", /needs about 22\.8 GB, 4\.0 GB free/);
   delete answers["http://localhost:1234/v1/models"];
   const onlyOllama = await findLocalModels(get, 4 * GB, 16 * GB);
@@ -190,54 +233,6 @@ test("machine-local choices set the model and an encrypted API key in the agent'
   assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
 
-test("the Wizard warns, then signs out after idle time or a screen lock, once until someone is back, never while an agent runs or just after it opens", async () => {
-  let idle = 0;
-  let now = 0;
-  let running = false;
-  let lock = () => undefined as void;
-  const done: string[] = [];
-  const warned: number[] = [];
-  const source = { seconds: () => idle, onLock: (fn: () => void) => void (lock = fn) };
-  const watch = new IdleWatch({ minutes: 30, onLock: true }, source, () => running, async (reason) => void done.push(reason), (s) => warned.push(s), () => now);
-  watch.start();
-  idle = 1900;
-  await watch.check();
-  assert.deepEqual(done, []);
-  for (const seconds of [60, 1700, 1750, 1800, 1900]) {
-    idle = seconds;
-    now = seconds * 1000;
-    await watch.check();
-  }
-  assert.deepEqual([warned, done], [[100], ["idle"]]);
-  idle = 5;
-  await watch.check();
-  lock();
-  await new Promise((r) => setImmediate(r));
-  assert.deepEqual(done, ["idle", "lock"]);
-  idle = 5;
-  await watch.check();
-  running = true;
-  idle = 1900;
-  await watch.check();
-  lock();
-  await new Promise((r) => setImmediate(r));
-  running = false;
-  await watch.check();
-  assert.deepEqual([done, warned], [["idle", "lock"], [100]]);
-  watch.stop();
-  const off = new IdleWatch({ minutes: 0, onLock: false }, source, () => false, async () => void done.push("off"), () => undefined);
-  off.start();
-  assert.equal(done.length, 2);
-  assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
-  assert.equal(readConfig(".").checkSeconds, 60);
-  assert.equal(readConfig(".").agentHosts?.[0], "api.anthropic.com");
-  assert.ok(["registry.npmjs.org", "api.nuget.org", "pypi.org"].every((h) => readConfig(".").agentHosts?.includes(h)));
-  const open = mkdtempSync(join(tmpdir(), "agent-hosts-"));
-  mkdirSync(join(open, "factory"));
-  writeFileSync(join(open, "factory/wizard.yaml"), "agent_hosts: any\n");
-  assert.equal(readConfig(open).agentHosts, undefined);
-});
-
 test("setting a project's agent writes project.yaml, keeps its comments, and refuses unknown agents; New project writes a valid project and finds the GitHub repo of origin", () => {
   const repo = mkdtempSync(join(tmpdir(), "project-agent-"));
   cpSync("factory/projects/factory", join(repo, "factory/projects/factory"), { recursive: true });
@@ -248,7 +243,10 @@ test("setting a project's agent writes project.yaml, keeps its comments, and ref
   setProjectAgent(repo, "factory", "", ["claude", "codex"]);
   assert.equal(readProject(repo, "factory").agent, undefined);
   const made = createProject(repo, "invoices", "Invoice app for finance", "acme/invoices");
-  assert.deepEqual([made.name, made.description, made.repos, made.threads.approval], ["invoices", "Invoice app for finance", [{ github: "acme/invoices", main: true }], "ask"]);
+  assert.deepEqual(
+    [made.name, made.description, made.repos, made.threads.approval],
+    ["invoices", "Invoice app for finance", [{ github: "acme/invoices", main: true }], "ask"],
+  );
   assert.match(made.context, /## Goal\n\nInvoice app for finance/);
   assert.throws(() => createProject(repo, "invoices", "again", "acme/invoices"), /already exists/);
   assert.equal(made.context_files, undefined);
@@ -273,7 +271,10 @@ test("the setup check finds tools on PATH, with Windows extensions, and the repo
   writeFileSync(join(bin, "npx.cmd"), "");
   assert.deepEqual([onPath("git", { PATH: bin }, "linux"), onPath("gh", { PATH: bin }, "linux")], [true, false]);
   assert.deepEqual([onPath("npx", { Path: bin, PATHEXT: ".EXE;.CMD" }, "win32"), onPath("npx", { PATH: bin }, "linux")], [true, false]);
-  const missing = (env: NodeJS.ProcessEnv) => checkSetup(repo, env, "linux").filter((i) => !i.ok).map((i) => i.name);
+  const missing = (env: NodeJS.ProcessEnv) =>
+    checkSetup(repo, env, "linux")
+      .filter((i) => !i.ok)
+      .map((i) => i.name);
   assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI"], "a repo with no package.json uses the Wizard's own CLI");
   writeFileSync(join(repo, "package.json"), "{}");
   assert.deepEqual(missing({ PATH: bin }), ["Node", "npx", "GitHub CLI", "Repo packages"]);
