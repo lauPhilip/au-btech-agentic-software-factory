@@ -1,0 +1,40 @@
+{
+  "note": "Shaped from Microsoft Graph v1.0 docs, not recorded from a live tenant.",
+  "env": { "SP_SITE": "contoso.sharepoint.com:/sites/factory-test", "GRAPH_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "sharepoint_get_site",
+      "args": {},
+      "url": "https://graph.microsoft.com/v1.0/sites/contoso.sharepoint.com:/sites/factory-test:",
+      "answer": { "id": "contoso.sharepoint.com,1a2b,3c4d", "displayName": "Factory test", "webUrl": "https://contoso.sharepoint.com/sites/factory-test" },
+      "result": { "id": "contoso.sharepoint.com,1a2b,3c4d", "displayName": "Factory test", "webUrl": "https://contoso.sharepoint.com/sites/factory-test" }
+    },
+    {
+      "tool": "sharepoint_list_items",
+      "args": { "list": "b7a1c0de-1111-2222-3333-444455556666", "top": 2 },
+      "url": "https://graph.microsoft.com/v1.0/sites/contoso.sharepoint.com:/sites/factory-test:/lists/b7a1c0de-1111-2222-3333-444455556666/items?expand=fields&%24top=2",
+      "answer": { "value": [{ "id": "1", "fields": { "Title": "Invoice rule" } }], "@odata.nextLink": "x" },
+      "result": { "items": [{ "id": "1", "fields": { "Title": "Invoice rule" } }], "more": true }
+    },
+    {
+      "tool": "sharepoint_list_files",
+      "args": { "drive": "b!AbCdEf123", "folder": "01ABCDEF" },
+      "url": "https://graph.microsoft.com/v1.0/drives/b!AbCdEf123/items/01ABCDEF/children",
+      "answer": { "value": [{ "id": "01XYZ", "name": "spec.docx", "size": 2048 }] },
+      "result": { "items": [{ "id": "01XYZ", "name": "spec.docx", "size": 2048 }] }
+    },
+    {
+      "tool": "sharepoint_get_page",
+      "args": { "page": "6e5b1c2d-0000-4000-8000-000000000001" },
+      "url": "https://graph.microsoft.com/v1.0/sites/contoso.sharepoint.com:/sites/factory-test:/pages/6e5b1c2d-0000-4000-8000-000000000001/microsoft.graph.sitePage?$expand=canvasLayout",
+      "answer": { "id": "6e5b1c2d-0000-4000-8000-000000000001", "title": "How we book" },
+      "result": { "id": "6e5b1c2d-0000-4000-8000-000000000001", "title": "How we book" }
+    }
+  ],
+  "refused": [
+    { "tool": "sharepoint_list_files", "args": { "drive": "../../me/messages" }, "match": "must be an id" },
+    { "tool": "sharepoint_get_page", "args": { "page": "x?$select=*" }, "match": "must be an id" }
+  ],
+  "missing": "set SP_SITE, GRAPH_TOKEN"
+}

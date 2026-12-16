@@ -6,7 +6,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
-import { AgentChoices, NO_STORE, registerChoices } from "../wizard/server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices, storeCrypt } from "../wizard/server/choices.ts";
 import { IdleWatch } from "../wizard/server/signout.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, originRepo, readProject, setProjectAgent } from "../wizard/server/projects.ts";
@@ -53,33 +53,50 @@ test("the Wizard reads an agent's sign-in methods and status, and signs in throu
   assert.deepEqual([broken.state, broken.error], ["unknown", "npx not found"]);
 });
 
-test("each agent is checked on its own, and one that never answers shows an error on its own row", async () => {
+test("each agent is checked on its own, one that never answers shows an error on its own row, and a shared command is checked one at a time", async () => {
   const silent = () => acp.agent({ name: "silent" }).onRequest(acp.methods.agent.initialize, () => new Promise<never>(() => undefined));
   const stuck = await probe(() => ({ target: silent() }), "codex", PROFILE, ".", 100);
   assert.match(stuck.error ?? "", /no answer in 0.1 seconds/);
 
   const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
   const hub = { on: (type: string, fn: (typeof handlers)[string]) => (handlers[type] = fn), broadcast: () => undefined };
-  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] } };
-  const connect = (p: { args: string[] }) => ({ target: p.args[0] === "stuck" ? silent() : signInAgent({ authenticated: [], terminal: [] }) });
+  const profiles = { claude: PROFILE, codex: { ...PROFILE, args: ["stuck"] }, work: PROFILE };
+  let [open, most] = [0, 0];
+  const connect = (p: { args: string[] }) => {
+    if (p.args[0] === "stuck") return { target: silent() };
+    most = Math.max(most, ++open);
+    return { target: signInAgent({ authenticated: [], terminal: [] }), stop: () => open-- };
+  };
   registerAgents(hub as never, { default: "claude", profiles }, ".", connect as never, 0.2);
   const sent: { type: string; data: { name: string; state: string; error?: string } }[] = [];
   handlers["agents.get"]({}, (e) => sent.push(e as (typeof sent)[number]));
   assert.deepEqual(sent[0].type, "agents");
-  assert.deepEqual((sent[0].data as unknown as { state: string; default?: boolean }[]).map((a) => [a.state, !!a.default]), [["checking", true], ["checking", false]]);
-  for (let i = 0; i < 100 && sent.length < 3; i++) await new Promise((r) => setTimeout(r, 10));
-  assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [["agents.one", "claude", "authenticated", false], ["agents.one", "codex", "unknown", true]]);
+  assert.deepEqual((sent[0].data as unknown as { state: string; default?: boolean }[]).map((a) => [a.state, !!a.default]), [["checking", true], ["checking", false], ["checking", false]]);
+  for (let i = 0; i < 100 && sent.length < 4; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(sent.slice(1).map((e) => [e.type, e.data.name, e.data.state, !!e.data.error]), [
+    ["agents.one", "claude", "authenticated", false],
+    ["agents.one", "work", "authenticated", false],
+    ["agents.one", "codex", "unknown", true],
+  ]);
+  assert.equal(most, 1);
 
   const { reduce, initial, signInText, agentReady } = await import("../wizard/ui/state.ts");
   const checking = reduce(initial, sent[0] as never);
   assert.equal(signInText(checking.agents![1]), "Checking…");
   assert.equal(agentReady(checking.agents![0]), false);
   const done = sent.slice(1).reduce((s, e) => reduce(s, e as never), checking);
-  assert.match(signInText(done.agents![1]), /^Could not start: no answer/);
+  assert.match(signInText(done.agents!.find((a) => a.name === "codex")!), /^Could not start: no answer/);
   assert.equal(signInText(done.agents![0]), "Signed in as a@b.dk.");
 
   const { agentOption } = await import("../wizard/ui/state.ts");
-  assert.deepEqual([...checking.agents!, ...done.agents!].map((a) => agentOption(a)), ["claude (default) · checking", "codex · checking", "claude (default) · signed in", "codex · can't start"]);
+  assert.deepEqual([...checking.agents!, ...done.agents!].map((a) => agentOption(a)), [
+    "claude (default) · checking",
+    "codex · checking",
+    "work · checking",
+    "claude (default) · signed in",
+    "codex · can't start",
+    "work · signed in",
+  ]);
   const local = { name: "local", local: true, state: "unknown", accounts: [], methods: [] };
   assert.equal(agentOption(local), "local · no model server");
   assert.equal(agentOption(local, { ollama: true, lmstudio: false, models: [] }), "local · ready");
@@ -148,36 +165,44 @@ test("the Wizard finds local models in Ollama and LM Studio and marks the ones t
   assert.deepEqual([onlyOllama.lmstudio, onlyOllama.models.length], [false, 2]);
 });
 
-test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", () => {
+test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "choices-")), "agents.json");
   const reverse = (t: string) => [...t].reverse().join("");
-  const choices = new AgentChoices(file, { encrypt: reverse, decrypt: reverse });
+  const sealed: string[] = [];
+  const store = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (t: string) => (sealed.push(t), Buffer.from(reverse(t))),
+    decryptStringAsync: async (b: Buffer) => ({ result: reverse(b.toString()), shouldReEncrypt: sealed.length === 1 }),
+  };
+  const choices = new AgentChoices(file, storeCrypt(store));
   const { agents } = readConfig(".");
   choices.setModel("local", "qwen3:4b");
-  choices.setKey("codex", "sk-123");
-  choices.apply(agents);
+  await choices.setKey("codex", "sk-123");
+  await choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3:4b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, "sk-123");
   assert.ok(!readFileSync(file, "utf8").includes("sk-123"));
+  assert.deepEqual(sealed, ["sk-123", "sk-123"], "a key the store asks to re-encrypt is saved again");
   assert.deepEqual(choices.summary(), { models: { local: "qwen3:4b" }, keys: ["codex"] });
   assert.deepEqual([agents.profiles.claude.env?.CLAUDE_CONFIG_DIR, agents.profiles.codex.env?.CODEX_HOME], [choices.home("claude"), choices.home("codex")]);
   assert.ok(existsSync(choices.home("codex")) && choices.home("gemini").startsWith(dirname(file)) && !agents.profiles.local.env?.CLAUDE_CONFIG_DIR);
   writeFileSync(join(choices.home("claude"), ".credentials.json"), "{}");
-  choices.signOut(agents);
+  await choices.signOut(agents);
   assert.ok(!existsSync(join(choices.home("claude"), ".credentials.json")) && existsSync(choices.home("claude")));
   assert.deepEqual([choices.summary(), agents.profiles.codex.env?.OPENAI_API_KEY], [{ models: { local: "qwen3:4b" }, keys: [] }, undefined]);
-  choices.setKey("codex", "sk-123");
+  await choices.setKey("codex", "sk-123");
   choices.setModel("local", "");
-  choices.setKey("codex", "");
-  choices.apply(agents);
+  await choices.setKey("codex", "");
+  await choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
 
   const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
-  const locked = new AgentChoices(file, { encrypt: () => { throw new Error(NO_STORE); }, decrypt: reverse });
+  const locked = new AgentChoices(file, storeCrypt({ ...store, isAsyncEncryptionAvailable: async () => false }));
   registerChoices({ on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn) } as never, locked, agents);
   const replies: { type: string; data: unknown }[] = [];
   handlers["agents.key"]({ data: { name: "codex", key: "sk-456" } }, (e) => replies.push(e));
+  await new Promise((done) => setImmediate(done));
   assert.deepEqual(replies, [{ type: "error", data: NO_STORE }]);
   assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
@@ -223,6 +248,7 @@ test("the Wizard warns, then signs out after idle time or a screen lock, once un
   assert.deepEqual(readConfig(".").signOut, { minutes: 30, onLock: true });
   assert.equal(readConfig(".").checkSeconds, 60);
   assert.equal(readConfig(".").agentHosts?.[0], "api.anthropic.com");
+  assert.ok(["registry.npmjs.org", "api.nuget.org", "pypi.org"].every((h) => readConfig(".").agentHosts?.includes(h)));
   const open = mkdtempSync(join(tmpdir(), "agent-hosts-"));
   mkdirSync(join(open, "factory"));
   writeFileSync(join(open, "factory/wizard.yaml"), "agent_hosts: any\n");

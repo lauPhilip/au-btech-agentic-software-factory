@@ -29,7 +29,8 @@ export function checkIntent(raw: unknown, schema: object, source = "factory/inte
   const violations: Violation[] = intent.bets
     .filter((b) => b.goal && !goals.includes(b.goal))
     .map((b) => ({ sha: source, rule: "intent-goal", detail: `bet "${b.name}" names goal "${b.goal}", which is not under goals` }));
-  if (intent.review_by < now) violations.push({ sha: source, rule: "intent-review", detail: `review_by ${intent.review_by} has passed; the owner should look at it again` });
+  if (intent.review_by < now)
+    violations.push({ sha: source, rule: "intent-review", detail: `review_by ${intent.review_by} has passed; the owner should look at it again` });
   return violations;
 }
 

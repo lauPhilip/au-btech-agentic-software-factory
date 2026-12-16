@@ -16,7 +16,12 @@ export interface Example {
   kind: string;
 }
 
-const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => c.trim());
 
 function readTable(text: string): { head: string[]; rows: string[][] } | undefined {
   const lines = text.split(/\r?\n/);

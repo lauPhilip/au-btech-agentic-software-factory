@@ -1,0 +1,10 @@
+/* Factory Digits: VT323 for the digits 0-9 only, scaled to Pixelify Sans height. Pixelify's 5 reads as an 8 at 15 px (#819), so the UI font stack puts this face first and lets Pixelify draw every other letter. */
+@font-face {
+  font-family: "Factory Digits";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400 700;
+  size-adjust: 115%;
+  unicode-range: U+0030-0039;
+  src: url("../../node_modules/@fontsource/vt323/files/vt323-latin-400-normal.woff2") format("woff2");
+}
