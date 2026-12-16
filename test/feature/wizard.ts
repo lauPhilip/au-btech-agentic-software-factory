@@ -163,7 +163,9 @@ export async function openPage(page: Page, name: string): Promise<void> {
 export async function tellLead(page: Page, text: string, project = "demo"): Promise<void> {
   const lead = page.locator("wizard-lead");
   const send = lead.getByRole("button", { name: "Send", exact: true });
-  if (!(await send.isVisible())) await lead.getByRole("button", { name: `Start lead for ${project}` }).click();
+  const start = lead.getByRole("button", { name: `Start lead for ${project}` });
+  await send.or(start).first().waitFor();
+  if (!(await send.isVisible())) await start.click();
   await lead.getByRole("textbox", { name: "Message the lead" }).fill(text);
   await send.click();
 }
