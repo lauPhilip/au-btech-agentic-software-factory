@@ -1,5 +1,5 @@
 // Unit tests for what every connector shares: the client (GET, or POST with a body the tool built) and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
-// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts). All calls go to fakes.
+// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts) with a secret or a signed JWT (src/jwt.ts). All calls go to fakes.
 // New file because these are new modules used by every connector.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,6 +11,8 @@ import { readServer, type ReadTool } from "../integrations/_lib/server.mts";
 import { guid, list, page, PAGE, quoted } from "../integrations/_lib/odata.mts";
 import { cookieSession } from "../integrations/_lib/session.mts";
 import { oauthToken, tokenFlags, type Post } from "../src/token.ts";
+import { privateKey } from "../src/jwt.ts";
+import { generateKeyPairSync, verify, constants } from "node:crypto";
 import { CLI } from "./cli-repo.ts";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
@@ -176,4 +178,38 @@ test("factory token oauth swaps keys named by flags for a token that lives at mo
   assert.throws(() => tokenFlags(["--url", "http://x", "--client-id", "A", "--client-secret", "B"]), /must start with https/);
   assert.throws(() => tokenFlags(["--secret", "s3cret"]), /unknown or empty flag/);
   assert.throws(() => execFileSync(process.execPath, [CLI, "token", "oauth", "--url", "https://x.example.com"], { stdio: "pipe" }), /--client-id is required/);
+});
+
+test("factory token oauth --key signs a five-minute JWT client assertion instead of sending a secret", async () => {
+  const now = new Date("2026-12-16T22:00:00Z");
+  const url = "https://1234567.suitetalk.api.netsuite.com/services/rest/auth/oauth2/v1/token";
+  const rsa = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const ec = generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const oneLine = (k: typeof rsa.privateKey) => (k.export({ type: "pkcs8", format: "pem" }) as string).replaceAll("\n", " ");
+  const env = { NS_CLIENT_ID: "client", NS_CERT_ID: "cert-1", NS_KEY: oneLine(rsa.privateKey), NS_EC: oneLine(ec.privateKey) };
+  const sent: string[] = [];
+  const post: Post = async (_u, init) => (sent.push(init.body), json({ access_token: "ns", expires_in: 3600 }));
+  const flags = ["--url", url, "--client-id", "NS_CLIENT_ID", "--key", "NS_KEY", "--kid", "NS_CERT_ID", "--jwt-scope", "rest_webservices"];
+  assert.deepEqual(await oauthToken(flags, env, post, now), { value: "ns", expires_at: "2026-12-16T22:59:30.000Z" });
+  const body = new URLSearchParams(sent[0]);
+  assert.deepEqual([...body.keys()], ["grant_type", "client_assertion_type", "client_assertion"]);
+  assert.equal(body.get("client_assertion_type"), "urn:ietf:params:oauth:client-assertion-type:jwt-bearer");
+  const [head, claims, signature] = body.get("client_assertion")!.split(".");
+  const read = (part: string | undefined) => JSON.parse(Buffer.from(part ?? "", "base64url").toString());
+  assert.deepEqual(read(head), { typ: "JWT", alg: "PS256", kid: "cert-1" });
+  const c = read(claims);
+  assert.deepEqual([c.iss, c.aud, c.scope, c.exp - c.iat, c.iat], ["client", url, ["rest_webservices"], 300, now.getTime() / 1000]);
+  const pss = { key: rsa.publicKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: constants.RSA_PSS_SALTLEN_DIGEST };
+  assert.ok(verify("sha256", Buffer.from(`${head}.${claims}`), pss, Buffer.from(signature!, "base64url")));
+  await oauthToken([...flags.slice(0, 5), "NS_EC", "--kid", "NS_CERT_ID", "--alg", "ES256"], env, post, now);
+  const [h2, c2, s2] = new URLSearchParams(sent[1]).get("client_assertion")!.split(".");
+  const ecKey = { key: ec.publicKey, dsaEncoding: "ieee-p1363" as const };
+  assert.ok(verify("sha256", Buffer.from(`${h2}.${c2}`), ecKey, Buffer.from(s2!, "base64url")));
+  assert.throws(
+    () => execFileSync(process.execPath, [CLI, "token", "oauth", "--url", url, "--client-id", "A", "--key", "K"], { stdio: "pipe" }),
+    /--kid is required/,
+  );
+  await assert.rejects(oauthToken([...flags, "--alg", "HS256"], env, post, now), /--alg must be one of PS256/);
+  assert.throws(() => privateKey("not a key"), /must be a PEM private key/);
+  assert.equal(sent.length, 2);
 });
