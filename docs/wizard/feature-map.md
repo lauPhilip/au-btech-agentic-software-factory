@@ -72,7 +72,7 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T6 | Proposal tab: approve or reject with a note | `ui/factory.ts`, `server/factory.ts` | checks.test.ts: proposal decisions | review.feature: approve with a note |
 | T7 | Terminal tab: commands the agent ran, read-only | `ui/terminal.ts`, `ui/commands.ts` | ui.test.ts: the Terminal tab shows only commands… | window.feature: Terminal tab |
 | T8 | Diff and checks tab: files with zone, Monaco diff, checks, verify findings | `ui/review.ts`, `ui/diff.ts`, `server/review.ts` | checks.test.ts: factory check output | review.feature: files with zone and mode |
-| T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR (skipped on Windows) |
+| T9 | Open draft PR | `ui/review.ts`, `server/review.ts` | delivery.test.ts: openDraftPr pushes the branch… | duplicates.feature: Open draft PR after auto Verify proves the change (skipped on Windows) |
 | T11 | Thread capacity: `max_threads`, queued threads start when one closes | `server/capacity.ts`, `server/sessions.ts` | capacity.test.ts | capacity.feature |
 | T12 | Cost per thread: tokens, agent time and the agent's own cost in the header | `server/runner.ts`, `ui/state.ts`, `ui/threads.ts` | usage.test.ts | usage.feature |
 | T10 | Why a thread is blocked, in the list and on top of the thread | `ui/blocked.ts` | ui.test.ts: a blocked thread says why | threads.feature |
@@ -88,6 +88,11 @@ Unit tests are in `test/*.test.ts` (`npm test`). Feature tests open the real Wiz
 | T20 | Deliver page: deploy, smoke check, and a rollback that asks a person | `server/deliver.ts`, `ui/deliver.ts` | delivery.test.ts: a good deploy runs before, deploy and smoke… | deliver.feature: deploys from the Deliver page |
 | T21 | Proof criteria: Verify gets C1, C2 and so on from the issue, the proposal and domain examples | `server/criteria.ts`, `server/handover.ts` | criteria.test.ts | verify.feature: the verifier sees the criteria |
 | T22 | Red then green: the change's tests run on the base commit, to show they test the change | `server/redgreen.ts`, `server/handover.ts` | redgreen.test.ts | verify.feature: a real test goes red then green |
+| T23 | Proof lines: the Wizard checks each test, run, shot and story the verifier names | `server/proof.ts` | proof.test.ts | verify.feature: the proof record after Verify |
+| T24 | Proof record and gate: no proof, no draft PR, unless a person gives a reason; gaps get a label | `server/proofrecord.ts`, `ui/review.ts` | proofrecord.test.ts | verify.feature: without proof the draft PR waits |
+| T25 | Proof on the PR and in Diff and checks: a row per criterion | `server/proofrecord.ts`, `ui/review.ts`, `ui/state.ts` | proofrecord.test.ts: the PR body gets a Proof table | verify.feature: proof rows show |
+| T26 | Storyboards: the Wizard plays the verifier's click and expect steps against the app | `server/storyboard.ts`, `capture.ts` | storyboard.test.ts | verify.feature: a storyboard counts as proof |
+| T27 | Mutation testing on changed files, opt-in | `server/mutation.ts` | mutation.test.ts | verify.feature: a stand-in tool scores the changed file |
 
 Paths are under `wizard/`.
 

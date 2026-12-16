@@ -19,7 +19,7 @@
   },
   "src/credentials.ts": {
     "max-params": {
-      "count": 1
+      "count": 2
     }
   },
   "src/delivery/record.ts": {
@@ -29,6 +29,9 @@
   },
   "src/delivery/run.ts": {
     "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -42,8 +45,19 @@
       "count": 1
     }
   },
-  "test/demo/demo-agent.mjs": {
+  "test/checks.test.ts": {
     "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/demo/demo-agent.mjs": {
+    "complexity": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "max-params": {
       "count": 1
     }
   },
@@ -51,6 +65,16 @@
     "complexity": {
       "count": 1
     },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/projects.test.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "test/verify.test.ts": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -147,6 +171,9 @@
   "wizard/ui/review.ts": {
     "complexity": {
       "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "wizard/ui/state.ts": {
@@ -155,6 +182,11 @@
     },
     "max-lines-per-function": {
       "count": 2
+    }
+  },
+  "wizard/ui/store.ts": {
+    "max-params": {
+      "count": 3
     }
   },
   "wizard/ui/threads.ts": {

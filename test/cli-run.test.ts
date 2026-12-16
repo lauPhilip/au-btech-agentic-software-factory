@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { factory, MODULES, repo, ROOT, TRAILER } from "./cli-repo.ts";
+import { checkFormat } from "../src/format.ts";
 
 test("factory export-events writes the CSV and OCEL files", () => {
   const { dir } = repo();
@@ -79,7 +80,7 @@ test("factory deliver runs the example commands, records the commit, and refuses
   assert.match(factory(dir, "check", "delivery").err, /\[delivery-schema\]/);
 });
 
-test("factory lessons prints repeated mistakes as Markdown for a show-and-tell", () => {
+test("factory lessons prints repeated mistakes as Markdown for a show-and-tell, and --rules drafts rules from repeated review findings", () => {
   const { dir } = repo();
   mkdirSync(join(dir, ".factory/wizard"), { recursive: true });
   const at = new Date().toISOString();
@@ -97,6 +98,17 @@ test("factory lessons prints repeated mistakes as Markdown for a show-and-tell",
   assert.match(run.out, /- Mistake: `<file> - error TS#: Type … is not assignable to type …\.`/);
   assert.match(run.out, /- Threads: a, b, c/);
   assert.match(factory(repo().dir, "lessons").out, /Nothing to share this time\./);
+  for (const s of ["d", "e"]) {
+    const findings = [{ severity: "major", file: `src/${s}.ts`, message: "Swallowed error in catch" }];
+    writeFileSync(
+      join(dir, `.factory/wizard/${s}.jsonl`),
+      JSON.stringify({ schema: 1, at, session: s, type: "review.findings", actor: "factory", data: { round: 1, findings } }),
+    );
+  }
+  const rules = factory(dir, "lessons", "--rules");
+  assert.equal(rules.code, 0, rules.err);
+  assert.match(rules.out, /- id: swallowed-error-in-catch\n/);
+  assert.match(factory(repo().dir, "lessons", "--rules").out, /No review finding repeated/);
 });
 
 test("factory format checks only the changed files, skips ignored ones, keeps html templates, and --write fixes them", () => {
@@ -114,6 +126,14 @@ test("factory format checks only the changed files, skips ignored ones, keeps ht
   assert.equal(factory(dir, "format", "HEAD~1..HEAD", "--write").code, 0);
   assert.equal(readFileSync(join(dir, "src/a.ts"), "utf8"), "export const a = [1, 2];\nexport const t = html`<p>At commit\n  ${a}</p>`;\n");
   assert.match(factory(dir, "format", "HEAD~1..HEAD").out, /✓ format: no violations/);
+});
+
+test("factory format never loads Prettier for a change with no TypeScript or SCSS, and says how to install it when it is missing", async () => {
+  const missing = () => Promise.reject(new Error("Cannot find package 'prettier'"));
+  assert.deepEqual(await checkFormat(["src/Basket.cs", "notes.md"], ".", false, missing), []);
+  const [v] = await checkFormat(["src/Basket.cs", "web/app.ts"], ".", false, missing);
+  assert.equal(v.sha, "web/app.ts");
+  assert.match(v.detail, /Prettier is not installed; run "npm install --save-dev prettier"/);
 });
 
 test("factory health fails new dead-code findings, keeps old ones in the baseline, and only shrinks it", () => {

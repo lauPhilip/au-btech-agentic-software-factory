@@ -38,7 +38,7 @@ An old repo has many findings on day one. Nobody can fix them all before the che
 npm run factory -- health --baseline
 ```
 
-From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller.
+From then on, only new findings fail. The old ones show as a cleanup list. When you fix some, run the command again. The baseline can only get smaller. Merge main before you drop an old export, since new code may use it.
 
 The size rules in ESLint work the same way. They catch functions that are too complex (over 15), too long (over 60 lines), or take more than 5 arguments. The old ones are listed in `eslint-suppressions.json`. A new one fails. When you fix an old one, `npm run lint` fails until you shrink the file:
 
@@ -69,6 +69,14 @@ npm run factory -- conventions --test
 ```
 
 Add a rule when an agent makes the same mistake twice. The format follows [rulecast](https://github.com/syv-ai/rulecast), so you can move to it later on Linux or macOS.
+
+The review loop logs what its reviewer finds. When a finding comes back, in two pull requests or in two files of one, `factory lessons` lists it. Then this prints a draft rule for it:
+
+```sh
+npm run factory -- lessons --rules
+```
+
+A person fills in the pattern and the examples, and opens it as a draft PR. Nothing is added by itself.
 
 ## Slow checks
 
