@@ -1,7 +1,7 @@
 // Feature test for the Context box on the Project page: it lists the project's brief, notes and context files with their sizes, fills the
 // meter against the 24 KB cap, shows an item's text when picked, and names a context file that is missing. You add, edit and remove notes,
 // my notes and context files, Save is off over the cap, and Mark reviewed moves the review date. Share, with a fake gh first on PATH and
-// a bare origin, refuses one changed file, then pushes a context branch and links the draft pull request and the issue (not on Windows).
+// a bare origin, refuses one changed file, then shows the loading ticker on the button while it pushes a context branch and links the draft pull request and the issue (not on Windows).
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -118,6 +118,13 @@ test(
       .waitFor();
     await add("note", "Plan");
     await page.getByLabel("Text of factory/projects/demo/notes/plan.md").waitFor();
+    await page.evaluate(() => {
+      const w = window as unknown as { busy: string[] };
+      w.busy = [];
+      new MutationObserver(() => {
+        for (const b of document.querySelectorAll("button[aria-busy=true]")) w.busy.push(`${b.textContent?.trim()}|${b.querySelectorAll(".tick b").length}`);
+      }).observe(document.body, { childList: true, subtree: true, attributes: true });
+    });
     await page.getByRole("button", { name: "Share" }).click();
     const status = page.getByRole("status").filter({ hasText: "Shared 2 files" });
     await status.waitFor({ timeout: 30_000 });
@@ -127,6 +134,10 @@ test(
         .split("\n")
         .filter((l) => /^(issue|pr) /.test(l)),
       ["issue create", "pr create"],
+    );
+    assert.ok(
+      (await page.evaluate(() => (window as unknown as { busy: string[] }).busy)).includes("Sharing|3"),
+      "Share shows the loading ticker while it works",
     );
     const files = execFileSync("git", ["--git-dir", join(fake, "origin.git"), "diff", "--name-only", "HEAD", "context/demo-5"], { encoding: "utf8" });
     assert.deepEqual(files.trim().split("\n"), ["factory/projects/demo/notes/plan.md", "factory/projects/demo/project.yaml"]);

@@ -25,7 +25,10 @@ import { taskbar, type Bar, type Menu } from "./taskbar.ts";
 import { aboutLine, updateButton, updateWindow } from "./update.ts";
 
 export const store = new Store((globalThis as { wizard?: Bridge }).wizard);
-watch(() => store.state, (listener) => store.subscribe(listener));
+watch(
+  () => store.state,
+  (listener) => store.subscribe(listener),
+);
 
 type Body = TemplateResult | TemplateResult[] | typeof nothing;
 
@@ -104,6 +107,7 @@ export class WizardApp extends Light {
     store.send({ type: "factory.get" });
     store.send({ type: "factory.brake.get" });
     store.send({ type: "update.get" });
+    store.send({ type: "install.get" });
     for (const type of LOADS[this.nav.current] ?? []) store.send({ type });
     addEventListener("keydown", this.onKey);
   }
@@ -205,7 +209,15 @@ export class WizardApp extends Light {
 
   page(state: typeof store.state): TemplateResult {
     const openThread = (id?: string) => (this.show("workbench"), id && store.send({ type: "select", session: id }));
-    if (this.nav.current === "desktop") return homeView(this.desk(), win("Today", todayBody(state, openThread, (page) => this.show(page)), "home__today"));
+    if (this.nav.current === "desktop")
+      return homeView(
+        this.desk(),
+        win(
+          "Today",
+          todayBody(state, openThread, (page) => this.show(page)),
+          "home__today",
+        ),
+      );
     const id = this.nav.current;
     const name = PAGES.find((p) => p.id === id)?.name ?? id;
     const body = pageBody(id, { state, shop: this.shop, setShop: (next) => ((this.shop = next), this.requestUpdate()), send: (e) => store.send(e) });
@@ -226,8 +238,12 @@ export class WizardApp extends Light {
         <h1 class="appbar__brand ${state.stopped ? "appbar__brand--off" : ""}"><span class="smoke" data-smoke=${smokeLevel(state)}><img src=${logo} width="36" height="36" alt="" /></span>FACTORY WIZARD</h1>
         ${projectPicker(state, (name) => store.apply({ type: "project", data: { name } }))}
         ${state.error ? html`<span class="error">${explain(state.error)}</span>` : nothing}
-        ${need.count > 0 ? html`<button type="button" class="appbar__waiting" title=${need.text}
-          @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>` : nothing}
+        ${
+          need.count > 0
+            ? html`<button type="button" class="appbar__waiting" title=${need.text}
+          @click=${() => (this.show("workbench"), need.thread && store.send({ type: "select", session: need.thread }))}>Waiting for you: ${need.count}</button>`
+            : nothing
+        }
         <nav class="appbar__menu" aria-label="Menu">
           ${brakeBar(state, (e) => store.send(e))}
           <button type="button" class="appbar__item" @click=${() => location.reload()}>Reload</button>
@@ -237,10 +253,26 @@ export class WizardApp extends Light {
       </header>
       ${setupBar(state)}
       ${this.page(state)}
-      ${taskbar(this.nav, this.bar(), need.count > 0, state.connected, updateButton(state.update, this.later, () => this.showUpdate(true)))}
+      ${taskbar(
+        this.nav,
+        this.bar(),
+        need.count > 0,
+        state.connected,
+        updateButton(state.update, this.later, () => this.showUpdate(true), state.install),
+      )}
       <p class="sr-only wizard__announce" role="status">${announce(need)}</p>
       ${this.about ? aboutWindow(() => this.showAbout(false), aboutLine(state.update)) : nothing}
-      ${this.updating ? updateWindow(state.update, this.later, (later) => this.showUpdate(false, later), (e) => store.send(e)) : nothing}
+      ${
+        this.updating
+          ? updateWindow(
+              state.update,
+              this.later,
+              (later) => this.showUpdate(false, later),
+              (e) => store.send(e),
+              state.install,
+            )
+          : nothing
+      }
       ${this.bomb(bombFor(state, this.seen, this.nav.current === "workbench" ? state.selected : undefined))}
       ${bootView(this.boot, state)}
     </div>`;
@@ -251,7 +283,7 @@ export class WizardApp extends Light {
     this.later = later ?? this.later;
     this.requestUpdate();
     await this.updateComplete;
-    if (open) this.querySelector<HTMLElement>(".update a")?.focus();
+    if (open) this.querySelector<HTMLElement>(".update .button")?.focus();
     else this.querySelector<HTMLElement>(".taskbar__item--update")?.focus();
   }
 

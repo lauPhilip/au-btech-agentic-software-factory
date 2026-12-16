@@ -128,7 +128,8 @@ For the test keys each built-in connector needs, see [Where to get your keys](co
 ## Safety
 
 - **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
-- **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused.
+- **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused. Write tools ask in auto zones too, and the card says the call changes data in a connected system.
+- **Writes lock:** our built-in connectors keep their write tools off until you set `<NAME>_WRITES` to `on` in the Connect form. Do that only for a test or sandbox account.
 - **Secrets:** a connector gets only the secrets it names. When the Wizard starts, it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 - **Short-lived tokens:** give a secret a `mint` command instead of keeping a long-lived secret. The Wizard runs it each time the connector starts. The command prints `{"value": "...", "expires_at": "<ISO time>"}` or just the token, like AWS `credential_process`. Tokens may live at most 60 minutes. A reviewed connector must mint every secret. A static key may instead have a `rotate_by` date that has not passed. `factory check connectors` fails otherwise.
 
