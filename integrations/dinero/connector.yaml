@@ -1,7 +1,8 @@
-# Dinero connector: Danish accounting for small firms, read only, for one organisation, through a personal integration.
+# Dinero connector: Danish accounting for small firms, for one organisation, through a personal integration. It can add contacts and
+# draft invoices (write), each after a person approves, and only once DINERO_WRITES is on. Nothing is booked or sent.
 # The Wizard swaps the client ID, secret and the organisation's API key for a one-hour token; the connector never sees them.
 name: dinero
-description: Dinero accounting (accounts, contacts, products, invoices, entries), read only, for one organisation
+description: Dinero accounting (accounts, contacts, products, invoices, entries) for one organisation; can add contacts and draft invoices
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -13,6 +14,7 @@ hosts:
   - api.dinero.dk
 settings:
   DINERO_ORG_ID: { label: Organisation number, help: "Shown in Dinero under Settings, Organisation" }
+  DINERO_WRITES: { label: Allow changes, help: "on lets agents add contacts and draft invoices, after you approve each one. Test organisation only.", default: "off" }
 keys:
   DINERO_CLIENT_ID: { label: Client ID, help: "Dinero, Integrations, API keys, Personal integration" }
   DINERO_CLIENT_SECRET: { label: Client secret }
@@ -22,7 +24,7 @@ secrets:
 mint:
   DINERO_TOKEN: >-
     npm run --silent factory -- token oauth --url https://authz.dinero.dk/dineroapi/oauth/token --auth basic --grant password
-    --client-id DINERO_CLIENT_ID --client-secret DINERO_CLIENT_SECRET --username DINERO_API_KEY --password DINERO_API_KEY --scope read
+    --client-id DINERO_CLIENT_ID --client-secret DINERO_CLIENT_SECRET --username DINERO_API_KEY --password DINERO_API_KEY --scope "read write"
 check: dinero_list_accounts
 
 tools:
@@ -33,7 +35,9 @@ tools:
     - dinero_list_invoices
     - dinero_get_invoice
     - dinero_list_entries
-  write: []
+  write:
+    - dinero_create_contact
+    - dinero_create_draft_invoice
   irreversible: []
   deny: []
 tags:
