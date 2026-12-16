@@ -8,6 +8,7 @@ import "@fontsource/vt323/latin-400.css";
 import "./digits.css";
 import "./wizard.scss";
 import { html, nothing, type TemplateResult } from "lit";
+import logo from "../../brand/logo/twin-stacks.svg";
 import { Light, store, win } from "./app.ts";
 import { setupItem, repairItem, npxBroken } from "./tools.ts";
 import { captionButtons } from "./caption.ts";
@@ -105,7 +106,7 @@ export class WizardSetup extends Light {
     const mac = navigator.userAgent.includes("Mac");
     return html`<div class="wizard setup-page">
       <header class="appbar ${mac ? "appbar--mac" : ""}">
-        <h1 class="appbar__brand">SET UP A NEW FACTORY</h1>
+        <h1 class="appbar__brand"><img src=${logo} width="36" height="36" alt="" />SET UP A NEW FACTORY</h1>
         ${store.state.error ? html`<span class="error">${store.state.error}</span>` : nothing}
         ${captionButtons(mac, (e) => store.send(e))}
       </header>
