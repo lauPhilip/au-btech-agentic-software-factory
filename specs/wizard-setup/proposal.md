@@ -57,6 +57,8 @@ Option 1. Add **Set up a new factory** to the welcome window. It opens a six-ste
 5. **Set up.** Runs Copier, adds the factory CLI (only if the repo has a `package.json`), `factory init`, `health --baseline` and `check all`, in a log window, ticking each step. If a step fails, it shows the error line and a **Try again**. **Undo** puts the repo back the way it was, since all work is on the branch.
 6. **Check and share.** Shows the files added, the zones from `factory/autonomy.yaml` with their owners, and the check results. **Commit and open a draft PR** (needs gh) or **Commit only**. Then the Wizard opens the repo on the Desktop, with the new project picked.
 
+Built order (2026-12-17): the agent step moved after Set up, as step 5, because sign-in must use the agent settings of the factory it just copied. The steps are now Your code, Tools, Questions, Set up, Agent, Check and share.
+
 The same steps live in a new `factory setup` CLI command, so the terminal path is one command too, and both are tested the same way.
 
 ## Zones and autonomy
