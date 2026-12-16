@@ -21,6 +21,7 @@ The rules live in `rules/`. Read the file that matches your task before you star
 - `rules/legacy.md`: extra rules for legacy code zones
 - `rules/architecture.md`: layer and dependency rules, and the check that enforces them
 - `rules/code-health.md`: dead code, duplicates and the exceptions we keep on purpose
+- `rules/security.md`: no secrets in any commit, and the checks on new packages
 - `rules/writing.md`: plain English for docs and UI text; the readability score, sentence length, line length and contrast
 
 Every rule names the check that enforces it. When a check fails, fix the cause rather than the check.
@@ -40,4 +41,5 @@ Every rule names the check that enforces it. When a check fails, fix the cause r
 - `npm run flakes`: lists the tests that failed on CI and which look flaky. Fix the top one at its cause.
 - `npm run factory -- check all <base>..HEAD`: every rule check; run it before you hand over
 - `npm run factory -- health` and `npm run factory -- format --write`: dead code past the baseline, and Prettier on the files you changed
+- `npm run factory -- secrets` and `npm run factory -- packages`: keys in your commits, and the npm packages you added
 - `npm run wizard -- --repo <path>`: Factory Wizard, the desktop app people use to run and review agents (see `docs/wizard.md`)
