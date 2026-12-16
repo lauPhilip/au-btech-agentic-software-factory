@@ -16,10 +16,3 @@ exceptions:
     evidence: test/feature/a11y.feature.test.ts loads axe-core/axe.min.js
     owner: "@lauPhilip"
     review_by: 2027-06-15
-  - tool: knip
-    file: integrations/_templates/typescript/src/server.mts
-    name: integrations/_templates/typescript/src/server.mts
-    reason: Template copied by factory integrations new, never run in place
-    evidence: src/integrations.ts (newIntegration) and test/cli-run.test.ts
-    owner: "@lauPhilip"
-    review_by: 2027-06-15

@@ -169,6 +169,20 @@ test("a tool job reads its minutes, tool and args, and refuses a half-made job",
   assert.throws(bad({ on: "every", then: "tool", tool: "erp/x", args: ["A"] }), /args is a map of inputs/);
 });
 
+test("a tool job reads when it opens an issue, and refuses a bad issue setting", () => {
+  const job = (raw: object) => readTriggers([{ name: "J", on: "every", then: "tool", tool: "erp/x", ...raw }], DEFAULT_NIGHT)[0].issue;
+  assert.equal(job({}), undefined);
+  assert.equal(job({ issue: "off" }), undefined);
+  assert.deepEqual(job({ issue: "paused" }), { when: "paused", output: true });
+  assert.deepEqual(job({ issue: "failed", issue_label: "factory", issue_output: false }), { when: "failed", output: false, label: "factory" });
+  assert.deepEqual(job({ issue: "match", issue_match: "LOW|OUT" }), { when: "match", output: true, match: "LOW|OUT" });
+  const bad = (raw: object) => () => job(raw);
+  assert.throws(bad({ issue: "always" }), /issue is one of paused, failed, match/);
+  assert.throws(bad({ issue: "match" }), /issue: match needs issue_match/);
+  assert.throws(bad({ issue: "match", issue_match: "(" }), /issue_match is not a valid pattern/);
+  assert.throws(bad({ issue: "paused", issue_label: "a\nb" }), /issue_label is a short label name/);
+});
+
 test("the job gate runs read tools, write tools only in an auto zone, and never irreversible, deny, unknown or closed", () => {
   const repo = mkdtempSync(join(tmpdir(), "jobs-"));
   mkdirSync(join(repo, "integrations/erp"), { recursive: true });
