@@ -12,7 +12,7 @@
 # classify: the Classify station. The lead may add only these labels, plus one verdict label: ready, needs-info or out-of-scope.
 # classify.require_done_when: an issue without "Done when" criteria (see .github/ISSUE_TEMPLATE) cannot be ready; the lead asks for them.
 # sign_out_on_lock: also sign out when the screen locks, unless an agent is running.
-# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub and npm. "any" turns it off.
+# agent_hosts: the only internet hosts agents may reach, through the Wizard's local proxy. Left out: model APIs, GitHub, npm, NuGet and PyPI. "any" turns it off.
 # This machine (localhost) is always allowed, for local models. A refused host is logged as agent.blocked.
 # checks: commands the Wizard runs in a thread's worktree after each agent turn and before a draft PR. A result counts only for the commit it ran on.
 # related: the command for the inner loop, with {files} for the tests that import a changed file; tests: which files are tests. The full run comes before a PR.
