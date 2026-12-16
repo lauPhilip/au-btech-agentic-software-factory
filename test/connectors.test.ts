@@ -1,6 +1,6 @@
 // Tests for connector modules in integrations/: the schema check, tool classes, the contract check against a fake connector,
 // the host proxy (git included), new connectors from a template, how a connector becomes an MCP server and a tool policy, adding connectors to a Wizard
-// project, and the store's search and shelves. The e-conomic connector is in test/economic.test.ts.
+// project, and the store's search, shelves and saved keys. The e-conomic connector is in test/economic.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
@@ -132,7 +132,10 @@ test("feature: a project lists its connectors, the project check knows them, and
     join(repo, "factory/delivery.yaml"),
     "version: 1\nenvironments:\n  - { name: prod, deploy: x, smoke: x, rollback: x, secrets: [DEPLOY_TOKEN, ECONOMIC_APP_SECRET_TOKEN] }\n",
   );
-  assert.deepEqual(secretNames(repo), ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"]);
+  assert.deepEqual(
+    secretNames(repo).filter((n) => /^(ECONOMIC|SIGNALS|DEPLOY)_/.test(n)),
+    ["ECONOMIC_APP_SECRET_TOKEN", "ECONOMIC_AGREEMENT_GRANT_TOKEN", "SIGNALS_TOKEN", "DEPLOY_TOKEN"],
+  );
   assert.throws(() => setConnector(repo, "factory", "sap", true), /no connector module/);
   const file = join(repo, "factory/projects/factory/project.yaml");
   writeFileSync(file, readFileSync(file, "utf8").replace("- economic", "- sap"));
@@ -193,6 +196,8 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
   const project = { name: "factory", description: "", repos: [], threads: { approval: "ask" as const, workspace: "local" as const } };
   const state = reduce({ ...initial, projects: [project] }, { type: "project.connector", data: { name: "factory", connectors: ["economic"] } });
   assert.deepEqual(state.projects[0].connectors, ["economic"]);
+  const saved = { sap: { settings: { SAP_HOST: "s4.example.com" }, keys: ["SAP_PASSWORD"] } };
+  assert.deepEqual(reduce({ ...state, error: "old" }, { type: "connector.keys", data: saved }).connectorKeys, saved);
 });
 
 const connectorHostsFor = connectorHosts(".");

@@ -162,6 +162,7 @@ test("factory shows usage and exits 2 for an unknown command or a missing origin
   const run = factory(dir, "check", "nope");
   assert.equal(run.code, 2);
   assert.match(run.err, /Usage: factory check </);
+  assert.match(run.err, /factory secrets \[range\]/);
   const noMain = factory(dir, "check", "all");
   assert.equal(noMain.code, 2);
   assert.match(noMain.err, /✗ commits: origin\/main\.\.HEAD not found\. Run "git fetch origin main"/);

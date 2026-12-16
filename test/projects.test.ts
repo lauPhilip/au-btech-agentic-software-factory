@@ -12,7 +12,8 @@ import { join } from "node:path";
 import { checkProject } from "../src/checks/projects.ts";
 import { ProjectStore, readProject, repoStates } from "../wizard/server/projects.ts";
 import { cloneRepo, registerCheckouts } from "../wizard/server/checkouts.ts";
-import { changeName, changeSection, tellParts } from "../wizard/server/changes.ts";
+import { afterRepos, changeName, changeSection, dependsOn, linkParts, tellParts } from "../wizard/server/changes.ts";
+import { MergeWatch, WORKFLOW } from "../wizard/server/merge-watch.ts";
 import type { DeskEvent } from "../wizard/server/hub.ts";
 import { ThreadTools } from "../wizard/server/tools.ts";
 import { primer } from "../wizard/server/lead.ts";
@@ -179,6 +180,59 @@ test("parts of a linked change list each other, and a new pull request is commen
   const told = await tellParts("footer", "acme/home", "https://github.com/acme/home/pull/9", parts, async (url, text) => void comments.push([url, text]));
   assert.deepEqual(told, ["https://github.com/acme/web/pull/3"]);
   assert.match(comments[0][1], /^Linked change footer: the part in acme\/home is https:\/\/github.com\/acme\/home\/pull\/9\./);
+});
+
+test("a part waits on the parts named in after: a loop is refused, and its body gets a Depends-On line once they have a pull request", () => {
+  const db = { repo: "acme/db", branch: "wizard/d", after: [] };
+  const api = { repo: "acme/api", branch: "wizard/a", after: ["acme/db"] };
+  assert.equal(afterRepos(undefined, "shop", "acme/web", []), undefined);
+  assert.deepEqual(afterRepos([" Acme/API ", "acme/api"], "shop", "acme/web", [db, api]), ["acme/api"]);
+  assert.throws(() => afterRepos(["acme/db"], undefined, "acme/web", []), /needs a change name/);
+  assert.throws(() => afterRepos("acme/db", "shop", "acme/web", []), /list of repos/);
+  assert.throws(() => afterRepos(["acme/web"], "shop", "acme/web", []), /can't wait on itself/);
+  assert.throws(() => afterRepos(["acme/api"], "shop", "acme/db", [db, api]), /makes a loop back to acme\/db/);
+  const web = { id: "w", name: "acme/web", branch: "wizard/w", change: "shop", after: ["acme/api"] };
+  const all = [web, { id: "a", name: "acme/api", branch: "wizard/a", change: "shop" }, { id: "x", name: "acme/x", branch: "b", change: "other" }];
+  assert.throws(() => linkParts(web, all), /open the pull request in acme\/api first/);
+  assert.throws(() => dependsOn(["acme/gone"], []), /no thread in the change yet/);
+  all[1] = { ...all[1], url: "https://github.com/acme/api/pull/4" };
+  const { parts, section } = linkParts(web, all);
+  assert.deepEqual(
+    parts.map((p) => p.repo),
+    ["acme/api"],
+  );
+  assert.match(section!, /Merge order: [^\n]+\n\nDepends-On: https:\/\/github.com\/acme\/api\/pull\/4$/);
+  assert.doesNotMatch(linkParts({ ...web, after: undefined }, all).section!, /Depends-On/);
+  assert.deepEqual(linkParts({ ...web, change: undefined }, all), { parts: [] });
+});
+
+test("when a part that others wait on merges, the merge watch re-runs their depends-on check once and comments why", async () => {
+  const calls: string[] = [];
+  let merged = false;
+  const gh = async (args: string[]) => {
+    calls.push(args.join(" "));
+    if (args.includes(".merged")) return String(merged && args[1].endsWith("/pulls/1"));
+    if (args.includes(".head.sha")) return "abc\n";
+    if (args[1].includes("actions/runs?")) return args[1].includes("acme/web") ? "null" : "77\n";
+    return "";
+  };
+  const comments: [string, string][] = [];
+  const watch = new MergeWatch(gh, async (url, text) => void comments.push([url, text]));
+  const db = { name: "acme/db", change: "shop", url: "https://github.com/acme/db/pull/1" };
+  const api = { name: "acme/api", change: "shop", url: "https://github.com/acme/api/pull/2", after: ["acme/db"] };
+  const web = { name: "acme/web", change: "shop", url: "https://github.com/acme/web/pull/3", after: ["acme/db"] };
+  const other = { name: "acme/x", change: "other", url: "https://github.com/acme/x/pull/4", after: ["acme/db"] };
+  assert.deepEqual(await watch.tick([db, api, web, other]), []);
+  assert.deepEqual(calls, ["api repos/acme/db/pulls/1 --jq .merged"], "only parts that others wait on are asked about");
+  merged = true;
+  assert.deepEqual(await watch.tick([db, api, web, other]), [api.url, web.url]);
+  assert.ok(calls.includes("api -X POST repos/acme/api/actions/runs/77/rerun"));
+  assert.ok(!calls.some((c) => c.includes("acme/web/actions/runs/") && c.includes("POST")));
+  assert.match(comments[0][1], /^acme\/db merged \(https:\/\/github.com\/acme\/db\/pull\/1\), so Factory Wizard re-ran the depends-on check\./);
+  assert.match(comments[1][1], /found no depends-on run to re-run; push or edit the body/);
+  assert.deepEqual(await watch.tick([db, api, web, other]), [], "a merge is acted on once");
+  for (const file of ["merge-order.yml", "depends-on.yml.jinja"])
+    assert.match(readFileSync(`.github/workflows/${file}`, "utf8"), new RegExp(`^name: ${WORKFLOW}$`, "m"), file);
 });
 
 test("stations pick the agent for propose, implement and verify; a thread with no station keeps the project's agent", async () => {

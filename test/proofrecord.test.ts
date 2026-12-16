@@ -8,7 +8,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { RunLog } from "../wizard/server/proof.ts";
-import { autoVerify, makeRecord, proofHold, proofStatus, proveVerdict, saveProof, type ProofRecord } from "../wizard/server/proofrecord.ts";
+import {
+  autoVerify,
+  makeRecord,
+  proofGate,
+  proofHold,
+  proofSection,
+  proofStatus,
+  proofSummary,
+  proveVerdict,
+  saveProof,
+  type ProofRecord,
+} from "../wizard/server/proofrecord.ts";
 import type { CheckRun } from "../wizard/server/checks.ts";
 
 const ok = (id: string) => ({ id, text: id, source: "issue" as const, status: "proven" as const, evidence: [] });
@@ -43,6 +54,20 @@ test("the hold: no record or an old one, not proven, and gaps only in auto runs"
   assert.equal(proofHold(gaps, C, false), undefined);
   assert.equal(proofHold(gaps, C, true), "Proof: gaps at ccccccc: C2 no proof line");
   assert.equal(proofHold(makeRecord(C, "verified", "v", [ok("C1")]), C, true), undefined);
+});
+
+test("the gate throws the hold, and a reason opens it anyway with an override in the log", () => {
+  const logged: unknown[][] = [];
+  const log = (...args: unknown[]) => void logged.push(args);
+  assert.throws(() => proofGate({ id: "t", repo: "." }, C, undefined, log), /^Error: Proof: no Verify verdict/);
+  assert.throws(() => proofGate({ id: "t", repo: "." }, C, "  ", log), /Proof:/);
+  proofGate({ id: "t", repo: "." }, C, " docs only ", log);
+  assert.deepEqual(
+    logged.map(([id, type, data, who]) => [id, type, (data as { reason: string }).reason, who]),
+    [["t", "proof.override", "docs only", { actor: "human" }]],
+  );
+  proofGate({ id: "t", repo: ".", proof: makeRecord(C, "verified", "v", [ok("C1")]) }, C, undefined, log);
+  assert.equal(logged.length, 1);
 });
 
 test("Verify starts by itself only for a passing full run at a new commit with every change in an auto zone", () => {
@@ -95,4 +120,27 @@ test("a verdict runs the proof check, saves the record and logs proof.checked, o
   assert.equal(JSON.parse(readFileSync(join(repo, ".factory/results", `${C}-proof.json`), "utf8")).status, "gaps");
   assert.ok(sent.some((e) => e.type === "proof.checked" && e.session === "a"));
   assert.equal(await proveVerdict(author, verifier, { commit: C, verdict: "verified", verifier: "v" }, deps), undefined);
+});
+
+test("the PR body gets a Proof table and a Gaps list, and the acceptance record a short summary", () => {
+  const run = {
+    ...ok("C1"),
+    text: "Export | CSV \\ TSV",
+    evidence: [{ kind: "run" as const, ref: "npm test", status: "proven" as const, note: "seen, not replayed" }],
+  };
+  const record = makeRecord(C, "verified", "v", [run, gap("C2")], {
+    commit: C,
+    base: "b",
+    skipped: [],
+    tests: [{ file: "a", base: "fail", kind: "red-green", legacy: false, output: "" }],
+  });
+  const body = proofSection(record, C);
+  assert.match(body, /^## Proof\n\nProof at ccccccc: \*\*gaps\*\*\. Verify said "verified"/);
+  assert.match(body, /^\| C1 Export \\\| CSV \\\\ TSV \| proven \| run `npm test`: seen, not replayed \|$/m);
+  assert.match(body, /^\| C2 C2 \| gap \| no proof line \|$/m);
+  assert.match(body, /Tests on the base commit: 1 red-green\./);
+  assert.match(body, /### Gaps\n\n- C2 C2: no proof line/);
+  assert.equal(proofSection(undefined, C, "docs only"), "## Proof\n\nNo proof for ccccccc. A person opened it anyway. Reason: docs only");
+  assert.deepEqual(proofSummary(record, C), { status: "gaps", current: true, gaps: ["C2"], criteria: 2 });
+  assert.deepEqual(proofSummary(record, "d".repeat(40)), { status: "not proven", current: false });
 });

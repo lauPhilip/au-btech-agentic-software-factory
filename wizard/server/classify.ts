@@ -11,8 +11,8 @@ import { parse } from "yaml";
 import type { Log } from "./log.ts";
 import { grillIssue } from "./grill.ts";
 
-export const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+const VERDICTS = ["ready", "needs-info", "out-of-scope"] as const;
+type Verdict = (typeof VERDICTS)[number];
 
 export interface ClassifyConfig {
   labels: string[];
@@ -50,7 +50,10 @@ function section(body: string, name: RegExp): string {
   const start = lines.findIndex((l) => /^#{2,4}\s/.test(l) && name.test(l));
   if (start < 0) return "";
   const end = lines.findIndex((l, i) => i > start && /^#{1,4}\s/.test(l));
-  return lines.slice(start + 1, end < 0 ? undefined : end).join("\n").trim();
+  return lines
+    .slice(start + 1, end < 0 ? undefined : end)
+    .join("\n")
+    .trim();
 }
 
 export function doneWhen(body: string): string[] {
@@ -60,7 +63,7 @@ export function doneWhen(body: string): string[] {
     .filter((l) => l && l !== "_No response_");
 }
 
-export function dependsOn(body: string): number[] {
+function dependsOn(body: string): number[] {
   return [...section(body, /depends on/i).matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
 }
 
@@ -93,7 +96,14 @@ export class Classifier {
     const done = new Set(Object.values(this.config.verdicts));
     const fresh = (JSON.parse(raw) as Issue[])
       .filter((i) => !i.labels.some((l) => done.has(l.name)))
-      .map((i) => ({ number: i.number, title: i.title, labels: i.labels.map((l) => l.name), done_when: doneWhen(i.body), depends_on: dependsOn(i.body), body: i.body.length > BODY ? `${i.body.slice(0, BODY)}…` : i.body }));
+      .map((i) => ({
+        number: i.number,
+        title: i.title,
+        labels: i.labels.map((l) => l.name),
+        done_when: doneWhen(i.body),
+        depends_on: dependsOn(i.body),
+        body: i.body.length > BODY ? `${i.body.slice(0, BODY)}…` : i.body,
+      }));
     for (const i of fresh) this.criteria.set(i.number, i.done_when.length);
     return JSON.stringify({ issues: fresh, verdicts: VERDICTS, labels: this.config.labels });
   }
@@ -115,7 +125,14 @@ export class Classifier {
     const added = [...labels, this.config.verdicts[verdict]];
     for (const label of added) await this.gh(["label", "create", label]).catch(() => undefined);
     await this.gh(["issue", "edit", String(issue), "--add-label", added.join(",")]);
-    if (verdict !== "ready") await this.gh(["issue", "comment", String(issue), "--body", `${verdict === "needs-info" ? "Needs more info" : "Out of scope"}: ${reason}\n\n_Classified by the lead agent in Factory Wizard._`]);
+    if (verdict !== "ready")
+      await this.gh([
+        "issue",
+        "comment",
+        String(issue),
+        "--body",
+        `${verdict === "needs-info" ? "Needs more info" : "Out of scope"}: ${reason}\n\n_Classified by the lead agent in Factory Wizard._`,
+      ]);
     this.log(this.session, "issue.classified", { issue, verdict, labels: added, zones, reason }, { actor: "agent" });
     return `issue #${issue}: ${verdict}, labels ${added.join(", ")}`;
   }

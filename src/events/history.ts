@@ -38,7 +38,7 @@ function commits(repo: string, args: string[]): Commit[] {
 
 type ZoneMode = NonNullable<FactoryEvent["mode"]>;
 
-export function zoneMode(z: AutonomyZone): ZoneMode {
+function zoneMode(z: AutonomyZone): ZoneMode {
   return z.closed ? "closed" : modeOf(z);
 }
 
@@ -48,7 +48,15 @@ function modes(repo: string, sha: string, path: string): Map<string, ZoneMode> {
 }
 
 function base(c: Commit, type: string): FactoryEvent {
-  return { schema: 1, at: c.at, session: "git", type, actor: AGENT.test(c.author) ? "agent" : "human", source: `commit ${c.sha.slice(0, 7)}`, on_behalf_of: c.author };
+  return {
+    schema: 1,
+    at: c.at,
+    session: "git",
+    type,
+    actor: AGENT.test(c.author) ? "agent" : "human",
+    source: `commit ${c.sha.slice(0, 7)}`,
+    on_behalf_of: c.author,
+  };
 }
 
 export function autonomyHistory(repo = ".", path = "factory/autonomy.yaml"): FactoryEvent[] {

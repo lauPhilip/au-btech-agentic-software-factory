@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CheckRun } from "./checks.ts";
 
-export interface CtrfTest {
+interface CtrfTest {
   name: string;
   status: "passed" | "failed" | "skipped";
   duration: number;
@@ -14,7 +14,7 @@ export interface CtrfTest {
   retries?: number;
 }
 
-export interface CtrfReport {
+interface CtrfReport {
   reportFormat: "CTRF";
   specVersion: string;
   timestamp: string;
@@ -29,7 +29,7 @@ export interface CtrfReport {
 
 const SKIPPED = "no tests import the changed files";
 
-export function toCtrf(run: CheckRun, previous?: CtrfReport, now = new Date()): CtrfReport {
+function toCtrf(run: CheckRun, previous?: CtrfReport, now = new Date()): CtrfReport {
   const before = new Map((previous?.results.tests ?? []).map((t) => [t.name, t]));
   const tests = run.results.map((r): CtrfTest => {
     const status = !r.ok ? "failed" : r.details[0] === SKIPPED ? "skipped" : "passed";
@@ -51,7 +51,16 @@ export function toCtrf(run: CheckRun, previous?: CtrfReport, now = new Date()): 
     generatedBy: "factory-wizard",
     results: {
       tool: { name: "factory-wizard" },
-      summary: { tests: tests.length, passed: count("passed"), failed: count("failed"), pending: 0, skipped: count("skipped"), other: 0, start, stop: now.getTime() },
+      summary: {
+        tests: tests.length,
+        passed: count("passed"),
+        failed: count("failed"),
+        pending: 0,
+        skipped: count("skipped"),
+        other: 0,
+        start,
+        stop: now.getTime(),
+      },
       tests,
       environment: { commit: run.commit, extra: { scope: run.scope } },
     },

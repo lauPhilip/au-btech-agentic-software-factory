@@ -14,7 +14,7 @@ export interface Answers {
   mode: "manual" | "auto";
 }
 
-export function readAnswers(dir: string): Answers | string {
+function readAnswers(dir: string): Answers | string {
   const path = join(dir, ".copier-answers.yml");
   if (!existsSync(path)) return "no .copier-answers.yml here; copy the template with Copier first";
   const answers = parse(readFileSync(path, "utf8")) ?? {};
@@ -41,7 +41,7 @@ export function setCodeowners(text: string, owner: string): string {
 const OURS = new Set(["tooling", "wizard"]);
 const FACTORY = new Set(["rules", "skills", "factory", "specs", "docs", "domain", "integrations", "node_modules"]);
 
-export function codeFolders(dir: string): string[] {
+function codeFolders(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && !e.name.startsWith(".") && !FACTORY.has(e.name))
     .map((e) => e.name)
@@ -69,7 +69,7 @@ function setAutonomyLf(text: string, answers: Answers, folders: string[]): strin
   return doc.toString({ flowCollectionPadding: false, lineWidth: 0 });
 }
 
-export function setCardOwners(text: string, owner: string): string {
+function setCardOwners(text: string, owner: string): string {
   return keepEol(text, (lf) => {
     const doc = parseDocument(lf);
     const agents = doc.get("agents");
@@ -96,7 +96,7 @@ export function readScripts(dir: string): Set<string> {
   return new Set(Object.keys(scripts));
 }
 
-export function setChecks(text: string, scripts: Set<string>): string {
+function setChecks(text: string, scripts: Set<string>): string {
   return keepEol(text, (lf) => {
     const doc = parseDocument(lf);
     const checks = doc.get("checks");

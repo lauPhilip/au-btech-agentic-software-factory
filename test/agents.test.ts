@@ -6,7 +6,7 @@ import * as acp from "@agentclientprotocol/sdk";
 import { probe, registerAgents, signIn, terminalCommand } from "../wizard/server/signin.ts";
 import { githubStatus, LOGIN, registerGitHub } from "../wizard/server/github.ts";
 import { findLocalModels } from "../wizard/server/models.ts";
-import { AgentChoices, NO_STORE, registerChoices } from "../wizard/server/choices.ts";
+import { AgentChoices, NO_STORE, registerChoices, storeCrypt } from "../wizard/server/choices.ts";
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, originRepo, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
@@ -191,41 +191,44 @@ test("the Wizard finds local models in Ollama and LM Studio and marks the ones t
   assert.deepEqual([onlyOllama.lmstudio, onlyOllama.models.length], [false, 2]);
 });
 
-test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", () => {
+test("machine-local choices set the model and an encrypted API key in the agent's env, can be cleared, and are never saved as plain text without a secure store", async () => {
   const file = join(mkdtempSync(join(tmpdir(), "choices-")), "agents.json");
   const reverse = (t: string) => [...t].reverse().join("");
-  const choices = new AgentChoices(file, { encrypt: reverse, decrypt: reverse });
+  const sealed: string[] = [];
+  const store = {
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (t: string) => (sealed.push(t), Buffer.from(reverse(t))),
+    decryptStringAsync: async (b: Buffer) => ({ result: reverse(b.toString()), shouldReEncrypt: sealed.length === 1 }),
+  };
+  const choices = new AgentChoices(file, storeCrypt(store));
   const { agents } = readConfig(".");
   choices.setModel("local", "qwen3:4b");
-  choices.setKey("codex", "sk-123");
-  choices.apply(agents);
+  await choices.setKey("codex", "sk-123");
+  await choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3:4b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, "sk-123");
   assert.ok(!readFileSync(file, "utf8").includes("sk-123"));
+  assert.deepEqual(sealed, ["sk-123", "sk-123"], "a key the store asks to re-encrypt is saved again");
   assert.deepEqual(choices.summary(), { models: { local: "qwen3:4b" }, keys: ["codex"] });
   assert.deepEqual([agents.profiles.claude.env?.CLAUDE_CONFIG_DIR, agents.profiles.codex.env?.CODEX_HOME], [choices.home("claude"), choices.home("codex")]);
   assert.ok(existsSync(choices.home("codex")) && choices.home("gemini").startsWith(dirname(file)) && !agents.profiles.local.env?.CLAUDE_CONFIG_DIR);
   writeFileSync(join(choices.home("claude"), ".credentials.json"), "{}");
-  choices.signOut(agents);
+  await choices.signOut(agents);
   assert.ok(!existsSync(join(choices.home("claude"), ".credentials.json")) && existsSync(choices.home("claude")));
   assert.deepEqual([choices.summary(), agents.profiles.codex.env?.OPENAI_API_KEY], [{ models: { local: "qwen3:4b" }, keys: [] }, undefined]);
-  choices.setKey("codex", "sk-123");
+  await choices.setKey("codex", "sk-123");
   choices.setModel("local", "");
-  choices.setKey("codex", "");
-  choices.apply(agents);
+  await choices.setKey("codex", "");
+  await choices.apply(agents);
   assert.equal(agents.profiles.local.env?.ANTHROPIC_MODEL, "qwen3-coder:30b");
   assert.equal(agents.profiles.codex.env?.OPENAI_API_KEY, undefined);
 
   const handlers: Record<string, (e: { data?: unknown }, reply: (e: { type: string; data: unknown }) => void) => void> = {};
-  const locked = new AgentChoices(file, {
-    encrypt: () => {
-      throw new Error(NO_STORE);
-    },
-    decrypt: reverse,
-  });
+  const locked = new AgentChoices(file, storeCrypt({ ...store, isAsyncEncryptionAvailable: async () => false }));
   registerChoices({ on: (t: string, fn: (typeof handlers)[string]) => (handlers[t] = fn) } as never, locked, agents);
   const replies: { type: string; data: unknown }[] = [];
   handlers["agents.key"]({ data: { name: "codex", key: "sk-456" } }, (e) => replies.push(e));
+  await new Promise((done) => setImmediate(done));
   assert.deepEqual(replies, [{ type: "error", data: NO_STORE }]);
   assert.ok(!readFileSync(file, "utf8").includes("sk-456") && locked.summary().keys.length === 0);
 });
