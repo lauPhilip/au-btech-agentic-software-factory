@@ -28,14 +28,16 @@ const job = `triggers:
 const closeWindow = (wizard: Wizard) => wizard.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 const windows = (wizard: Wizard) => wizard.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
-async function startAgain(wizard: Wizard): Promise<number | null> {
+async function startAgain(wizard: Wizard): Promise<{ code: number | null; err: string }> {
   const { data, display } = await wizard.app.evaluate(({ app }) => ({ data: app.getPath("userData"), display: process.env.DISPLAY }));
   const exe = process.env.WIZARD_EXE ?? (electron as unknown as string);
   const main = process.env.WIZARD_EXE ? [] : [resolve(import.meta.dirname, "../../dist/wizard/main.js")];
   const sandbox = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
   const env = { ...process.env, FACTORY_WIZARD_DATA: data, ...(display ? { DISPLAY: display } : {}) };
-  const second = spawn(exe, [...main, ...sandbox, "--repo", wizard.repo], { env, stdio: "ignore" });
-  return new Promise((done) => second.on("exit", done));
+  const second = spawn(exe, [...main, ...sandbox, "--repo", wizard.repo], { env, stdio: ["ignore", "ignore", "pipe"] });
+  let err = "";
+  second.stderr.on("data", (d: Buffer) => (err += d.toString()));
+  return new Promise((done) => second.on("exit", (code) => done({ code, err })));
 }
 
 test("with a job on, closing the window keeps the Wizard running, and starting it again opens the window", async () => {
@@ -43,6 +45,9 @@ test("with a job on, closing the window keeps the Wizard running, and starting i
     copy: ["integrations/scripts.schema.json"],
     files: { "factory/wizard.yaml": wizardYaml() + job, "integrations/erp/connector.yaml": connector, "integrations/erp/tools.yaml": tools },
   });
+  let out = "";
+  wizard.app.process().stderr?.on("data", (d: Buffer) => (out += d.toString()));
+  wizard.app.process().on("exit", (code, signal) => (out += `\nexit ${code} ${signal}`));
   try {
     const log = join(wizard.repo, ".factory/wizard/jobs.jsonl");
     await until(
@@ -60,11 +65,13 @@ test("with a job on, closing the window keeps the Wizard running, and starting i
       0,
     );
     await new Promise((r) => setTimeout(r, 1500));
-    assert.equal(wizard.app.process().exitCode, null);
+    assert.equal(wizard.app.process().exitCode, null, `the Wizard quit when its window closed: ${out}`);
     assert.equal(await windows(wizard), 0);
     const opened = wizard.app.waitForEvent("window", { timeout: 30_000 });
-    assert.equal(await startAgain(wizard), 0);
-    const page = await opened;
+    opened.catch(() => undefined);
+    const second = await startAgain(wizard);
+    assert.equal(second.code, 0, `the second start did not quit cleanly: ${second.err}`);
+    const page = await opened.catch((err: Error) => assert.fail(`${err.message}: ${out}`));
     await page.waitForSelector("wizard-app");
     assert.equal(await windows(wizard), 1);
   } finally {
