@@ -2,7 +2,7 @@
 // from GitHub), 2 tools (with Install and Repair, tools.ts), 3 questions (setup-form.ts, from copier.yml), 4 set up, 5 agent, 6 check and
 // share. The agent comes after the setup, so its sign-in uses the new factory's own agent settings and carries over to the Wizard.
 // Next stays off until a step is done. It reuses the Wizard's store for the tool list and errors, and keeps its own state for the rest.
-// The main process side is wizard/server/setup-flow.ts.
+// The main process side is wizard/server/setup-flow.ts; the styles are in styles/_setup.scss.
 import "@fontsource/pixelify-sans/latin-400.css";
 import "@fontsource/pixelify-sans/latin-600.css";
 import "@fontsource/vt323/latin-400.css";
