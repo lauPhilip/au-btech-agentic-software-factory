@@ -6,6 +6,7 @@
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { Light, store } from "./app.ts";
+import { busy, loader } from "./loader.ts";
 import type { ContextView } from "./types.ts";
 
 type Shared = { issue: string; pr: string; files: string[] };
@@ -100,7 +101,7 @@ export class ContextBox extends Light {
       this.send("context.get");
     }
     const view = store.state.context?.project === this.project ? (store.state.context as View) : undefined;
-    if (!view) return html`<h3>Context</h3><p role="status">Reading the project context…</p>`;
+    if (!view) return html`<h3>Context</h3><p>${loader("Reading the project context")}</p>`;
     if (view.picked && view.picked !== this.seen) {
       this.seen = view.picked;
       this.pick(view.picked, view);
@@ -115,7 +116,7 @@ export class ContextBox extends Light {
       <p>The lead reads this at every start and restart. Threads get only what the lead picks for them.</p>
       <p>${meter(view)} ${kb(view.total)} of ${kb(view.cap)}${view.review_by ? ` · Review by ${view.review_by}` : ""}
         <button class="button" type="button" @click=${() => this.send("context.reviewed")}>Mark reviewed</button>
-        <button class="button" type="button" ?disabled=${Boolean(this.sharing)} title="Open an issue and a draft pull request with your context changes" @click=${share}>${this.sharing ? "Sharing…" : "Share"}</button></p>
+        <button class="button" type="button" ?disabled=${Boolean(this.sharing)} aria-busy=${this.sharing ? "true" : "false"} title="Open an issue and a draft pull request with your context changes" @click=${share}>${this.sharing ? busy("Sharing") : "Share"}</button></p>
       ${this.shareError ? html`<p role="alert">${this.shareError}</p>` : ""}
       ${this.shared ? html`<p role="status">Shared ${this.shared.files.length} files: <a href=${this.shared.pr} target="_blank" rel="noreferrer">draft pull request</a> and <a href=${this.shared.issue} target="_blank" rel="noreferrer">issue</a>.</p>` : ""}
       ${view.problems.length > 0 ? html`<ul class="readiness" aria-label="Context problems">${view.problems.map((p) => html`<li class="readiness__block"><b>✗</b> ${p}</li>`)}</ul>` : ""}

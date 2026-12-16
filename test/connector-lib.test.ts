@@ -1,13 +1,16 @@
-// Unit tests for what every connector shares: the client (GET, or POST with a body the tool built) and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
-// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts) with a secret, a signed JWT (src/jwt.ts) or a refresh token. All calls go to fakes.
+// Unit tests for what every connector shares: the client (GET, POST with a body a read tool built, and POST or PATCH for write tools) and
+// its one-origin rule (integrations/_lib/http.mts), the MCP server built from a tool table (server.mts), write tools behind their writes
+// setting (write.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts) with a
+// secret, a signed JWT (src/jwt.ts) or a refresh token. All calls go to fakes.
 // New file because these are new modules used by every connector.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { makeGet, need, origin, query, type Fetch } from "../integrations/_lib/http.mts";
+import { makeGet, makeSend, need, origin, query, type Fetch } from "../integrations/_lib/http.mts";
 import { readServer, type ReadTool } from "../integrations/_lib/server.mts";
+import { writesOn, type WriteTool } from "../integrations/_lib/write.mts";
 import { guid, list, page, PAGE, quoted } from "../integrations/_lib/odata.mts";
 import { cookieSession } from "../integrations/_lib/session.mts";
 import { oauthToken, tokenFlags, type Post } from "../src/token.ts";
@@ -95,6 +98,75 @@ test("a tool table becomes read-only MCP tools that check their inputs before an
   assert.deepEqual(paths, ["/things/a%2Fb", "/search"]);
   assert.deepEqual(bodies, [undefined, { domain: [["name", "ilike", "Ada"]] }]);
   await client.close();
+});
+
+const WRITES: WriteTool[] = [
+  {
+    name: "x_create",
+    description: "Create a thing.",
+    inputs: {
+      title: { type: "string", description: "Title.", required: true },
+      lines: { type: "list", description: "Lines.", required: true, max: 2, items: { qty: { type: "number", description: "How many.", required: true } } },
+    },
+    method: "POST",
+    path: () => "things",
+    body: (a) => ({ title: a.title, lines: a.lines }),
+    shape: (b) => ({ id: (b as { id: string }).id }),
+  },
+  {
+    name: "x_update",
+    description: "Rename one.",
+    inputs: { id: { type: "string", description: "Id.", required: true } },
+    method: "PATCH",
+    path: (a) => `things/${a.id as string}`,
+    body: () => ({ name: "b" }),
+    updates: true,
+  },
+];
+
+test("write tools are off until their setting is on, check inputs and lists before any call, and send JSON to the one origin", async () => {
+  const sent: { url: string; method?: string; body?: string; headers: Record<string, string> }[] = [];
+  const fetcher: Fetch = async (url, init) => (sent.push({ url, ...init }), sent.length === 2 ? new Response(null, { status: 204 }) : json({ id: "7" }, 201));
+  const send = makeSend("https://api.example.com/v1", () => ({ authorization: "Bearer t" }), fetcher);
+  const open = async (on: boolean) => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "t", version: "1" });
+    await Promise.all([readServer("x", [], async () => ({}), { tools: WRITES, send, setting: "X_WRITES", on }).connect(a), client.connect(b)]);
+    const call = async (name: string, args: object) => (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+    return { client, call };
+  };
+  const off = await open(false);
+  const listed = (await off.client.listTools()).tools;
+  assert.deepEqual(
+    listed.map((t) => [t.name, t.annotations?.readOnlyHint, t.annotations?.destructiveHint, t.inputSchema.required]),
+    [
+      ["x_create", false, false, ["title", "lines"]],
+      ["x_update", false, true, ["id"]],
+    ],
+  );
+  assert.match(listed[0]?.description ?? "", /Changes data: use a test or sandbox account/);
+  assert.match((await off.call("x_create", { title: "a", lines: [{ qty: 1 }] })).content[0]?.text ?? "", /writes are off: set X_WRITES to on/);
+  await off.client.close();
+  const on = await open(true);
+  assert.equal((await on.call("x_create", { title: "a", lines: [{ qty: 2 }] })).content[0]?.text, '{"id":"7"}');
+  assert.equal((await on.call("x_update", { id: "7" })).content[0]?.text, "{}");
+  assert.match((await on.call("x_create", { title: "a" })).content[0]?.text ?? "", /x_create needs "lines"/);
+  assert.match((await on.call("x_create", { title: "a", lines: [] })).content[0]?.text ?? "", /at least one item/);
+  assert.match((await on.call("x_create", { title: "a", lines: [{ qty: 1 }, { qty: 1 }, { qty: 1 }] })).content[0]?.text ?? "", /at most 2 items/);
+  assert.match((await on.call("x_create", { title: "a", lines: [{ qty: "1" }] })).content[0]?.text ?? "", /"qty" must be a number/);
+  assert.deepEqual(
+    sent.map((s) => [s.method, s.url, s.body, s.headers["content-type"], s.headers.authorization]),
+    [
+      ["POST", "https://api.example.com/v1/things", '{"title":"a","lines":[{"qty":2}]}', "application/json", "Bearer t"],
+      ["PATCH", "https://api.example.com/v1/things/7", '{"name":"b"}', "application/json", "Bearer t"],
+    ],
+  );
+  await assert.rejects(send("POST", "https://evil.example.com/x", {}), /refusing to call/);
+  await on.client.close();
+});
+
+test("only the word on turns writes on", () => {
+  assert.deepEqual([writesOn({ X: " On " }, "X"), writesOn({ X: "yes" }, "X"), writesOn({}, "X")], [true, false, false]);
 });
 
 test("OData paging keeps $ in the query, ids are checked or quoted, and pages read v4 and v2 answers", () => {
