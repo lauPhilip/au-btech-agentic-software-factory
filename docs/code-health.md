@@ -22,7 +22,7 @@ These guardrails catch that while the change is still small. They run in Factory
 
 | Stack | Tool | What it needs |
 | --- | --- | --- |
-| JavaScript, TypeScript | [Knip](https://knip.dev) | Node.js. List your entry files in `knip.json`. |
+| JavaScript, TypeScript | [Knip](https://knip.dev) | Node.js. List your entry files in `knip.json`. Unused whole files under `integrations/` are skipped, since Factory Wizard runs them. |
 | Python | [Vulture](https://github.com/jendrikseipp/vulture), at 60% confidence | [uv](https://docs.astral.sh/uv/) |
 | C#, .NET | The free analyzers IDE0051 and IDE0052 | The .NET SDK |
 
