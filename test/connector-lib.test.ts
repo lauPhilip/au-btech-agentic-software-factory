@@ -1,5 +1,5 @@
 // Unit tests for what every connector shares: the client (GET, or POST with a body the tool built) and its one-origin rule (integrations/_lib/http.mts), the read-only MCP
-// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts) with a secret or a signed JWT (src/jwt.ts). All calls go to fakes.
+// server built from a tool table (server.mts), OData paging and keys (odata.mts), cookie sign-in (session.mts), and `factory token oauth` (src/token.ts) with a secret, a signed JWT (src/jwt.ts) or a refresh token. All calls go to fakes.
 // New file because these are new modules used by every connector.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -211,5 +211,27 @@ test("factory token oauth --key signs a five-minute JWT client assertion instead
   );
   await assert.rejects(oauthToken([...flags, "--alg", "HS256"], env, post, now), /--alg must be one of PS256/);
   assert.throws(() => privateKey("not a key"), /must be a PEM private key/);
+  assert.equal(sent.length, 2);
+});
+
+test("factory token oauth --refresh uses a saved refresh token and hands back the new one, or falls back to client credentials", async () => {
+  const now = new Date("2026-12-16T23:00:00Z");
+  const sent: string[] = [];
+  const post: Post = async (_u, init) => (sent.push(init.body), json({ access_token: "a", refresh_token: "r2", expires_in: 1800 }));
+  const flags = ["--url", "https://identity.example.com/connect/token", "--client-id", "ID", "--client-secret", "SECRET", "--scope", "x.read"];
+  const env = { ID: "id", SECRET: "s", REFRESH: "r1" };
+  assert.deepEqual(await oauthToken([...flags, "--refresh", "REFRESH"], env, post, now), {
+    value: "a",
+    expires_at: "2026-12-16T23:29:30.000Z",
+    keys: { REFRESH: "r2" },
+  });
+  assert.equal(sent[0], "grant_type=refresh_token&refresh_token=r1&client_id=id&client_secret=s");
+  assert.deepEqual(Object.keys(await oauthToken([...flags, "--refresh", "REFRESH"], { ID: "id", SECRET: "s" }, post, now)), ["value", "expires_at"]);
+  assert.equal(sent[1], "grant_type=client_credentials&scope=x.read&client_id=id&client_secret=s", "no refresh token saved: client credentials");
+  await assert.rejects(
+    oauthToken([...flags, "--refresh", "REFRESH", "--grant", "refresh_token"], { ID: "id", SECRET: "s" }, post, now),
+    /REFRESH is not saved yet; sign in with the browser/,
+  );
+  assert.throws(() => tokenFlags([...flags, "--grant", "refresh_token"]), /--grant refresh_token needs --refresh/);
   assert.equal(sent.length, 2);
 });
