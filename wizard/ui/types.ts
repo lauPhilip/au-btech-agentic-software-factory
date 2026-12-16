@@ -214,6 +214,7 @@ export interface State {
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
   update?: UpdateView;
+  background?: BackgroundView;
   stopped?: string;
   closing?: boolean;
 }
@@ -309,6 +310,13 @@ export interface UpdateView {
   on: boolean;
   latest?: { version: string; url: string; notes: string[] };
   skipped?: string;
+}
+
+export interface BackgroundView {
+  keep: boolean;
+  login: boolean;
+  loginAllowed: boolean;
+  why?: string;
 }
 
 interface ProofView {
