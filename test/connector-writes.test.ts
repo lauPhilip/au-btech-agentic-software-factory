@@ -23,7 +23,7 @@ type Answers = {
 type Module = { WRITES: WriteTool[]; connectSend: (env: Record<string, string | undefined>, fetcher?: Fetch) => Send };
 type Sent = { url: string; method?: string; body?: string; headers: Record<string, string> };
 
-const WRITERS = ["jira", "servicenow"];
+const WRITERS = ["jira", "servicenow", "hubspot", "salesforce", "business-central", "dinero"];
 
 async function open(m: Module, env: Record<string, string>, setting: string, fetcher: Fetch) {
   const [a, b] = InMemoryTransport.createLinkedPair();

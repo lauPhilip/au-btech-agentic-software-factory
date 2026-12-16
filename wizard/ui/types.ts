@@ -181,6 +181,8 @@ export interface SetupItemView {
   name: string;
   ok: boolean;
   fix: string;
+  install?: boolean;
+  page?: string;
 }
 
 export interface State {
