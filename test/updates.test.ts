@@ -174,10 +174,24 @@ test("Update now downloads once with progress, and Restart asks first while agen
   const fake = new FakeUpdater();
   const seen: InstallView[] = [];
   let made = 0;
-  const install = new Install(() => (made++, fake), { can: true }, (v) => seen.push(v));
+  const install = new Install(
+    () => (made++, fake),
+    { can: true },
+    (v) => seen.push(v),
+  );
   const done = await install.start("0.2.0", "https://x/download/v0.2.0");
-  assert.deepEqual([done.phase, done.version, fake.feed, fake.autoDownload, fake.autoInstallOnAppQuit], ["ready", "0.2.0", "https://x/download/v0.2.0", false, true]);
-  assert.deepEqual(seen.map((v) => [v.phase, v.percent]), [["downloading", 0], ["downloading", 42], ["ready", undefined]]);
+  assert.deepEqual(
+    [done.phase, done.version, fake.feed, fake.autoDownload, fake.autoInstallOnAppQuit],
+    ["ready", "0.2.0", "https://x/download/v0.2.0", false, true],
+  );
+  assert.deepEqual(
+    seen.map((v) => [v.phase, v.percent]),
+    [
+      ["downloading", 0],
+      ["downloading", 42],
+      ["ready", undefined],
+    ],
+  );
   await install.start("0.2.0", "https://x/download/v0.2.0");
   assert.equal(seen.length, 3);
   assert.equal(install.restart(false, true).busy, true);
@@ -207,7 +221,11 @@ test("the hub starts the download for the version the check found, and answers i
   const updates = new Updates(file(), "0.1.0", { packaged: true }, fake(RELEASE));
   await updates.check();
   const fakeUpdater = new FakeUpdater();
-  const install = new Install(() => fakeUpdater, { can: true }, (data) => hub.broadcast({ type: "install", data }));
+  const install = new Install(
+    () => fakeUpdater,
+    { can: true },
+    (data) => hub.broadcast({ type: "install", data }),
+  );
   registerInstall(hub, install, updates, () => true);
   client.receive({ type: "install.start" });
   await new Promise((r) => setTimeout(r, 20));

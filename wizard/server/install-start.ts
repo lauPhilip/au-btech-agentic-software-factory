@@ -35,7 +35,14 @@ function makeUpdater(testUrl?: string): () => Updater {
 
 export function startInstall(hub: Hub, updates: Updates, busy: () => boolean, store: boolean): void {
   const testUrl = process.env.FACTORY_WIZARD_UPDATE_URL || undefined;
-  const allowed = canInstall({ platform: process.platform, packaged: app.isPackaged, store, testUrl, appImage: process.env.APPIMAGE, packageType: packageType() });
+  const allowed = canInstall({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    store,
+    testUrl,
+    appImage: process.env.APPIMAGE,
+    packageType: packageType(),
+  });
   const install = new Install(makeUpdater(testUrl), allowed, (data) => hub.broadcast({ type: "install", data }));
   registerInstall(hub, install, updates, busy, testUrl);
 }

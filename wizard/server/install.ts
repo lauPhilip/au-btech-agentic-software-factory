@@ -39,7 +39,8 @@ export interface InstallSource {
 
 export function canInstall(source: InstallSource): { can: boolean; why?: string } {
   if (source.store) return { can: false, why: "The Microsoft Store keeps this app up to date." };
-  if (source.platform === "darwin") return { can: false, why: "On a Mac, download the new version from the release page. Mac updates need a paid Apple signature." };
+  if (source.platform === "darwin")
+    return { can: false, why: "On a Mac, download the new version from the release page. Mac updates need a paid Apple signature." };
   if (!source.packaged && !source.testUrl) return { can: false, why: "From a checkout, update with git pull." };
   if (source.platform === "win32" || source.testUrl) return { can: true };
   if (source.platform === "linux" && (source.appImage || source.packageType === "deb")) return { can: true };
