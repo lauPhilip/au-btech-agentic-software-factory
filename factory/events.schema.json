@@ -39,7 +39,7 @@
         "redgreen",
         "verify.verdict",
         "proof.checked",
-        "proof.override",
+        "proof.override", "mutation",
         "verify.screenshots",
         "lesson.suggested",
         "replay.finished",

@@ -4,7 +4,7 @@
 // screenshots from a hidden Electron window, before and after, saved as evidence, logged and shown in Diff and checks. The task
 // names refunds, so the verifier gets the domain examples from domain/refunds as criteria and reports each one. A thread that adds a function gets a
 // duplicate hunt in the Verify prompt; the duplicate it reports shows as a finding and holds Open draft PR.
-// A changed test runs on the base commit too, to show it goes red then green.
+// A changed test runs on the base commit too, to show it goes red then green, and a stand-in mutation tool scores the changed source file.
 // A new file because test/feature/checks.feature.test.ts runs with checks that fail, and Verify needs them to pass.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +21,8 @@ const DOMAIN = {
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const NOOP = JSON.stringify(`"${process.execPath}" -e ""`);
 const RELATED = JSON.stringify(`"${process.execPath}" --test {files}`);
-const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\n`;
+const CHECKS = `max_threads: 12\nchecks:\n  - { name: lint, run: ${NOOP} }\n  - { name: tests, run: ${NOOP}, related: ${RELATED}, tests: "test/*.test.mjs" }\nmutation: { run: ${JSON.stringify(`"${process.execPath}" mut.mjs {files}`)}, report: report.json }\n`;
+const MUT = `import { writeFileSync } from "node:fs";\nconst files = process.argv.slice(2);\nwriteFileSync("report.json", JSON.stringify({ files: Object.fromEntries(files.map((f) => [f, { mutants: [{ status: "Killed" }, { status: "Survived" }] }])) }));\n`;
 const TOTAL = (n: number) =>
   `import { test } from "node:test";\nimport assert from "node:assert";\nimport { total } from "../src/total.mjs";\ntest("total", () => assert.equal(total, ${n}));\n`;
 const SHOTS = `screenshots:\n  start: ${JSON.stringify(`"${process.execPath}" serve.mjs ${PORT}`)}\n  url: http://127.0.0.1:${PORT}\n  widths: [800, 375]\n  wait_seconds: 20\n`;
@@ -37,6 +38,7 @@ before(async () => {
       "serve.mjs": SERVE,
       "web/index.html": "<h1>Before</h1>",
       "src/total.mjs": "export const total = 1;\n",
+      "mut.mjs": MUT,
       ...DOMAIN,
     },
   });
@@ -167,6 +169,7 @@ test("Verify runs the changed tests on the base commit: a real test goes red the
     ["proven", "C1", "seen, not replayed", { "red-green": 1, "always-green": 1 }],
   );
   assert.ok(readdirSync(join(wizard.repo, ".factory/results")).includes(`${record.commit}-proof.json`));
+  assert.deepEqual(record.mutation, { files: [{ file: "src/total.mjs", score: 50, survived: 1 }], low: ["src/total.mjs"] });
   await checks()
     .getByText(`Proof: proven at ${record.commit.slice(0, 7)}`, { exact: true })
     .waitFor();

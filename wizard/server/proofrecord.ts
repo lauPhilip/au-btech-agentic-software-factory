@@ -17,6 +17,7 @@ import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import type { RedGreen } from "./redgreen.ts";
 import type { StoryRecord } from "./storyboard.ts";
+import type { MutationResult } from "./mutation.ts";
 import { changedFiles } from "./related.ts";
 import type { Verdict, VerdictRecord } from "./verify.ts";
 
@@ -28,6 +29,7 @@ export interface ProofRecord {
   verifier: string;
   criteria: Checked[];
   redgreen?: Record<string, number>;
+  mutation?: Pick<MutationResult, "files" | "low" | "error">;
   at: string;
 }
 
@@ -44,6 +46,7 @@ interface Proved {
   repo: string;
   criteria?: Criteria;
   redgreen?: Promise<RedGreen>;
+  mutation?: Promise<MutationResult>;
   verifying?: Verifying;
   proof?: ProofRecord;
 }
@@ -116,7 +119,11 @@ export async function proveVerdict(
   const inputs = { criteria: author.criteria ?? { list: [], bug: false }, lines: parseProof(verifier.reply), redgreen, runs: v.runs.runs(), folders };
   const story = v.story && ((ref: string) => v.story!(ref, verifier.worktree));
   const checked = await checkProof({ ...inputs, replay: gateReplay(author.repo, verifier.worktree), story });
-  const record = makeRecord(data.commit, data.verdict, verifier.id, checked, redgreen);
+  const mutation = await author.mutation;
+  const record = {
+    ...makeRecord(data.commit, data.verdict, verifier.id, checked, redgreen),
+    ...(mutation ? { mutation: { files: mutation.files, low: mutation.low, error: mutation.error } } : {}),
+  };
   saveProof(author.repo, record);
   author.proof = record;
   deps.log(author.id, "proof.checked", record);
@@ -135,10 +142,12 @@ export function proofSection(record: ProofRecord | undefined, commit: string, ov
   const table = ["| Criterion | Status | Proof |", "| --- | --- | --- |", ...rows].join("\n");
   const gaps = gapsOf(record).map((c) => `- ${c.id} ${c.text}: ${said(c)}`);
   const kinds = Object.entries(record.redgreen ?? {}).map(([k, n]) => `${n} ${k}`);
+  const mutants = (record.mutation?.files ?? []).map((f) => `${f.file} ${f.score}%${record.mutation!.low.includes(f.file) ? " (low)" : ""}`);
   return [
     head,
     table,
     kinds.length > 0 ? `Tests on the base commit: ${kinds.join(", ")}.` : "",
+    mutants.length > 0 ? `Mutation score on changed files: ${mutants.join(", ")}.` : "",
     gaps.length > 0 ? `### Gaps\n\n${gaps.join("\n")}` : "",
     override ? `Opened anyway by a person. Reason: ${override}` : "",
   ]
