@@ -87,7 +87,7 @@ mint:
 
 Add `--auth basic` when the system wants the client in a Basic header. Add `--grant password --username <VAR> --password <VAR>` for a password grant.
 
-Some systems, such as NetSuite, want a signed token instead of a secret. Use `--key <VAR> --kid <VAR>` in place of `--client-secret`. The key is the private key of a certificate you gave the system, and `--kid` is the ID the system gave that certificate. Add `--alg ES256` if your key is an EC key (the default is `PS256`) and `--jwt-scope` for the scopes the system wants in the token.
+Some systems, such as NetSuite, want a signed token instead of a secret. Use `--key <VAR> --kid <VAR>` in place of `--client-secret`. The key is the private key of a certificate you gave the system. `--kid` is the ID the system gave that certificate. The default is `PS256`; add `--alg ES256` for an EC key. Add `--jwt-scope` for the scopes the system wants in the token.
 
 ## Add a connector to a project
 

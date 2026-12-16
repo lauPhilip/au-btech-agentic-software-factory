@@ -4,7 +4,7 @@
 import { constants, createPrivateKey, randomUUID, sign, type KeyObject } from "node:crypto";
 
 const ALGS = { PS256: "sha256", PS384: "sha384", PS512: "sha512", ES256: "sha256", ES384: "sha384", ES512: "sha512" } as const;
-export type Alg = keyof typeof ALGS;
+type Alg = keyof typeof ALGS;
 
 export interface Assertion {
   alg: string;
