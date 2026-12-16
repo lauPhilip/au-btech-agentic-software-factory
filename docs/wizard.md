@@ -137,6 +137,8 @@ With `stop_at: review`, a verified thread opens a draft pull request that says "
 
 The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events. The Today window on the Desktop says which triggers are on or paused.
 
+A trigger can also be a tool job: it calls one connector tool every few minutes, with no agent. See [Your own tools and tool jobs](tools.md).
+
 ## Settings
 
 `factory/wizard.yaml` sets:
