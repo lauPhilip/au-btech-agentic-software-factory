@@ -21,7 +21,7 @@ export function listPath(path: string, query: ListQuery = {}): string {
 
 const SPECIAL = ["<", ">", "*", "%", ":", "&", "/", "\\", "_", " ", "?", ".", "#", "+"];
 
-export function encodeId(id: string | number): string {
+function encodeId(id: string | number): string {
   return [...String(id)].map((c) => (SPECIAL.includes(c) ? `_${SPECIAL.indexOf(c)}_` : encodeURIComponent(c))).join("");
 }
 

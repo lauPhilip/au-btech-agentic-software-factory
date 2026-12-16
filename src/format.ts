@@ -3,16 +3,22 @@
 // Reads the prettier key in package.json (printWidth 160) and .prettierignore. Only TypeScript and SCSS files are checked. Prettier is loaded from the repo's
 // node_modules at run time, not bundled into the CLI, and only when the change touches such a file, so a .NET or Java repo needs no Prettier.
 // If Prettier is missing there, the check fails with how to install it instead of a stack trace.
+import type * as PrettierApi from "prettier";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Violation } from "./checks/commits.js";
 
 const FORMATTED = /\.(ts|mts|cts|scss)$/;
 
-type Prettier = typeof import("prettier");
+type Prettier = typeof PrettierApi;
 const PRETTIER = "prettier";
 
-export async function checkFormat(files: string[], root = ".", write = false, load = (): Promise<Prettier> => import(PRETTIER)): Promise<Violation[]> {
+export async function checkFormat(
+  files: string[],
+  root = ".",
+  write = false,
+  load = (): Promise<Prettier> => import(PRETTIER) as Promise<Prettier>,
+): Promise<Violation[]> {
   const targets = files.filter((f) => FORMATTED.test(f));
   if (targets.length === 0) return [];
   let prettier: Prettier;

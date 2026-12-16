@@ -1,6 +1,6 @@
 // Tests for the Windows installer config (electron-builder.yml): per-user install with no admin prompt, the Twin stacks icon, the two branded
 // steps (Welcome, Finish) with art from src/brand/art.ts in the right sizes and formats, the release notes and the Release workflow,
-// the Microsoft Store package and its tiles, the entry point the Wizard build writes, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
+// the Microsoft Store package and its tiles, the entry point the Wizard build writes, the Linux .deb and AppImage with the 1024 px icon and the CI job that installs the .deb, the ad-hoc signed Apple silicon .dmg and its CI job, and only the built app in the package, with its packages bundled into the scripts so no node_modules ship. A new file because test/wizard.test.ts and test/checks.test.ts are near the 300-line limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
@@ -18,6 +18,8 @@ interface BuilderConfig {
   files: string[];
   directories: { buildResources: string };
   win: { target: { target: string }[]; icon: string };
+  mac: { target: { target: string; arch: string[] }[]; icon: string; identity: string; notarize: boolean; extraResources: { from: string }[] };
+  linux: { target: { target: string; arch: string[] }[]; icon: string; extraResources: { from: string }[]; artifactName: string };
   appx: { identityName: string; displayName: string; publisher: string; publisherDisplayName: string; artifactName: string };
   electronFuses: Record<string, boolean>;
   nsis: {
@@ -55,6 +57,45 @@ test("the Store package has the Partner Center identity and takes its tiles from
     const png = readFileSync(files.find((f) => f.endsWith(join("appx", name)))!);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [w, h], name);
   }
+});
+
+test("Linux gets an x64 .deb and AppImage with ripgrep and the 1024 px icon, and CI installs the .deb and tests it", () => {
+  assert.deepEqual(
+    config.linux.target.map((t) => [t.target, t.arch.join()]),
+    [
+      ["deb", "x64"],
+      ["AppImage", "x64"],
+    ],
+  );
+  assert.match(config.linux.extraResources[0].from, /ripgrep-linux-x64\/bin$/);
+  assert.match(config.linux.artifactName, /^Factory-Wizard-\$\{version\}-linux-/);
+  const files = writeArt(mkdtempSync(join(tmpdir(), "icon-")));
+  const icon = readFileSync(files.find((f) => f.endsWith("icon.png"))!);
+  assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [1024, 1024]);
+  assert.equal(config.linux.icon, `${config.directories.buildResources}/icon.png`);
+  const flow = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { jobs: Record<string, { "runs-on": string; steps: { run?: string }[] }> };
+  const steps = flow.jobs.linux.steps.map((s) => s.run ?? "").join("\n");
+  assert.equal(flow.jobs.linux["runs-on"], "ubuntu-latest");
+  for (const part of ["apt-get install", "WIZARD_EXE", "app.feature.test.ts", "apt-get remove"]) assert.ok(steps.includes(part), part);
+});
+
+test("Mac gets an ad-hoc signed Apple silicon .dmg with ripgrep and the same icon, and CI copies the app out and tests it", () => {
+  assert.deepEqual(
+    config.mac.target.map((t) => [t.target, t.arch.join()]),
+    [["dmg", "arm64"]],
+  );
+  assert.deepEqual([config.mac.identity, config.mac.notarize, config.mac.icon], ["-", false, config.linux.icon]);
+  assert.match(config.mac.extraResources[0].from, /ripgrep-darwin-arm64\/bin$/);
+  const flow = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as {
+    jobs: Record<string, { "runs-on": string; steps: { run?: string; env?: Record<string, string> }[] }>;
+  };
+  assert.ok(
+    flow.jobs.mac.steps.some((s) => s.run === "npm run wizard:dist" && s.env?.CSC_FOR_PULL_REQUEST === "true"),
+    "ad-hoc signed on pull requests too",
+  );
+  const steps = flow.jobs.mac.steps.map((s) => s.run ?? "").join("\n");
+  assert.equal(flow.jobs.mac["runs-on"], "macos-latest");
+  for (const part of ["hdiutil attach", "codesign --verify", "WIZARD_EXE", "app.feature.test.ts", "rm -rf"]) assert.ok(steps.includes(part), part);
 });
 
 test("the package starts the built main bundle and holds only the built app, with its packages bundled and no node_modules", () => {
@@ -111,12 +152,21 @@ test("release notes take the version's changelog section, so its list lines come
       .slice(0, 2),
     ["- Faster start", "- Fewer clicks"],
   );
+  assert.equal(notes.split("\n").filter((l) => l.startsWith("- ")).length, 2, "install lines are not list lines, so the update notice shows only what changed");
+  for (const file of [
+    "Factory-Wizard-Setup-0.2.0.exe",
+    "Factory-Wizard-0.2.0-mac-arm64.dmg",
+    "Factory-Wizard-0.2.0-linux-amd64.deb",
+    "Open Anyway",
+    "shasum -a 256",
+  ])
+    assert.ok(notes.includes(file), file);
   assert.throws(() => releaseNotes(changelog, "0.3.0", "o/r"), /no "## 0.3.0" section/);
   assert.throws(() => releaseNotes(changelog, "0.2.0|x", "o/r"), /not a version/);
   assert.ok(changelogSection(readFileSync("CHANGELOG.md", "utf8"), (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version));
 });
 
-test("the Release workflow is started by hand, reuses the installer build and test, and publishes the exe, checksums and banner", () => {
+test("the Release workflow is started by hand, reuses the installer build and test, and publishes the Windows, Mac and Linux files, checksums and banner", () => {
   const flow = parse(readFileSync(".github/workflows/release.yml", "utf8")) as {
     on: Record<string, unknown>;
     permissions: Record<string, string>;
@@ -127,7 +177,17 @@ test("the Release workflow is started by hand, reuses the installer build and te
   assert.equal(flow.jobs.installer.uses, "./.github/workflows/installer.yml");
   assert.deepEqual([flow.jobs.publish.needs, flow.jobs.publish.permissions?.contents], ["installer", "write"]);
   const publish = flow.jobs.publish.steps?.map((s) => s.run ?? "").join("\n") ?? "";
-  for (const part of ["gh release create", "Factory-Wizard-Setup-$VERSION.exe", "SHA256SUMS.txt", "banner.png", "src/release/notes.ts"])
+  for (const part of [
+    "gh release create",
+    "Factory-Wizard-Setup-$VERSION.exe",
+    "-mac-arm64.dmg",
+    "-linux-amd64.deb",
+    "-linux-x86_64.AppImage",
+    "-eq 4",
+    "SHA256SUMS.txt",
+    "banner.png",
+    "src/release/notes.ts",
+  ])
     assert.ok(publish.includes(part), part);
   const installer = parse(readFileSync(".github/workflows/installer.yml", "utf8")) as { on: Record<string, unknown> };
   assert.ok("workflow_call" in installer.on);

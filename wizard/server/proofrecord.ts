@@ -5,6 +5,7 @@
 // autoVerify says when Verify should start by itself: all checks pass at a clean commit, every changed file is in an auto zone, and no
 // verdict or verifier exists for that commit yet. proveVerdict runs the proof checker (proof.ts) when a verifier's verdict comes in, saves
 // the record and logs proof.checked. proofGate and afterPr wrap the draft PR: the hold or the logged override, then the label for gaps.
+// proofSection is the Proof table and Gaps list for the PR body; proofSummary is the short form for the acceptance record.
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +16,8 @@ import type { Criteria } from "./criteria.ts";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 import type { RedGreen } from "./redgreen.ts";
+import type { StoryRecord } from "./storyboard.ts";
+import type { MutationResult } from "./mutation.ts";
 import { changedFiles } from "./related.ts";
 import type { Verdict, VerdictRecord } from "./verify.ts";
 
@@ -26,6 +29,7 @@ export interface ProofRecord {
   verifier: string;
   criteria: Checked[];
   redgreen?: Record<string, number>;
+  mutation?: Pick<MutationResult, "files" | "low" | "error">;
   at: string;
 }
 
@@ -35,12 +39,14 @@ export interface Verifying {
   runs: RunLog;
   stop: () => void;
   done?: boolean;
+  story?: (ref: string, tree: string) => Promise<StoryRecord | undefined>;
 }
 interface Proved {
   id: string;
   repo: string;
   criteria?: Criteria;
   redgreen?: Promise<RedGreen>;
+  mutation?: Promise<MutationResult>;
   verifying?: Verifying;
   proof?: ProofRecord;
 }
@@ -111,13 +117,47 @@ export async function proveVerdict(
   const redgreen = await author.redgreen;
   const folders = [verifier.worktree, join(author.repo, ".factory/wizard/evidence", author.id)];
   const inputs = { criteria: author.criteria ?? { list: [], bug: false }, lines: parseProof(verifier.reply), redgreen, runs: v.runs.runs(), folders };
-  const checked = await checkProof({ ...inputs, replay: gateReplay(author.repo, verifier.worktree) });
-  const record = makeRecord(data.commit, data.verdict, verifier.id, checked, redgreen);
+  const story = v.story && ((ref: string) => v.story!(ref, verifier.worktree));
+  const checked = await checkProof({ ...inputs, replay: gateReplay(author.repo, verifier.worktree), story });
+  const mutation = await author.mutation;
+  const record = {
+    ...makeRecord(data.commit, data.verdict, verifier.id, checked, redgreen),
+    ...(mutation ? { mutation: { files: mutation.files, low: mutation.low, error: mutation.error } } : {}),
+  };
   saveProof(author.repo, record);
   author.proof = record;
   deps.log(author.id, "proof.checked", record);
   deps.hub.broadcast({ type: "proof.checked", session: author.id, data: record });
   return record;
+}
+
+const cell = (text: string) => text.replace(/[\\|]/g, "\\$&").replace(/\s+/g, " ").trim();
+const said = (c: Checked) => c.evidence.map((e) => (e.kind === "gap" ? e.note : `${e.kind} \`${e.ref}\`: ${e.note}`)).join("; ");
+
+export function proofSection(record: ProofRecord | undefined, commit: string, override?: string): string {
+  if (!record || record.commit !== commit)
+    return `## Proof\n\nNo proof for ${commit.slice(0, 7)}. A person opened it anyway. Reason: ${override ?? "none given"}`;
+  const head = `## Proof\n\nProof at ${commit.slice(0, 7)}: **${record.status}**. Verify said "${record.verdict}". The Wizard checked each line itself.`;
+  const rows = record.criteria.map((c) => `| ${c.id} ${cell(c.text)} | ${c.status} | ${cell(said(c))} |`);
+  const table = ["| Criterion | Status | Proof |", "| --- | --- | --- |", ...rows].join("\n");
+  const gaps = gapsOf(record).map((c) => `- ${c.id} ${c.text}: ${said(c)}`);
+  const kinds = Object.entries(record.redgreen ?? {}).map(([k, n]) => `${n} ${k}`);
+  const mutants = (record.mutation?.files ?? []).map((f) => `${f.file} ${f.score}%${record.mutation!.low.includes(f.file) ? " (low)" : ""}`);
+  return [
+    head,
+    table,
+    kinds.length > 0 ? `Tests on the base commit: ${kinds.join(", ")}.` : "",
+    mutants.length > 0 ? `Mutation score on changed files: ${mutants.join(", ")}.` : "",
+    gaps.length > 0 ? `### Gaps\n\n${gaps.join("\n")}` : "",
+    override ? `Opened anyway by a person. Reason: ${override}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+export function proofSummary(record: ProofRecord | undefined, commit: string): object {
+  if (!record || record.commit !== commit) return { status: "not proven", current: false };
+  return { status: record.status, current: true, gaps: gapsOf(record).map((c) => c.id), criteria: record.criteria.length };
 }
 
 export function proofGate(s: Proved, commit: string, reason: string | undefined, log: Log): void {
