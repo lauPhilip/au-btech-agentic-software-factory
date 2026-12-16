@@ -8,13 +8,16 @@ import type { DeliverResult } from "./run.js";
 
 function parents(repo: string, sha: string): string[] {
   try {
-    return execFileSync("git", ["-C", repo, "rev-parse", `${sha}^@`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n").filter(Boolean);
+    return execFileSync("git", ["-C", repo, "rev-parse", `${sha}^@`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .trim()
+      .split("\n")
+      .filter(Boolean);
   } catch {
     return [];
   }
 }
 
-export function acceptanceFor(repo: string, sha: string): object | null {
+function acceptanceFor(repo: string, sha: string): object | null {
   const dir = join(repo, ".factory/wizard");
   if (!existsSync(dir)) return null;
   const up = parents(repo, sha);

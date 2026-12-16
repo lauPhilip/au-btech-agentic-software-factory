@@ -1,6 +1,7 @@
 // Triggers page (ADR-0006): the triggers from factory/wizard.yaml with an on/off button each, how many issues each took today, and
 // whether one paused itself. Then the trust stage per zone (only the factory stage starts threads), the latest trigger and review
-// events, and the night shift's morning report below. The Night trigger is the night_shift block.
+// events, and the night shift's morning report below. The Night trigger is the night_shift block. A tool job (ADR-0008) shows how often it
+// runs, its tool, its runs today and its last run, with a Run now button.
 import { html, type TemplateResult } from "lit";
 import { morningView } from "./morning.ts";
 import type { DeskEvent, MorningView, TriggersView } from "./types.ts";
@@ -9,13 +10,22 @@ type Row = TriggersView["triggers"][number];
 
 const time = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const state = (t: Row) => (!t.enabled ? "off" : t.paused ? `paused: ${t.paused}` : "on");
-const source = (t: Row) => (t.on === "schedule" ? `${t.start ?? ""}–${t.end ?? ""}` : `${t.on}, ${t.from === "label" ? `label "${t.label}"` : t.from}`);
+const source = (t: Row) =>
+  t.on === "every"
+    ? `every ${t.minutes} min`
+    : t.on === "schedule"
+      ? `${t.start ?? ""}–${t.end ?? ""}`
+      : `${t.on}, ${t.from === "label" ? `label "${t.label}"` : t.from}`;
+const then = (t: Row) => (t.then === "tool" ? `call ${t.tool}${t.last ? `. Last: ${t.last}` : ""}` : `${t.then}, stops at ${t.stopAt}`);
+const today = (t: Row) => (t.then === "tool" ? `${t.today} runs` : `${t.today} of ${t.maxADay}`);
 
 function row(t: Row, send: (event: DeskEvent) => void): TemplateResult {
   const flip = () => send({ type: "trigger.toggle", data: { name: t.name, enabled: !t.enabled } });
+  const run = () => send({ type: "job.run", data: { name: t.name } });
   return html`<tr>
-    <td>${t.name}</td><td>${source(t)}</td><td>${t.then}, stops at ${t.stopAt}</td><td>${t.today} of ${t.maxADay}</td><td>${state(t)}</td>
-    <td><button class="button" type="button" aria-label="${t.enabled ? "Turn off" : "Turn on"} ${t.name}" @click=${flip}>${t.enabled ? "Turn off" : "Turn on"}</button></td>
+    <td>${t.name}</td><td>${source(t)}</td><td>${then(t)}</td><td>${today(t)}</td><td>${state(t)}</td>
+    <td><button class="button" type="button" aria-label="${t.enabled ? "Turn off" : "Turn on"} ${t.name}" @click=${flip}>${t.enabled ? "Turn off" : "Turn on"}</button>
+    ${t.then === "tool" ? html`<button class="button" type="button" aria-label="Run ${t.name} now" @click=${run}>Run now</button>` : ""}</td>
   </tr>`;
 }
 

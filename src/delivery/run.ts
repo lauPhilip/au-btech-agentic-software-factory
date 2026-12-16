@@ -10,7 +10,7 @@ import { fill, loadDelivery, mayRollBack, readState, saveState, type Environment
 import { resolveSecrets } from "../credentials.js";
 import { writeDeployRecord } from "./record.js";
 
-export interface Step {
+interface Step {
   name: "before" | "deploy" | "smoke" | "rollback";
   command: string;
   ok: boolean;
@@ -28,8 +28,8 @@ export interface DeliverResult {
 }
 
 export type Exec = (command: string, cwd: string, timeoutMs: number, env?: Record<string, string>) => Promise<{ ok: boolean; output: string }>;
-export type Ask = (question: string) => Promise<boolean>;
-export type Log = (type: string, data: unknown, actor: "human" | "gate" | "wizard") => void;
+type Ask = (question: string) => Promise<boolean>;
+type Log = (type: string, data: unknown, actor: "human" | "gate" | "wizard") => void;
 
 export interface DeliverOptions {
   repo?: string;
@@ -44,7 +44,7 @@ export interface DeliverOptions {
 
 const KEEP = 20_000;
 
-export const runShell: Exec = (command, cwd, timeoutMs, env) =>
+const runShell: Exec = (command, cwd, timeoutMs, env) =>
   new Promise((done) => {
     const child = spawn(command, { cwd, shell: true, timeout: timeoutMs, windowsHide: true, env: { ...process.env, ...env } });
     let output = "";
@@ -55,7 +55,7 @@ export const runShell: Exec = (command, cwd, timeoutMs, env) =>
     child.on("close", (code, signal) => done({ ok: code === 0, output: signal ? `${output}\nstopped after ${timeoutMs / 60_000} minutes` : output }));
   });
 
-export function fileLog(repo: string, env: string, by: string): Log {
+function fileLog(repo: string, env: string, by: string): Log {
   const dir = join(repo, ".factory/wizard");
   return (type, data, actor) => {
     mkdirSync(dir, { recursive: true });
@@ -121,7 +121,18 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
   };
   const finish = (r: Omit<DeliverResult, "env" | "sha" | "previous" | "steps">): DeliverResult => {
     const result = { env: env.name, sha, ...(previous ? { previous } : {}), steps, ...r };
-    log("deploy.finished", { env: env.name, commit: sha, ok: r.ok, rolled_back: r.rolledBack, steps: steps.map((s) => ({ name: s.name, ok: s.ok })), ...(r.reason ? { reason: r.reason } : {}) }, "wizard");
+    log(
+      "deploy.finished",
+      {
+        env: env.name,
+        commit: sha,
+        ok: r.ok,
+        rolled_back: r.rolledBack,
+        steps: steps.map((s) => ({ name: s.name, ok: s.ok })),
+        ...(r.reason ? { reason: r.reason } : {}),
+      },
+      "wizard",
+    );
     writeDeployRecord(repo, result, o.by, started, "deploy");
     return result;
   };
@@ -136,11 +147,20 @@ export async function deliver(o: DeliverOptions): Promise<DeliverResult> {
     return finish({ ok: true, rolledBack: false });
   }
   const may = mayRollBack(repo, env, previous, sha);
-  const yes = may.auto || (previous !== undefined && (await (o.ask ?? (async () => false))(`Smoke check failed on ${env.name}. Roll back to ${previous.slice(0, 7)}?`)));
+  const yes =
+    may.auto || (previous !== undefined && (await (o.ask ?? (async () => false))(`Smoke check failed on ${env.name}. Roll back to ${previous.slice(0, 7)}?`)));
   if (!yes) return finish({ ok: false, rolledBack: false, reason: `smoke check failed and nothing was rolled back (${may.reason})` });
   const back = await run("rollback", env.rollback);
-  log("deploy.rolled_back", { env: env.name, commit: sha, to: previous, ok: back, reason: may.auto ? may.reason : "a person said yes" }, may.auto ? "gate" : "human");
-  return finish({ ok: false, rolledBack: back, reason: back ? `smoke check failed, rolled back to ${previous!.slice(0, 7)}` : "smoke check failed and the rollback failed too" });
+  log(
+    "deploy.rolled_back",
+    { env: env.name, commit: sha, to: previous, ok: back, reason: may.auto ? may.reason : "a person said yes" },
+    may.auto ? "gate" : "human",
+  );
+  return finish({
+    ok: false,
+    rolledBack: back,
+    reason: back ? `smoke check failed, rolled back to ${previous!.slice(0, 7)}` : "smoke check failed and the rollback failed too",
+  });
 }
 
 export async function rollBack(o: Omit<DeliverOptions, "sha" | "ask">): Promise<DeliverResult> {
@@ -155,7 +175,15 @@ export async function rollBack(o: Omit<DeliverOptions, "sha" | "ask">): Promise<
   const step: Step = { name: "rollback", command, ...(await exec(command, repo, env.timeout_minutes * 60_000, secretsFor(env, repo, o.vault)())) };
   log("deploy.rolled_back", { env: env.name, commit: current, to: previous, ok: step.ok, reason: "a person asked" }, "human");
   if (step.ok) saveState(repo, env.name, previous);
-  const result = { env: env.name, sha: current, previous, ok: step.ok, rolledBack: step.ok, steps: [step], ...(step.ok ? { reason: `rolled back to ${previous.slice(0, 7)}` } : {}) };
+  const result = {
+    env: env.name,
+    sha: current,
+    previous,
+    ok: step.ok,
+    rolledBack: step.ok,
+    steps: [step],
+    ...(step.ok ? { reason: `rolled back to ${previous.slice(0, 7)}` } : {}),
+  };
   writeDeployRecord(repo, result, o.by, started, "rollback");
   return result;
 }
