@@ -71,6 +71,7 @@ import { SCHEME } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { openWindow, serveUi } from "./window.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
+import { backgroundMode, oneWizard } from "./tray.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const PATHS = appPaths(import.meta.dirname);
@@ -81,6 +82,7 @@ function main(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
+  if (!oneWizard()) return app.quit();
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   const hold = () => undefined;
   app.on("window-all-closed", hold);
@@ -266,12 +268,12 @@ function start(repo: string): void {
   setInterval(nightTick, 60_000);
   const merges = new MergeWatch(gh, ghComment);
   setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
-  openWindow(hub, PATHS);
-  app.on("window-all-closed", () => {
+  const cleanup = async () => {
     approvals.declineAll();
     for (const server of servers) server.close();
-    void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit());
-  });
+    await Promise.all([sessions.closeAll(), leads.closeAll()]);
+  };
+  backgroundMode(hub, { icon: PATHS.icon, triggers: () => readConfig(repo).triggers ?? [], open: () => openWindow(hub, PATHS), cleanup });
   app.on("will-quit", () => void stopAll());
 }
 
