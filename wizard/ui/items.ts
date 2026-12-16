@@ -34,16 +34,18 @@ function approval(card: ApprovalCard | undefined, answers: Answers): TemplateRes
   return html`<li class="card">
     <h3>Start a thread? ${card.title}</h3>
     <div>${card.task}</div>
-    ${card.answer === undefined
-      ? html`<div class="entry__actions">
+    ${
+      card.answer === undefined
+        ? html`<div class="entry__actions">
           <button class="button" type="button" @click=${() => answers.approval?.(card.id, true)}>Start</button>
           <button class="button" type="button" @click=${() => answers.approval?.(card.id, false)}>Decline</button>
         </div>`
-      : html`<div class="label">${card.answer ? "Started" : "Declined"}</div>`}
+        : html`<div class="label">${card.answer ? "Started" : "Declined"}</div>`
+    }
   </li>`;
 }
 
-export function item(i: Row, answers: Answers): TemplateResult | typeof nothing {
+function item(i: Row, answers: Answers): TemplateResult | typeof nothing {
   switch (i.kind) {
     case "steps":
       return html`<li class="entry entry--steps"><details>
@@ -55,7 +57,10 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
     case "report":
       return html`<li class="card card--report">${markdown(i.text, "entry__text")}</li>`;
     case "approval":
-      return approval(answers.cards?.find((c) => c.id === i.id), answers);
+      return approval(
+        answers.cards?.find((c) => c.id === i.id),
+        answers,
+      );
     case "tool":
       return html`<li class="entry entry--tool ${i.status === "failed" ? "error" : ""}">
         <span aria-label=${i.status}>${STATUS[i.status] ?? "·"}</span> ${i.title}
@@ -66,12 +71,14 @@ export function item(i: Row, answers: Answers): TemplateResult | typeof nothing 
         <strong>${i.auto ? "Rule answered" : "Needs your OK"}:</strong> ${i.ask}: <code>${i.title}</code>
         ${i.auto ? nothing : html`<p class="entry__why">${i.why}</p>`}
         ${i.reason ? html`<div class="label">Rule: ${i.reason}</div>` : nothing}
-        ${i.answer
-          ? html`<div class="label">Answer: ${i.options.find((o) => o.optionId === i.answer)?.name ?? i.answer}</div>`
-          : html`<div class="entry__actions">
+        ${
+          i.answer
+            ? html`<div class="label">Answer: ${i.options.find((o) => o.optionId === i.answer)?.name ?? i.answer}</div>`
+            : html`<div class="entry__actions">
               ${i.options.map((o) => html`<button class="button" type="button" @click=${() => answers.permission(i.id, o.optionId)}>${o.name}</button>`)}
               <button class="button" type="button" title="Stop the agent's turn without an answer" @click=${() => answers.permission(i.id)}>Stop turn</button>
-            </div>`}
+            </div>`
+        }
       </li>`;
   }
 }

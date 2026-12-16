@@ -10,8 +10,7 @@ import type { Finding } from "./findings.ts";
 import { changedFunctions, type NewFunction } from "./newcode.ts";
 import { criteriaText, type Criteria } from "./criteria.ts";
 
-export const VERDICTS = ["verified", "not verified", "not verifiable"] as const;
-export type Verdict = (typeof VERDICTS)[number];
+export type Verdict = "verified" | "not verified" | "not verifiable";
 
 export interface VerifyTask {
   base: string;

@@ -10,7 +10,7 @@ import type { State } from "./types.ts";
 const logo = new URL("../../brand/logo/twin-stacks.svg", import.meta.url).href;
 
 export type Phase = "full" | "short" | "done";
-export type Mark = "wait" | "ok" | "warn";
+type Mark = "wait" | "ok" | "warn";
 
 export interface BootLine {
   name: string;
@@ -57,7 +57,7 @@ export function bootLines(s: State, probe: boolean): BootLine[] {
   return [...lines, { name: "FINDING AGENTS", ...agentsLine(s) }, { name: "GITHUB", ...githubLine(s) }];
 }
 
-export function firstPhase(booted: boolean, on: boolean): Phase {
+function firstPhase(booted: boolean, on: boolean): Phase {
   if (!booted) return "full";
   return on ? "short" : "done";
 }
@@ -74,7 +74,11 @@ export class Boot {
   private readonly start: number;
   private all?: number;
 
-  constructor(booted: boolean, readonly on: boolean, now: number) {
+  constructor(
+    booted: boolean,
+    readonly on: boolean,
+    now: number,
+  ) {
     this.phase = firstPhase(booted, on);
     this.probe = this.phase === "full";
     this.start = now;
@@ -123,9 +127,8 @@ function line(l: BootLine): TemplateResult {
 export function bootView(boot: Boot, s: State): TemplateResult | typeof nothing {
   if (boot.phase === "done") return nothing;
   const lines = bootLines(s, boot.probe).slice(0, boot.shown);
-  const text = boot.phase === "short"
-    ? html`FACTORY WIZARD READY `
-    : html`FACTORY WIZARD STARTING\n\n${lines.map(line)}${boot.ready ? html`\nREADY.` : nothing}`;
+  const text =
+    boot.phase === "short" ? html`FACTORY WIZARD READY ` : html`FACTORY WIZARD STARTING\n\n${lines.map(line)}${boot.ready ? html`\nREADY.` : nothing}`;
   return html`<div class="boot ${boot.folded !== undefined ? "boot--off" : ""}" aria-hidden="true">
     <img class="boot__logo" src=${logo} width="48" height="48" alt="" />
     <pre class="boot__text">${text}${boot.ready ? nothing : html`<span class="boot__caret"></span>`}</pre>

@@ -7,8 +7,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type { Hub } from "./hub.ts";
 
-export const RELEASES = "https://api.github.com/repos/lauPhilip/au-btech-agentic-software-factory/releases/latest";
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const RELEASES = "https://api.github.com/repos/lauPhilip/au-btech-agentic-software-factory/releases/latest";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_NOTES = 5;
 
 export interface Release {
@@ -58,7 +58,12 @@ export function readNotes(body: string): string[] {
     .split(/\r?\n/)
     .map((line) => /^\s*[-*]\s+(.+)$/.exec(line)?.[1])
     .filter((line): line is string => !!line)
-    .map((line) => line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "").trim())
+    .map((line) =>
+      line
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/[*_`]/g, "")
+        .trim(),
+    )
     .slice(0, MAX_NOTES);
 }
 

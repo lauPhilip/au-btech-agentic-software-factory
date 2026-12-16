@@ -3,7 +3,7 @@
 // came from, or to the one the command names.
 import { html, type TemplateResult } from "lit";
 
-export interface MenuItem {
+interface MenuItem {
   text: string;
   off?: boolean;
   act: () => unknown;
@@ -34,8 +34,10 @@ export function popMenu(pop: Pop): TemplateResult {
   };
   return html`<div class="popmenu__shade" @click=${() => void pop.close()} @contextmenu=${(e: Event) => (e.preventDefault(), void pop.close())}></div>
     <div class="popmenu" role="menu" aria-label=${pop.label} style=${pop.style} @keydown=${onKey}>
-      ${pop.items.map((item) => html`<button type="button" role="menuitem" ?disabled=${item.off}
-        @click=${() => void pop.close().then(() => (item.act(), pop.back(item.focus)))}>${item.text}</button>`)}
+      ${pop.items.map(
+        (item) => html`<button type="button" role="menuitem" ?disabled=${item.off}
+        @click=${() => void pop.close().then(() => (item.act(), pop.back(item.focus)))}>${item.text}</button>`,
+      )}
     </div>`;
 }
 
