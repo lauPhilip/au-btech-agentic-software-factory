@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Hub } from "./hub.ts";
 import type { Log } from "./log.ts";
 
-export const STOP_FILE = "factory/STOP";
+const STOP_FILE = "factory/STOP";
 const POLL = 15_000;
 
 export function stopFileReason(repo: string): string | undefined {
@@ -89,6 +89,7 @@ interface Threads {
 
 export async function stopThreads(threads: Threads, approvals: { declineAll(): void }): Promise<void> {
   approvals.declineAll();
-  const stop = (t: { id: string; state: string }) => (t.state === "queued" ? threads.close(t.id) : ["working", "waiting"].includes(t.state) ? threads.cancel(t.id) : Promise.resolve());
+  const stop = (t: { id: string; state: string }) =>
+    t.state === "queued" ? threads.close(t.id) : ["working", "waiting"].includes(t.state) ? threads.cancel(t.id) : Promise.resolve();
   await Promise.all(threads.list().map((t) => stop(t).catch(() => undefined)));
 }

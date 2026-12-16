@@ -39,12 +39,12 @@ export function pinnedPackage(agent: AgentCommand, locks: Locks = {}): Pinned | 
   return locks[spec] ? { ...pinned, lock: locks[spec] } : pinned;
 }
 
-export function folder(dir: string, pinned: Pinned): string {
+function folder(dir: string, pinned: Pinned): string {
   const hash = pinned.lock ? `_${createHash("sha256").update(JSON.stringify(pinned.lock)).digest("hex").slice(0, 12)}` : "";
   return join(dir, pinned.spec.replace(/[/@]/g, "_") + hash);
 }
 
-export function binOf(dir: string, pinned: Pinned): string | undefined {
+function binOf(dir: string, pinned: Pinned): string | undefined {
   const root = join(folder(dir, pinned), "node_modules", pinned.name);
   const file = join(root, "package.json");
   if (!existsSync(file)) return undefined;
@@ -75,7 +75,10 @@ const busy = new Set<string>();
 
 export async function install(agents: AgentCommand[], dir: string, locks: Locks = {}): Promise<string[]> {
   const done: string[] = [];
-  const all = agents.map((a) => pinnedPackage(a, locks)).filter((p): p is Pinned => Boolean(p)).filter((p) => !binOf(dir, p));
+  const all = agents
+    .map((a) => pinnedPackage(a, locks))
+    .filter((p): p is Pinned => Boolean(p))
+    .filter((p) => !binOf(dir, p));
   const todo = [...new Map(all.map((p) => [folder(dir, p), p])).entries()];
   for (const [target, pinned] of todo.filter(([t]) => !busy.has(t))) {
     busy.add(target);
@@ -86,7 +89,9 @@ export async function install(agents: AgentCommand[], dir: string, locks: Locks 
       writeFileSync(join(temp, "package.json"), JSON.stringify({ private: true, dependencies: { [pinned.name]: pinned.spec.slice(pinned.name.length + 1) } }));
       writeFileSync(join(temp, "package-lock.json"), JSON.stringify(pinned.lock));
     }
-    const args = pinned.lock ? ["ci", "--no-audit", "--no-fund"] : ["install", "--prefix", temp, "--no-save", "--no-audit", "--no-fund", "--no-package-lock", pinned.spec];
+    const args = pinned.lock
+      ? ["ci", "--no-audit", "--no-fund"]
+      : ["install", "--prefix", temp, "--no-save", "--no-audit", "--no-fund", "--no-package-lock", pinned.spec];
     const ok = await npm(args, temp);
     busy.delete(target);
     if (!ok) {

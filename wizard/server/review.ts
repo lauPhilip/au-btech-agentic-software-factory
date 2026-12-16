@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { zoneFor, type AutonomyMap } from "./gate.ts";
 
-export { parseChecks, type CheckResult } from "./checks.ts";
+export { parseChecks } from "./checks.ts";
 
 const run = promisify(execFile);
 const MAX_BYTES = 200_000;
