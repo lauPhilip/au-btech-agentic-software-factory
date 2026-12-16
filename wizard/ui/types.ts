@@ -61,6 +61,7 @@ export interface Connector {
   tags?: { private_data?: string[]; untrusted_input?: string[] };
   settings?: Record<string, ConnectField>;
   keys?: Record<string, ConnectField>;
+  signin?: { port: number };
   check?: string;
   added: boolean;
 }
