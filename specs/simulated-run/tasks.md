@@ -9,3 +9,5 @@ Each task is one pull request, part of #904.
 - [x] Optional: local-model run by hand (`workflow_dispatch`), log and screenshots kept (#1028)
 
 Bugs the run found so far: #978 (fix #979), #982 (fix #984), #1022 (fix #1023), and the missing health baseline for an old repo (#1025).
+
+Run notes: the run uses the real .NET SDK on windows-latest (it rolled forward to SDK 11). The Wizard keeps the real APPDATA there, because parallel NuGet restores in a fresh one broke NuGet.Config. The shop build also needs cdnjs.cloudflare.com in agent_hosts.

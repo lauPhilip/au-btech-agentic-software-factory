@@ -3,6 +3,7 @@
 // and dotnet test, then run all checks. It saves a screenshot per step in DEMO_SHOTS and fails if any step does not show up, printing what the
 // thread said (with the failing command's error lines) when dotnet test fails.
 // eShop's Web project fetches client libraries from cdnjs when it builds, so the run adds that host to agent_hosts, as an adopter would.
+// On Windows the Wizard keeps the real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it.
 // Usage: DEMO_REPO=<adopted eShopOnWeb repo> npx tsx test/demo/eshop.ts. Needs npm run wizard:build first, and the .NET 8 SDK for dotnet test.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,7 +37,7 @@ git("add", "factory/wizard.yaml", "factory/projects/eshop");
 git("commit", "-qm", "(add): eShop project for Factory Wizard", "-m", "Co-authored-by: eShop Owner <owner@example.com>");
 
 mkdirSync(shots, { recursive: true });
-const wizard = await openWizard({ dir: repo });
+const wizard = await openWizard({ dir: repo, env: process.env.APPDATA ? { APPDATA: process.env.APPDATA } : {} });
 const { page } = wizard;
 let n = 0;
 const shot = async (name: string) => {
