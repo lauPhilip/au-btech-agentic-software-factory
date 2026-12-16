@@ -1,0 +1,43 @@
+# Shopify connector: online shop, read only, through the GraphQL Admin API for one store, with an app from the Dev Dashboard.
+# The Wizard swaps the app's client ID and secret for a token (client credentials grant). Every GraphQL query is fixed in the tool.
+name: shopify
+description: Shopify store (shop, products, orders, customers, locations), read only, through the GraphQL Admin API
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/shopify/src/server.mts"]
+hosts:
+  - "${SHOPIFY_STORE}.myshopify.com"
+settings:
+  SHOPIFY_STORE: { label: Store name, help: "The part before .myshopify.com, for your dev store" }
+keys:
+  SHOPIFY_CLIENT_ID: { label: Client ID, help: "Dev Dashboard, your app, Settings" }
+  SHOPIFY_CLIENT_SECRET: { label: Client secret }
+secrets:
+  - SHOPIFY_TOKEN
+mint:
+  SHOPIFY_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://${SHOPIFY_STORE}.myshopify.com/admin/oauth/access_token
+    --client-id SHOPIFY_CLIENT_ID --client-secret SHOPIFY_CLIENT_SECRET
+check: shopify_get_shop
+
+tools:
+  read:
+    - shopify_get_shop
+    - shopify_list_products
+    - shopify_get_product
+    - shopify_list_orders
+    - shopify_get_order
+    - shopify_list_customers
+    - shopify_list_locations
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - shopify_list_orders
+    - shopify_get_order
+    - shopify_list_customers
