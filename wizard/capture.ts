@@ -2,19 +2,26 @@
 // and returns a PNG plus the page's console warnings and errors. Nothing is downloaded; it uses the Chromium the Wizard already ships.
 // electronPlay plays a storyboard (server/storyboard.ts) in the same kind of window: it clicks by visible text, types into a field found
 // by its label, placeholder or name, waits up to 5 s for expected text, and takes a PNG after each step. It stops at the first failed step.
+// Electron's own security warnings (it shows them in unpackaged apps) are left out: they are about the Wizard, not the page under test.
+// Background throttling is off, since Chromium may stop painting a hidden window and then capturePage never returns (seen on Windows CI).
 import { BrowserWindow } from "electron";
 import type { Capture } from "./server/screenshots.ts";
 import type { Frame, Play, Step } from "./server/storyboard.ts";
 
 const hidden = (width: number) =>
-  new BrowserWindow({ show: false, width, height: 900, webPreferences: { offscreen: true, sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  new BrowserWindow({
+    show: false,
+    width,
+    height: 900,
+    webPreferences: { offscreen: true, backgroundThrottling: false, sandbox: true, contextIsolation: true, nodeIntegration: false },
+  });
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const electronCapture: Capture = async (url, width) => {
   const win = hidden(width);
   const lines: string[] = [];
   win.webContents.on("console-message", (e) => {
-    if (e.level === "error" || e.level === "warning") lines.push(`${e.level}: ${e.message}`);
+    if ((e.level === "error" || e.level === "warning") && !e.message.startsWith("Electron Security Warning")) lines.push(`${e.level}: ${e.message}`);
   });
   try {
     await win.loadURL(url);

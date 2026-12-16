@@ -1,7 +1,7 @@
 // Unit tests for issue triggers (wizard/server/triggers.ts): defaults, each setting, bad values with a clear message, schedule times,
 // and the old night_shift block loading as the Night trigger. Also that readConfig reads triggers from factory/wizard.yaml, the Triggers
 // page data (paused, today's count, trust stages, activity) and turning a trigger on or off in wizard.yaml with its comments kept.
-// A new file because no existing test covers triggers.
+// A new file because no existing test covers triggers. Tool jobs (on: every, then: tool) and their gate (job-gate.ts) are covered too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_NIGHT } from "../wizard/server/night.ts";
 import { readTriggers } from "../wizard/server/triggers.ts";
+import { jobGate, jobTarget } from "../wizard/server/job-gate.ts";
 import { readConfig } from "../wizard/server/config.ts";
 import { toggleTrigger, triggersView } from "../wizard/server/triggers-view.ts";
 import type { FactoryEvent } from "../src/events/history.ts";
@@ -153,4 +154,38 @@ test("turning a trigger on or off edits wizard.yaml and keeps its comments", () 
     ["Team:false", "Night:true"],
   );
   assert.throws(() => toggleTrigger(repo, "Ghost", true), /no trigger named "Ghost"/);
+});
+
+test("a tool job reads its minutes, tool and args, and refuses a half-made job", () => {
+  const [job] = readTriggers([{ name: "Stock", on: "every", then: "tool", minutes: 15, tool: "erp/erp_stock_level", args: { item: "A-100" } }], DEFAULT_NIGHT);
+  assert.deepEqual([job.on, job.then, job.minutes, job.tool, job.args], ["every", "tool", 15, "erp/erp_stock_level", { item: "A-100" }]);
+  const [plain] = readTriggers([{ name: "Hourly", on: "every", then: "tool", tool: "erp/erp_ping" }], DEFAULT_NIGHT);
+  assert.deepEqual([plain.minutes, plain.args], [60, {}]);
+  const bad = (raw: object) => () => readTriggers([{ name: "J", ...raw }], DEFAULT_NIGHT);
+  assert.throws(bad({ on: "every", then: "start", tool: "erp/x" }), /a tool job has on: every and then: tool/);
+  assert.throws(bad({ on: "issue.opened", then: "tool", tool: "erp/x" }), /a tool job has on: every and then: tool/);
+  assert.throws(bad({ on: "every", then: "tool", tool: "erp/x", minutes: 2 }), /minutes is 5 or more/);
+  assert.throws(bad({ on: "every", then: "tool", tool: "erp" }), /tool is <connector>\/<tool>/);
+  assert.throws(bad({ on: "every", then: "tool", tool: "erp/x", args: ["A"] }), /args is a map of inputs/);
+});
+
+test("the job gate runs read tools, write tools only in an auto zone, and never irreversible, deny, unknown or closed", () => {
+  const repo = mkdtempSync(join(tmpdir(), "jobs-"));
+  mkdirSync(join(repo, "integrations/erp"), { recursive: true });
+  const tools = "tools: { read: [erp_stock], write: [erp_note], irreversible: [erp_book], deny: [erp_raw] }";
+  writeFileSync(join(repo, "integrations/erp/connector.yaml"), `name: erp\nrun: { command: factory, args: [] }\n${tools}\n`);
+  const zone = (mode: string, closed = false) => ({ zones: [{ name: "integrations", paths: ["integrations/**"], mode, closed }] }) as never;
+  const gate = (tool: string, map = zone("manual")) => {
+    const target = jobTarget(repo, tool, map);
+    return typeof target === "string" ? target : jobGate(target);
+  };
+  assert.equal(gate("erp/erp_stock"), undefined);
+  assert.equal(gate("erp/erp_note"), "write tool, zone integrations is manual");
+  assert.equal(gate("erp/erp_note", zone("auto")), undefined);
+  assert.equal(gate("erp/erp_book", zone("auto")), "irreversible tools never run in a job");
+  assert.equal(gate("erp/erp_raw", zone("auto")), "deny tools never run in a job");
+  assert.equal(gate("erp/erp_other"), "erp_other is not in erp's connector.yaml");
+  assert.equal(gate("erp/erp_stock", zone("auto", true)), "zone integrations is closed");
+  assert.equal(gate("crm/crm_list"), 'no connector module "crm"');
+  assert.equal(gate("erp/erp_note", {}), "write tool, zone default is manual");
 });

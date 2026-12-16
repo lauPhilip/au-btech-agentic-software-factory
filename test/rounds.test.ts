@@ -18,7 +18,7 @@ function setup(checksOk = true) {
     push: async () => void did.push("push"),
     comment: async (_s, body) => void did.push(`comment: ${body.split("\n")[0]}`),
     label: async (_s, name) => void did.push(`label ${name}`),
-    log: (_s, type, data) => void logged.push([type, data as Record<string, unknown>]),
+    log: (_s, type, data) => void (logged.push([type, data as Record<string, unknown>]), type === "review.done" && did.push("logged review.done")),
   };
   return { loop: new ReviewLoop(deps), did, logged };
 }
@@ -32,6 +32,7 @@ test("only minor findings end the loop clean in round one", async () => {
     "review",
     "comment: **Review round 1** (verified, commit aaaaaaa)",
     "comment: Review loop done: clean after 1 round(s). Ready for a person to review and merge.",
+    "logged review.done",
   ]);
   assert.deepEqual(logged.at(-1), ["review.done", { rounds: 1, human: false, reason: "clean after 1 round(s)" }]);
   assert.ok(!loop.busy());
@@ -45,7 +46,7 @@ test("major findings go back to the author, then checks, push and a new review",
   await loop.onIdle("t");
   await loop.onVerdict("t", { verdict: "verified", commit: "b2", findings: [] });
   assert.deepEqual(did.slice(2, 7), ["fix: - major src/a.ts:3: problem 1", "check", "push", "review", "comment: **Review round 2** (verified, commit b2)"]);
-  assert.match(did.at(-1)!, /done: clean after 2 round\(s\)/);
+  assert.match(did.at(-2)!, /done: clean after 2 round\(s\)/);
 });
 
 test("the round cap, no change, a returning finding and failing checks each stop for a person", async () => {
