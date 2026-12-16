@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type * as acp from "@agentclientprotocol/sdk";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { forPeople, judge, modeOf, once, pickOption, zoneFor, type AutonomyMap } from "../wizard/server/gate.ts";
+import { forPeople, judge, modeOf, once, pickOption, readGate, zoneFor, type AutonomyMap } from "../wizard/server/gate.ts";
 import { parse as parseYaml } from "yaml";
 import { sessionMeta, UNTRUSTED_RULE } from "../wizard/server/runner.ts";
 
@@ -64,4 +64,17 @@ test("zone gate: auto zones edit and run on their own, manual zones and sensitiv
   );
   assert.deepEqual(once(always, { outcome: "selected", optionId: "aa" }), { outcome: "selected", optionId: "a" });
   assert.deepEqual(once(always, { outcome: "selected", optionId: "r" }), { outcome: "selected", optionId: "r" });
+});
+
+test("connector write tools ask in auto zones too, with their own reason, from the ask list in permissions.json", () => {
+  const repo = mkdtempSync(join(tmpdir(), "gate-"));
+  mkdirSync(join(repo, "factory"));
+  writeFileSync(join(repo, "factory/autonomy.yaml"), "default_mode: auto\nzones: []\n");
+  const policy = { allow: ["mcp__jira__jira_search"], ask: ["mcp__jira__jira_create_issue"], approval: [], deny: [] };
+  writeFileSync(join(repo, "factory/permissions.json"), JSON.stringify({ jira: policy, old: { approval: ["mcp__old__book"], deny: [] } }));
+  const { map, tools } = readGate(repo);
+  assert.deepEqual([tools.ask, tools.approval], [["mcp__jira__jira_create_issue"], ["mcp__old__book"]]);
+  const call = (title: string) => judge(map, tools, { toolCallId: "t", kind: "execute", title, locations: [{ path: "/w/src/a.ts" }] }, "/w");
+  assert.deepEqual(call("mcp__jira__jira_create_issue"), { verdict: "ask", rule: "permissions", reason: "connector write tool changes data" });
+  assert.equal(call("npm test").verdict, "allow");
 });
