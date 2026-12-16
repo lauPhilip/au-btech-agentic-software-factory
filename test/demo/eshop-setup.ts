@@ -3,7 +3,7 @@
 // Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
 // cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
 // real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. askLead waits up to ms for the lead's box,
-// since a local agent can take minutes to start.
+// since a local agent can take minutes to start. A screenshot that fails once is tried again, as a busy Xvfb sometimes refuses one.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -45,7 +45,8 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   let n = 0;
   const shot = async (name: string) => {
     await wizard.page.waitForTimeout(400);
-    await wizard.page.screenshot({ path: join(shots, `${String(++n).padStart(2, "0")}-${name}.png`) });
+    const path = join(shots, `${String(++n).padStart(2, "0")}-${name}.png`);
+    await wizard.page.screenshot({ path }).catch(() => wizard.page.waitForTimeout(1000).then(() => wizard.page.screenshot({ path })));
     console.log(`step ${n}: ${name}`);
   };
   await wizard.page.setViewportSize({ width: 1440, height: 900 });
