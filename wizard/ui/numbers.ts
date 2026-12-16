@@ -3,10 +3,11 @@
 // Repeated mistakes show as lessons, each with a suggested rule, skill or test. Replay runs and their button come last (replay.ts).
 import { html, type TemplateResult } from "lit";
 import { replayView } from "./replay.ts";
+import { loader } from "./loader.ts";
 import type { DeskEvent, MetricsView, ReplayState } from "./types.ts";
 
 export function numbersView(m: MetricsView | undefined, refresh: () => void, replay?: ReplayState, send: (e: DeskEvent) => void = () => undefined): TemplateResult {
-  if (!m) return html`<p>Reading the event log…</p>`;
+  if (!m) return html`<p>${loader("Reading the event log")}</p>`;
   return html`<div class="document">
     <p>From ${m.threads} threads in this repo's local event log and its git history. Nothing is sent anywhere.</p>
     <table aria-label="Numbers">

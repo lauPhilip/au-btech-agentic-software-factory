@@ -13,6 +13,7 @@ import { blockedReason, BUDGET_GAP } from "./blocked.ts";
 import { onTabKey } from "./tabs.ts";
 import type { ConversationView } from "./types.ts";
 import { budgetCells, CELLS } from "./motion.ts";
+import { ticker } from "./loader.ts";
 
 export class ThreadList extends Light {
   render(): TemplateResult {
@@ -22,7 +23,7 @@ export class ThreadList extends Light {
       <ul class="list" aria-label="Threads">
         ${list.length === 0 ? html`<li>No threads yet. Ask the lead to plan the work and it starts them.</li>` : nothing}
         ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id === selected ? undefined : t.id })}>
-          ${t.title || t.branch || t.id.slice(0, 8)} ${t.state === "working" ? html`<span class="tick ${t.quiet ? "tick--quiet" : ""}" aria-hidden="true"><b></b><b></b><b></b></span>` : nothing}<span class="state state--${t.state}">${LABELS[t.state]}</span>
+          ${t.title || t.branch || t.id.slice(0, 8)} ${t.state === "working" ? ticker(Boolean(t.quiet)) : nothing}<span class="state state--${t.state}">${LABELS[t.state]}</span>
           ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
           ${blockedReason(t) ? html`<span class="thread-why">${blockedReason(t)}</span>` : nothing}
