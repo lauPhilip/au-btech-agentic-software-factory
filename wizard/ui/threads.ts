@@ -19,17 +19,24 @@ export class ThreadList extends Light {
   render(): TemplateResult {
     const { threads, selected } = store.state;
     const list = Object.values(threads).filter((t) => t.state !== "stopped" || t.id === selected);
-    return win("Threads", html`
+    return win(
+      "Threads",
+      html`
       <ul class="list" aria-label="Threads">
         ${list.length === 0 ? html`<li>No threads yet. Ask the lead to plan the work and it starts them.</li>` : nothing}
-        ${list.map((t) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id === selected ? undefined : t.id })}>
+        ${list.map(
+          (
+            t,
+          ) => html`<li><button type="button" aria-current=${t.id === selected} @click=${() => store.send({ type: "select", session: t.id === selected ? undefined : t.id })}>
           ${t.title || t.branch || t.id.slice(0, 8)} ${t.state === "working" ? ticker(Boolean(t.quiet)) : nothing}<span class="state state--${t.state}">${LABELS[t.state]}</span>
           ${t.local ? html`<span class="badge">LOCAL</span>` : nothing}
           ${t.pending > 0 ? html`<span class="badge"> ? ${t.pending}</span>` : nothing}
           ${blockedReason(t) ? html`<span class="thread-why">${blockedReason(t)}</span>` : nothing}
-        </button></li>`)}
+        </button></li>`,
+        )}
       </ul>
-      <wizard-thread></wizard-thread>`);
+      <wizard-thread></wizard-thread>`,
+    );
   }
 }
 
@@ -73,10 +80,10 @@ export class ThreadView extends Light {
       this.tab === "Proposal"
         ? proposal(t, this.note)
         : this.tab === "Terminal"
-        ? html`<wizard-terminal .items=${t.items}></wizard-terminal>`
-        : this.tab === "Diff and checks"
-          ? html`<wizard-review .thread=${t}></wizard-review>`
-          : html`
+          ? html`<wizard-terminal .items=${t.items}></wizard-terminal>`
+          : this.tab === "Diff and checks"
+            ? html`<wizard-review .thread=${t}></wizard-review>`
+            : html`
               ${t.plan.length > 0 ? html`<ol class="plan" aria-label="Plan">${t.plan.map((p) => html`<li class="plan__step plan__step--${p.status}"><span class="plan__mark">${STATUS[p.status] ?? "·"}</span> ${p.content}</li>`)}</ol>` : nothing}
               ${transcript(t.items, answers)}
               <div class="composer">

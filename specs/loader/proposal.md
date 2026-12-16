@@ -18,15 +18,15 @@ Twelve places in Factory Wizard show text like "Loading environments…" or "Che
 
 ## Decision
 
-Lau picked C. One helper, `wizard/ui/loader.ts`, gives the ticker to every place that waits, and to working threads.
+Lau picked C. One helper, `wizard/ui/loader.ts`, with its layout in `_loader.scss`, gives the ticker to every place that waits, and to working threads.
 
 - `loader(label)`: the ticker in a `role="status"` span, the words as hidden text for screen readers.
 - `busy(label)`: the ticker inside a button, which also gets `aria-busy`.
 - `note(text)`: the ticker next to a visible line, where the words say more than "loading" (Deliver, Readiness).
-- The motion rules stay: CSS only in `_motion.scss`, `steps()` timing, off when Settings > Motion is Off or the computer asks for reduced motion.
+- The motion rules stay: the blocks move in `_motion.scss`, `steps()` timing, off when Settings > Motion is Off or the computer asks for reduced motion.
 
 ## Plan
 
-1. The helper and its tests; Numbers and Night use it.
-2. Context, Triggers, Deliver and Replay.
+1. The helper and its tests; Numbers uses it.
+2. Night, Context, Triggers, Deliver and Replay.
 3. Agents, GitHub sign-in, Updates and Readiness.
