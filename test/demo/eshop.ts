@@ -2,12 +2,14 @@
 // agent playing test/demo/eshop.json, and clicks through it like a person: ask the lead, start the thread, approve the proposal, allow the test edit
 // and dotnet test, then run all checks. It saves a screenshot per step in DEMO_SHOTS and fails if any step does not show up, printing what the
 // thread said (with the failing command's error lines) when dotnet test fails.
+// eShop's Web project fetches client libraries from cdnjs when it builds, so the run adds that host to agent_hosts, as an adopter would.
 // Usage: DEMO_REPO=<adopted eShopOnWeb repo> npx tsx test/demo/eshop.ts. Needs npm run wizard:build first, and the .NET 8 SDK for dotnet test.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
 import { openWizard, pickProject, tellLead } from "../feature/wizard.ts";
+import { DEFAULT_CONFIG } from "../../wizard/server/config.ts";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const repo = resolve(process.env.DEMO_REPO ?? "");
@@ -24,6 +26,7 @@ yaml.set("agent", "claude");
 yaml.setIn(["agents", "claude", "command"], "node");
 yaml.setIn(["agents", "claude", "args"], [join(ROOT, "test/demo/demo-agent.mjs")]);
 yaml.setIn(["agents", "claude", "env"], { DEMO_STORY: join(ROOT, "test/demo/eshop.json") });
+yaml.set("agent_hosts", [...(DEFAULT_CONFIG.agentHosts ?? []), "cdnjs.cloudflare.com"]);
 writeFileSync(join(repo, "factory/wizard.yaml"), yaml.toString());
 mkdirSync(join(repo, "factory/projects/eshop"), { recursive: true });
 writeFileSync(join(repo, "factory/projects/eshop/project.yaml"), project);
