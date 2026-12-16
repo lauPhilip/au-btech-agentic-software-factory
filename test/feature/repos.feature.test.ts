@@ -12,7 +12,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFile
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { openPage, openWizard, pickProject, tellLead, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, pickProject, tellLead, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 const PROJECT = [
   "version: 1",
@@ -219,11 +219,14 @@ test("two threads with one change name open pull requests that link each other, 
     log,
     /pr comment https:\/\/github.com\/example\/shop\/pull\/1 --body Linked change checkout: the part in example\/demo is https:\/\/github.com\/example\/shop\/pull\/2\./,
   );
-  const reran = () => readFileSync(join(bin, "gh.log"), "utf8");
-  for (let i = 0; i < 60 && !reran().includes("actions/runs/77/rerun"); i++) await new Promise((r) => setTimeout(r, 500));
-  assert.match(reran(), /api -X POST repos\/example\/shop\/actions\/runs\/77\/rerun/);
+  const reran = await until(
+    async () => readFileSync(join(bin, "gh.log"), "utf8"),
+    (text) => text.includes("pr comment https://github.com/example/shop/pull/2 --body example/web merged"),
+    30_000,
+  );
+  assert.match(reran, /api -X POST repos\/example\/shop\/actions\/runs\/77\/rerun/);
   assert.match(
-    reran(),
+    reran,
     /pr comment https:\/\/github.com\/example\/shop\/pull\/2 --body example\/web merged \(https:\/\/github.com\/example\/shop\/pull\/1\), so Factory Wizard re-ran the depends-on check\./,
   );
 });
