@@ -2,11 +2,13 @@
 // "eshop" project to a repo that already has the factory copied in, sets wizard.yaml keys by dotted path, commits that, opens the real
 // Factory Wizard on it, and gives a shot() that saves numbered screenshots in DEMO_SHOTS. eShop's Web project fetches client libraries from
 // cdnjs when it builds, so agent_hosts gets its two hosts on top of the defaults, as an adopter would add it. On Windows the Wizard keeps the
-// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it.
+// real APPDATA: in a fresh one, parallel NuGet restores race to write NuGet.Config and break it. askLead waits up to ms for the lead's box,
+// since a local agent can take minutes to start.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
+import type { Page } from "playwright-core";
 import { openWizard, pickProject, type Wizard } from "../feature/wizard.ts";
 import { DEFAULT_CONFIG } from "../../wizard/server/config.ts";
 
@@ -50,4 +52,15 @@ export async function startRun(agent: string, settings: Record<string, unknown>)
   await pickProject(wizard.page, "eshop");
   await shot("project");
   return { wizard, repo, shots, shot };
+}
+
+export async function askLead(page: Page, text: string, ms: number): Promise<void> {
+  const lead = page.locator("wizard-lead");
+  const start = lead.getByRole("button", { name: "Start lead for eshop" });
+  if (await start.isVisible()) await start.click();
+  const box = lead.getByRole("textbox", { name: "Message the lead" });
+  for (const end = Date.now() + ms; !(await box.isEditable()); await page.waitForTimeout(2000))
+    if (Date.now() > end) throw new Error(`The lead was not ready in ${ms / 60_000} minutes`);
+  await box.fill(text);
+  await lead.getByRole("button", { name: "Send", exact: true }).click();
 }
