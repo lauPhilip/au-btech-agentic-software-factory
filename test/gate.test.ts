@@ -1,9 +1,8 @@
 // Tests for the Wizard zone gate (wizard/server/gate.ts): auto zones act on their own, manual zones and sensitive calls ask, closed zones refuse.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import type * as acp from "@agentclientprotocol/sdk";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { forPeople, judge, modeOf, once, pickOption, zoneFor, type AutonomyMap } from "../wizard/server/gate.ts";
