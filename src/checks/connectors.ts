@@ -10,7 +10,7 @@ import { longLived } from "../credentials.js";
 import { placeholders } from "../connector-settings.js";
 
 export const TOOL_CLASSES = ["read", "write", "irreversible", "deny"] as const;
-export type ToolClass = (typeof TOOL_CLASSES)[number];
+type ToolClass = (typeof TOOL_CLASSES)[number];
 
 interface Field {
   label: string;
