@@ -2,7 +2,7 @@
 // and adds or removes a connector, which also writes its tool policy to factory/permissions.json so the gate knows each tool's class.
 // Adding or removing one from the Store is a person's action and goes in the event log. With a host proxy, each connector gets proxy
 // settings so it can only reach its own hosts. Settings, keys and secrets come from the Wizard's vault (keys.ts), or are minted fresh when connector.yaml names
-// a mint command, with ${NAME} filled from settings; secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment
+// a mint command, with ${NAME} filled from settings (keys a mint hands back, such as a rotated refresh token, are saved if listed); secretNames lists every secret a connector or deploy names, so the Wizard can take them out of the environment
 // agents inherit. The Store's Connect form saves settings and keys through connector.keys and connector.save, and logs connector.connected.
 // connector.test starts one connector the way a thread would (vault, mint, host proxy) and calls its check tool, a harmless read.
 // A connector whose run command is "factory" (a script connector, see src/scripts.ts) runs on the factory CLI that ships with the Wizard.
@@ -67,7 +67,8 @@ function mintedOrEmpty(c: Connector, vault: Vault, repo: string): Record<string,
     const settings = vault.settings(c);
     const values = vault.values(c);
     const mint = Object.fromEntries(Object.entries(c.mint ?? {}).map(([n, command]) => [n, fill(command, settings)]));
-    return { ...settings, ...resolveSecrets(c.secrets, mint, values, repo, undefined, undefined, values).env };
+    const save = (keys: Record<string, string>) => vault.save(c, {}, Object.fromEntries(Object.entries(keys).filter(([n]) => n in (c.keys ?? {}))));
+    return { ...settings, ...resolveSecrets(c.secrets, mint, values, repo, undefined, undefined, values, save).env };
   } catch (err) {
     console.error(`connector ${c.name}: ${(err as Error).message}`);
     return {};

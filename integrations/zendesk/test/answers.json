@@ -1,0 +1,48 @@
+{
+  "note": "Shaped from Zendesk's Support API docs, not recorded from a live account.",
+  "env": { "ZENDESK_SUBDOMAIN": "factory-test", "ZENDESK_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "zendesk_who_am_i",
+      "args": {},
+      "url": "https://factory-test.zendesk.com/api/v2/users/me.json",
+      "answer": { "user": { "id": 1, "name": "Factory Admin", "role": "admin" } },
+      "result": { "user": { "id": 1, "name": "Factory Admin", "role": "admin" } }
+    },
+    {
+      "tool": "zendesk_list_tickets",
+      "args": { "size": 2, "after": "xc" },
+      "url": "https://factory-test.zendesk.com/api/v2/tickets.json?page%5Bsize%5D=2&page%5Bafter%5D=xc",
+      "answer": { "tickets": [{ "id": 35, "subject": "Help" }], "meta": { "has_more": true, "after_cursor": "xd" } },
+      "result": { "tickets": [{ "id": 35, "subject": "Help" }], "meta": { "has_more": true, "after_cursor": "xd" } }
+    },
+    {
+      "tool": "zendesk_list_ticket_comments",
+      "args": { "id": 35 },
+      "url": "https://factory-test.zendesk.com/api/v2/tickets/35/comments.json?page%5Bsize%5D=20",
+      "answer": { "comments": [{ "id": 9, "body": "My order is late" }], "meta": { "has_more": false } },
+      "result": { "comments": [{ "id": 9, "body": "My order is late" }], "meta": { "has_more": false } }
+    },
+    {
+      "tool": "zendesk_search",
+      "args": { "query": "type:ticket status:open" },
+      "url": "https://factory-test.zendesk.com/api/v2/search.json?query=type%3Aticket+status%3Aopen&per_page=20",
+      "answer": { "results": [{ "id": 35, "result_type": "ticket" }], "count": 1 },
+      "result": { "results": [{ "id": 35, "result_type": "ticket" }], "count": 1 }
+    }
+  ],
+  "variants": [
+    {
+      "env": { "ZENDESK_SUBDOMAIN": "other-sandbox", "ZENDESK_TOKEN": "t2" },
+      "headers": { "authorization": "Bearer t2" },
+      "url": "https://other-sandbox.zendesk.com/api/v2/users/me.json"
+    }
+  ],
+  "refused": [
+    { "tool": "zendesk_get_ticket", "args": { "id": "35/../../users" }, "match": "whole number" },
+    { "tool": "zendesk_list_tickets", "args": { "size": 500 }, "match": "at most 100" },
+    { "tool": "zendesk_search", "args": {}, "match": "needs \"query\"" }
+  ],
+  "missing": "set ZENDESK_SUBDOMAIN, ZENDESK_TOKEN"
+}
