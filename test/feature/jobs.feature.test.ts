@@ -1,11 +1,11 @@
 // Feature test for tool jobs: the real Wizard opens a repo with a script connector and two tool jobs. On its first look the read job calls
 // the script with no agent, logs job.ran and saves the result in .factory/jobs/. The write job is refused, because the connector's zone is
-// manual, and its script never runs.
+// manual, and its script never runs. The Triggers page lists both jobs, and Run now runs the read job again as a person.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { openWizard, until, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 const connector = `name: erp
 description: ERP reports from our own scripts
@@ -28,6 +28,16 @@ const jobs = `triggers:
   - { name: Add note, on: every, then: tool, minutes: 5, tool: erp/erp_note, args: { item: A-100 } }
 `;
 let wizard: Wizard;
+type Event = { type: string; actor: string; data: Record<string, unknown> };
+const events = (): Event[] => {
+  const log = join(wizard.repo, ".factory/wizard/jobs.jsonl");
+  return existsSync(log)
+    ? readFileSync(log, "utf8")
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as Event)
+    : [];
+};
 
 before(async () => {
   wizard = await openWizard({
@@ -61,4 +71,32 @@ test("a read job runs without an agent and a write job in a manual zone is refus
   const saved = JSON.parse(readFileSync(join(wizard.repo, ".factory/jobs/stock-check.json"), "utf8")) as { ok: boolean; text: string };
   assert.deepEqual([saved.ok, JSON.parse(saved.text)], [true, { item: "A-100", on_hand: 42 }]);
   assert.equal(existsSync(join(wizard.repo, "integrations/erp/noted")), false);
+});
+
+test("the Triggers page lists tool jobs, and Run now runs one as a person", async () => {
+  const { page } = wizard;
+  await openPage(page, "Triggers");
+  const table = page.getByRole("table", { name: "Triggers" });
+  await table
+    .getByRole("row", { name: /Stock check/ })
+    .getByText(/every 5 min/)
+    .waitFor();
+  await table
+    .getByRole("row", { name: /Add note/ })
+    .getByText(/refused: write tool/)
+    .waitFor();
+  await table.getByRole("button", { name: "Run Stock check now" }).click();
+  const after = await until(
+    async () => events(),
+    (e) => e.some((x) => x.actor === "human"),
+    30_000,
+  );
+  assert.deepEqual(
+    after.filter((e) => e.actor === "human").map((e) => [e.type, e.data.job, e.data.by]),
+    [["job.ran", "Stock check", "person"]],
+  );
+  await table
+    .getByRole("row", { name: /Stock check/ })
+    .getByText(/^2 runs$/)
+    .waitFor();
 });
