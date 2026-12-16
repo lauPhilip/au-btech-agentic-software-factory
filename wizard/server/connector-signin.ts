@@ -2,8 +2,8 @@
 // and RFC 7636), such as QuickBooks or Xero's free plan. The Wizard opens the system browser, waits for the redirect on
 // http://localhost:<port>/callback (only on the loopback addresses), checks the state, swaps the code for tokens and saves the refresh
 // token encrypted in the vault. Values the system adds to the redirect, such as QuickBooks' company id, can be saved as settings.
-// After that the connector's mint (`factory token oauth --refresh`) keeps the refresh token fresh. FACTORY_WIZARD_BROWSER names another
-// browser command; feature tests use it to play the browser.
+// After that the connector's mint (`factory token oauth --refresh`) keeps the refresh token fresh. FACTORY_WIZARD_BROWSER names a Node
+// script that gets the URL in place of the system browser; feature tests use it to play the browser.
 import { createServer, type Server } from "node:http";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
