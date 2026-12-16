@@ -16,7 +16,7 @@ test("the first-run steps tick from the app's own state, and Today lists open th
   );
   assert.deepEqual(
     steps(initial).map((s) => s.page),
-    ["project", "project", undefined, "workbench"],
+    ["project", "settings", undefined, "workbench"],
   );
   const ready = {
     ...initial,
