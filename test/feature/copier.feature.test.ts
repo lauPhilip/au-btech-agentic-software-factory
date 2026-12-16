@@ -1,5 +1,6 @@
 // Feature tests for copier.yml: copies this template with the real Copier into a temp repo that already has its own LICENSE, README and
-// .gitignore, the way an adopter does, and checks what lands (config, not our tooling) and that `factory init` then fills in the answers. A new file because no existing test runs Copier. Needs uv on the PATH; CI installs it for the Linux and Windows jobs.
+// .gitignore, the way an adopter does, and checks what lands (config, not our tooling) and that `factory init` then fills in the answers.
+// The last test runs `factory setup`, which does the copy, init, baseline and checks in one command on a new factory-setup branch. A new file because no existing test runs Copier. Needs uv on the PATH; CI installs it for the Linux and Windows jobs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -36,7 +37,7 @@ test("copier keeps the adopter's LICENSE, README, .gitignore and .gitattributes,
   assert.ok(existsSync(join(dir, "AGENTS.md")));
 });
 
-test("copier leaves out this project's own licence, community files, specs and tooling, and adds the checks and depends-on workflows", () => {
+test("copier leaves out this project's own licence, community files, specs, tooling and lint files, keeps connector code, and adds the checks and depends-on workflows", () => {
   const dir = adopterRepo({});
   copy(dir);
   const ours = ["LICENSE", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "GOVERNANCE.md", "SECURITY.md", "CITATION.cff", "CHANGELOG.md"];
@@ -54,6 +55,9 @@ test("copier leaves out this project's own licence, community files, specs and t
   assert.equal(order.jobs["depends-on"].steps.at(-1).run, "npm run factory -- depends-on");
   assert.equal(order.concurrency.group, "depends-on-${{ github.event.pull_request.number }}");
   for (const folder of ["rules", "skills", "factory", "docs", "integrations"]) assert.ok(existsSync(join(dir, folder)), folder);
+  for (const file of ["eslint-suppressions.json", ".prettierignore", ".dependency-cruiser.cjs"]) assert.ok(!existsSync(join(dir, file)), file);
+  assert.ok(existsSync(join(dir, "integrations/hubspot/src/server.mts")), "connectors keep their code");
+  assert.ok(existsSync(join(dir, "integrations/_lib/http.mts")));
   assert.deepEqual(readdirSync(join(dir, "specs")).sort(), ["README.md", "templates"]);
   assert.ok(existsSync(join(dir, "specs/templates/proposal.md")));
 });
@@ -86,4 +90,21 @@ test("factory init puts the Copier owner and starting mode in CODEOWNERS and the
     { cwd: dir },
   );
   execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), "check", "writing", "HEAD~1..HEAD"], { cwd: dir, stdio: "pipe" });
+});
+
+test("factory setup copies, fills in and checks the factory in one command, on a factory-setup branch", () => {
+  const dir = adopterRepo({ "README.md": "# Shop\n" });
+  const args = ["setup", "--organisation", "Acme", "--owner", "@acme/platform", "--ref", "HEAD", "--template", ROOT];
+  const out = execFileSync(process.execPath, ["--import", TSX, join(ROOT, "src/cli.ts"), ...args], { cwd: dir, encoding: "utf8" });
+  for (const line of [
+    "✓ Make branch factory-setup",
+    "✓ Copy the factory with Copier",
+    "✓ Add the factory CLI (skipped)",
+    "✓ Fill in owner and zones",
+    "✓ Run every check",
+  ])
+    assert.ok(out.includes(line), `${line}\n${out}`);
+  assert.equal(execFileSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: dir, encoding: "utf8" }).trim(), "factory-setup");
+  assert.match(readFileSync(join(dir, ".github/CODEOWNERS"), "utf8"), /^\*\s+@acme\/platform$/m);
+  assert.equal(readFileSync(join(dir, "README.md"), "utf8"), "# Shop\n");
 });

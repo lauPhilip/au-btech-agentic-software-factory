@@ -2,6 +2,7 @@
 # It builds, installs and feature-tests the Windows setup .exe, the Mac .dmg and the Linux .deb and AppImage (installer.yml), then tags the commit
 # v<version> and makes a GitHub release with the pixel banner, the notes from CHANGELOG.md (src/release/notes.ts), those four files and SHA256SUMS.txt. The installed Wizard's
 # update notice reads this release. It stops if the version does not match package.json, the tag already exists, or the changelog has no notes.
+# The Wizard's auto-update reads latest.yml (Windows) and latest-linux.yml, and the .exe.blockmap for smaller downloads, so those go on the release too.
 name: Release
 
 on:
@@ -72,6 +73,10 @@ jobs:
             -o -name "Factory-Wizard-$VERSION-linux-amd64.deb" -o -name "Factory-Wizard-$VERSION-linux-x86_64.AppImage" \) -exec cp {} pub/ \;
           test "$(ls pub | wc -l)" -eq 4 || { ls -R out; echo "expected 4 install files"; exit 1; }
           (cd pub && sha256sum * > ../SHA256SUMS.txt)
+          mkdir upd
+          find out -type f \( -name latest.yml -o -name latest-linux.yml -o -name "Factory-Wizard-Setup-$VERSION.exe.blockmap" \) -exec cp {} upd/ \;
+          test "$(ls upd | wc -l)" -eq 3 || { ls -R out; echo "expected latest.yml, latest-linux.yml and the blockmap"; exit 1; }
+          grep -qx "version: $VERSION" upd/latest.yml && grep -qx "version: $VERSION" upd/latest-linux.yml || { echo "update files are not $VERSION"; exit 1; }
           node --experimental-strip-types src/release/notes.ts "$VERSION" "$GITHUB_REPOSITORY" > notes.md
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Factory Wizard $VERSION" --notes-file notes.md \
-            pub/* SHA256SUMS.txt out/brand/banner.png
+            pub/* upd/* SHA256SUMS.txt out/brand/banner.png
