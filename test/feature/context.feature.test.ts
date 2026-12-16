@@ -135,7 +135,10 @@ test(
         .filter((l) => /^(issue|pr) /.test(l)),
       ["issue create", "pr create"],
     );
-    assert.ok((await page.evaluate(() => (window as unknown as { busy: string[] }).busy)).includes("Sharing|3"), "Share shows the loading ticker while it works");
+    assert.ok(
+      (await page.evaluate(() => (window as unknown as { busy: string[] }).busy)).includes("Sharing|3"),
+      "Share shows the loading ticker while it works",
+    );
     const files = execFileSync("git", ["--git-dir", join(fake, "origin.git"), "diff", "--name-only", "HEAD", "context/demo-5"], { encoding: "utf8" });
     assert.deepEqual(files.trim().split("\n"), ["factory/projects/demo/notes/plan.md", "factory/projects/demo/project.yaml"]);
   },

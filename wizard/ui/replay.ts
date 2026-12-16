@@ -16,12 +16,14 @@ export function replayView(replay: ReplayState | undefined, send: (e: DeskEvent)
   const runs = replay?.runs ?? [];
   return html`<h3>Replay</h3>
     <p>Replays your own merged changes with an agent. The changes' own tests judge the result. Use it before you change the default agent or model.</p>
-    ${runs.length === 0
-      ? html`<p>No replay runs yet.</p>`
-      : html`<table aria-label="Replay runs">
+    ${
+      runs.length === 0
+        ? html`<p>No replay runs yet.</p>`
+        : html`<table aria-label="Replay runs">
           <thead><tr><th>When</th><th>Agent</th><th>Solved</th><th>Median minutes</th></tr></thead>
           <tbody>${runs.map((r) => html`<tr><td>${r.at.slice(0, 16).replace("T", " ")}</td><td>${r.agent}${r.model ? ` (${r.model})` : ""}</td><td>${r.solved} of ${r.changes.length}</td><td>${median(r.changes.map((c) => c.minutes))}</td></tr>`)}</tbody>
-        </table>`}
+        </table>`
+    }
     ${replay?.text ? html`<pre class="label">${replay.text}</pre>` : nothing}
     <button class="button" type="button" ?disabled=${replay?.running} aria-busy=${replay?.running ? "true" : "false"} @click=${() => send({ type: "replay.run", data: { count: 10 } })}>${replay?.running ? busy("Replaying") : "Replay 10 changes"}</button>`;
 }

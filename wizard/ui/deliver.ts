@@ -46,28 +46,41 @@ export function deliverTab(state: DeliverState | undefined, send: Send): Templat
   return html`<div class="document deliver">
     <p>Deploys run the commands in factory/delivery.yaml. Only a person starts one; agents cannot.</p>
     ${state.error ? html`<p class="warn">${state.error}</p>` : nothing}
-    ${state.environments.length > 0
-      ? html`<table class="grid" aria-label="Environments">
+    ${
+      state.environments.length > 0
+        ? html`<table class="grid" aria-label="Environments">
           <thead><tr><th>Environment</th><th>Running</th><th>Waiting</th><th></th></tr></thead>
           <tbody>${state.environments.map((e) => row(e, running !== undefined, send))}</tbody>
         </table>
-        <p>${state.environments.filter((e) => e.auto).map((e) => e.name).join(", ") || "No environment"} may roll back on its own when every zone the change touched is auto. The rest ask you.</p>`
-      : nothing}
+        <p>${
+          state.environments
+            .filter((e) => e.auto)
+            .map((e) => e.name)
+            .join(", ") || "No environment"
+        } may roll back on its own when every zone the change touched is auto. The rest ask you.</p>`
+        : nothing
+    }
     ${running ? html`<p>${note(`Working on ${running}`)}</p>` : nothing}
-    ${ask
-      ? html`<div class="card" role="alertdialog" aria-label="Roll back?">
+    ${
+      ask
+        ? html`<div class="card" role="alertdialog" aria-label="Roll back?">
           <p><b>${ask.question}</b></p>
           <div class="entry__actions">
             <button type="button" class="button" @click=${() => send({ type: "deliver.answer", data: { env: ask.env, yes: true } })}>Roll back now</button>
             <button type="button" class="button" @click=${() => send({ type: "deliver.answer", data: { env: ask.env, yes: false } })}>Leave it</button>
           </div>
         </div>`
-      : nothing}
-    ${result
-      ? html`<h3>${result.ok ? "✓" : "✗"} ${result.env}${result.sha ? html` at <code>${short(result.sha)}</code>` : nothing}</h3>
+        : nothing
+    }
+    ${
+      result
+        ? html`<h3>${result.ok ? "✓" : "✗"} ${result.env}${result.sha ? html` at <code>${short(result.sha)}</code>` : nothing}</h3>
           ${result.reason ? html`<p>${result.reason}</p>` : nothing}
-          <ul class="deliver__steps">${result.steps.map((s) => html`<li class=${s.ok ? "ok" : "error"}>${s.ok ? "✓" : "✗"} ${s.name}: <code>${s.command}</code>
-            ${s.ok ? nothing : html`<details><summary>Show details</summary><div class="review__detail">${s.output.trim().split("\n").slice(-6).join("\n")}</div></details>`}</li>`)}</ul>`
-      : nothing}
+          <ul class="deliver__steps">${result.steps.map(
+            (s) => html`<li class=${s.ok ? "ok" : "error"}>${s.ok ? "✓" : "✗"} ${s.name}: <code>${s.command}</code>
+            ${s.ok ? nothing : html`<details><summary>Show details</summary><div class="review__detail">${s.output.trim().split("\n").slice(-6).join("\n")}</div></details>`}</li>`,
+          )}</ul>`
+        : nothing
+    }
   </div>`;
 }
