@@ -4,7 +4,7 @@
 // done-with-gaps. A person may open a held PR anyway with a reason, which is logged as proof.override. Every hold message starts with "Proof:".
 // autoVerify says when Verify should start by itself: all checks pass at a clean commit, every changed file is in an auto zone, and no
 // verdict or verifier exists for that commit yet. proveVerdict runs the proof checker (proof.ts) when a verifier's verdict comes in, saves
-// the record and logs proof.checked. afterPr labels a draft PR with gaps.
+// the record and logs proof.checked. proofGate and afterPr wrap the draft PR: the hold or the logged override, then the label for gaps.
 import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -118,6 +118,13 @@ export async function proveVerdict(
   deps.log(author.id, "proof.checked", record);
   deps.hub.broadcast({ type: "proof.checked", session: author.id, data: record });
   return record;
+}
+
+export function proofGate(s: Proved, commit: string, reason: string | undefined, log: Log): void {
+  const hold = proofHold(s.proof, commit, false);
+  if (!hold) return;
+  if (!reason?.trim()) throw new Error(hold);
+  log(s.id, "proof.override", { commit, hold, reason: reason.trim(), by: "human" }, { actor: "human" });
 }
 
 export async function afterPr(s: Proved & { worktree: string }, commit: string, url: string): Promise<void> {

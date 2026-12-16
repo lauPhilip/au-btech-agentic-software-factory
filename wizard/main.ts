@@ -4,7 +4,7 @@
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
-// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
+// At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/shell-path.ts).
 // It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
@@ -32,6 +32,7 @@ import { setMineRoot } from "./server/mine.ts";
 import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
+import { fixPath } from "./server/shell-path.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install, readLocks } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
@@ -133,6 +134,7 @@ function openWindow(hub: Hub): void {
 function main(): void {
   const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" } }, strict: false });
   const flag = typeof values.repo === "string" ? values.repo : undefined;
+  fixPath(app.isPackaged);
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
