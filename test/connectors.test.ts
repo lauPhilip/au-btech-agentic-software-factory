@@ -7,7 +7,7 @@ import { checkConnector, loadConnector } from "../src/checks/connectors.ts";
 import { newIntegration, serverEntry, toolPolicy } from "../src/integrations.ts";
 import { checkContract, compareTools } from "../src/checks/contract.ts";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -20,7 +20,6 @@ import { counts, filterConnectors } from "../wizard/ui/store.ts";
 import { AGENT, allowed, startProxy } from "../wizard/server/proxy.ts";
 import { request } from "node:http";
 import { createServer as tcpServer } from "node:net";
-import { spawn } from "node:child_process";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { CLI } from "./cli-repo.ts";
 

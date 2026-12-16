@@ -10,8 +10,7 @@ import { AgentChoices, NO_STORE, registerChoices, storeCrypt } from "../wizard/s
 import { readConfig } from "../wizard/server/sessions.ts";
 import { createProject, originRepo, readProject, setProjectAgent } from "../wizard/server/projects.ts";
 import { checkSetup, onPath } from "../wizard/server/setup.ts";
-import { cpSync, existsSync } from "node:fs";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { addRecent, isFactoryRepo, MAX_RECENT, readRecent, startRepo } from "../wizard/server/repos.ts";
 import { tmpdir } from "node:os";

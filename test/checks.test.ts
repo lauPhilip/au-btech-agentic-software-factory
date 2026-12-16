@@ -2,7 +2,7 @@
 // The zone gate is in test/gate.test.ts, factory check output and proposals in test/factory.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { checkCommit, checkCommits } from "../src/checks/commits.ts";
 import { checkPrSize } from "../src/checks/pr-size.ts";
 import { checkFile, isCodeFile } from "../src/checks/files.ts";
@@ -13,7 +13,6 @@ import { initial, reduce } from "../wizard/ui/state.ts";
 import type { DeskEvent as Action } from "../wizard/ui/types.ts";
 import * as acp from "@agentclientprotocol/sdk";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync as readText, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
