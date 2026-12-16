@@ -9,7 +9,7 @@ import { delimiter, join } from "node:path";
 import { parse } from "yaml";
 import { readScripts, scriptOf } from "./init.js";
 
-export type Level = "ok" | "warn" | "block";
+type Level = "ok" | "warn" | "block";
 
 export interface Item {
   name: string;
