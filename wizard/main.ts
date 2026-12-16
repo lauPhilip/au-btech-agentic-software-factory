@@ -25,6 +25,7 @@ import { IssuePoller } from "./server/poll.ts";
 import { EVERY, MergeWatch } from "./server/merge-watch.ts";
 import { ghComment } from "./server/changes.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
+import { repoJobs } from "./server/jobs.ts";
 import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerTriggers } from "./server/triggers-view.ts";
 import { registerDeliver } from "./server/deliver.ts";
@@ -36,7 +37,7 @@ import { registerReplay } from "./server/replay.ts";
 import { registerModels } from "./server/models.ts";
 import { checkSetup, registerSetup } from "./server/setup.ts";
 import { fixPath } from "./server/shell-path.ts";
-import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
+import { AgentChoices, registerChoices, storeCrypt } from "./server/choices.ts";
 import { direct, install, readLocks } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
 import { electronCapture, electronPlay } from "./capture.ts";
@@ -208,14 +209,8 @@ function start(repo: string): void {
   leads.register();
   const brake = new Brake(repo, hub, () => stopThreads(sessions, approvals), log);
   brake.register();
-  const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), {
-    encrypt: (text) => {
-      if (!safeStorage.isEncryptionAvailable()) throw new Error(NO_STORE);
-      return safeStorage.encryptString(text).toString("base64");
-    },
-    decrypt: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
-  });
-  choices.apply(config.agents);
+  const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), storeCrypt(safeStorage));
+  void choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
   registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
@@ -242,11 +237,11 @@ function start(repo: string): void {
     approvals.declineAll();
     await Promise.all([sessions.closeAll(), leads.closeAll()]);
   };
-  const forget = () => {
-    choices.signOut(config.agents);
+  const forget = async () => {
+    await choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || night.busy() || triggers.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
@@ -283,8 +278,10 @@ function start(repo: string): void {
     log,
   });
   hub.attach((e) => triggers.onEvent(e));
-  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }));
-  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
+  const jobs = repoJobs(repo, () => readConfig(repo).triggers ?? [], vault, proxy, log);
+  const runNow = (name: string) => (brake.stopped() ? Promise.reject(new Error("the factory is stopped")) : jobs.runNow(name));
+  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }), { runNow, paused: (n) => jobs.paused(n) });
+  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick(), jobs.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
   const merges = new MergeWatch(gh, ghComment);
