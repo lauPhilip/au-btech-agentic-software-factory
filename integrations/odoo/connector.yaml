@@ -1,0 +1,40 @@
+# Odoo connector: ERP, read only, through the JSON-2 API of Odoo 19 or later, with an API key for one user.
+# Odoo reads over POST (search_read); every body is built by the tool. API keys last at most three months, so set rotate_by once reviewed.
+name: odoo
+description: Odoo ERP (contacts, products, sales orders, invoices and bills, accounts), read only, through the JSON-2 API
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/odoo/src/server.mts"]
+hosts:
+  - "${ODOO_HOST}"
+settings:
+  ODOO_HOST: { label: Host, help: "Your test database's host, such as mycompany-test.odoo.com" }
+  ODOO_DB: { label: Database, help: "Only if the server has more than one database" }
+keys:
+  ODOO_API_KEY: { label: API key, help: "Odoo, My Profile, Account Security, New API Key. Pick a short duration" }
+secrets:
+  - ODOO_API_KEY
+check: odoo_who_am_i
+
+tools:
+  read:
+    - odoo_who_am_i
+    - odoo_list_partners
+    - odoo_list_products
+    - odoo_list_sale_orders
+    - odoo_list_invoices
+    - odoo_list_accounts
+    - odoo_read_record
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - odoo_list_partners
+    - odoo_list_sale_orders
+    - odoo_list_invoices
+    - odoo_read_record
