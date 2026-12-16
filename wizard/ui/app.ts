@@ -8,6 +8,7 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import logo from "../../brand/logo/twin-stacks.svg";
 import { githubText, Store, type Bridge } from "./state.ts";
+import { npxBroken, repairItem, setupItem } from "./tools.ts";
 import { announce, waiting, watch } from "./attention.ts";
 import { aboutWindow } from "./about.ts";
 import { brakeBar } from "./brake.ts";
@@ -68,11 +69,12 @@ function githubLine(state: typeof store.state): TemplateResult | typeof nothing 
 function setupBar(state: typeof store.state): TemplateResult | typeof nothing {
   const missing = (state.setup ?? []).filter((item) => !item.ok);
   const github = githubLine(state);
-  if (missing.length === 0 && github === nothing) return nothing;
+  const broken = npxBroken(state.agents);
+  if (missing.length === 0 && github === nothing && !broken) return nothing;
   const again = () => ["setup.get", "github.get"].forEach((type) => store.send({ type }));
   return html`<aside class="setup" aria-label="Setup">
     <strong>Missing on this computer</strong>
-    <ul>${missing.map((item) => html`<li><b>${item.name}:</b> ${item.fix}</li>`)}${github}</ul>
+    <ul>${missing.map((item) => setupItem(item, store.send.bind(store)))}${github}${broken ? repairItem(store.send.bind(store)) : nothing}</ul>
     <button class="button" type="button" @click=${again}>Check again</button>
   </aside>`;
 }
