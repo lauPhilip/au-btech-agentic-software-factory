@@ -1,6 +1,8 @@
 // Agent sign-in for the Wizard: starts each agent profile, asks over ACP how you can sign in and whether you already are, and runs a sign-in.
 // Terminal sign-ins run the agent's own login in a console window you can type in; agent-side sign-ins go through ACP authenticate.
-// Each agent is checked on its own with a time limit, so one slow or stuck agent never blocks the others.
+// Each agent is checked on its own with a time limit, so one slow or stuck agent never blocks the others. Profiles that run the
+// same command (say claude and local, both `npx -y <package>`) are checked one after another: two npx installs at once race into
+// one cache folder and can leave the package half installed.
 import { spawn } from "node:child_process";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentProfile, Agents } from "./agents.ts";
@@ -62,13 +64,19 @@ function methodOf(m: acp.AuthMethod): SignInMethod {
 export async function probe(connect: Connect, name: string, profile: AgentProfile, cwd: string, ms = 60_000): Promise<AgentStatus> {
   const status: AgentStatus = { name, local: profile.local, state: "unknown", accounts: [], methods: [], key: !!profile.keyEnv, model: !!profile.modelEnv };
   try {
-    await talk(connect, profile, cwd, async (context, init) => {
-      status.methods = (init.authMethods ?? []).map(methodOf);
-      if (!init.agentCapabilities?.auth?.status) return;
-      const answer = await context.request(acp.methods.agent.auth.status, {});
-      status.state = answer.state;
-      status.accounts = (answer.accounts ?? []).map((a) => a.email ?? a.name ?? a.label);
-    }, ms);
+    await talk(
+      connect,
+      profile,
+      cwd,
+      async (context, init) => {
+        status.methods = (init.authMethods ?? []).map(methodOf);
+        if (!init.agentCapabilities?.auth?.status) return;
+        const answer = await context.request(acp.methods.agent.auth.status, {});
+        status.state = answer.state;
+        status.accounts = (answer.accounts ?? []).map((a) => a.email ?? a.name ?? a.label);
+      },
+      ms,
+    );
   } catch (err) {
     status.error = (err as Error).message;
   }
@@ -100,8 +108,20 @@ export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: C
   const send = (reply: (e: { type: string; data: unknown }) => void) => {
     const profiles = Object.entries(agents.profiles);
     const mark = (s: AgentStatus): AgentStatus => (s.name === agents.default ? { ...s, default: true } : s);
-    reply({ type: "agents", data: profiles.map(([name, p]): AgentStatus => mark({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv })) });
-    for (const [name, p] of profiles) void probe(connect, name, p, cwd, checkSeconds * 1000).then((s) => reply({ type: "agents.one", data: mark(s) }));
+    reply({
+      type: "agents",
+      data: profiles.map(([name, p]): AgentStatus =>
+        mark({ name, local: p.local, state: "checking", accounts: [], methods: [], key: !!p.keyEnv, model: !!p.modelEnv }),
+      ),
+    });
+    const queues = new Map<string, Promise<unknown>>();
+    for (const [name, p] of profiles) {
+      const key = [p.command, ...p.args].join(" ");
+      const next = (queues.get(key) ?? Promise.resolve())
+        .then(() => probe(connect, name, p, cwd, checkSeconds * 1000))
+        .then((s) => reply({ type: "agents.one", data: mark(s) }));
+      queues.set(key, next);
+    }
   };
   hub.on("agents.get", (_e, reply) => send(reply));
   hub.on("agents.signin", (e, reply) => {
