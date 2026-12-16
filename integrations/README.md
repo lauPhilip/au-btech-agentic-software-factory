@@ -56,7 +56,9 @@ This copies `_templates/typescript/` to `integrations/<name>/` and fills in the 
 3. Write `feature-map.md` with the people who know the system.
 4. Run `npm run factory -- integrations verify <name>` until it passes.
 
-A connector can be in any language. Only TypeScript has a template so far. For another language, copy the folder by hand and change `run`.
+A connector can be in any language. To turn your own scripts into tools with no server code, use the scripts template: `npm run factory -- integrations new <name> scripts`. See [Your own tools and tool jobs](../docs/tools.md).
+
+Only TypeScript has a server template so far. For another language, copy the folder by hand and change `run`.
 
 ## Adding a module
 

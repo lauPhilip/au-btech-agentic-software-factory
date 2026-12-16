@@ -33,7 +33,7 @@ Read more:
 
 - [Adoption guide](docs/adoption-guide.md): use it in a repo you already have.
 - [Factory Wizard](docs/wizard.md): the desktop app that runs agents under the rules.
-- [Install](docs/install.md): set it up on Windows.
+- [Install](docs/install.md): set it up on Windows, Mac or Linux.
 - [Code signing policy](docs/code-signing.md): how builds are signed, and what the Wizard sends over the network.
 
 ## Contributing

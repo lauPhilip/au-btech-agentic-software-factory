@@ -2,7 +2,7 @@
 // page from factory/wizard.yaml at each width, and save PNGs and console errors under .factory/wizard/evidence/<thread>/. The capture itself
 // is passed in (a hidden Electron window in the Wizard), so this file has no Electron code and a shared runner could pass its own.
 // sessions.ts calls shootLater when a person presses Verify.
-// The UI gets each shot as a data URL; the log keeps only the paths.
+// The UI gets each shot as a data URL; the log keeps only the paths. storyboard.ts reuses its app start and wait helpers.
 // A side starts the app only once nothing answers at the URL, so it never shoots the other side's app while that one still stops.
 // Every wait has a limit (wait_seconds, and at most 15 s for the old app to stop), and so does each capture, so a stuck page or a hidden
 // window that never paints ends as an error in the record, never as a silent hang.
@@ -10,6 +10,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { changedFiles } from "./related.ts";
+import type { Play } from "./storyboard.ts";
 
 export interface ShotsConfig {
   start: string;
@@ -20,7 +21,7 @@ export interface ShotsConfig {
   waitSeconds: number;
 }
 
-export type Capture = (url: string, width: number) => Promise<{ png: Buffer; console: string[] }>;
+export type Capture = ((url: string, width: number) => Promise<{ png: Buffer; console: string[] }>) & { play?: Play };
 
 export interface Shot {
   side: "before" | "after";
@@ -80,7 +81,7 @@ async function answers(url: string): Promise<boolean> {
   }
 }
 
-async function waitFree(url: string, seconds: number): Promise<void> {
+export async function waitFree(url: string, seconds: number): Promise<void> {
   const until = Date.now() + Math.min(seconds, 15) * 1000;
   while (await answers(url)) {
     if (Date.now() > until) throw new Error(`something else still answers at ${url}`);
@@ -88,7 +89,7 @@ async function waitFree(url: string, seconds: number): Promise<void> {
   }
 }
 
-async function waitUp(url: string, seconds: number): Promise<void> {
+export async function waitUp(url: string, seconds: number): Promise<void> {
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
     try {
@@ -109,7 +110,7 @@ function limit<T>(work: Promise<T>, seconds: number, what: string): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-function serve(command: string, cwd: string): () => void {
+export function serve(command: string, cwd: string): () => void {
   const windows = process.platform === "win32";
   const child = spawn(command, { cwd, shell: true, stdio: "ignore", detached: !windows });
   return () => {
