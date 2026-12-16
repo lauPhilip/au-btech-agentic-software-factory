@@ -3,8 +3,9 @@
 // per job (found by a hidden line in open `factory-job` issues), at most one new issue per job a day and three a day over all jobs, and the
 // factory/STOP file stops it. When the job works again and its issue is still open, one comment says so; the issue is never closed here.
 // The result text is cut to 1,000 characters, and connector secret values and things that look like keys are masked before it leaves the PC.
-// What was opened is kept in .factory/jobs/issues.json. Each step logs job.issue, job.issue_skipped or job.issue_failed.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// What was opened is kept in .factory/jobs/issues.json, written whole through a temp file so a reader never sees half of it.
+// Each step logs job.issue, job.issue_skipped or job.issue_failed.
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Gh } from "./classify.ts";
 import type { Log } from "./log.ts";
@@ -174,7 +175,8 @@ export function issueFile(repo: string): Pick<JobIssueDeps, "read" | "write"> {
     },
     write: (state) => {
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, `${JSON.stringify(state, null, 2)}\n`);
+      writeFileSync(`${path}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
+      renameSync(`${path}.tmp`, path);
     },
   };
 }

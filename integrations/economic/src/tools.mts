@@ -1,7 +1,9 @@
-// The e-conomic tools. All of them read and change nothing, so they sit under `read` in connector.yaml.
-// Every name here must be listed there; `npm run factory -- integrations verify economic` checks it.
+// The e-conomic tools. READ_TOOLS read and change nothing, so they sit under `read` in connector.yaml. createServer can also serve
+// write tools from integrations/_lib/write.mts, listed under `write`. Every name must be listed there; `npm run factory -- integrations
+// verify economic` checks it.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { callWrite, listWrites, type Writes } from "../../_lib/write.mts";
 import { itemPath, listPath, type Get } from "./api.mts";
 
 type Read = { name: string; description: string; path: string; id?: "integer" | "string" };
@@ -62,19 +64,22 @@ const text = (value: unknown, isError = false) => ({
   isError,
 });
 
-export function createServer(get: Get): Server {
+export function createServer(get: Get, writes?: Writes): Server {
   const server = new Server({ name: "economic", version: "0.1.0" }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: READ_TOOLS.map((tool) => ({
-      name: tool.name,
-      description: `${tool.description} Reads only.`,
-      inputSchema: tool.id ? idInput(tool.id) : isList(tool) ? LIST_INPUT : { type: "object" as const },
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    })),
+    tools: [
+      ...READ_TOOLS.map((tool) => ({
+        name: tool.name,
+        description: `${tool.description} Reads only.`,
+        inputSchema: tool.id ? idInput(tool.id) : isList(tool) ? LIST_INPUT : { type: "object" as const },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      })),
+      ...listWrites(writes),
+    ],
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const tool = READ_TOOLS.find((t) => t.name === request.params.name);
-    if (!tool) return text(`unknown tool "${request.params.name}"`, true);
+    if (!tool) return (await callWrite(writes, request.params.name, request.params.arguments ?? {})) ?? text(`unknown tool "${request.params.name}"`, true);
     try {
       return text(await get(pathFor(tool, request.params.arguments ?? {})));
     } catch (err) {
