@@ -1,0 +1,62 @@
+{
+  "note": "Shaped from Odoo's JSON-2 API docs, not recorded from a live database.",
+  "env": { "ODOO_HOST": "factory-test.odoo.com", "ODOO_API_KEY": "test-key" },
+  "headers": { "authorization": "bearer test-key" },
+  "calls": [
+    {
+      "tool": "odoo_who_am_i",
+      "args": {},
+      "url": "https://factory-test.odoo.com/json/2/res.users/context_get",
+      "body": {},
+      "answer": { "lang": "en_US", "tz": "Europe/Copenhagen", "uid": 7 },
+      "result": { "lang": "en_US", "tz": "Europe/Copenhagen", "uid": 7 }
+    },
+    {
+      "tool": "odoo_list_partners",
+      "args": { "domain": "[[\"is_company\", \"=\", true], [\"name\", \"ilike\", \"Adatum\"]]", "limit": 5 },
+      "url": "https://factory-test.odoo.com/json/2/res.partner/search_read",
+      "body": {
+        "domain": [
+          ["is_company", "=", true],
+          ["name", "ilike", "Adatum"]
+        ],
+        "fields": ["name", "email", "phone", "is_company", "vat", "country_id"],
+        "limit": 5,
+        "offset": 0
+      },
+      "answer": [{ "id": 14, "name": "Adatum ApS", "is_company": true }],
+      "result": [{ "id": 14, "name": "Adatum ApS", "is_company": true }]
+    },
+    {
+      "tool": "odoo_list_invoices",
+      "args": { "fields": "name, amount_total", "order": "invoice_date desc", "offset": 20 },
+      "url": "https://factory-test.odoo.com/json/2/account.move/search_read",
+      "body": { "domain": [["move_type", "!=", "entry"]], "fields": ["name", "amount_total"], "limit": 20, "offset": 20, "order": "invoice_date desc" },
+      "answer": [{ "id": 3, "name": "INV/2026/00003", "amount_total": 1250 }],
+      "result": [{ "id": 3, "name": "INV/2026/00003", "amount_total": 1250 }]
+    },
+    {
+      "tool": "odoo_read_record",
+      "args": { "model": "sale.order", "id": 42 },
+      "url": "https://factory-test.odoo.com/json/2/sale.order/read",
+      "body": { "ids": [42] },
+      "answer": [{ "id": 42, "name": "S00042", "state": "sale" }],
+      "result": [{ "id": 42, "name": "S00042", "state": "sale" }]
+    }
+  ],
+  "variants": [
+    {
+      "env": { "ODOO_HOST": "odoo.test.example.com", "ODOO_DB": "factory_test", "ODOO_API_KEY": "k2" },
+      "headers": { "authorization": "bearer k2", "x-odoo-database": "factory_test", "content-type": "application/json" },
+      "url": "https://odoo.test.example.com/json/2/res.users/context_get"
+    }
+  ],
+  "refused": [
+    { "tool": "odoo_list_partners", "args": { "domain": "name = Adatum" }, "match": "must be JSON" },
+    { "tool": "odoo_list_partners", "args": { "domain": "[[\"name\", \"=\", {\"$x\": 1}]]" }, "match": "must be a list of" },
+    { "tool": "odoo_list_products", "args": { "fields": "name; drop" }, "match": "field names" },
+    { "tool": "odoo_list_sale_orders", "args": { "order": "id; delete" }, "match": "must be like" },
+    { "tool": "odoo_read_record", "args": { "model": "res.users.apikeys", "id": 1 }, "match": "must be one of" }
+  ],
+  "missing": "set ODOO_HOST, ODOO_API_KEY"
+}

@@ -1,0 +1,43 @@
+{
+  "note": "Shaped from Oracle's NetSuite REST web services docs, not recorded from a live account.",
+  "env": { "NETSUITE_ACCOUNT": "1234567-sb1", "NETSUITE_TOKEN": "test-token" },
+  "headers": { "authorization": "Bearer test-token", "prefer": "transient" },
+  "calls": [
+    {
+      "tool": "netsuite_list_customers",
+      "args": { "q": "companyName START_WITH \"Adatum\"" },
+      "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/customer?limit=20&q=companyName+START_WITH+%22Adatum%22",
+      "answer": { "count": 1, "hasMore": false, "items": [{ "id": "107", "links": [] }], "offset": 0, "totalResults": 1 },
+      "result": { "ids": ["107"], "total": 1, "more": false }
+    },
+    {
+      "tool": "netsuite_get_record",
+      "args": { "type": "salesOrder", "id": "5521" },
+      "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/salesOrder/5521",
+      "answer": { "id": "5521", "tranId": "SO1042", "total": 1250 },
+      "result": { "id": "5521", "tranId": "SO1042", "total": 1250 }
+    },
+    {
+      "tool": "netsuite_query",
+      "args": { "q": "SELECT id, companyname FROM customer WHERE companyname LIKE 'Ada%'", "limit": 5 },
+      "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/query/v1/suiteql?limit=5",
+      "body": { "q": "SELECT id, companyname FROM customer WHERE companyname LIKE 'Ada%'" },
+      "answer": { "count": 1, "hasMore": true, "items": [{ "id": "107", "companyname": "Adatum ApS" }], "offset": 0, "totalResults": 9 },
+      "result": { "items": [{ "id": "107", "companyname": "Adatum ApS" }], "total": 9, "more": true }
+    }
+  ],
+  "variants": [
+    {
+      "env": { "NETSUITE_ACCOUNT": "7654321", "NETSUITE_TOKEN": "t2" },
+      "headers": { "authorization": "Bearer t2", "prefer": "transient" },
+      "url": "https://7654321.suitetalk.api.netsuite.com/services/rest/record/v1/customer?limit=20&q=companyName+START_WITH+%22Adatum%22"
+    }
+  ],
+  "refused": [
+    { "tool": "netsuite_query", "args": { "q": "DELETE FROM customer" }, "match": "must be one SuiteQL SELECT" },
+    { "tool": "netsuite_query", "args": { "q": "SELECT id FROM customer; SELECT 1" }, "match": "must be one SuiteQL SELECT" },
+    { "tool": "netsuite_get_record", "args": { "type": "employee", "id": "1" }, "match": "must be one of" },
+    { "tool": "netsuite_get_record", "args": { "type": "customer", "id": "1/../../x" }, "match": "internal id" }
+  ],
+  "missing": "set NETSUITE_ACCOUNT, NETSUITE_TOKEN"
+}
