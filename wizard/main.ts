@@ -6,6 +6,7 @@
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/shell-path.ts).
 // It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
+// While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
@@ -21,7 +22,10 @@ import { Classifier, ghIn, loadClassify, RepoClassifiers } from "./server/classi
 import { DEFAULT_NIGHT, NightShift, readModes, registerMorning, type NightIssue } from "./server/night.ts";
 import { readLogs } from "../src/events/export.ts";
 import { IssuePoller } from "./server/poll.ts";
+import { EVERY, MergeWatch } from "./server/merge-watch.ts";
+import { ghComment } from "./server/changes.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
+import { repoJobs } from "./server/jobs.ts";
 import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerTriggers } from "./server/triggers-view.ts";
 import { registerDeliver } from "./server/deliver.ts";
@@ -36,7 +40,7 @@ import { fixPath } from "./server/shell-path.ts";
 import { AgentChoices, NO_STORE, registerChoices } from "./server/choices.ts";
 import { direct, install, readLocks } from "./server/packages.ts";
 import { readConfig, Sessions, spawnConnect, type Connect, type DeskConfig } from "./server/sessions.ts";
-import { electronCapture } from "./capture.ts";
+import { electronCapture, electronPlay } from "./capture.ts";
 import { Leads } from "./server/lead.ts";
 import { hasConsent, logStatus, openLog, registerNotes, saveConsent } from "./server/log.ts";
 import { ProjectStore, readProject, readProjects, originRepo, registerProjectAgent, registerProjectCreate, repoStates, type Project } from "./server/projects.ts";
@@ -194,7 +198,7 @@ function start(repo: string): void {
   };
   const leads = new Leads(repo, hub, config, connect, log, toolServer, undefined, states);
   const told = new Map<string, string>();
-  sessions.capture = electronCapture;
+  sessions.capture = Object.assign(electronCapture, { play: electronPlay });
   sessions.onState = (id, state, reply, title) => {
     if (!REPORTED.includes(state)) return;
     const fresh = told.get(id) !== reply;
@@ -243,7 +247,7 @@ function start(repo: string): void {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || night.busy() || triggers.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
@@ -280,10 +284,14 @@ function start(repo: string): void {
     log,
   });
   hub.attach((e) => triggers.onEvent(e));
-  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }));
-  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
+  const jobs = repoJobs(repo, () => readConfig(repo).triggers ?? [], vault, proxy, log);
+  const runNow = (name: string) => (brake.stopped() ? Promise.reject(new Error("the factory is stopped")) : jobs.runNow(name));
+  registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }), { runNow, paused: (n) => jobs.paused(n) });
+  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick(), jobs.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
+  const merges = new MergeWatch(gh, ghComment);
+  setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
   openWindow(hub);
   app.on("window-all-closed", () => {
     approvals.declineAll();

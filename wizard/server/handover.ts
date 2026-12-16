@@ -1,4 +1,4 @@
-// Verify start and the draft PR's title and body for Wizard threads, kept out of sessions.ts so that file stays short. startVerify needs all checks to pass at the latest
+// Verify start and the draft PR's title and body (with the Proof section) for Wizard threads, kept out of sessions.ts so that file stays short. startVerify needs all checks to pass at the latest
 // commit. The first time, it fixes the thread's criteria (criteria.ts) and logs them as criteria.set. Then it starts the verifier
 // thread with a prompt that lists them, runs the change's tests on the base commit (redgreen.ts), and starts Verify screenshots
 // (screenshots.ts) when the thread changed UI files. The red then green result is kept on the thread as a promise for the proof checker,
@@ -11,6 +11,7 @@ import type { Log } from "./log.ts";
 import { shootLater, withImages, type Capture } from "./screenshots.ts";
 import { verifyPrompt } from "./verify.ts";
 import { closesLine } from "./review.ts";
+import { proofSection, type ProofRecord } from "./proofrecord.ts";
 import { redGreen, saveRedGreen, type RedGreen } from "./redgreen.ts";
 import { RunLog } from "./proof.ts";
 import type { Verifying } from "./proofrecord.ts";
@@ -27,11 +28,12 @@ export interface Thread {
   criteria?: Criteria;
   redgreen?: Promise<RedGreen>;
   verifying?: Verifying;
+  proof?: ProofRecord;
 }
 
-export function prText(s: Thread, checks: CheckRun): { title: string; body: string } {
+export function prText(s: Thread, checks: CheckRun, override?: string): { title: string; body: string } {
   const passed = checks.results.map((r) => `- ✓ ${r.name}`).join("\n");
-  const body = `${closesLine(s.prompt)}Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${passed}`;
+  const body = `${closesLine(s.prompt)}Opened from Factory Wizard as a draft. A person reviews and merges.\n\n## Prompt\n\n${s.prompt}\n\n## Checks\n\nAll checks passed in Factory Wizard at commit ${checks.commit}.\n\n${passed}\n\n${proofSection(s.proof, checks.commit, override)}`;
   return { title: s.prompt.split("\n")[0].slice(0, 72), body };
 }
 
