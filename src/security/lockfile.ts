@@ -59,7 +59,8 @@ export function diffPackages(lockfile: string, before: { lock: string; pkg: stri
 }
 
 export function newPackages(range: string, root = "."): NewPackage[] {
-  const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", root, ...args], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
   const [from, to = "HEAD"] = range.split(/\.{2,3}/);
   const base = git("merge-base", from, to || "HEAD").trim();
   const head = to || "HEAD";
