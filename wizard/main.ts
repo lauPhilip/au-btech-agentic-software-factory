@@ -25,6 +25,7 @@ import { IssuePoller } from "./server/poll.ts";
 import { EVERY, MergeWatch } from "./server/merge-watch.ts";
 import { ghComment } from "./server/changes.ts";
 import { TriggerRunner } from "./server/trigger-run.ts";
+import { repoJobs } from "./server/jobs.ts";
 import { githubAccess, leadClassifier, reviewLoop } from "./server/trigger-deps.ts";
 import { registerTriggers } from "./server/triggers-view.ts";
 import { registerDeliver } from "./server/deliver.ts";
@@ -246,7 +247,7 @@ function start(repo: string): void {
     choices.signOut(config.agents);
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
-  const busy = () => leads.working() || night.busy() || triggers.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  const busy = () => leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {
@@ -284,7 +285,8 @@ function start(repo: string): void {
   });
   hub.attach((e) => triggers.onEvent(e));
   registerTriggers(hub, repo, () => ({ triggers: readConfig(repo).triggers ?? [], events: readLogs(repo), modes: readModes(repo) }));
-  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick()));
+  const jobs = repoJobs(repo, () => readConfig(repo).triggers ?? [], vault, proxy, log);
+  const nightTick = () => void (brake.stopped() ? undefined : (night.tick(), triggers.tick(), jobs.tick()));
   nightTick();
   setInterval(nightTick, 60_000);
   const merges = new MergeWatch(gh, ghComment);
