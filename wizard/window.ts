@@ -1,5 +1,6 @@
 // Factory Wizard main window: serves the built UI over the app scheme and opens the window, wiring IPC to the hub, zoom keys,
-// external links and the close handshake (the UI plays its switch-off, then sends window.close, or it closes after QUIT_MS).
+// external links and the close handshake (the UI plays its switch-off, then sends window.close, or it closes after QUIT_MS). When the app
+// quits (tray.ts) the window closes at once.
 import { BrowserWindow, ipcMain, protocol, shell, type IpcMainEvent, type WebContents } from "electron";
 import { watchFile } from "node:fs";
 import type { Client, Hub } from "./server/hub.ts";
@@ -8,6 +9,7 @@ import { SCHEME, uiResponse } from "./protocol.ts";
 import { zoomStep } from "./zoom.ts";
 import { external } from "./links.ts";
 import { windowAction } from "./frame.ts";
+import { isQuitting } from "./tray.ts";
 
 const QUIT_MS = 1000;
 
@@ -41,7 +43,7 @@ export function openWindow(hub: Hub, paths: AppPaths): void {
     if (!win.isDestroyed()) win.close();
   };
   win.on("close", (event) => {
-    if (closing) return;
+    if (closing || isQuitting()) return;
     event.preventDefault();
     contents.send("wizard:event", { type: "window.closing" });
     setTimeout(shut, QUIT_MS);
