@@ -40,6 +40,7 @@ const CONNECTORS = [
   "netsuite",
   "billy",
   "zendesk",
+  "quickbooks",
 ];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 

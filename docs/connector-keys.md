@@ -22,13 +22,14 @@ Use a test system every time. Production keys never enter the factory.
 | NetSuite            | Integration record with M2M grant, and a certificate              | Setup, Integration, in your sandbox                                         | None free: a sandbox or a developer account                           | [feature map](../integrations/netsuite/feature-map.md)         |
 | Billy               | Access token for one company                                      | Billy, Settings, Access tokens                                              | Free trial company                                                    | [feature map](../integrations/billy/feature-map.md)            |
 | Zendesk             | OAuth client for the client credentials grant                     | Admin Center, APIs, OAuth clients                                           | 14-day trial or a sandbox                                             | [feature map](../integrations/zendesk/feature-map.md)          |
+| QuickBooks Online   | App with the accounting scope; sign in with the browser           | developer.intuit.com, your app, Keys and credentials                        | Sandbox company, free                                                 | [feature map](../integrations/quickbooks/feature-map.md)       |
 | e-conomic           | App secret token and agreement grant token                        | e-conomic developer portal                                                  | Demo agreement, free                                                  | [feature map](../integrations/economic/feature-map.md)         |
 
 ## Short tokens or long keys
 
-- **Short tokens:** Business Central, Salesforce, ServiceNow, SharePoint, Dinero, Xero, Shopify, Zendesk and NetSuite. The Wizard swaps your client secret for a token that lives at most 60 minutes, with `factory token oauth`. NetSuite uses a certificate's private key in place of a secret. After a browser sign-in, Xero uses the saved refresh token. The connector never sees any of them.
+- **Short tokens:** Business Central, Salesforce, ServiceNow, SharePoint, Dinero, Xero, Shopify, Zendesk, NetSuite and QuickBooks. The Wizard swaps your client secret for a token that lives at most 60 minutes, with `factory token oauth`. NetSuite uses a certificate's private key in place of a secret. After a browser sign-in, Xero and QuickBooks use the saved refresh token. The connector never sees any of them.
 - **Long keys:** HubSpot, Jira, SAP, e-conomic, Uniconta, Odoo and Billy hand out keys that no mint can shorten. Give them as few rights as you can and an expiry date. Set `rotate_by` in `connector.yaml` before a reviewer marks the connector reviewed.
 
-## Not here yet
+## Make your own
 
-QuickBooks is next in line. Make one with `npm run factory -- integrations new <name>` and the shared code in `integrations/_lib/`.
+Make one with `npm run factory -- integrations new <name>` and the shared code in `integrations/_lib/`.
