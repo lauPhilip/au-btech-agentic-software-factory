@@ -4,6 +4,7 @@
 // aboutLine and updateSettings give the same facts to the About window and the Settings page, with the switch that turns checks on or off.
 import { html, nothing, type TemplateResult } from "lit";
 import { wrapTab } from "./about.ts";
+import { loader } from "./loader.ts";
 import type { DeskEvent, UpdateView } from "./types.ts";
 
 type Latest = NonNullable<UpdateView["latest"]>;
@@ -71,5 +72,5 @@ export function updateSettings(view: UpdateView | undefined, send: (e: DeskEvent
   return html`<h3>Updates</h3>
     <p><label><input type="checkbox" ?checked=${view?.on ?? false} ?disabled=${!view?.allowed} @change=${set} />
       Tell me when a new version is out</label></p>
-    <p>${aboutText(view) || "Checking..."} The Wizard asks GitHub once a day and never installs anything by itself.</p>`;
+    <p>${aboutText(view) || loader("Checking for updates")} The Wizard asks GitHub once a day and never installs anything by itself.</p>`;
 }
