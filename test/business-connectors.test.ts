@@ -38,6 +38,7 @@ const CONNECTORS = [
   "odoo",
   "shopify",
   "netsuite",
+  "quickbooks",
 ];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 
