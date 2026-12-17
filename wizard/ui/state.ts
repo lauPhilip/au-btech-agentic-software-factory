@@ -20,6 +20,7 @@ const STORED: Record<string, keyof State | undefined> = {
   morning: "morning",
   triggers: "triggers",
   update: "update",
+  background: "background",
   install: "install",
   context: "context",
 };

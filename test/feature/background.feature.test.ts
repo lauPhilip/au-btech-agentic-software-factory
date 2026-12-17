@@ -1,14 +1,14 @@
 // Feature test for background mode: with a tool job on, closing the window keeps the Wizard running in the tray, and the job's first run
 // is logged. Starting the Wizard again on the same data folder does not start a second one: it quits and the running one opens its window.
 // The second start runs with --no-sandbox, as Playwright starts the first, since CI runners have no setuid sandbox helper.
-// With nothing set to run, closing the window quits the app as before.
+// With nothing set to run, or with Keep jobs and triggers running turned off on the Settings page, closing the window quits the app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import electron from "electron";
-import { openWizard, until, wizardYaml, type Wizard } from "./wizard.ts";
+import { openPage, openWizard, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 const connector = `name: erp
 description: ERP reports from our own scripts
@@ -29,6 +29,18 @@ const job = `triggers:
 const closeWindow = (wizard: Wizard) => wizard.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 const windows = (wizard: Wizard) => wizard.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
 
+const withJob = () =>
+  openWizard({
+    copy: ["integrations/scripts.schema.json"],
+    files: { "factory/wizard.yaml": wizardYaml() + job, "integrations/erp/connector.yaml": connector, "integrations/erp/tools.yaml": tools },
+  });
+
+async function quits(wizard: Wizard): Promise<void> {
+  const exited = new Promise((done) => wizard.app.process().on("exit", done));
+  await closeWindow(wizard);
+  await Promise.race([exited, new Promise((_, fail) => setTimeout(() => fail(new Error("the Wizard did not quit")), 20_000))]);
+}
+
 async function startAgain(wizard: Wizard): Promise<{ code: number | null; err: string }> {
   const { data, display } = await wizard.app.evaluate(({ app }) => ({ data: app.getPath("userData"), display: process.env.DISPLAY }));
   const exe = process.env.WIZARD_EXE ?? (electron as unknown as string);
@@ -41,10 +53,7 @@ async function startAgain(wizard: Wizard): Promise<{ code: number | null; err: s
 }
 
 test("with a job on, closing the window keeps the Wizard running, and starting it again opens the window", async () => {
-  const wizard = await openWizard({
-    copy: ["integrations/scripts.schema.json"],
-    files: { "factory/wizard.yaml": wizardYaml() + job, "integrations/erp/connector.yaml": connector, "integrations/erp/tools.yaml": tools },
-  });
+  const wizard = await withJob();
   let out = "";
   wizard.app.process().stderr?.on("data", (d: Buffer) => (out += d.toString()));
   wizard.app.process().on("exit", (code, signal) => (out += `\nexit ${code} ${signal}`));
@@ -82,9 +91,25 @@ test("with a job on, closing the window keeps the Wizard running, and starting i
 test("with nothing set to run, closing the window quits the Wizard", async () => {
   const wizard = await openWizard();
   try {
-    const exited = new Promise((done) => wizard.app.process().on("exit", done));
-    await closeWindow(wizard);
-    await Promise.race([exited, new Promise((_, fail) => setTimeout(() => fail(new Error("the Wizard did not quit")), 20_000))]);
+    await quits(wizard);
+  } finally {
+    await wizard.close();
+  }
+});
+
+test("with Keep jobs and triggers running turned off in Settings, closing the window quits even with a job on", async () => {
+  const wizard = await withJob();
+  try {
+    const { page } = wizard;
+    await openPage(page, "Settings");
+    const keep = page.getByRole("checkbox", { name: "Keep jobs and triggers running" });
+    await keep.waitFor();
+    assert.equal(await keep.isChecked(), true);
+    assert.equal(await page.getByRole("checkbox", { name: "Start at login, with no window" }).isDisabled(), true);
+    await page.getByText("Start at login works in the installed app.").waitFor();
+    await keep.uncheck();
+    await page.getByText("Closing the window quits the Wizard").waitFor();
+    await quits(wizard);
   } finally {
     await wizard.close();
   }
