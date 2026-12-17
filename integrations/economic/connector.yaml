@@ -1,8 +1,8 @@
 # e-conomic connector: Danish accounting system. Our own MCP server in src/, built from the TypeScript template.
-# Read tools only for now; write and irreversible tools come later, each classified in feature-map.md before it is built.
-# Sandbox or demo agreement only.
+# It can add customers and draft invoices (write), each after a person approves, and only once ECONOMIC_WRITES is on. Nothing is
+# booked. Irreversible tools come later, each classified in feature-map.md first. Sandbox or demo agreement only.
 name: economic
-description: e-conomic accounting (customers, products, invoices, accounts), read only, through the REST API
+description: e-conomic accounting (customers, products, invoices, accounts) through the REST API; can add customers and draft invoices
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -12,6 +12,8 @@ run:
   args: ["tsx", "integrations/economic/src/server.mts"]
 hosts:
   - restapi.e-conomic.com
+settings:
+  ECONOMIC_WRITES: { label: Allow changes, help: "on lets agents add customers and draft invoices, after you approve each one. Sandbox only.", default: "off" }
 secrets:
   - ECONOMIC_APP_SECRET_TOKEN
   - ECONOMIC_AGREEMENT_GRANT_TOKEN
@@ -33,7 +35,9 @@ tools:
     - economic_list_vat_accounts
     - economic_list_payment_terms
     - economic_list_accounting_years
-  write: []
+  write:
+    - economic_create_customer
+    - economic_create_draft_invoice
   irreversible: []
   deny: []
 tags:

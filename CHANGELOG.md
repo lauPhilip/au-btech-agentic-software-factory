@@ -4,6 +4,11 @@ What changed in each version of the template and Factory Wizard. Newest first. E
 
 ## Unreleased
 
+The Wizard installs its own updates (#195):
+
+- **Update now** downloads a new version and checks the file. **Restart to update** installs it and starts again, on Windows and Linux. Nothing installs without a click.
+- Mac and Store keep the Download button. Each release carries the update files (`latest.yml`, `latest-linux.yml`).
+
 Mac and Linux installers (#937):
 
 - Factory Wizard for Mac (Apple silicon `.dmg`) and Linux (`.deb` and AppImage), built, installed and tested in CI and published with each release.

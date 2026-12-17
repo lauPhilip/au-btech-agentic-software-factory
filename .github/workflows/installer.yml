@@ -110,6 +110,8 @@ jobs:
           name: factory-wizard-setup
           path: |
             dist/installer/Factory-Wizard-Setup-*.exe
+            dist/installer/Factory-Wizard-Setup-*.exe.blockmap
+            dist/installer/latest.yml
             dist/installer/Factory-Wizard-Store-*.appx
             dist/brand/banner.png
           retention-days: 7
@@ -162,6 +164,7 @@ jobs:
           path: |
             dist/installer/Factory-Wizard-*-linux-amd64.deb
             dist/installer/Factory-Wizard-*-linux-x86_64.AppImage
+            dist/installer/latest-linux.yml
           retention-days: 7
           if-no-files-found: error
 

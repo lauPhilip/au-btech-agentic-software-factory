@@ -1,0 +1,53 @@
+{
+  "note": "Shaped from Xero's Accounting API docs, not recorded from a live organisation.",
+  "env": { "XERO_TOKEN": "test-token", "XERO_TENANT_ID": "70784a63-d24b-46a9-a4db-0e70a274b056" },
+  "headers": { "authorization": "Bearer test-token", "xero-tenant-id": "70784a63-d24b-46a9-a4db-0e70a274b056" },
+  "calls": [
+    {
+      "tool": "xero_get_organisation",
+      "args": {},
+      "url": "https://api.xero.com/api.xro/2.0/Organisation",
+      "answer": { "Organisations": [{ "Name": "Demo Company (UK)", "BaseCurrency": "GBP" }] },
+      "result": { "Organisations": [{ "Name": "Demo Company (UK)", "BaseCurrency": "GBP" }] }
+    },
+    {
+      "tool": "xero_list_invoices",
+      "args": { "where": "Status==\"AUTHORISED\"", "page": 2 },
+      "url": "https://api.xero.com/api.xro/2.0/Invoices?page=2&pageSize=20&where=Status%3D%3D%22AUTHORISED%22",
+      "answer": {
+        "pagination": { "page": 2, "pageSize": 20, "pageCount": 3, "itemCount": 45 },
+        "Invoices": [{ "InvoiceID": "243216c5-369e-4056-ac67-05388f86dc81", "Total": 1250 }]
+      },
+      "result": {
+        "pagination": { "page": 2, "pageSize": 20, "pageCount": 3, "itemCount": 45 },
+        "Invoices": [{ "InvoiceID": "243216c5-369e-4056-ac67-05388f86dc81", "Total": 1250 }]
+      }
+    },
+    {
+      "tool": "xero_get_invoice",
+      "args": { "id": "243216c5-369e-4056-ac67-05388f86dc81" },
+      "url": "https://api.xero.com/api.xro/2.0/Invoices/243216c5-369e-4056-ac67-05388f86dc81",
+      "answer": { "Invoices": [{ "InvoiceID": "243216c5-369e-4056-ac67-05388f86dc81", "LineItems": [] }] },
+      "result": { "Invoices": [{ "InvoiceID": "243216c5-369e-4056-ac67-05388f86dc81", "LineItems": [] }] }
+    },
+    {
+      "tool": "xero_list_accounts",
+      "args": { "where": "Type==\"REVENUE\"" },
+      "url": "https://api.xero.com/api.xro/2.0/Accounts?where=Type%3D%3D%22REVENUE%22",
+      "answer": { "Accounts": [{ "Code": "200", "Name": "Sales" }] },
+      "result": { "Accounts": [{ "Code": "200", "Name": "Sales" }] }
+    }
+  ],
+  "refused": [
+    { "tool": "xero_get_invoice", "args": { "id": "../Contacts" }, "match": "must be an id" },
+    { "tool": "xero_list_contacts", "args": { "pageSize": 5000 }, "match": "at most 1000" }
+  ],
+  "missing": "set XERO_TOKEN",
+  "variants": [
+    {
+      "env": { "XERO_TOKEN": "test-token" },
+      "url": "https://api.xero.com/api.xro/2.0/Organisation",
+      "headers": { "authorization": "Bearer test-token" }
+    }
+  ]
+}

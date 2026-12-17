@@ -4,6 +4,7 @@
 // runs, its tool, its runs today and its last run, with a Run now button.
 import { html, type TemplateResult } from "lit";
 import { morningView } from "./morning.ts";
+import { loader } from "./loader.ts";
 import type { DeskEvent, MorningView, TriggersView } from "./types.ts";
 
 type Row = TriggersView["triggers"][number];
@@ -17,7 +18,7 @@ const source = (t: Row) =>
       ? `${t.start ?? ""}–${t.end ?? ""}`
       : `${t.on}, ${t.from === "label" ? `label "${t.label}"` : t.from}`;
 const then = (t: Row) => (t.then === "tool" ? `call ${t.tool}${t.last ? `. Last: ${t.last}` : ""}` : `${t.then}, stops at ${t.stopAt}`);
-const today = (t: Row) => (t.then === "tool" ? `${t.today} runs` : `${t.today} of ${t.maxADay}`);
+const today = (t: Row) => (t.then === "tool" ? `${t.today} run${t.today === 1 ? "" : "s"}` : `${t.today} of ${t.maxADay}`);
 
 function row(t: Row, send: (event: DeskEvent) => void): TemplateResult {
   const flip = () => send({ type: "trigger.toggle", data: { name: t.name, enabled: !t.enabled } });
@@ -31,7 +32,7 @@ function row(t: Row, send: (event: DeskEvent) => void): TemplateResult {
 
 export function triggersPage(t: TriggersView | undefined, morning: MorningView | null | undefined, send: (event: DeskEvent) => void): TemplateResult {
   const report = morningView(morning, () => send({ type: "morning.get" }));
-  if (!t) return html`<p>Reading the triggers…</p>${report}`;
+  if (!t) return html`<p>${loader("Reading the triggers")}</p>${report}`;
   return html`<div class="document">
       <h3>Triggers</h3>
       ${

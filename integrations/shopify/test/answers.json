@@ -1,0 +1,165 @@
+{
+  "note": "Shaped from Shopify's GraphQL Admin API docs, not recorded from a live store.",
+  "env": {
+    "SHOPIFY_STORE": "factory-dev",
+    "SHOPIFY_TOKEN": "test-token"
+  },
+  "headers": {
+    "x-shopify-access-token": "test-token",
+    "content-type": "application/json"
+  },
+  "calls": [
+    {
+      "tool": "shopify_get_shop",
+      "args": {},
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "{ shop { name myshopifyDomain currencyCode plan { displayName } } }"
+      },
+      "answer": {
+        "data": {
+          "shop": {
+            "name": "Factory Dev",
+            "myshopifyDomain": "factory-dev.myshopify.com",
+            "currencyCode": "DKK"
+          }
+        }
+      },
+      "result": {
+        "name": "Factory Dev",
+        "myshopifyDomain": "factory-dev.myshopify.com",
+        "currencyCode": "DKK"
+      }
+    },
+    {
+      "tool": "shopify_list_orders",
+      "args": {
+        "first": 5,
+        "query": "created_at:>2026-01-01"
+      },
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "query($first: Int!, $after: String, $query: String) { orders(first: $first, after: $after, query: $query, sortKey: CREATED_AT, reverse: true) { nodes { id name createdAt displayFinancialStatus displayFulfillmentStatus totalPriceSet { shopMoney { amount currencyCode } } } pageInfo { hasNextPage endCursor } } }",
+        "variables": {
+          "first": 5,
+          "after": null,
+          "query": "created_at:>2026-01-01"
+        }
+      },
+      "answer": {
+        "data": {
+          "orders": {
+            "nodes": [
+              {
+                "id": "gid://shopify/Order/1001",
+                "name": "#1001",
+                "displayFinancialStatus": "PAID"
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "endCursor": "eyJsYXN0X2lkIjoxMDAxfQ=="
+            }
+          }
+        }
+      },
+      "result": {
+        "items": [
+          {
+            "id": "gid://shopify/Order/1001",
+            "name": "#1001",
+            "displayFinancialStatus": "PAID"
+          }
+        ],
+        "next": "eyJsYXN0X2lkIjoxMDAxfQ=="
+      }
+    },
+    {
+      "tool": "shopify_get_product",
+      "args": {
+        "id": "123"
+      },
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "query($id: ID!) { product(id: $id) { id title handle status vendor productType totalInventory updatedAt variants(first: 50) { nodes { id sku title price inventoryQuantity } } } }",
+        "variables": {
+          "id": "gid://shopify/Product/123"
+        }
+      },
+      "answer": {
+        "data": {
+          "product": {
+            "id": "gid://shopify/Product/123",
+            "title": "Mug",
+            "variants": {
+              "nodes": []
+            }
+          }
+        }
+      },
+      "result": {
+        "id": "gid://shopify/Product/123",
+        "title": "Mug",
+        "variants": {
+          "nodes": []
+        }
+      }
+    },
+    {
+      "tool": "shopify_list_customers",
+      "args": {
+        "after": "eyJsYXN0X2lkIjo0fQ=="
+      },
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "query($first: Int!, $after: String, $query: String) { customers(first: $first, after: $after, query: $query) { nodes { id displayName defaultEmailAddress { emailAddress } numberOfOrders amountSpent { amount currencyCode } createdAt } pageInfo { hasNextPage endCursor } } }",
+        "variables": {
+          "first": 20,
+          "after": "eyJsYXN0X2lkIjo0fQ==",
+          "query": null
+        }
+      },
+      "answer": {
+        "data": {
+          "customers": {
+            "nodes": [
+              {
+                "id": "gid://shopify/Customer/5",
+                "displayName": "Ada Lovelace"
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false,
+              "endCursor": "x"
+            }
+          }
+        }
+      },
+      "result": {
+        "items": [
+          {
+            "id": "gid://shopify/Customer/5",
+            "displayName": "Ada Lovelace"
+          }
+        ]
+      }
+    }
+  ],
+  "refused": [
+    {
+      "tool": "shopify_get_order",
+      "args": {
+        "id": "gid://shopify/Customer/5"
+      },
+      "match": "must be the order.s id"
+    },
+    {
+      "tool": "shopify_list_products",
+      "args": {
+        "first": 1000
+      },
+      "match": "at most 250"
+    }
+  ],
+  "missing": "set SHOPIFY_STORE, SHOPIFY_TOKEN"
+}
