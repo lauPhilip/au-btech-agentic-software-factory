@@ -261,7 +261,7 @@ test("an open thread can be closed again, and the styles have retro scrollbars, 
   assert.match(css, /\.composer \.button \{[^}]*min-height: 44px;/);
   assert.match(css, /\.composer-jobs \{\s*display: flex;\s*flex-wrap: wrap;/);
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
-  assert.match(css, /\.entry--chat > \.entry__text, \.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
+  assert.match(css, /\.entry--chat > \.entry__text,\s*\.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
   assert.match(css, /\.list \{[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /pre\.code \{[^}]*white-space: pre-wrap;/);
   assert.match(readFileSync("brand/icons.svg", "utf8"), /<symbol id="fds-person" viewBox="0 0 10 10">/);
