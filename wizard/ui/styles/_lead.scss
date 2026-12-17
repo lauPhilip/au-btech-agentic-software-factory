@@ -1,6 +1,7 @@
 // Lead chat: the approval and report cards, why a thread is blocked, chat icons (20px, text at most 66ch wide, see rules/writing.md), the starter
 // tasks, and the message box: one sunken box that grows with the text from 1 to 8 lines (set on input), with Send fixed at its right edge as the
-// default button, and the quick jobs (Classify, Grill) in their own row under it. 16px text, no resize grip.
+// default button, and the quick jobs (Classify, Grill) in their own labelled row under it. A ">" prompt starts the box; while the lead works a
+// solid block caret follows it. 16px text, no resize grip.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -79,6 +80,22 @@
     flex: 1;
     align-items: flex-start;
     min-width: 0;
+
+    &:has(:focus-visible) {
+      outline: 2px solid $fds-accent-ink;
+      outline-offset: -4px;
+    }
+  }
+
+  &__prompt {
+    padding: 11px 0 0 10px;
+    color: $fds-accent-factory;
+    font: 20px/1 $fds-font-mono;
+    white-space: nowrap;
+
+    .caret {
+      margin-left: 4px;
+    }
   }
 
   &__field {
@@ -99,8 +116,7 @@
       color: $fds-text-muted;
     }
     &:focus-visible {
-      outline: 2px solid $fds-accent-ink;
-      outline-offset: -4px;
+      outline: none;
     }
   }
 
@@ -133,5 +149,10 @@
     padding: 4px 10px;
     font-size: 14px;
     white-space: nowrap;
+  }
+
+  span {
+    color: $fds-text-muted;
+    font-size: 14px;
   }
 }
