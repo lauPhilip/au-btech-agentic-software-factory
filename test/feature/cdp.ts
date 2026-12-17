@@ -1,13 +1,12 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
-// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() retries while Windows still holds a file of a killed process.
-// Like wizard.ts it starts with VISIBLE, so a window covered by another test's window still draws on Windows.
+// On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() tries again for up to 15 s while Windows still holds a file or folder of a killed process (EBUSY): rmSync's own maxRetries does not retry EBUSY on a folder inside the tree.
+// VISIBLE (also used by wizard.ts) keeps a window covered by another test's window drawing on Windows.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. openPage opens another page from the Desktop.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { VISIBLE } from "./wizard.ts";
 
 function running(group: number): boolean {
   if (process.platform !== "linux") return false;
@@ -22,8 +21,21 @@ function running(group: number): boolean {
   return false;
 }
 
+export const VISIBLE = ["--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows"];
+const LOCKED = new Set(["EBUSY", "EPERM", "ENOTEMPTY"]);
+
 export function remove(...dirs: string[]): void {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (const dir of dirs) {
+    for (const end = Date.now() + 15_000; ; Atomics.wait(pause, 0, 0, 250)) {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+        break;
+      } catch (err) {
+        if (!LOCKED.has((err as NodeJS.ErrnoException).code ?? "") || Date.now() > end) throw err;
+      }
+    }
+  }
 }
 
 function waitForExit(group: number): void {
