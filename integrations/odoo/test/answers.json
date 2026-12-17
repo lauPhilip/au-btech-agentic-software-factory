@@ -58,5 +58,42 @@
     { "tool": "odoo_list_sale_orders", "args": { "order": "id; delete" }, "match": "must be like" },
     { "tool": "odoo_read_record", "args": { "model": "res.users.apikeys", "id": 1 }, "match": "must be one of" }
   ],
-  "missing": "set ODOO_HOST, ODOO_API_KEY"
+  "missing": "set ODOO_HOST, ODOO_API_KEY",
+  "writes": [
+    {
+      "tool": "odoo_create_partner",
+      "args": { "name": "Adatum ApS", "email": "ap@adatum.example" },
+      "method": "POST",
+      "url": "https://factory-test.odoo.com/json/2/res.partner/create",
+      "body": { "vals_list": [{ "name": "Adatum ApS", "is_company": true, "email": "ap@adatum.example" }] },
+      "answer": [42],
+      "result": { "id": 42 }
+    },
+    {
+      "tool": "odoo_create_draft_invoice",
+      "args": { "partner": 42, "date": "2026-12-17", "lines": [{ "product": 7, "text": "Consulting", "quantity": 3, "price": 950 }] },
+      "method": "POST",
+      "url": "https://factory-test.odoo.com/json/2/account.move/create",
+      "body": {
+        "vals_list": [
+          {
+            "move_type": "out_invoice",
+            "partner_id": 42,
+            "invoice_date": "2026-12-17",
+            "invoice_line_ids": [[0, 0, { "product_id": 7, "quantity": 3, "price_unit": 950, "name": "Consulting" }]]
+          }
+        ]
+      },
+      "answer": [118],
+      "result": { "id": 118 }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "odoo_create_draft_invoice",
+      "args": { "partner": 42, "date": "17-12-2026", "lines": [{ "product": 7, "quantity": 1, "price": 1 }] },
+      "match": "\"date\" must look like"
+    },
+    { "tool": "odoo_create_draft_invoice", "args": { "partner": "x", "lines": [{ "product": 7, "quantity": 1, "price": 1 }] }, "match": "partner" }
+  ]
 }
