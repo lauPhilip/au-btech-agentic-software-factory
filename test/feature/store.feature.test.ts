@@ -87,7 +87,7 @@ after(() => {
 test("the Store page opens from the Desktop and shows every connector as a card with its tool counts", async () => {
   assert.ok(await wizard.click("Desktop"));
   assert.ok(await wizard.click("Store"));
-  await wizard.waitFor(/15 read · 0 write · 0 irreversible/);
+  await wizard.waitFor(/15 read · 2 write · 0 irreversible/);
   assert.deepEqual(await names(), ["economic", "sap", "signals"]);
 });
 

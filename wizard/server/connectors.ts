@@ -124,7 +124,7 @@ function writePolicy(repo: string, name: string): void {
   writeFileSync(path, `${JSON.stringify(permissions, null, 2)}\n`);
 }
 
-function keySummaries(repo: string, vault: Vault): Record<string, ReturnType<Vault["summary"]>> {
+export function keySummaries(repo: string, vault: Vault): Record<string, ReturnType<Vault["summary"]>> {
   const root = join(repo, "integrations");
   if (!existsSync(root)) return {};
   const names = readdirSync(root).filter((n) => !n.startsWith("_") && existsSync(join(root, n, "connector.yaml")));
