@@ -1,6 +1,7 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
 // instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Quitting ends every agent process it started. Usage: npm run wizard -- [--repo <path>] [--setup]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
+// FACTORY_WIZARD_GPU=on lets the window draw with the graphics card (off by default, see frame.ts).
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
@@ -74,6 +75,7 @@ import type { McpServer } from "@agentclientprotocol/sdk";
 import { SCHEME } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { openWindow, serveUi } from "./window.ts";
+import { useGpu } from "./frame.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
 import { backgroundMode, oneWizard } from "./tray.ts";
 import { startInstall } from "./server/install-start.ts";
@@ -87,6 +89,7 @@ function main(): void {
   const setup = values.setup === true || process.env.FACTORY_WIZARD_SETUP === "1";
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
+  if (!useGpu(process.env)) app.disableHardwareAcceleration();
   if (!oneWizard()) return app.quit();
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   const hold = () => undefined;
