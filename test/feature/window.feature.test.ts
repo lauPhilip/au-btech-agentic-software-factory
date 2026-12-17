@@ -1,7 +1,7 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
 // font) and the retro window buttons match the header and minimize, maximize and close the window, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
-// itself, Minimize closes the open thread, long paths in the lead chat wrap, and a quiet agent gets a note, then a timeout.
+// itself, Minimize closes the open thread, long paths in the lead chat wrap, the Workbench draws without the graphics card and fills the window as it grows, maximizes and shrinks, and a quiet agent gets a note, then a timeout.
 // Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench and focuses its first title, Escape goes back to
 // that icon and Ctrl+1 opens it again; Tab stays inside the About window.
@@ -254,6 +254,33 @@ test("long file paths in the lead chat wrap inside the box, also in a narrow lea
   const list = lead.getByRole("list", { name: "Transcript" });
   assert.equal(await list.evaluate((l) => l.scrollWidth - l.clientWidth), 0);
   await lead.evaluate((l: HTMLElement) => (l.style.maxWidth = ""));
+});
+
+test("the Workbench fills the window when it grows, is maximized, restored and made smaller", async () => {
+  const { app, page } = wizard;
+  const caption = page.getByRole("navigation", { name: "Window" });
+  const fills = async (label: string) => {
+    const [w, h] = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentSize());
+    const read = () =>
+      page.evaluate(() => {
+        const box = document.querySelector(".wizard")!.getBoundingClientRect();
+        const bar = document.querySelector(".taskbar")!.getBoundingClientRect();
+        return [innerWidth, innerHeight, Math.round(box.width), Math.round(box.height), Math.round(bar.bottom)];
+      });
+    assert.deepEqual(await until(read, (got) => got.join() === [w, h, w, h, h].join()), [w, h, w, h, h], label);
+  };
+  const status = await app.evaluate(({ app }) => app.getGPUFeatureStatus());
+  assert.match(status.gpu_compositing, /^disabled/);
+  await fills("at the start");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1800, 1000));
+  await fills("after it grows");
+  await caption.getByRole("button", { name: "Maximize" }).click();
+  await fills("maximized");
+  await caption.getByRole("button", { name: "Maximize" }).click();
+  await fills("restored");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 700));
+  await fills("smaller");
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 900));
 });
 
 test("a quiet agent gets a note at half the timeout, then a timeout that stops its turn", async () => {
