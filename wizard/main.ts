@@ -1,9 +1,10 @@
 // Factory Wizard: the Electron main process. Runs the agent sessions in Node and shows the UI in its own window, talking over IPC
-// instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Quitting ends every agent process it started. Usage: npm run wizard -- [--repo <path>]
+// instead of a local web server. Ctrl + and Ctrl - zoom the window, Ctrl 0 resets it, since the app has no menu on Windows and Linux. No top-level await: Electron fires ready only after the ESM entry has loaded. Quitting ends every agent process it started. Usage: npm run wizard -- [--repo <path>] [--setup]
 // FACTORY_WIZARD_DATA moves the app's data folder (agent logins, saved choices), so tests and portable setups can keep it out of the profile.
 // FACTORY_WIZARD_PAGE opens the window on that page (for example workbench) instead of the last page used.
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
+// --setup (or FACTORY_WIZARD_SETUP=1) opens the setup window (setup-window.ts), which sets up a new factory in a repo, then opens the Wizard on it.
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/start-path.ts).
 // It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks. Update now installs it (server/install.ts).
 // While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
@@ -55,6 +56,7 @@ import {
 } from "./server/projects.ts";
 import { addRecent, startRepo } from "./server/repos.ts";
 import { welcome } from "./welcome.ts";
+import { setupWindow } from "./setup-window.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
 import { registerSignin } from "./server/connector-signin.ts";
@@ -80,8 +82,9 @@ import pkg from "../package.json" with { type: "json" };
 const PATHS = appPaths(import.meta.dirname);
 
 function main(): void {
-  const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" } }, strict: false });
+  const { values } = parseArgs({ args: process.argv.slice(2), options: { repo: { type: "string" }, setup: { type: "boolean" } }, strict: false });
   const flag = typeof values.repo === "string" ? values.repo : undefined;
+  const setup = values.setup === true || process.env.FACTORY_WIZARD_SETUP === "1";
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
@@ -90,7 +93,7 @@ function main(): void {
   const hold = () => undefined;
   app.on("window-all-closed", hold);
   void app.whenReady().then(async () => {
-    const repo = await pickRepo(flag);
+    const repo = setup ? await setupWindow(PATHS).then((r) => r && pickRepo(r)) : await pickRepo(flag);
     if (repo) start(repo);
     else app.quit();
     app.off("window-all-closed", hold);
