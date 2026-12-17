@@ -217,6 +217,7 @@ export interface State {
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
   update?: UpdateView;
+  background?: { keep: boolean; login: boolean; loginAllowed: boolean; why?: string };
   install?: InstallView;
   stopped?: string;
   closing?: boolean;
