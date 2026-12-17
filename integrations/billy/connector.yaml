@@ -1,7 +1,8 @@
-# Billy connector: Danish accounting for small firms, read only, through the Billy API v2 for the one company the token belongs to.
+# Billy connector: Danish accounting for small firms, through the Billy API v2 for the one company the token belongs to. It can add
+# customers and draft invoices (write), each after a person approves, and only once BILLY_WRITES is on. Nothing is approved or sent.
 # A Billy access token does not expire and cannot be minted shorter, so set rotate_by once reviewed.
 name: billy
-description: Billy accounting (organization, accounts, contacts, products, invoices, bills, postings), read only, for one company
+description: Billy accounting (organization, accounts, contacts, products, invoices, bills, postings) for one company; can add customers and draft invoices
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -11,6 +12,9 @@ run:
   args: ["tsx", "integrations/billy/src/server.mts"]
 hosts:
   - api.billysbilling.com
+settings:
+  BILLY_WRITES:
+    { label: Allow changes, help: "on lets agents add customers and draft invoices, after you approve each one. Test company only.", default: "off" }
 keys:
   BILLY_ACCESS_TOKEN: { label: Access token, help: "Billy, Settings, Access tokens, Create access token" }
 secrets:
@@ -27,7 +31,9 @@ tools:
     - billy_get_invoice
     - billy_list_bills
     - billy_list_postings
-  write: []
+  write:
+    - billy_create_contact
+    - billy_create_draft_invoice
   irreversible: []
   deny: []
 tags:
