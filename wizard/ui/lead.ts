@@ -25,12 +25,13 @@ const GRILL = [
   "and the result as the reason. Kill only when it fits no goal or meets a kill criterion. Then tell me the verdict in one line.",
 ].join("\n");
 
-const HINT = "Tell the lead what you want…";
+const HINT = "Message the lead…";
 
 const fit = (box: HTMLTextAreaElement | null): void => {
   if (!box) return;
   box.style.height = "auto";
   if (box.value) box.style.height = `${box.scrollHeight}px`;
+  box.style.overflowY = box.scrollHeight > box.clientHeight ? "auto" : "hidden";
 };
 
 const jobs = (busy: boolean, send: (text: string) => void): TemplateResult =>
@@ -76,7 +77,7 @@ export class LeadChat extends Light {
       if (!text.trim() || busy) return;
       store.send({ type: "lead.prompt", session: lead.id, data: { text } });
       if (text === this.draft) this.draft = "";
-      fit(this.querySelector("textarea"));
+      void this.updateComplete.then(() => fit(this.querySelector("textarea")));
       this.requestUpdate();
     };
     const github = store.state.github?.signedIn === true;

@@ -80,7 +80,7 @@ test("the lead starts on the fake agent, offers starter tasks and a hint, and an
   const box = page.getByRole("textbox", { name: "Message the lead" });
   const starter = page.getByRole("button", { name: "Explain this repo to me in plain words" });
   await starter.waitFor();
-  assert.match((await box.getAttribute("placeholder")) ?? "", /^Tell the lead what you want/);
+  assert.equal(await box.getAttribute("placeholder"), "Message the lead…");
   await box.fill("hello there");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.getByText("Done: hello there").waitFor();
