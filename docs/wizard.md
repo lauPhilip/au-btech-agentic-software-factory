@@ -134,7 +134,7 @@ night_shift:
   max_issues: 3   # per night
 ```
 
-Leave the Wizard open on a PC that stays on. Between `start` and `end` the Wizard:
+Leave the Wizard running on a PC that stays on. The window may be closed (see [Keep jobs running](#keep-jobs-running)). Between `start` and `end` the Wizard:
 
 - takes open issues that Classify marked ready, when all their zones are auto
 - skips the other issues and says why
@@ -166,7 +166,7 @@ triggers:
 
 Don't automate a bad loop. A trigger starts work only where the factory has proven itself:
 
-- The Wizard asks GitHub every 2 minutes while it is open. Unchanged answers cost nothing.
+- The Wizard asks GitHub every 2 minutes while it runs. Unchanged answers cost nothing.
 - Only issues from people with write access count. With `from: label`, someone with triage access adds the label.
 - Edits to an issue never start it again. `max_a_day` caps the work, and the STOP file stops all.
 - Each zone has a trust stage. High means 8 of the last 10 Verify verdicts passed with full proof.
@@ -183,6 +183,21 @@ With `stop_at: review`, a verified thread opens a draft pull request that says "
 The **Triggers** page lists each trigger with a Turn on or Turn off button. The button edits `factory/wizard.yaml` and keeps its comments. The page also shows the trust stage per zone and the latest trigger events. The Today window on the Desktop says which triggers are on or paused.
 
 A trigger can also be a tool job: it calls one connector tool every few minutes, with no agent. See [Your own tools and tool jobs](tools.md).
+
+## Keep jobs running
+
+Tool jobs, triggers and the night shift run inside the Wizard. When one of them is on, closing the window does not quit the Wizard. It keeps running with a tray icon. The first time, a notice says so.
+
+- Click the tray icon, or **Open Factory Wizard** in its menu, to get the window back. **Quit** stops the Wizard and every agent.
+- Starting the Wizard again opens the window of the one that runs. Only one runs per user, so jobs never run twice.
+- With the window closed, a notice tells you when a thread waits for your OK or asks a question. Click it to open the window.
+- On the **Settings** page, turn off **Keep jobs and triggers running** to make closing quit again.
+- Turn on **Start at login, with no window** to start the Wizard in the tray when you sign in. It needs no admin rights. It works in the installed app, not from a checkout or the Store app.
+- The PC must stay on and you must stay signed in to it. Jobs stop when you sign out of Windows or shut down.
+- Idle sign-out works as with the window open. Tool jobs need no agent sign-in, so they keep running after it.
+- Linux desktops with no tray area (plain GNOME) show no icon. Start the Wizard again to open its window.
+
+The switches are kept on this computer, in `background.json` in the app's data folder.
 
 ## Settings
 

@@ -75,6 +75,7 @@ import { SCHEME } from "./protocol.ts";
 import { appPaths } from "./paths.ts";
 import { openWindow, serveUi } from "./window.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
+import { backgroundMode, oneWizard } from "./tray.ts";
 import { startInstall } from "./server/install-start.ts";
 import pkg from "../package.json" with { type: "json" };
 
@@ -87,6 +88,7 @@ function main(): void {
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
   if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
+  if (!oneWizard()) return app.quit();
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   const hold = () => undefined;
   app.on("window-all-closed", hold);
@@ -182,7 +184,7 @@ function start(repo: string): void {
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), storeCrypt(safeStorage));
   void choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
+  const signing = registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
   registerContext(hub, repo);
@@ -221,7 +223,12 @@ function start(repo: string): void {
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
   const busy = () =>
-    leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+    signing() ||
+    leads.working() ||
+    night.busy() ||
+    triggers.busy() ||
+    jobs.busy() ||
+    sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   startInstall(hub, updates, busy, source.store);
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
@@ -278,12 +285,12 @@ function start(repo: string): void {
   setInterval(nightTick, 60_000);
   const merges = new MergeWatch(gh, ghComment);
   setInterval(() => void merges.tick(sessions.list()).catch((err: Error) => hub.broadcast({ type: "error", data: err.message })), EVERY);
-  openWindow(hub, PATHS);
-  app.on("window-all-closed", () => {
+  const cleanup = async () => {
     approvals.declineAll();
     for (const server of servers) server.close();
-    void Promise.all([sessions.closeAll(), leads.closeAll()]).finally(() => app.quit());
-  });
+    await Promise.all([sessions.closeAll(), leads.closeAll()]);
+  };
+  backgroundMode(hub, { icon: PATHS.icon, triggers: () => readConfig(repo).triggers ?? [], open: () => openWindow(hub, PATHS), cleanup });
   app.on("will-quit", () => void stopAll());
 }
 
