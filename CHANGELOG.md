@@ -2,6 +2,35 @@
 
 What changed in each version of the template and Factory Wizard. Newest first. Each line links to its issue or pull request on GitHub.
 
+## 0.2.1
+
+Highlights:
+
+- Set up a new factory from the Welcome window, with no terminal (#1115).
+- Setup works on a clean PC: tools first, a Sign in to GitHub button, and your git name and email asked when git lacks them.
+- Write tools for Billy, Zendesk, Odoo, QuickBooks, Xero and Shopify, off until you turn them on.
+- A Wizard started from a checkout uses its own data folder.
+
+Set up a new factory (#1115):
+
+- **Set up a new factory** in the Welcome window opens six steps: Tools, Your code, Questions, Set up, Agent, Check and share (#1207, #1247, #1248).
+- Setup copies the factory with Copier on a branch `factory-setup`, runs `factory init` and the checks, and shows a log with **Try again** and **Undo**.
+- Check and share commits, and can open a draft pull request.
+- The getting started guide starts with the Wizard (#1249).
+- Tools come before Your code, since a clean PC has no git or GitHub CLI yet (#1264).
+- The Tools step has a **Sign in to GitHub** button for cloning and pull requests (#1265).
+- Check and share asks your name and email for git when it has none, filled in from GitHub (#1266).
+
+Connectors:
+
+- Write tools for Billy (#1261), Zendesk (#1263), Odoo (#1273), QuickBooks (#1267), Xero (#1269) and Shopify (#1271). Writes stay off until you turn them on, and a person approves each call.
+- Proposal for write tools on the newer connectors (#1270).
+
+Wizard:
+
+- `npm run wizard` uses its own data folder, `Factory Wizard Dev`, and a second start says which Wizard already runs (#1262).
+- Long lines in the lead chat wrap instead of widening the window (#1280).
+
 ## 0.2.0
 
 Highlights:
