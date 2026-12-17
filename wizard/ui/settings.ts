@@ -1,11 +1,12 @@
 // Settings page: what the Wizard is set to on this computer. The event log mode in plain words, the config line that sets it and the
 // export command (docs-style code blocks with Copy, docblock.ts), Add note to write a note to the log (notes.ts), each agent with
-// its state and its sign-in (agents.ts), the update check switch (update.ts), the Motion setting for animations, and the keys as key caps.
+// its state and its sign-in (agents.ts), the update check switch (update.ts), the switches for when the window closes (background.ts), the Motion setting for animations, and the keys as key caps.
 import { html, type TemplateResult } from "lit";
 import { loadMotion, MOTIONS, saveMotion, type Motion } from "./motion.ts";
 import { noteForm } from "./notes.ts";
 import { codeBlock, keyTable } from "./docblock.ts";
 import { updateSettings } from "./update.ts";
+import { backgroundSettings } from "./background.ts";
 import type { DeskEvent, State } from "./types.ts";
 
 const KEYS = [
@@ -45,6 +46,7 @@ export function settingsBody(state: State, send: (event: DeskEvent) => void): Te
     <h3>Agents</h3>
     <wizard-agents></wizard-agents>
     ${updateSettings(state.update, send)}
+    ${backgroundSettings(state.background, send)}
     <h3>Motion</h3>
     ${motionField()}
     <h3>Keys</h3>
