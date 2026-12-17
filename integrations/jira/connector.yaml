@@ -1,8 +1,9 @@
-# Jira and Confluence connector: tickets and specs on Atlassian Cloud, read only, as a bot user with an API token.
+# Jira and Confluence connector: tickets and specs on Atlassian Cloud, as a bot user with an API token. It can create issues and
+# comments (write), each after a person approves, and only once JIRA_WRITES is on.
 # An API token is a long-lived key that no mint can shorten: make it for a bot user that only sees the projects and spaces the factory
 # needs, give it an expiry date in Atlassian, and set rotate_by once reviewed.
 name: jira
-description: Jira issues and Confluence pages on Atlassian Cloud, read only, through the REST APIs
+description: Jira issues and Confluence pages on Atlassian Cloud through the REST APIs; can create issues and comments
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -15,6 +16,7 @@ hosts:
 settings:
   ATLASSIAN_SITE: { label: Site name, help: "The part before .atlassian.net, such as acme" }
   ATLASSIAN_EMAIL: { label: Bot user email }
+  JIRA_WRITES: { label: Allow changes, help: "on lets agents create issues and comments, after you approve each one. Test site only.", default: "off" }
 keys:
   ATLASSIAN_API_TOKEN: { label: API token, help: "id.atlassian.com, Security, API tokens, signed in as the bot user" }
 secrets:
@@ -28,7 +30,9 @@ tools:
     - jira_get_issue
     - confluence_search
     - confluence_get_page
-  write: []
+  write:
+    - jira_create_issue
+    - jira_add_comment
   irreversible: []
   deny: []
 tags:

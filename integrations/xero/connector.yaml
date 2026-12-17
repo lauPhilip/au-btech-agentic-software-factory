@@ -1,5 +1,6 @@
-# Xero connector: accounting, read only, through the Accounting API for one organisation, with a client credentials app.
-# The Wizard swaps the client ID and secret for a 30-minute token; the connector never sees them. No tenant header is needed.
+# Xero connector: accounting, read only, through the Accounting API for one organisation. Two ways in: a client credentials app (Maker plan
+# or an old custom connection), or a free web app with a browser sign-in once. The Wizard swaps the client ID and secret, or the saved
+# refresh token, for a 30-minute token; the connector never sees them.
 name: xero
 description: Xero accounting (organisation, accounts, contacts, invoices, payments, bank transactions), read only, for one organisation
 owner: "@lauPhilip"
@@ -11,16 +12,29 @@ run:
   args: ["tsx", "integrations/xero/src/server.mts"]
 hosts:
   - api.xero.com
+settings:
+  XERO_TENANT_ID: { label: Organisation ID, help: "Only after a browser sign-in with several organisations; else leave blank" }
 keys:
-  XERO_CLIENT_ID: { label: Client ID, help: "developer.xero.com, My Apps, your client credentials app" }
+  XERO_CLIENT_ID: { label: Client ID, help: "developer.xero.com, My Apps, your app" }
   XERO_CLIENT_SECRET: { label: Client secret }
+  XERO_REFRESH_TOKEN: { label: Refresh token, help: "Set by Sign in with the browser; leave blank" }
 secrets:
   - XERO_TOKEN
 mint:
   XERO_TOKEN: >-
     npm run --silent factory -- token oauth --url https://identity.xero.com/connect/token --auth basic
-    --client-id XERO_CLIENT_ID --client-secret XERO_CLIENT_SECRET
+    --client-id XERO_CLIENT_ID --client-secret XERO_CLIENT_SECRET --refresh XERO_REFRESH_TOKEN
     --scope "accounting.settings.read accounting.contacts.read accounting.invoices.read accounting.payments.read accounting.banktransactions.read"
+signin:
+  authorize: https://login.xero.com/identity/connect/authorize
+  token: https://identity.xero.com/connect/token
+  scope: >-
+    offline_access accounting.settings.read accounting.contacts.read accounting.invoices.read accounting.payments.read
+    accounting.banktransactions.read
+  client_id: XERO_CLIENT_ID
+  client_secret: XERO_CLIENT_SECRET
+  refresh: XERO_REFRESH_TOKEN
+  port: 47621
 check: xero_get_organisation
 
 tools:

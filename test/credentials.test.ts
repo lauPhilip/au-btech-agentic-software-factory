@@ -19,6 +19,8 @@ test("a mint command prints JSON with a value and an expiry, or just the token",
   assert.throws(() => parseMinted(JSON.stringify({ value: "t", expires_at: at(-1) }), now), /already expired/);
   assert.throws(() => parseMinted(JSON.stringify({ expires_at: at(5) }), now), /without a value/);
   assert.throws(() => parseMinted("  ", now), /printed nothing/);
+  const rotated = JSON.stringify({ value: "t", expires_at: at(5), keys: { XERO_REFRESH_TOKEN: "r2", "bad name": "x", EMPTY: "" } });
+  assert.deepEqual(parseMinted(rotated, now).keys, { XERO_REFRESH_TOKEN: "r2" }, "keys a mint hands back, with bad names and blanks dropped");
 });
 
 test("a failing mint command names the secret and the first line of its error", () => {
@@ -37,6 +39,10 @@ test("a process gets only the secrets it names: minted ones fresh, others from t
   assert.deepEqual(out.env, { A: "v-a", B: "v-b", STATIC: "s" });
   assert.equal(out.expiresAt?.toISOString(), at(10));
   assert.deepEqual(runs, ["a", "b"]);
+  const saved: object[] = [];
+  const rotate = () => JSON.stringify({ value: "t", expires_at: at(5), keys: { R: "new" } });
+  resolveSecrets(["A"], { A: "a" }, {}, ".", rotate, now, {}, (keys) => saved.push(keys));
+  assert.deepEqual(saved, [{ R: "new" }], "keys a mint hands back go to the save callback");
   assert.deepEqual(longLived(["A", "STATIC"], { A: "a" }), ["STATIC"]);
 });
 
@@ -53,7 +59,10 @@ test("each deploy step gets a freshly minted token, and a failed mint stops the 
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     copyFileSync(join(ROOT, file), join(dir, file));
   }
-  const yaml = readFileSync(join(ROOT, "factory/delivery.yaml"), "utf8").replace("secrets: []", `secrets: [DEPLOY_TOKEN]\n    mint:\n      DEPLOY_TOKEN: node -e "console.log(Date.now())"`);
+  const yaml = readFileSync(join(ROOT, "factory/delivery.yaml"), "utf8").replace(
+    "secrets: []",
+    `secrets: [DEPLOY_TOKEN]\n    mint:\n      DEPLOY_TOKEN: node -e "console.log(Date.now())"`,
+  );
   writeFileSync(join(dir, "factory/delivery.yaml"), yaml);
   writeFileSync(join(dir, ".gitignore"), ".factory/\n");
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });

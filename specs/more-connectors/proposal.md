@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-16
-- **Status:** approved (Lau, 2026-12-16: keep working overnight with the recommended answers)
+- **Status:** done (approved by Lau, 2026-12-16: keep working overnight with the recommended answers; all merged the same night)
 
 ## Problem
 

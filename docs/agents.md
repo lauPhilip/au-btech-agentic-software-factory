@@ -78,11 +78,29 @@ Use a local model when code must not leave the machine. It is slower and weaker 
 
 1. Install Ollama from [ollama.com](https://ollama.com/download) or with `winget install Ollama.Ollama`. It runs in the background on `http://localhost:11434`.
 2. Download a model: `ollama pull qwen3-coder:30b` (or `ollama pull qwen3:8b` on a laptop).
-3. Give the model room for a whole repo. In Windows settings, add the user environment variable `OLLAMA_CONTEXT_LENGTH` = `65536`, then restart Ollama.
+3. Give the model room to work. In Windows settings, add the user environment variable `OLLAMA_CONTEXT_LENGTH` = `16384`, then restart Ollama. That is enough with the slim prompt below and saves memory. Use `65536` with `prompt: full`.
 4. If you picked another model, change `ANTHROPIC_MODEL` under `agents.local.env` in `factory/wizard.yaml`.
 5. Set `agent: local` in the project's `project.yaml`.
 
 The `local` profile runs the same Claude Code agent as `claude`, but sends every request to Ollama. Ollama speaks the same API as Anthropic, so the zone gate, the event log and approvals all work the same. See [Ollama's Claude Code guide](https://docs.ollama.com/integrations/claude-code).
+
+### The slim prompt for small models
+
+Local profiles use the slim prompt unless you set `prompt: full`. Claude Code's own prompt and tools come to about 14,000 tokens. It also hides the Wizard's thread tools until the model looks them up. A small model such as `qwen3:4b` cannot cope: it is slow, and it calls the wrong tool. With the slim prompt:
+
+- The lead gets the Wizard's short role and project context, and only the thread tools. It is told to start a thread for any work. Classify and Grill need `prompt: full` and a stronger model.
+- A thread gets a short coding prompt and six tools: Read, Write, Edit, Bash, Glob and Grep, plus its connectors.
+- Thinking is off.
+
+The first request drops to about 2,500 tokens for the lead and 3,500 for a thread. The zone gate, closed zones and approvals work the same. In the event log, `lead.started` and `session.started` carry `slim: true`.
+
+To see the sizes yourself, for example after an agent upgrade, run `npm run prompt-size`. It runs the local profile's agent against a fake model server on this machine. It prints a table for the lead and a thread, full and slim.
+
+```yaml
+agents:
+  local:
+    prompt: full   # for a big model such as qwen3-coder:30b on a GPU; slim is the default for local profiles
+```
 
 ### LM Studio instead of Ollama
 

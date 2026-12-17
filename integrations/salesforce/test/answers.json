@@ -46,5 +46,42 @@
     { "tool": "sf_describe_object", "args": { "object": "Account/../../x" }, "match": "must be an API name" },
     { "tool": "sf_get_record", "args": { "object": "Account", "id": "001?x=1" }, "match": "15 or 18 character" }
   ],
-  "missing": "set SF_DOMAIN, SF_API_VERSION, SF_TOKEN"
+  "missing": "set SF_DOMAIN, SF_API_VERSION, SF_TOKEN",
+  "writes": [
+    {
+      "tool": "sf_create_case",
+      "args": { "subject": "Invoice export fails", "account": "001Dn00000AbCdEIAX" },
+      "method": "POST",
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/sobjects/Case",
+      "body": { "Subject": "Invoice export fails", "AccountId": "001Dn00000AbCdEIAX" },
+      "answer": { "id": "500Dn00000XyZaBIAV", "success": true, "errors": [] },
+      "result": { "id": "500Dn00000XyZaBIAV" }
+    },
+    {
+      "tool": "sf_update_opportunity_stage",
+      "args": { "id": "006Dn00000QrStUIAV", "stage": "Proposal/Price Quote" },
+      "method": "PATCH",
+      "url": "https://acme--dev.sandbox.my.salesforce.com/services/data/v62.0/sobjects/Opportunity/006Dn00000QrStUIAV",
+      "body": { "StageName": "Proposal/Price Quote" },
+      "answer": {},
+      "result": { "updated": true }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "sf_update_opportunity_stage",
+      "args": { "id": "../Account", "stage": "x" },
+      "match": "must be a 15 or 18 character record id"
+    },
+    {
+      "tool": "sf_create_case",
+      "args": { "subject": "x", "account": "001; DROP" },
+      "match": "\"account\" must be a 15 or 18"
+    },
+    {
+      "tool": "sf_update_opportunity_stage",
+      "args": { "id": "006Dn00000QrStUIAV", "stage": "a\nb" },
+      "match": "must be one line"
+    }
+  ]
 }
