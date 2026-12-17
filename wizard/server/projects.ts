@@ -1,6 +1,7 @@
 // Wizard projects: reads each project's repos, thread settings and context from factory/projects/<name>/ in a repo, sets a project's agent from
 // the UI (keeping the file's comments), creates a new project from the UI (its GitHub repo filled in from the git remote origin), and keeps the machine-local list of repos the user opened, with the local checkout path for each GitHub repo.
-// readProject also reads the project's context files and my notes (mine.ts).
+// readProject also reads the project's context files and my notes (mine.ts). A hand-written project.yaml may leave out threads (then ask
+// first, run locally) or repos, so the Project page never breaks on a short file.
 // Each project repo has a state: linked (checked out here, with a factory/ folder), not linked (no checkout known), or read only (no factory/ folder, so threads cannot start there).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -65,7 +66,8 @@ export function readProject(repo: string, name: string): Project {
     .filter((i) => i.kind === "file")
     .map((i) => ({ path: i.name, text: i.text }));
   const mine = readMine(repo, name);
-  return { ...project, context, notes, ...(files.length > 0 && { files }), ...(mine.length > 0 && { mine }) };
+  const threads = { approval: "ask", workspace: "local", ...(project.threads ?? {}) };
+  return { ...project, repos: project.repos ?? [], threads, context, notes, ...(files.length > 0 && { files }), ...(mine.length > 0 && { mine }) };
 }
 
 export function setProjectAgent(repo: string, name: string, agent: string, agents: string[]): void {
