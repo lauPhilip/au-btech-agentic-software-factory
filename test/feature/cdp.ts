@@ -1,11 +1,13 @@
 // Drives the real Factory Wizard for feature tests: starts the built Electron app on a test repo (under Xvfb on Linux), connects over the
 // Chrome DevTools Protocol, and lets a test click, press keys, wait for text, and read the page. Needs `npm run wizard:build` first; allows a minute for a cold first start on CI. xvfb-run starts at a random display number, since feature test files run 3 at once.
 // On Windows the app's data folder goes under the test's XDG_CONFIG_HOME (FACTORY_WIZARD_DATA), as it does on Linux. close() waits until every process of the app has exited (up to 10 s), so a test can delete the app's home folder right after it. remove() retries while Windows still holds a file of a killed process.
+// Like wizard.ts it starts with VISIBLE, so a window covered by another test's window still draws on Windows.
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. openPage opens another page from the Desktop.
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
+import { VISIBLE } from "./wizard.ts";
 
 function running(group: number): boolean {
   if (process.platform !== "linux") return false;
@@ -64,13 +66,23 @@ export class Wizard {
   static async open(repo: string, env: Record<string, string> = {}): Promise<Wizard> {
     const port = await freePort();
     const binary = createRequire(import.meta.url)("electron") as unknown as string;
-    const electron = [binary, "--no-sandbox", `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
-    const [command, args] = process.platform === "linux" && !process.env.DISPLAY ? ["xvfb-run", ["-a", "-n", String(100 + Math.floor(Math.random() * 800)), ...electron]] : [electron[0], electron.slice(1)];
+    const electron = [binary, "--no-sandbox", ...VISIBLE, `--remote-debugging-port=${port}`, "dist/wizard/main.js", "--repo", repo];
+    const [command, args] =
+      process.platform === "linux" && !process.env.DISPLAY
+        ? ["xvfb-run", ["-a", "-n", String(100 + Math.floor(Math.random() * 800)), ...electron]]
+        : [electron[0], electron.slice(1)];
     const appData = process.platform === "win32" && env.XDG_CONFIG_HOME ? { FACTORY_WIZARD_DATA: `${env.XDG_CONFIG_HOME}\\Factory Wizard` } : {};
-    const child = spawn(command, args, { env: { ...process.env, FACTORY_WIZARD_PAGE: "workbench", ...appData, ...env }, stdio: "ignore", detached: process.platform !== "win32" });
+    const child = spawn(command, args, {
+      env: { ...process.env, FACTORY_WIZARD_PAGE: "workbench", ...appData, ...env },
+      stdio: "ignore",
+      detached: process.platform !== "win32",
+    });
     for (let i = 0; i < 300; i++) {
       await new Promise((r) => setTimeout(r, 200));
-      const pages = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>, () => []);
+      const pages = await fetch(`http://127.0.0.1:${port}/json`).then(
+        (r) => r.json() as Promise<{ type: string; webSocketDebuggerUrl: string }[]>,
+        () => [],
+      );
       const page = pages.find((p) => p.type === "page");
       if (!page) continue;
       const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -110,7 +122,9 @@ export class Wizard {
   }
 
   click(label: string): Promise<boolean> {
-    return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${literal(label)}); b?.click(); return !!b; })()`);
+    return this.eval<boolean>(
+      `(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${literal(label)}); b?.click(); return !!b; })()`,
+    );
   }
 
   async openPage(name: string): Promise<boolean> {
@@ -118,18 +132,24 @@ export class Wizard {
   }
 
   clickLast(label: string): Promise<boolean> {
-    return this.eval<boolean>(`(() => { const b = [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === ${literal(label)}).at(-1); b?.click(); return !!b; })()`);
+    return this.eval<boolean>(
+      `(() => { const b = [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === ${literal(label)}).at(-1); b?.click(); return !!b; })()`,
+    );
   }
 
   choose(selector: string, value: string): Promise<boolean> {
-    return this.eval<boolean>(`(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`);
+    return this.eval<boolean>(
+      `(() => { const s = document.querySelector(${literal(selector)}); if (!s) return false; s.value = ${literal(value)}; s.dispatchEvent(new Event("change")); return true; })()`,
+    );
   }
 
   async tellLead(text: string): Promise<void> {
     const ready = `[...document.querySelectorAll("button")].some((b) => b.textContent.trim() === "Send" && !b.disabled)`;
     if (!(await this.eval<boolean>(ready))) await this.click("Start lead for factory");
     for (let i = 0; i < 80 && !(await this.eval<boolean>(ready)); i++) await new Promise((r) => setTimeout(r, 250));
-    await this.eval(`(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(text)}; t.dispatchEvent(new Event("input")); })()`);
+    await this.eval(
+      `(() => { const t = document.querySelector('textarea[aria-label="Message the lead"]'); t.value = ${literal(text)}; t.dispatchEvent(new Event("input")); })()`,
+    );
     await this.click("Send");
   }
 
@@ -141,7 +161,8 @@ export class Wizard {
   }
 
   async key(key: string, code: string, keyCode: number, modifiers = 0): Promise<void> {
-    for (const type of ["rawKeyDown", "keyUp"]) await this.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
+    for (const type of ["rawKeyDown", "keyUp"])
+      await this.call("Input.dispatchKeyEvent", { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers });
   }
 
   close(): void {

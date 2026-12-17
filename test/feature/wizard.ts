@@ -5,6 +5,8 @@
 // The window opens on the Workbench page (FACTORY_WIZARD_PAGE), not the Desktop. If the app does not close in time on Windows, close kills its whole process tree and retries removing the temp repo for up to 10 s, so agents let go of it. start: "recent" opens with no --repo from a folder that is not a factory repo, with the test repo saved as the last one used.
 // start: "welcome" opens with no repo at all, so the Welcome window shows; its picker answers the home folder (not a factory repo), then the test repo.
 // dir opens an existing repo instead of a temp one, and close leaves it in place (test/demo/eshop.ts uses it).
+// VISIBLE keeps a covered window drawing: feature test files run 3 at once, and on the Windows CI screen (1024x768) each window covers the
+// others. Windows then marks them hidden and stops animation frames, so Playwright's "stable" check before a click waited forever.
 import { _electron, type ElectronApplication, type Locator, type Page } from "playwright-core";
 import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -13,6 +15,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 export const FAKE_AGENT = join(ROOT, "test/feature/fake-agent.mjs");
+export const VISIBLE = ["--disable-features=CalculateNativeWinOcclusion", "--disable-backgrounding-occluded-windows"];
 
 export interface Wizard {
   app: ElectronApplication;
@@ -99,7 +102,7 @@ export async function openWizard(options: RepoOptions = {}): Promise<Wizard> {
   }
   const app = await _electron.launch({
     ...(exe ? { executablePath: exe } : {}),
-    args: [...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, ...(recent || fresh ? [] : ["--repo", repo])],
+    args: [...VISIBLE, ...(exe ? [] : [join(ROOT, "dist/wizard/main.js")]), ...sandbox, ...(recent || fresh ? [] : ["--repo", repo])],
     cwd: recent || fresh ? home : ROOT,
     env: {
       ...process.env,
