@@ -1,6 +1,6 @@
 // Lead chat: the main place to talk to the project's lead agent. Shows its replies, tool use, thread reports and approval cards,
-// and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
-// to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
+// and starts the lead for the selected project, once its agent is set up. "Classify new issues" (a quick job) asks the lead
+// to run the Classify station with its Wizard tools. The box starts with a ">" prompt; while the lead works a solid block caret follows it and the hint says so.
 // "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill. Both need GitHub, so they show only once
 // gh is signed in. Until the first message the chat shows a few starter tasks to click. The box grows with the text (its height follows its scroll height, up to 8 lines in the styles) and Send sits beside it.
 // Thread reports carry their thread, so the chat keeps one line per thread, the latest (state.ts).
@@ -36,8 +36,9 @@ const fit = (box: HTMLTextAreaElement | null): void => {
 
 const jobs = (busy: boolean, send: (text: string) => void): TemplateResult =>
   html`<div class="composer-jobs" role="group" aria-label="Quick jobs">
-    <button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
-    <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>
+    <span>Quick jobs:</span>
+    <button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info. Uses GitHub." @click=${() => send(CLASSIFY)}>Classify new issues</button>
+    <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill. Uses GitHub." @click=${() => send(GRILL)}>Grill an issue</button>
   </div>`;
 
 export class LeadChat extends Light {
@@ -90,10 +91,10 @@ export class LeadChat extends Light {
       `Lead · ${lead.title} · ${[agentLabel(lead), stateLabel(lead)].filter(Boolean).join(" · ")}`,
       html`
       ${transcript(lead.items, answers)}${starters}
-      <div class="lead__caret" aria-hidden="true"><span class="caret ${busy ? "" : "caret--idle"}"></span></div>
       <div class="composer">
         <div class="composer__box">
-          <textarea class="composer__field" rows="1" aria-label="Message the lead" placeholder=${HINT} .value=${live(this.draft)}
+          <span class="composer__prompt" aria-hidden="true">&gt;${busy ? html`<span class="caret"></span>` : ""}</span>
+          <textarea class="composer__field" rows="1" aria-label="Message the lead" placeholder=${busy ? "Lead is working…" : HINT} .value=${live(this.draft)}
             @input=${(e: Event) => ((this.draft = (e.target as HTMLTextAreaElement).value), fit(e.target as HTMLTextAreaElement))}
             @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
         </div>

@@ -2,7 +2,7 @@
 // and pause it while the window is hidden. See specs/motion/proposal.md.
 // Also: page windows zoom in 3 steps and only wait to close when motion is on, and the waiting buttons flash 3 times.
 // And: the boot screen lines come from the real state, the first launch plays in full and later starts short, and any key skips it. Closing switches the screen off.
-// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and caret, the loading ticker that replaces loading text, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
+// And: the logo smokes more with more agents at work, never while stopped, and Stop all dims it. The checks bar, busy ticker and lead box caret, the loading ticker that replaces loading text, the Verify stamp and plan ticks, and the budget meter. The connection light and the Night page dusk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "sass";
@@ -63,11 +63,12 @@ test("the logo smokes more with more agents at work, up to 3, and never while th
   assert.match(css, /\.appbar__brand--off img \{\s*filter: [^;]+;\s*animation: fds-lights-out 240ms steps\(2\)/);
 });
 
-test("checks fill a 12-step pixel bar, working threads tick, slower when quiet, and the idle lead caret blinks", () => {
+test("checks fill a 12-step pixel bar, working threads tick, slower when quiet, and the lead box has a prompt sign with a still caret", () => {
   assert.match(css, /\.checkbar__cells::before \{[^}]*animation: fds-fill 1\.2s steps\(12\) infinite/);
   assert.match(css, /\.tick b \{[^}]*animation: fds-tick 0\.9s steps\(1\) infinite/);
   assert.match(css, /\.tick--quiet b \{[^}]*animation-duration: 2\.4s/);
-  assert.match(css, /\.caret--idle \{\s*animation: fds-blink 1\.06s steps\(1\) infinite/);
+  assert.match(css, /\.composer__prompt \{[^}]*font: 20px/);
+  assert.doesNotMatch(css, /\.lead__caret|\.caret--idle/);
 });
 
 test("a verdict lands like a stamp in 2 frames, and a done plan step ticks in and lights up once", () => {
