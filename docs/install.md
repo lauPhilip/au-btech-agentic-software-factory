@@ -60,7 +60,19 @@ On Mac and Linux, an app started from the Dock or a menu does not see your termi
 
 ## Updates
 
-The Store version updates through the Store. The setup file, Mac and Linux versions check GitHub once a day for the latest release. When a newer one is out, an **Update** button shows on the taskbar. **Download** opens the release page; install the new file the same way to update. Turn the check off on the Settings page, or for every computer with the environment variable `FACTORY_WIZARD_UPDATES=off`.
+The Store version updates through the Store. The setup file, Mac and Linux versions check GitHub once a day for the latest release. When a newer one is out, an **Update** button shows on the taskbar. Click it to see what changed.
+
+| Version | How it updates |
+| --- | --- |
+| Windows setup file | Click **Update now**. The Wizard downloads the new version and checks the file. Then click **Restart to update**. It installs in the background, with no admin prompt, and starts again. If you quit instead, it updates when it closes. |
+| Linux AppImage | Same as Windows. The new AppImage replaces the old file. |
+| Linux `.deb` | Same, but Linux asks for your password, since installing a package needs admin rights. |
+| Mac | Click **Download** and install the new `.dmg` the same way. Mac updates in the app need a paid Apple signature, which we don't have yet. |
+| Microsoft Store | The Store updates it. |
+
+Nothing downloads or installs until you click. If agents are working, **Restart to update** asks first, since restarting stops them. Turn the check off on the Settings page, or for every computer with the environment variable `FACTORY_WIZARD_UPDATES=off`.
+
+Version 0.1.0 can't update itself yet. Install the next version once by hand; from then on, **Update now** works.
 
 ## What to install first
 
