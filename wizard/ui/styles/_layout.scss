@@ -1,5 +1,5 @@
-// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window and the taskbar at the bottom (a page button shows an outline while another is dragged over it, right-click opens a small menu above it, a small X shows on hover or focus, and the Update button sits on the right next to the status light), full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame,
-// thread state badges, the approval and report cards in the lead chat, and its chat icons (20px, text at most 66ch wide, see rules/writing.md).
+// Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window, full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame
+// and thread state badges. An open thread scrolls when the window is too short for it. The taskbar and the lead chat have their own partials.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -7,7 +7,9 @@
   box-sizing: border-box;
 }
 
-html, body, wizard-app {
+html,
+body,
+wizard-app {
   display: block;
   height: 100%;
   margin: 0;
@@ -23,7 +25,9 @@ body {
   display: grid;
   grid-template-rows: auto 1fr auto;
   height: 100%;
-  &:has(> .setup) { grid-template-rows: auto auto 1fr auto; }
+  &:has(> .setup) {
+    grid-template-rows: auto auto 1fr auto;
+  }
 }
 
 .home {
@@ -35,9 +39,15 @@ body {
   overflow: auto;
   padding: map.get($fds-space, 4);
 
-  &__today { max-height: 100%; }
+  &__today {
+    max-height: 100%;
+  }
 
-  &__icons { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: map.get($fds-space, 2) map.get($fds-space, 3); }
+  &__icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 104px);
+    gap: map.get($fds-space, 2) map.get($fds-space, 3);
+  }
 
   &__icon {
     display: flex;
@@ -49,10 +59,24 @@ body {
     background: none;
     cursor: pointer;
     font: 15px $fds-font-ui;
-    span { padding: 0 6px; background: $fds-accent-ink; color: $fds-accent-glow; }
-    &:hover span, &:focus-visible span { background: $fds-accent-glow; color: $fds-accent-ink; }
-    &:focus-visible { outline: 2px dotted $fds-accent-glow; outline-offset: 2px; }
-    &--over { outline: 2px solid $fds-accent-glow; outline-offset: 2px; }
+    span {
+      padding: 0 6px;
+      background: $fds-accent-ink;
+      color: $fds-accent-glow;
+    }
+    &:hover span,
+    &:focus-visible span {
+      background: $fds-accent-glow;
+      color: $fds-accent-ink;
+    }
+    &:focus-visible {
+      outline: 2px dotted $fds-accent-glow;
+      outline-offset: 2px;
+    }
+    &--over {
+      outline: 2px solid $fds-accent-glow;
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -60,85 +84,12 @@ body {
   display: flex;
   min-height: 0;
   padding: map.get($fds-space, 4);
-  > .window { flex: 1; min-width: 0; }
-  > .window > .window__body { overflow: auto; }
-}
-
-.taskbar {
-  @include fds-raised;
-  display: flex;
-  gap: map.get($fds-space, 1);
-  padding: map.get($fds-space, 1);
-  overflow-x: auto;
-
-  &__item {
-    @include fds-raised;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 2px 10px;
-    border: 0;
-    color: $fds-accent-ink;
-    font: 15px $fds-font-ui;
-    white-space: nowrap;
-    cursor: pointer;
-    &[aria-pressed="true"] { @include fds-sunken($fds-surface-light); font-weight: 600; }
-    &[draggable="true"] { cursor: grab; }
-    &--over { outline: 2px solid $fds-accent-factory; outline-offset: -2px; }
-    &--update { margin-left: auto; background: $fds-accent-glow; font-weight: 600; }
-    &--update + .taskbar__link { margin-left: 0; }
+  > .window {
+    flex: 1;
+    min-width: 0;
   }
-
-  &__slot {
-    position: relative;
-    display: flex;
-    > .taskbar__item { padding-right: 26px; }
-    &:hover .taskbar__close, &:focus-within .taskbar__close { visibility: visible; }
-  }
-
-  &__close {
-    position: absolute;
-    top: 50%;
-    right: 5px;
-    display: grid;
-    place-items: center;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: $fds-accent-ink;
-    transform: translateY(-50%);
-    visibility: hidden;
-    cursor: pointer;
-    &:hover { @include fds-raised; }
-  }
-
-}
-
-.update__buttons { display: flex; flex-wrap: wrap; gap: map.get($fds-space, 2); }
-
-.popmenu__shade { position: fixed; inset: 0; z-index: 20; }
-
-.popmenu {
-  @include fds-raised;
-  position: fixed;
-  z-index: 21;
-  display: grid;
-  min-width: 200px;
-  padding: 3px;
-  button {
-    min-height: 32px;
-    padding: 2px 12px;
-    border: 0;
-    background: none;
-    color: $fds-accent-ink;
-    font: 15px $fds-font-ui;
-    text-align: left;
-    cursor: pointer;
-    &:hover:not(:disabled), &:focus-visible { background: $fds-accent-factory; color: $fds-accent-glow; outline: 0; }
-    &:disabled { color: $fds-surface-shadow; cursor: default; }
+  > .window > .window__body {
+    overflow: auto;
   }
 }
 
@@ -146,7 +97,10 @@ body {
   @include fds-sunken($fds-accent-glow);
   margin: map.get($fds-space, 4) map.get($fds-space, 4) 0;
   padding: map.get($fds-space, 3) map.get($fds-space, 4);
-  ul { margin: map.get($fds-space, 2) 0; padding-left: map.get($fds-space, 6); }
+  ul {
+    margin: map.get($fds-space, 2) 0;
+    padding-left: map.get($fds-space, 6);
+  }
 }
 
 .desktop {
@@ -157,15 +111,30 @@ body {
   padding: map.get($fds-space, 4);
   min-height: 0;
 
-  &--thread { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+  &--thread {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  }
 }
 
-.lead { grid-area: lead; }
-.threads { grid-area: threads; }
+.lead {
+  grid-area: lead;
+}
+.threads {
+  grid-area: threads;
+}
 
-wizard-threads > .window > .window__body > .list { flex: none; max-height: 24vh; overflow: auto; }
+wizard-threads > .window > .window__body > .list {
+  flex: none;
+  max-height: 24vh;
+  overflow: auto;
+}
 
-wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surface-shadow; padding-top: map.get($fds-space, 2); }
+wizard-thread {
+  flex: 1;
+  flex-direction: column;
+  border-top: 2px solid $fds-surface-shadow;
+  padding-top: map.get($fds-space, 2);
+}
 
 .thread-pane {
   display: flex;
@@ -173,17 +142,52 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   flex-direction: column;
   gap: map.get($fds-space, 2);
   min-height: 0;
+  overflow-y: auto;
 
-  &__head { display: flex; align-items: center; gap: map.get($fds-space, 2); }
-  &__title { flex: 1; margin: 0; font: 600 15px $fds-font-ui; }
-  &__min { flex: none; min-height: 0; padding: 0 8px; font: 600 15px $fds-font-mono; line-height: 1.2; }
-  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
-  &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 2);
+  }
+  &__title {
+    flex: 1;
+    margin: 0;
+    font: 600 15px $fds-font-ui;
+  }
+  &__min {
+    flex: none;
+    min-height: 0;
+    padding: 0 8px;
+    font: 600 15px $fds-font-mono;
+    line-height: 1.2;
+  }
+  &__blocked {
+    @include fds-sunken($fds-accent-glow);
+    margin: 0;
+    padding: 4px 8px;
+    color: $fds-status-error;
+  }
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: map.get($fds-space, 2);
+    min-height: 0;
+  }
 }
 
-wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
+wizard-lead,
+wizard-threads,
+wizard-thread {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
 
-wizard-lead > .window, wizard-threads > .window { flex: 1; }
+wizard-lead > .window,
+wizard-threads > .window {
+  flex: 1;
+}
 
 .window {
   @include fds-raised;
@@ -201,11 +205,23 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
     height: 30px;
     padding: 0 map.get($fds-space, 1) 0 6px;
 
-    h2 { flex: 1; margin: 0; font: inherit; }
-    .button { width: auto; min-height: 0; padding: 0 6px; }
+    h2 {
+      flex: 1;
+      margin: 0;
+      font: inherit;
+    }
+    .button {
+      width: auto;
+      min-height: 0;
+      padding: 0 6px;
+    }
   }
 
-  &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
+  &--inactive &__title {
+    @include fds-titlebar(false);
+    background: $fds-surface-light;
+    color: $fds-accent-ink;
+  }
 
   &__body {
     display: flex;
@@ -224,58 +240,25 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   color: $fds-accent-ink;
   font: 16px $fds-font-mono;
 
-  &--working { color: $fds-accent-factory; }
-  &--waiting, &--blocked { @include fds-sunken($fds-accent-glow); color: $fds-status-error; }
-  &--review { color: $fds-text-ok; font-weight: 600; }
-  &--done, &--stopped { color: $fds-text-muted; }
+  &--working {
+    color: $fds-accent-factory;
+  }
+  &--waiting,
+  &--blocked {
+    @include fds-sunken($fds-accent-glow);
+    color: $fds-status-error;
+  }
+  &--review {
+    color: $fds-text-ok;
+    font-weight: 600;
+  }
+  &--done,
+  &--stopped {
+    color: $fds-text-muted;
+  }
 }
 
-.card {
-  @include fds-raised($fds-accent-glow);
-  margin: 4px 2px;
-  padding: 8px;
-
-  &--report { @include fds-raised($fds-surface-light); font: 18px $fds-font-mono; }
-  h3 { margin: 0 0 4px; font: 600 15px $fds-font-ui; }
-}
-
-.composer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: map.get($fds-space, 2);
-
-  .field { flex: 1 1 160px; min-width: 120px; }
-  .button { width: auto; flex: none; white-space: nowrap; }
-}
-
-.thread-why {
-  display: block;
-  color: $fds-text-error;
-  font: 14px $fds-font-ui;
-}
-
-[aria-current="true"] .thread-why { color: $fds-accent-glow; }
-
-:focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
-
-.entry--chat {
-  display: flex;
-  align-items: flex-start;
-  gap: map.get($fds-space, 2);
-  white-space: normal;
-
-  &.entry--user { justify-content: flex-end; }
-  > .entry__text, > .entry__said { max-width: 66ch; }
-  > .entry__said { white-space: pre-wrap; }
-}
-
-.avatar { flex: none; width: 20px; height: 20px; margin-top: 1px; image-rendering: pixelated; }
-
-.lead__starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: map.get($fds-space, 2);
-  padding: map.get($fds-space, 2) 0;
-
-  p { flex-basis: 100%; margin: 0; }
+:focus-visible {
+  outline: 2px solid $fds-accent-ink;
+  outline-offset: 1px;
 }

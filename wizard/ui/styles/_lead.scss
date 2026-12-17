@@ -1,0 +1,137 @@
+// Lead chat: the approval and report cards, why a thread is blocked, chat icons (20px, text at most 66ch wide, see rules/writing.md), the starter
+// tasks, and the message box: one sunken box that grows with the text from 1 to 8 lines (set on input), with Send fixed at its right edge as the
+// default button, and the quick jobs (Classify, Grill) in their own row under it. 16px text, no resize grip.
+@use "sass:map";
+@use "../../../brand/tokens/tokens" as *;
+
+.card {
+  @include fds-raised($fds-accent-glow);
+  margin: 4px 2px;
+  padding: 8px;
+
+  &--report {
+    @include fds-raised($fds-surface-light);
+    font: 18px $fds-font-mono;
+  }
+  h3 {
+    margin: 0 0 4px;
+    font: 600 15px $fds-font-ui;
+  }
+}
+
+.thread-why {
+  display: block;
+  color: $fds-text-error;
+  font: 14px $fds-font-ui;
+}
+
+[aria-current="true"] .thread-why {
+  color: $fds-accent-glow;
+}
+
+.entry--chat {
+  display: flex;
+  align-items: flex-start;
+  gap: map.get($fds-space, 2);
+  white-space: normal;
+
+  &.entry--user {
+    justify-content: flex-end;
+  }
+  > .entry__text,
+  > .entry__said {
+    max-width: 66ch;
+  }
+  > .entry__said {
+    white-space: pre-wrap;
+  }
+}
+
+.avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  image-rendering: pixelated;
+}
+
+.lead__starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+  padding: map.get($fds-space, 2) 0;
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 2);
+
+  &__box {
+    @include fds-sunken;
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  &__field {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    padding: 10px;
+    min-height: 44px;
+    max-height: calc(8lh + 20px);
+    background: none;
+    color: $fds-accent-ink;
+    font: 16px/1.4 $fds-font-ui;
+    overflow-y: hidden;
+    resize: none;
+
+    &::placeholder {
+      color: $fds-text-muted;
+    }
+    &:focus-visible {
+      outline: 2px solid $fds-accent-ink;
+      outline-offset: -4px;
+    }
+  }
+
+  .button {
+    flex: none;
+    min-width: 76px;
+    min-height: 44px;
+  }
+}
+
+.button--default {
+  box-shadow:
+    0 0 0 1px $fds-surface-dark,
+    inset -1px -1px 0 $fds-surface-dark,
+    inset 1px 1px 0 $fds-surface-highlight,
+    inset -2px -2px 0 $fds-surface-shadow,
+    inset 2px 2px 0 $fds-surface-light;
+  font-weight: 600;
+}
+
+.composer-jobs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 2);
+
+  .button {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}

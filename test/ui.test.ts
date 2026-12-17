@@ -248,7 +248,7 @@ test("a repair try and a repair stop show in the transcript, and the gap says wh
   assert.equal(blockedReason(couldNot), "Checks could not run: the repo needs npm ci once.");
 });
 
-test("an open thread can be closed again, and the styles have retro scrollbars, a two-column Workbench, wrapping composer buttons, no plain font, 20px chat icons with readable line length, and long lines that wrap", () => {
+test("an open thread can be closed again, and the styles have retro scrollbars, a two-column Workbench, a growing message box with Send beside it, an open thread that scrolls, no plain font, 20px chat icons with readable line length, and long lines that wrap", () => {
   const open = reduce(reduce(initial, { type: "session.started", session: "t", data: { prompt: "p" } }), { type: "select", session: "t" });
   assert.equal(open.selected, "t");
   assert.equal(reduce(open, { type: "select", session: undefined }).selected, undefined);
@@ -258,9 +258,12 @@ test("an open thread can be closed again, and the styles have retro scrollbars, 
   assert.match(css, /grid-template-areas: "lead threads";/);
   assert.doesNotMatch(css, /wizard-projects|projects--collapsed/);
   assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
-  assert.match(css, /\.composer \{\s*display: flex;\s*flex-wrap: wrap;/);
+  assert.match(css, /\.composer__field \{[^}]*min-width: 0;[^}]*max-height: calc\(8lh \+ 20px\);[^}]*font: 16px[^}]*resize: none;/);
+  assert.match(css, /\.composer \.button \{[^}]*min-height: 44px;/);
+  assert.match(css, /\.thread-pane \{[^}]*overflow-y: auto;/);
+  assert.match(css, /\.composer-jobs \{\s*display: flex;\s*flex-wrap: wrap;/);
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);
-  assert.match(css, /\.entry--chat > \.entry__text, \.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
+  assert.match(css, /\.entry--chat > \.entry__text,\s*\.entry--chat > \.entry__said \{\s*max-width: 66ch;/);
   assert.match(css, /\.list \{[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /pre\.code \{[^}]*white-space: pre-wrap;/);
   assert.match(readFileSync("brand/icons.svg", "utf8"), /<symbol id="fds-person" viewBox="0 0 10 10">/);
