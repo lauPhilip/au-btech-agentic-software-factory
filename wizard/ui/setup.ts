@@ -118,7 +118,7 @@ export class WizardSetup extends Light {
     return shareBody(
       this.s.run,
       this.s.folder?.github,
-      (pr) => send("setup.commit", { pr }),
+      (pr, who) => send("setup.commit", { pr, who }),
       () => store.send({ type: "setup.open", data: { repo: dir } }),
     );
   }

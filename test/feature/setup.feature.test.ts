@@ -1,19 +1,21 @@
-// Feature test for the setup window: the real Wizard opens with FACTORY_WIZARD_SETUP=1 and no repo. Step 1 lists the tools setup needs,
-// uv and the GitHub sign-in among them, each found or with a way to get it. Step 2 picks a folder (the picker answers from FACTORY_WIZARD_PICK): a repo with
-// unsaved changes and one that already has a factory are refused, a clean one is taken. Step 3 asks the copier.yml questions and the first
-// project's name (taken from the folder) and line, and Next waits until they are all there. Step 4 runs the setup with the real Copier on
-// this checkout (FACTORY_WIZARD_TEMPLATE), Undo puts the repo back, and a second run passes every step. Step 5 lists the agents (fake ones,
-// FACTORY_WIZARD_SETUP_AGENTS), step 6 shows the zones and commits, and Open the Wizard opens the main window on the new factory.
+// Feature test for the setup window: the real Wizard opens with FACTORY_WIZARD_SETUP=1 and no repo. Step 1 lists the tools setup needs, uv
+// and the GitHub sign-in among them, each found or with a way to get it. Step 2 picks a folder (the picker answers from
+// FACTORY_WIZARD_PICK): a repo with unsaved changes and one that already has a factory are refused, a clean one is taken. Step 3 asks the
+// copier.yml questions and the first project's name (taken from the folder) and line, and Next waits until they are all there. Step 4 runs
+// the setup with the real Copier on this checkout (FACTORY_WIZARD_TEMPLATE), Undo puts the repo back, and a second run passes every step.
+// Step 5 lists the agents (fake ones, FACTORY_WIZARD_SETUP_AGENTS), step 6 shows the zones, asks the git name and email a new PC lacks,
+// and commits, and Open the Wizard opens the main window on the new factory.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { makeRepo, openWizard, until, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 let repo: string;
+let gitConfig: string;
 const ROOT = resolve(import.meta.dirname, "../..");
 
 function plainRepo(): string {
@@ -30,12 +32,9 @@ before(async () => {
   writeFileSync(join(dirty, "notes.txt"), "not committed\n");
   const clean = plainRepo();
   execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/shop.git"], { cwd: clean });
-  for (const [key, value] of [
-    ["user.name", "Ada"],
-    ["user.email", "ada@example.com"],
-  ])
-    execFileSync("git", ["config", key, value], { cwd: clean });
   repo = clean;
+  gitConfig = join(mkdtempSync(join(tmpdir(), "git-home-")), ".gitconfig");
+  writeFileSync(gitConfig, "");
   const picks = [dirty, makeRepo(), clean];
   const env = {
     FACTORY_WIZARD_SETUP: "1",
@@ -43,6 +42,8 @@ before(async () => {
     FACTORY_WIZARD_TEMPLATE: ROOT,
     FACTORY_WIZARD_TEMPLATE_REF: "HEAD",
     FACTORY_WIZARD_SETUP_AGENTS: makeRepo(),
+    GIT_CONFIG_GLOBAL: gitConfig,
+    GIT_CONFIG_NOSYSTEM: "1",
   };
   wizard = await openWizard({ start: "welcome", env });
   await wizard.page.waitForSelector("wizard-setup");
@@ -119,7 +120,7 @@ test("step 4 runs the setup with Copier, Undo puts the repo back, and a second r
   await page.getByText("Done. Every step passed.").waitFor({ timeout: 180_000 });
 });
 
-test("step 5 lists the factory's agents, step 6 shows the zones and commits, and Open the Wizard opens the new factory", async () => {
+test("step 5 lists the factory's agents, step 6 shows the zones, asks the git name and email a new PC lacks, and commits, and Open the Wizard opens the new factory", async () => {
   const page = wizard.page;
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("heading", { name: "5 Agent" }).waitFor();
@@ -127,11 +128,15 @@ test("step 5 lists the factory's agents, step 6 shows the zones and commits, and
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("heading", { name: "6 Check and share" }).waitFor();
   await page.locator(".setup-zones").getByText("@acme-lead").first().waitFor();
+  await page.getByText("git needs your name and email for the commit.").waitFor();
+  await page.getByRole("textbox", { name: "Your name" }).fill("Ada");
+  await page.getByRole("textbox", { name: "Your email" }).fill("ada@example.com");
   await page.getByRole("button", { name: "Commit only" }).click();
   await page.getByText("Committed on factory-setup.").waitFor();
   const message = execFileSync("git", ["log", "-1", "--format=%B"], { cwd: repo, encoding: "utf8" });
   assert.match(message, /^\(add\): factory setup from Factory Wizard/);
   assert.match(message, /Co-authored-by: Ada <ada@example.com>/);
+  assert.match(readFileSync(gitConfig, "utf8"), /email = ada@example.com/);
   const opened = wizard.app.waitForEvent("window");
   await page.getByRole("button", { name: "Open the Wizard" }).click();
   const main = await opened;
