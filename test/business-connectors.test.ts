@@ -2,7 +2,8 @@
 // test/answers.json: the calls an agent makes, the exact URL and headers the connector must send, the system's answer and what the
 // tool returns. The tests run each connector over MCP against those answers, check that refused inputs never reach the network, that a
 // missing key is named, that variants (another host or sign-in) send the right request, and that connector.yaml lists exactly the tools
-// the server offers. A tool that reads over POST records its body too. A session login (SAP Business One) gets a fake cookie. No test calls a real system.
+// the server offers. A tool that reads over POST records its body too. A session login (SAP Business One) gets a fake cookie. Xero finds its
+// organisation after a browser sign-in. No test calls a real system.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -20,7 +21,7 @@ type Answers = {
   refused: { tool: string; args: object; match: string }[];
   missing: string;
 };
-type Module = { TOOLS: ReadTool[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
+type Module = { TOOLS: ReadTool[]; WRITES?: { name: string }[]; connect: (env: Record<string, string | undefined>, fetcher?: Fetch) => Get };
 
 const CONNECTORS = [
   "business-central",
@@ -38,6 +39,8 @@ const CONNECTORS = [
   "shopify",
   "netsuite",
   "billy",
+  "zendesk",
+  "quickbooks",
 ];
 const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
 
@@ -58,12 +61,12 @@ async function open(m: Module, env: Record<string, string>, fetcher: Fetch) {
 }
 
 for (const name of CONNECTORS) {
-  test(`${name}: connector.yaml is valid and lists exactly the read tools the server offers`, async () => {
+  test(`${name}: connector.yaml is valid and lists exactly the read and write tools the server offers`, async () => {
     const yaml = loadConnector(name);
     assert.deepEqual(checkConnector(yaml, schema, name), []);
     const m = (await import(`../integrations/${name}/src/tools.mts`)) as Module;
     assert.deepEqual(m.TOOLS.map((t) => t.name).sort(), [...yaml.tools.read].sort());
-    assert.deepEqual([yaml.tools.write, yaml.tools.irreversible], [[], []]);
+    assert.deepEqual([[...yaml.tools.write].sort(), yaml.tools.irreversible], [(m.WRITES ?? []).map((t) => t.name).sort(), []]);
     assert.ok(yaml.check && yaml.tools.read.includes(yaml.check));
   });
 
@@ -104,3 +107,23 @@ for (const name of CONNECTORS) {
     await bare.client.close();
   });
 }
+
+test("xero: after a browser sign-in with no XERO_TENANT_ID, the first organisation from /connections goes in the header, looked up once", async () => {
+  const m = (await import("../integrations/xero/src/tools.mts")) as Module;
+  const sent: { url: string; headers: Record<string, string> }[] = [];
+  const fetcher: Fetch = async (url, init) => {
+    sent.push({ url, headers: init.headers });
+    return Response.json(url.endsWith("/connections") ? [{ tenantId: "t-1", tenantType: "ORGANISATION" }] : { Organisations: [] });
+  };
+  const get = m.connect({ XERO_TOKEN: "tok" }, fetcher);
+  await get("Organisation");
+  await get("Organisation");
+  assert.deepEqual(
+    sent.map((s) => [s.url, s.headers["xero-tenant-id"]]),
+    [
+      ["https://api.xero.com/connections", undefined],
+      ["https://api.xero.com/api.xro/2.0/Organisation", "t-1"],
+      ["https://api.xero.com/api.xro/2.0/Organisation", "t-1"],
+    ],
+  );
+});

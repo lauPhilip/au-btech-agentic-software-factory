@@ -1,5 +1,6 @@
 // Unit tests for the Wizard's connector vault (wizard/server/keys.ts) and how a connector starts with what a person saved: settings as
-// plain text, keys encrypted with a fake secure store, ${NAME} filled into hosts and mint commands, and the Store's connector.save message
+// plain text, keys encrypted with a fake secure store, ${NAME} filled into hosts and mint commands, keys a mint hands back saved only if
+// the connector lists them, and the Store's connector.save message
 // with its event log entry, and Test connection against a small fake connector. New file because the vault is a new module;
 // test/connectors.test.ts covers the rest of the connector code.
 import { test } from "node:test";
@@ -95,6 +96,12 @@ test("a connector starts with its settings and a token minted from saved keys, a
     { name: "SN_TOKEN", value: "id:pw@dev123" },
   ]);
   assert.ok(!server?.env.some((e) => e.name === "SN_CLIENT_SECRET"), "the connector never gets the client secret");
+  const yamlPath = join(repo, "integrations/snow/connector.yaml");
+  writeFileSync(join(repo, "rotate.cjs"), "console.log(JSON.stringify({ value: 'v', keys: { SN_CLIENT_SECRET: 'rotated', SN_OTHER: 'no' } }))");
+  writeFileSync(yamlPath, readFileSync(yamlPath, "utf8").replace(/ {2}SN_TOKEN: node .*\n/, "  SN_TOKEN: node rotate.cjs\n"));
+  projectServers(repo, { connectors: ["snow"] }, vault);
+  assert.deepEqual(vault.summary(snow).keys, ["SN_CLIENT_ID", "SN_CLIENT_SECRET"], "only listed keys are saved");
+  assert.equal(vault.values(snow).SN_CLIENT_SECRET, "rotated", "a rotated key a mint hands back is saved encrypted");
   assert.deepEqual(
     secretNames(repo).filter((n) => n.startsWith("SN_")),
     ["SN_TOKEN", "SN_CLIENT_ID", "SN_CLIENT_SECRET"],

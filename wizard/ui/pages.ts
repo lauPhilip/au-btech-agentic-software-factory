@@ -52,6 +52,7 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
         save,
         tested: state.connectorTest,
         test: (connector) => send({ type: "connector.test", data: { connector } }),
+        signin: (connector) => send({ type: "connector.signin", data: { connector } }),
       },
     );
   }
