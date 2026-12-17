@@ -161,5 +161,46 @@
       "match": "at most 250"
     }
   ],
-  "missing": "set SHOPIFY_STORE, SHOPIFY_TOKEN"
+  "missing": "set SHOPIFY_STORE, SHOPIFY_TOKEN",
+  "writes": [
+    {
+      "tool": "shopify_create_customer",
+      "args": { "email": "ap@adatum.example", "firstName": "Ada" },
+      "method": "POST",
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id email } userErrors { field message } } }",
+        "variables": { "input": { "email": "ap@adatum.example", "firstName": "Ada", "lastName": null } }
+      },
+      "answer": { "data": { "customerCreate": { "customer": { "id": "gid://shopify/Customer/7012", "email": "ap@adatum.example" }, "userErrors": [] } } },
+      "result": { "id": "gid://shopify/Customer/7012", "email": "ap@adatum.example" }
+    },
+    {
+      "tool": "shopify_create_draft_order",
+      "args": { "customer": "7012", "lines": [{ "title": "Setup service", "quantity": 1, "price": 499 }] },
+      "method": "POST",
+      "url": "https://factory-dev.myshopify.com/admin/api/2026-10/graphql.json",
+      "body": {
+        "query": "mutation($input: DraftOrderInput!) { draftOrderCreate(input: $input) { draftOrder { id name status } userErrors { field message } } }",
+        "variables": {
+          "input": {
+            "purchasingEntity": { "customerId": "gid://shopify/Customer/7012" },
+            "note": null,
+            "lineItems": [{ "title": "Setup service", "quantity": 1, "originalUnitPrice": 499 }]
+          }
+        }
+      },
+      "answer": {
+        "data": { "draftOrderCreate": { "draftOrder": { "id": "gid://shopify/DraftOrder/9001", "name": "#D1", "status": "OPEN" }, "userErrors": [] } }
+      },
+      "result": { "id": "gid://shopify/DraftOrder/9001", "name": "#D1", "status": "OPEN" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "shopify_create_draft_order",
+      "args": { "customer": "gid://shopify/Order/1", "lines": [{ "title": "x", "quantity": 1, "price": 1 }] },
+      "match": "must be the customer's id"
+    }
+  ]
 }

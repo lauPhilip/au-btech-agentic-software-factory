@@ -1,12 +1,13 @@
 // Unit tests for steps 4 to 6 of the Wizard's setup page: the run log and Try again point (wizard/ui/setup-run.ts), the template answers,
-// the summary of added files and zones, and the commit handler (wizard/server/setup-run.ts). git and gh are fakes that record their calls.
+// the summary of added files and zones, the git name and email it suggests, and the commit handler (wizard/server/setup-run.ts).
+// git and gh are fakes that record their calls.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { failedAt, logLines, NO_RUN, reduceRun, type RunState } from "../wizard/ui/setup-run.ts";
-import { answersFor, PR_BODY, registerSetupRun, summary } from "../wizard/server/setup-run.ts";
+import { answersFor, identity, PR_BODY, registerSetupRun, summary } from "../wizard/server/setup-run.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import type { Run } from "../src/setup/steps.ts";
 
@@ -51,12 +52,13 @@ test("the summary lists the added files and the zones with their owners", () => 
   assert.deepEqual(got.zones, [{ name: "payments", mode: "manual", owner: "@ada", paths: ["src/pay/**"] }]);
 });
 
-test("Commit needs your git name, commits with you as co-author, and with a pull request pushes and opens a draft", async () => {
+test("Commit needs your git name, saves the one you give, commits with you as co-author, and with a pull request pushes and opens a draft", async () => {
   const calls: string[] = [];
   let named = false;
   const run: Run = (cmd, args) => {
     calls.push([cmd, ...args].join(" "));
     if (args[0] === "config") return Promise.resolve({ code: 0, out: named ? (args[1] === "user.name" ? "Ada\n" : "ada@acme.dk\n") : "" });
+    if (cmd === "gh" && args[0] === "api") return Promise.resolve({ code: 0, out: "ada\t42\tAda L\n" });
     if (cmd === "gh") return Promise.resolve({ code: 0, out: "https://github.com/acme/shop/pull/7\n" });
     return Promise.resolve({ code: 0, out: "" });
   };
@@ -70,7 +72,13 @@ test("Commit needs your git name, commits with you as co-author, and with a pull
   };
   client.receive({ type: "setup.commit", data: { dir: "/r", pr: false } });
   assert.match(String((await answer())?.data), /git does not know your name/);
+  assert.deepEqual(await identity("/r", run), { name: "Ada L", email: "42+ada@users.noreply.github.com", known: false });
+  client.receive({ type: "setup.commit", data: { dir: "/r", pr: false, who: { name: "Ada L", email: "42+ada@users.noreply.github.com" } } });
+  assert.deepEqual(await answer(), { type: "setup.committed", data: "Committed on factory-setup." });
+  assert.ok(calls.includes("git config --global user.email 42+ada@users.noreply.github.com"));
+  assert.ok(calls.some((c) => c.includes("Co-authored-by: Ada L <42+ada@users.noreply.github.com>")));
   named = true;
+  assert.equal((await identity("/r", run)).known, true);
   client.receive({ type: "setup.commit", data: { dir: "/r", pr: false } });
   assert.deepEqual(await answer(), { type: "setup.committed", data: "Committed on factory-setup." });
   assert.ok(calls.some((c) => c.includes("Co-authored-by: Ada <ada@acme.dk>")));

@@ -1,8 +1,10 @@
-// Shopify tools: read only, through the GraphQL Admin API of one store. Each tool holds a fixed query; the agent only gives variables (page
-// size, cursor, search text, id), and no tool holds a mutation. The connector gets a token that the Wizard swaps for the app's client ID
-// and secret (`factory token oauth`, see connector.yaml). Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, type Fetch, type Get } from "../../_lib/http.mts";
+// Shopify tools, through the GraphQL Admin API of one store. Each tool holds a fixed query or mutation; the agent only gives variables.
+// The connector gets a token that the Wizard swaps for the app's client ID and secret (`factory token oauth`, see connector.yaml).
+// TOOLS are listed under `read` in connector.yaml and WRITES under `write`: a customer or a draft order (no charge, no mail), off until
+// SHOPIFY_WRITES is on.
+import { makeGet, makeSend, need, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Args, Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const VERSION = "2026-10";
 const PAGE: Record<string, Input> = {
@@ -88,11 +90,81 @@ export const TOOLS: ReadTool[] = [
   },
 ];
 
+type Line = { title: string; quantity: number; price: number };
+
+function made(body: unknown, field: string, key: string) {
+  const out = data(body)[field] as Record<string, unknown> & { userErrors?: { field?: string[]; message?: string }[] };
+  if (out?.userErrors?.length) throw new Error(`Shopify said: ${out.userErrors.map((e) => e.message).join("; ")}`);
+  return out?.[key] ?? null;
+}
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "shopify_create_customer",
+    description: "Add a customer. No mail is sent, and the customer can be edited or deleted again.",
+    inputs: {
+      email: { type: "string", description: "Email address.", required: true },
+      firstName: { type: "string", description: "First name." },
+      lastName: { type: "string", description: "Last name." },
+    },
+    method: "POST",
+    path: () => "graphql.json",
+    body: (a) => ({
+      query: "mutation($input: CustomerInput!) { customerCreate(input: $input) { customer { id email } userErrors { field message } } }",
+      variables: { input: { email: a.email, firstName: a.firstName ?? null, lastName: a.lastName ?? null } },
+    }),
+    shape: (b) => made(b, "customerCreate", "customer"),
+  },
+  {
+    name: "shopify_create_draft_order",
+    description: "Make a draft order with custom lines. It charges nothing and sends no mail, and it can be deleted.",
+    inputs: {
+      customer: { type: "string", description: "Customer id, such as 123 or gid://shopify/Customer/123.", required: true },
+      note: { type: "string", description: "Note on the draft order." },
+      lines: {
+        type: "list",
+        description: "Order lines.",
+        required: true,
+        max: 50,
+        items: {
+          title: { type: "string", description: "What is sold.", required: true },
+          quantity: { type: "integer", description: "How many.", required: true },
+          price: { type: "number", description: "Unit price in the store's currency.", required: true },
+        },
+      },
+    },
+    method: "POST",
+    path: () => "graphql.json",
+    body: (a) => ({
+      query: "mutation($input: DraftOrderInput!) { draftOrderCreate(input: $input) { draftOrder { id name status } userErrors { field message } } }",
+      variables: {
+        input: {
+          purchasingEntity: { customerId: gid(a.customer, "Customer") },
+          note: a.note ?? null,
+          lineItems: (a.lines as Line[]).map((l) => ({ title: l.title, quantity: l.quantity, originalUnitPrice: l.price })),
+        },
+      },
+    }),
+    shape: (b) => made(b, "draftOrderCreate", "draftOrder"),
+  },
+];
+
+function store(env: Record<string, string | undefined>) {
+  const v = need(env, ["SHOPIFY_STORE", "SHOPIFY_TOKEN"]);
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.SHOPIFY_STORE!)) throw new Error("SHOPIFY_STORE must be the part before .myshopify.com");
+  return { base: `https://${v.SHOPIFY_STORE}.myshopify.com/admin/api/${VERSION}`, headers: () => ({ "x-shopify-access-token": v.SHOPIFY_TOKEN! }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path, body) => {
-    const v = need(env, ["SHOPIFY_STORE", "SHOPIFY_TOKEN"]);
-    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.SHOPIFY_STORE!)) throw new Error("SHOPIFY_STORE must be the part before .myshopify.com");
-    const base = `https://${v.SHOPIFY_STORE}.myshopify.com/admin/api/${VERSION}`;
-    return makeGet(base, () => ({ "x-shopify-access-token": v.SHOPIFY_TOKEN! }), fetcher)(path, body);
+    const s = store(env);
+    return makeGet(s.base, s.headers, fetcher)(path, body);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const s = store(env);
+    return makeSend(s.base, s.headers, fetcher)(method, path, body);
   };
 }

@@ -4,7 +4,7 @@ What an agent needs to know before working with Xero. The system owner owns this
 
 ## What it is
 
-Xero is accounting for small firms. This connector is our own MCP server in `src/`. It calls only `api.xero.com`, for one organisation, and sends only GET requests.
+Xero is accounting for small firms. This connector is our own MCP server in `src/`. It calls only `api.xero.com`, for one organisation. Read tools send GET, and the two write tools send POST.
 
 ## Access
 
@@ -42,14 +42,22 @@ All read. Xero allows 60 calls a minute and 5,000 a day. Lists take `page` (from
 | `xero_list_payments`                     | `/Payments`                     |
 | `xero_list_bank_transactions`            | `/BankTransactions`             |
 
+Write tools, off until `XERO_WRITES` is `on` in the Connect form. A person approves each call.
+
+| Tool                        | Class | API                                   | Why this class                                 |
+| --------------------------- | ----- | ------------------------------------- | ---------------------------------------------- |
+| `xero_create_contact`       | write | `POST /Contacts`                      | The contact can be edited or archived          |
+| `xero_create_draft_invoice` | write | `POST /Invoices` with `Status: DRAFT` | Drafts are not in the books and can be deleted |
+
+Invoice lines need a revenue account code from `xero_list_accounts`. Prices are without tax. The token now asks for `accounting.contacts` and `accounting.invoices` (read and write); with writes off, no tool writes. After this change, sign in with the browser again so the saved token gets the new scopes.
+
 ## Tools later, already classified
 
-| Tool                       | Class        | Why                                                                    |
-| -------------------------- | ------------ | ---------------------------------------------------------------------- |
-| Create a draft invoice     | write        | Drafts can be deleted                                                  |
-| Create or update a contact | write        | Can be changed back                                                    |
-| Approve an invoice         | irreversible | An approved invoice is in the books; it can only be voided or credited |
-| Email an invoice           | irreversible | Mail cannot be called back                                             |
+| Tool               | Class        | Why                                                                    |
+| ------------------ | ------------ | ---------------------------------------------------------------------- |
+| Update a contact   | write        | Can be changed back                                                    |
+| Approve an invoice | irreversible | An approved invoice is in the books; it can only be voided or credited |
+| Email an invoice   | irreversible | Mail cannot be called back                                             |
 
 ## Things to know
 

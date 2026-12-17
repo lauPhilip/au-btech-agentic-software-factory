@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { loadConnector } from "../src/checks/connectors.ts";
@@ -23,7 +24,22 @@ type Answers = {
 type Module = { WRITES: WriteTool[]; connectSend: (env: Record<string, string | undefined>, fetcher?: Fetch) => Send };
 type Sent = { url: string; method?: string; body?: string; headers: Record<string, string> };
 
-const WRITERS = ["jira", "servicenow", "hubspot", "salesforce", "business-central", "dinero", "economic", "netsuite"];
+const WRITERS = [
+  "jira",
+  "servicenow",
+  "hubspot",
+  "salesforce",
+  "business-central",
+  "dinero",
+  "economic",
+  "netsuite",
+  "shopify",
+  "xero",
+  "quickbooks",
+  "odoo",
+  "zendesk",
+  "billy",
+];
 
 async function open(m: Module, env: Record<string, string>, setting: string, fetcher: Fetch) {
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -46,7 +62,8 @@ for (const name of WRITERS) {
     const sent: Sent[] = [];
     const fetcher: Fetch = async (url, init) => {
       sent.push({ url, ...init });
-      const hit = answers.writes.find((w) => w.url === url && w.method === init.method);
+      const sameBody = (w: Write) => isDeepStrictEqual(JSON.parse(init.body ?? "null"), w.body);
+      const hit = answers.writes.find((w) => w.url === url && w.method === init.method && sameBody(w));
       return new Response(JSON.stringify(hit?.answer ?? { message: `no recorded answer for ${url}` }), { status: hit ? 201 : 404 });
     };
     const off = await open(m, answers.env, setting, fetcher);

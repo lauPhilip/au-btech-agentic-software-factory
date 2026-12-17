@@ -37,5 +37,48 @@
     { "tool": "quickbooks_list_bills", "args": { "where": "Balance > '0'; DELETE" }, "match": "one filter" },
     { "tool": "quickbooks_list_items", "args": { "maxResults": 5000 }, "match": "at most 1000" }
   ],
-  "missing": "set QBO_TOKEN, QBO_REALM_ID"
+  "missing": "set QBO_TOKEN, QBO_REALM_ID",
+  "writes": [
+    {
+      "tool": "quickbooks_create_customer",
+      "args": { "name": "Adatum Corp", "email": "ap@adatum.example" },
+      "method": "POST",
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/customer?minorversion=75",
+      "body": { "DisplayName": "Adatum Corp", "PrimaryEmailAddr": { "Address": "ap@adatum.example" } },
+      "answer": { "Customer": { "Id": "67", "DisplayName": "Adatum Corp", "Active": true, "SyncToken": "0" }, "time": "2026-12-17T01:00:00.000-08:00" },
+      "result": { "id": "67" }
+    },
+    {
+      "tool": "quickbooks_create_estimate",
+      "args": { "customer": "67", "date": "2026-12-17", "lines": [{ "item": "1", "text": "Consulting", "quantity": 3, "price": 150.5 }] },
+      "method": "POST",
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/estimate?minorversion=75",
+      "body": {
+        "CustomerRef": { "value": "67" },
+        "TxnDate": "2026-12-17",
+        "Line": [
+          {
+            "DetailType": "SalesItemLineDetail",
+            "Amount": 451.5,
+            "Description": "Consulting",
+            "SalesItemLineDetail": { "ItemRef": { "value": "1" }, "Qty": 3, "UnitPrice": 150.5 }
+          }
+        ]
+      },
+      "answer": { "Estimate": { "Id": "177", "DocNumber": "1001", "TotalAmt": 451.5, "TxnStatus": "Pending" }, "time": "2026-12-17T01:00:01.000-08:00" },
+      "result": { "id": "177", "number": "1001", "total": 451.5 }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "quickbooks_create_estimate",
+      "args": { "customer": "abc", "lines": [{ "item": "1", "quantity": 1, "price": 1 }] },
+      "match": "\"customer\" must be a QuickBooks id"
+    },
+    {
+      "tool": "quickbooks_create_estimate",
+      "args": { "customer": "67", "lines": [{ "item": "x", "quantity": 1, "price": 1 }] },
+      "match": "\"item\" must be a QuickBooks id"
+    }
+  ]
 }

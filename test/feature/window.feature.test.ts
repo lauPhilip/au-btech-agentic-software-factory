@@ -1,7 +1,7 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
 // font) and the retro window buttons match the header and minimize, maximize and close the window, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
 // button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
-// itself, Minimize closes the open thread, and a quiet agent gets a note, then a timeout.
+// itself, Minimize closes the open thread, long paths in the lead chat wrap, and a quiet agent gets a note, then a timeout.
 // Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench and focuses its first title, Escape goes back to
 // that icon and Ctrl+1 opens it again; Tab stays inside the About window.
@@ -10,7 +10,7 @@
 // a middle-click remove a page, so does the X that shows on hover, and Desktop stays first with no menu or X.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { drag, openPage, openWizard, pickProject, until, wizardYaml, type Wizard } from "./wizard.ts";
+import { drag, openPage, openWizard, pickProject, tellLead, until, wizardYaml, type Wizard } from "./wizard.ts";
 
 let wizard: Wizard;
 
@@ -242,6 +242,18 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
     .getByRole("button", { name: /run tests/ })
     .click();
   await page.getByText("Pick a thread to see its work", { exact: false }).waitFor();
+});
+
+test("long file paths in the lead chat wrap inside the box, also in a narrow lead column", async () => {
+  const { page } = wizard;
+  const path = `C:/Users/someone/factory-test/eshop/.factory/worktrees/${"basket-totals-".repeat(12)}cc4be1/src/Web/Pages/Basket/BasketViewModel.cs`;
+  await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = "420px"));
+  await tellLead(page, path);
+  const lead = page.locator("wizard-lead");
+  await lead.getByText(`Done: ${path}`).waitFor();
+  const list = lead.getByRole("list", { name: "Transcript" });
+  assert.equal(await list.evaluate((l) => l.scrollWidth - l.clientWidth), 0);
+  await lead.evaluate((l: HTMLElement) => (l.style.maxWidth = ""));
 });
 
 test("a quiet agent gets a note at half the timeout, then a timeout that stops its turn", async () => {

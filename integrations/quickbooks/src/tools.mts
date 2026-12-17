@@ -1,9 +1,11 @@
 // QuickBooks Online tools: read only, through the Accounting API on the sandbox host for one company (the realm ID that the browser
 // sign-in saves). Lists use the query endpoint with a fixed entity, so an agent only adds a WHERE filter and paging. Every call sends
 // minorversion=75, the lowest version Intuit still serves. The token is minted from the saved refresh token (see connector.yaml).
-// Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
+// TOOLS are listed under `read` in connector.yaml and WRITES under `write`: a customer or an estimate, which do not post to the books.
+// Writes stay off until QBO_WRITES is on.
+import { makeGet, makeSend, need, query, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const VERSION = 75;
 const PAGE: Record<string, Input> = {
@@ -53,11 +55,78 @@ export const TOOLS: ReadTool[] = [
   listOf("quickbooks_list_payments", "customer payments", "Payment"),
 ];
 
+const ID = /^\d{1,20}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+type Line = { item: string; text?: string; quantity: number; price: number };
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "quickbooks_create_customer",
+    description: "Add a customer. It can be edited or made inactive again.",
+    inputs: {
+      name: { type: "string", description: "Display name, unique in the company.", required: true },
+      email: { type: "string", description: "Email address." },
+    },
+    method: "POST",
+    path: () => query("customer", { minorversion: VERSION }),
+    body: (a) => ({ DisplayName: a.name, ...(a.email ? { PrimaryEmailAddr: { Address: a.email } } : {}) }),
+    shape: (b) => ({ id: (b as { Customer?: { Id?: string } }).Customer?.Id }),
+  },
+  {
+    name: "quickbooks_create_estimate",
+    description: "Make an estimate (quote). It does not post to the books and can be changed or deleted.",
+    inputs: {
+      customer: { type: "string", description: "Customer id, from quickbooks_list_customers.", required: true },
+      date: { type: "string", description: "Estimate date, YYYY-MM-DD. Today if left out." },
+      lines: {
+        type: "list",
+        description: "Estimate lines.",
+        required: true,
+        max: 50,
+        items: {
+          item: { type: "string", description: "Product or service id, from quickbooks_list_items.", required: true },
+          text: { type: "string", description: "Line text." },
+          quantity: { type: "number", description: "How many.", required: true },
+          price: { type: "number", description: "Unit price.", required: true },
+        },
+      },
+    },
+    method: "POST",
+    path: () => query("estimate", { minorversion: VERSION }),
+    body: (a) => {
+      if (!ID.test(String(a.customer))) throw new Error('"customer" must be a QuickBooks id, digits only');
+      if (a.date !== undefined && !DATE.test(a.date as string)) throw new Error(`"date" must look like 2026-12-31`);
+      const Line = (a.lines as Line[]).map((l) => {
+        if (!ID.test(l.item)) throw new Error('"item" must be a QuickBooks id, digits only');
+        const detail = { ItemRef: { value: l.item }, Qty: l.quantity, UnitPrice: l.price };
+        const amount = Math.round(l.quantity * l.price * 100) / 100;
+        return { DetailType: "SalesItemLineDetail", Amount: amount, ...(l.text ? { Description: l.text } : {}), SalesItemLineDetail: detail };
+      });
+      return { CustomerRef: { value: a.customer }, ...(a.date ? { TxnDate: a.date } : {}), Line };
+    },
+    shape: (b) => {
+      const e = (b as { Estimate?: { Id?: string; DocNumber?: string; TotalAmt?: number } }).Estimate;
+      return { id: e?.Id, number: e?.DocNumber, total: e?.TotalAmt };
+    },
+  },
+];
+
+function company(env: Record<string, string | undefined>) {
+  const { QBO_TOKEN: token, QBO_REALM_ID: realm } = need(env, ["QBO_TOKEN", "QBO_REALM_ID"]);
+  if (!ID.test(realm!)) throw new Error("QBO_REALM_ID must be the company id, digits only; sign in again");
+  return { realm: realm!, base: `https://sandbox-quickbooks.api.intuit.com/v3/company/${realm}`, headers: () => ({ authorization: `Bearer ${token}` }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path) => {
-    const { QBO_TOKEN: token, QBO_REALM_ID: realm } = need(env, ["QBO_TOKEN", "QBO_REALM_ID"]);
-    if (!/^\d{1,20}$/.test(realm!)) throw new Error("QBO_REALM_ID must be the company id, digits only; sign in again");
-    const base = `https://sandbox-quickbooks.api.intuit.com/v3/company/${realm}`;
-    return makeGet(base, () => ({ authorization: `Bearer ${token}` }), fetcher)(path.replace("companyinfo/{realm}", `companyinfo/${realm}`));
+    const c = company(env);
+    return makeGet(c.base, c.headers, fetcher)(path.replace("companyinfo/{realm}", `companyinfo/${c.realm}`));
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const c = company(env);
+    return makeSend(c.base, c.headers, fetcher)(method, path, body);
   };
 }
