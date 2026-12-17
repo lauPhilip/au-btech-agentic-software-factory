@@ -49,5 +49,62 @@
       "url": "https://api.xero.com/api.xro/2.0/Organisation",
       "headers": { "authorization": "Bearer test-token" }
     }
+  ],
+  "writes": [
+    {
+      "tool": "xero_create_contact",
+      "args": { "name": "Adatum Ltd", "email": "ap@adatum.example" },
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/Contacts",
+      "body": { "Contacts": [{ "Name": "Adatum Ltd", "EmailAddress": "ap@adatum.example" }] },
+      "answer": { "Status": "OK", "Contacts": [{ "ContactID": "3f9b1d2e-6a4c-4e8f-9b7a-1c2d3e4f5a6b", "Name": "Adatum Ltd", "ContactStatus": "ACTIVE" }] },
+      "result": { "id": "3f9b1d2e-6a4c-4e8f-9b7a-1c2d3e4f5a6b" }
+    },
+    {
+      "tool": "xero_create_draft_invoice",
+      "args": {
+        "contact": "3f9b1d2e-6a4c-4e8f-9b7a-1c2d3e4f5a6b",
+        "date": "2026-12-17",
+        "due": "2027-01-16",
+        "lines": [{ "text": "Consulting", "quantity": 3, "price": 150, "account": "200" }]
+      },
+      "method": "POST",
+      "url": "https://api.xero.com/api.xro/2.0/Invoices",
+      "body": {
+        "Invoices": [
+          {
+            "Type": "ACCREC",
+            "Contact": { "ContactID": "3f9b1d2e-6a4c-4e8f-9b7a-1c2d3e4f5a6b" },
+            "Date": "2026-12-17",
+            "DueDate": "2027-01-16",
+            "Status": "DRAFT",
+            "LineAmountTypes": "Exclusive",
+            "LineItems": [{ "Description": "Consulting", "Quantity": 3, "UnitAmount": 150, "AccountCode": "200" }]
+          }
+        ]
+      },
+      "answer": {
+        "Status": "OK",
+        "Invoices": [{ "InvoiceID": "8e7d6c5b-4a39-4281-9f0e-1d2c3b4a5f6e", "InvoiceNumber": "INV-0042", "Status": "DRAFT", "Total": 562.5 }]
+      },
+      "result": { "id": "8e7d6c5b-4a39-4281-9f0e-1d2c3b4a5f6e", "number": "INV-0042", "status": "DRAFT" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "xero_create_draft_invoice",
+      "args": { "contact": "abc", "date": "2026-12-17", "due": "2027-01-16", "lines": [{ "text": "x", "quantity": 1, "price": 1, "account": "200" }] },
+      "match": "must be"
+    },
+    {
+      "tool": "xero_create_draft_invoice",
+      "args": {
+        "contact": "3f9b1d2e-6a4c-4e8f-9b7a-1c2d3e4f5a6b",
+        "date": "17/12/2026",
+        "due": "2027-01-16",
+        "lines": [{ "text": "x", "quantity": 1, "price": 1, "account": "200" }]
+      },
+      "match": "\"date\" and \"due\" must look like"
+    }
   ]
 }
