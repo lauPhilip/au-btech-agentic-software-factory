@@ -199,6 +199,8 @@ Tool jobs, triggers and the night shift run inside the Wizard. When one of them 
 
 The switches are kept on this computer, in `background.json` in the app's data folder.
 
+The data folder is `%APPDATA%\Factory Wizard` on Windows (`~/.config/Factory Wizard` on Linux, `~/Library/Application Support/Factory Wizard` on Mac). Run from a checkout (`npm run wizard`), it is `Factory Wizard Dev` in the same place. So the installed app and a checkout never share one. If you start a second Wizard on the same folder, it prints `Factory Wizard already runs on <folder>. Opened its window instead.` and quits. Two Wizards on one folder would clash over its cache (`Unable to move the cache` in the log).
+
 ## Settings
 
 `factory/wizard.yaml` sets:

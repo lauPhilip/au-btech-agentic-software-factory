@@ -1,8 +1,10 @@
-// Zendesk tools: read only, through the Support API of one account. The connector gets a 30-minute token with scope read, which the
-// Wizard swaps for an OAuth client's ID and secret (`factory token oauth`, see connector.yaml). Ticket text comes from customers, so it is
-// tagged untrusted input. Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
+// Zendesk tools, through the Support API of one account. The connector gets a 30-minute token, which the Wizard swaps for an OAuth
+// client's ID and secret (`factory token oauth`, see connector.yaml). Ticket text comes from customers, so it is tagged untrusted input.
+// TOOLS are listed under `read` in connector.yaml and WRITES under `write`: a new ticket or an internal note, both private, so no mail goes
+// to a customer. Writes stay off until ZENDESK_WRITES is on.
+import { makeGet, makeSend, need, query, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Args, Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const CURSOR: Record<string, Input> = {
   size: { type: "integer", description: "Items per page, 20 if left out.", max: 100 },
@@ -42,11 +44,56 @@ export const TOOLS: ReadTool[] = [
   listOf("zendesk_list_organizations", "organizations", "organizations.json"),
 ];
 
+const PRIORITY = ["low", "normal", "high", "urgent"];
+const created = (b: unknown) => {
+  const t = (b as { ticket?: { id?: number; status?: string } }).ticket;
+  return { id: t?.id, status: t?.status };
+};
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "zendesk_create_ticket",
+    description: "Open a ticket with a private first note. You are the requester, so no customer gets mail. It can be deleted again.",
+    inputs: {
+      subject: { type: "string", description: "Ticket subject.", required: true },
+      text: { type: "string", description: "The first note, private.", required: true },
+      priority: { type: "string", description: "low, normal, high or urgent." },
+    },
+    method: "POST",
+    path: () => "tickets.json",
+    body: (a) => {
+      if (a.priority !== undefined && !PRIORITY.includes(a.priority as string)) throw new Error(`"priority" must be low, normal, high or urgent`);
+      return { ticket: { subject: a.subject, comment: { body: a.text, public: false }, ...(a.priority ? { priority: a.priority } : {}) } };
+    },
+    shape: created,
+  },
+  {
+    name: "zendesk_add_internal_note",
+    description: "Add a private note to a ticket. Only agents see it; the customer gets no mail.",
+    inputs: { ...ID, text: { type: "string", description: "The note.", required: true } },
+    method: "PUT",
+    path: (a) => `tickets/${a.id as number}.json`,
+    body: (a) => ({ ticket: { comment: { body: a.text, public: false } } }),
+    shape: created,
+  },
+];
+
+function account(env: Record<string, string | undefined>) {
+  const v = need(env, ["ZENDESK_SUBDOMAIN", "ZENDESK_TOKEN"]);
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.ZENDESK_SUBDOMAIN!)) throw new Error("ZENDESK_SUBDOMAIN must be the part before .zendesk.com");
+  return { base: `https://${v.ZENDESK_SUBDOMAIN}.zendesk.com/api/v2`, headers: () => ({ authorization: `Bearer ${v.ZENDESK_TOKEN}` }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path) => {
-    const v = need(env, ["ZENDESK_SUBDOMAIN", "ZENDESK_TOKEN"]);
-    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(v.ZENDESK_SUBDOMAIN!)) throw new Error("ZENDESK_SUBDOMAIN must be the part before .zendesk.com");
-    const base = `https://${v.ZENDESK_SUBDOMAIN}.zendesk.com/api/v2`;
-    return makeGet(base, () => ({ authorization: `Bearer ${v.ZENDESK_TOKEN}` }), fetcher)(path);
+    const a = account(env);
+    return makeGet(a.base, a.headers, fetcher)(path);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const a = account(env);
+    return makeSend(a.base, a.headers, fetcher)(method, path, body);
   };
 }

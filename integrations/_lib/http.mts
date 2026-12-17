@@ -1,11 +1,11 @@
 // Shared HTTP client for our connectors: JSON only, and only to the one origin the connector was started for (its host from
 // connector.yaml, filled from settings). makeGet reads: GET, or POST when a read tool gives a body it built itself, for systems that only
-// read over POST (a GraphQL query, a SuiteQL select, an Odoo search_read). makeSend is for write tools (POST or PATCH with a JSON body).
+// read over POST (a GraphQL query, a SuiteQL select, an Odoo search_read). makeSend is for write tools (POST, PATCH or PUT with a JSON body).
 // Headers come from a function, so a connector can send a minted bearer token, an API key or a session cookie. An error names the
 // status and the system's own message, never the headers.
 export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
 export type Get = (path: string, body?: unknown) => Promise<unknown>;
-export type Method = "POST" | "PATCH";
+export type Method = "POST" | "PATCH" | "PUT";
 export type Send = (method: Method, path: string, body: unknown) => Promise<unknown>;
 export type Headers = () => Promise<Record<string, string>> | Record<string, string>;
 
