@@ -6,61 +6,172 @@
   "required": ["name", "description", "owner", "environment", "status", "run", "hosts", "secrets", "tools"],
   "additionalProperties": false,
   "properties": {
-    "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
-    "description": { "type": "string", "minLength": 1 },
-    "owner": { "type": "string", "pattern": "^@" },
-    "environment": { "enum": ["sandbox", "test"] },
-    "status": { "enum": ["draft", "reviewed"] },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^@"
+    },
+    "environment": {
+      "enum": ["sandbox", "test"]
+    },
+    "status": {
+      "enum": ["draft", "reviewed"]
+    },
     "run": {
       "type": "object",
       "required": ["command", "args"],
       "additionalProperties": false,
       "properties": {
-        "command": { "type": "string", "minLength": 1 },
-        "args": { "type": "array", "items": { "type": "string" } }
+        "command": {
+          "type": "string",
+          "minLength": 1
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
-    "source": { "type": "string", "pattern": "^https://" },
+    "source": {
+      "type": "string",
+      "pattern": "^https://"
+    },
     "hosts": {
       "description": "Hosts the connector may call. ${NAME} is filled from settings, as a whole host or as its first part",
       "type": "array",
-      "items": { "type": "string", "pattern": "^(\\$\\{[A-Z0-9_]+\\}|(\\*\\.)?(\\$\\{[A-Z0-9_]+\\}\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+)$" }
+      "items": {
+        "type": "string",
+        "pattern": "^(\\$\\{[A-Z0-9_]+\\}|(\\*\\.)?(\\$\\{[A-Z0-9_]+\\}\\.)?[a-z0-9-]+(\\.[a-z0-9-]+)+)$"
+      }
     },
-    "secrets": { "type": "array", "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" } },
+    "secrets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9_]+$"
+      }
+    },
     "settings": {
       "description": "Plain values the user fills in once, such as a tenant or instance name. The connector gets them as environment variables, and ${NAME} in hosts and mint is filled from them",
       "type": "object",
-      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
-      "additionalProperties": { "$ref": "#/$defs/field" }
+      "propertyNames": {
+        "pattern": "^[A-Z0-9_]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/field"
+      }
     },
     "keys": {
       "description": "What the user types in the Connect dialog, kept encrypted on the PC. Mint commands read them; a secret with the same name and no mint gets the value as is",
       "type": "object",
-      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
-      "additionalProperties": { "$ref": "#/$defs/field" }
+      "propertyNames": {
+        "pattern": "^[A-Z0-9_]+$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/field"
+      }
     },
     "mint": {
       "description": "Per secret, a command that prints a short-lived token: {\"value\": \"...\", \"expires_at\": \"<ISO time>\"} or just the token",
       "type": "object",
-      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
-      "additionalProperties": { "type": "string", "minLength": 1 }
+      "propertyNames": {
+        "pattern": "^[A-Z0-9_]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "rotate_by": {
       "description": "Per long-lived secret, the date by which it must be replaced. Lets a reviewed connector keep a static key that no mint can shorten",
       "type": "object",
-      "propertyNames": { "pattern": "^[A-Z0-9_]+$" },
-      "additionalProperties": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+      "propertyNames": {
+        "pattern": "^[A-Z0-9_]+$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      }
     },
-    "check": { "description": "A read tool that tests the connection, such as listing companies", "type": "string", "pattern": "^[a-z0-9_]+$" },
+    "signin": {
+      "description": "Browser sign-in (OAuth authorization code with PKCE) for systems that need a person to approve the app once. The refresh token is saved in keys; ${NAME} in authorize and token is filled from settings",
+      "type": "object",
+      "required": ["authorize", "token", "scope", "client_id", "refresh", "port"],
+      "additionalProperties": false,
+      "properties": {
+        "authorize": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^https://"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1
+        },
+        "client_id": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "client_secret": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "refresh": {
+          "type": "string",
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "from_callback": {
+          "description": "Values the system adds to the redirect, saved as settings, such as realmId",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Z0-9_]+$"
+          }
+        }
+      }
+    },
+    "check": {
+      "description": "A read tool that tests the connection, such as listing companies",
+      "type": "string",
+      "pattern": "^[a-z0-9_]+$"
+    },
     "tools": {
       "type": "object",
       "required": ["read", "write", "irreversible", "deny"],
       "additionalProperties": false,
       "properties": {
-        "read": { "$ref": "#/$defs/names" },
-        "write": { "$ref": "#/$defs/names" },
-        "irreversible": { "$ref": "#/$defs/names" },
-        "deny": { "$ref": "#/$defs/names" }
+        "read": {
+          "$ref": "#/$defs/names"
+        },
+        "write": {
+          "$ref": "#/$defs/names"
+        },
+        "irreversible": {
+          "$ref": "#/$defs/names"
+        },
+        "deny": {
+          "$ref": "#/$defs/names"
+        }
       }
     },
     "tags": {
@@ -68,18 +179,39 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "private_data": { "$ref": "#/$defs/names" },
-        "untrusted_input": { "$ref": "#/$defs/names" }
+        "private_data": {
+          "$ref": "#/$defs/names"
+        },
+        "untrusted_input": {
+          "$ref": "#/$defs/names"
+        }
       }
     }
   },
   "$defs": {
-    "names": { "type": "array", "items": { "type": "string", "pattern": "^[a-z0-9_]+$" } },
+    "names": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$"
+      }
+    },
     "field": {
       "type": "object",
       "required": ["label"],
       "additionalProperties": false,
-      "properties": { "label": { "type": "string", "minLength": 1 }, "help": { "type": "string" }, "default": { "type": "string" } }
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "help": {
+          "type": "string"
+        },
+        "default": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -1,8 +1,10 @@
-// Dinero tools: read only, through Dinero's API at api.dinero.dk for one organisation. The connector gets a one-hour token that the
+// Dinero tools, through Dinero's API at api.dinero.dk for one organisation. The connector gets a one-hour token that the
 // Wizard swaps for the personal integration's client ID, secret and API key (`factory token oauth`, see connector.yaml). Dinero allows
-// 60 calls a minute. Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
+// 60 calls a minute. TOOLS are listed under `read` in connector.yaml and WRITES under `write`: they add a contact or a draft invoice (never
+// booked or sent), and stay off until DINERO_WRITES is on.
+import { makeGet, makeSend, need, query, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const PAGE: Record<string, Input> = {
   page: { type: "integer", description: "Page to read, from 0." },
@@ -52,10 +54,83 @@ export const TOOLS: ReadTool[] = [
   },
 ];
 
+type Line = { text: string; quantity: number; price: number; account: number };
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "dinero_create_contact",
+    description: "Add a contact (customer or supplier). It can be edited or deleted again.",
+    inputs: {
+      name: { type: "string", description: "Contact name.", required: true },
+      email: { type: "string", description: "Email address." },
+      country: { type: "string", description: "Two-letter country code, DK if left out." },
+    },
+    method: "POST",
+    path: () => "contacts",
+    body: (a) => {
+      const country = (a.country as string | undefined) ?? "DK";
+      if (!/^[A-Z]{2}$/.test(country)) throw new Error(`"country" must be a two-letter code such as DK`);
+      return { Name: a.name, CountryKey: country, IsPerson: false, ...(a.email ? { Email: a.email } : {}) };
+    },
+    shape: (b) => ({ guid: (b as { ContactGuid?: string }).ContactGuid }),
+  },
+  {
+    name: "dinero_create_draft_invoice",
+    description: "Make a draft sales invoice. It is not booked or sent, so it can be changed or deleted.",
+    inputs: {
+      contact: { type: "string", description: "Contact id, from dinero_list_contacts.", required: true },
+      date: { type: "string", description: "Invoice date, YYYY-MM-DD. Today if left out." },
+      lines: {
+        type: "list",
+        description: "Invoice lines.",
+        required: true,
+        max: 50,
+        items: {
+          text: { type: "string", description: "What was sold.", required: true },
+          quantity: { type: "number", description: "How many.", required: true },
+          price: { type: "number", description: "Unit price without VAT, in DKK.", required: true },
+          account: { type: "integer", description: "Revenue account number, such as 1000.", required: true },
+        },
+      },
+    },
+    method: "POST",
+    path: () => "invoices",
+    body: (a) => {
+      if (!GUID.test(a.contact as string)) throw new Error(`"contact" must be an id like 00000000-0000-0000-0000-000000000000`);
+      if (a.date !== undefined && !DATE.test(a.date as string)) throw new Error(`"date" must look like 2026-12-31`);
+      return {
+        ContactGuid: a.contact,
+        ...(a.date ? { Date: a.date } : {}),
+        ProductLines: (a.lines as Line[]).map((l) => ({
+          Description: l.text,
+          Quantity: l.quantity,
+          BaseAmountValue: l.price,
+          AccountNumber: l.account,
+          Unit: "parts",
+          LineType: "Product",
+        })),
+      };
+    },
+    shape: (b) => ({ guid: (b as { Guid?: string }).Guid }),
+  },
+];
+
+function organisation(env: Record<string, string | undefined>) {
+  const v = need(env, ["DINERO_ORG_ID", "DINERO_TOKEN"]);
+  if (!/^\d{1,12}$/.test(v.DINERO_ORG_ID!)) throw new Error("DINERO_ORG_ID must be the organisation's number");
+  return { base: `https://api.dinero.dk/v1/${v.DINERO_ORG_ID}`, headers: () => ({ authorization: `Bearer ${v.DINERO_TOKEN}` }) };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path) => {
-    const v = need(env, ["DINERO_ORG_ID", "DINERO_TOKEN"]);
-    if (!/^\d{1,12}$/.test(v.DINERO_ORG_ID!)) throw new Error("DINERO_ORG_ID must be the organisation's number");
-    return makeGet(`https://api.dinero.dk/v1/${v.DINERO_ORG_ID}`, () => ({ authorization: `Bearer ${v.DINERO_TOKEN}` }), fetcher)(path);
+    const o = organisation(env);
+    return makeGet(o.base, o.headers, fetcher)(path);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const o = organisation(env);
+    return makeSend(o.base, o.headers, fetcher)(method, path, body);
   };
 }

@@ -6,9 +6,7 @@
     "self": "https://restapi.e-conomic.com/self"
   },
   "/customers?skippages=0&pagesize=20&filter=name%24like%3Aacme": {
-    "collection": [
-      { "customerNumber": 101, "name": "Acme ApS", "currency": "DKK", "balance": 1250.0, "self": "https://restapi.e-conomic.com/customers/101" }
-    ],
+    "collection": [{ "customerNumber": 101, "name": "Acme ApS", "currency": "DKK", "balance": 1250.0, "self": "https://restapi.e-conomic.com/customers/101" }],
     "pagination": { "maxPageSizeAllowed": 1000, "skipPages": 0, "pageSize": 20, "results": 1, "resultsWithoutFilter": 42 },
     "metaData": { "create": { "description": "Create a new customer.", "href": "https://restapi.e-conomic.com/customers", "httpMethod": "post" } },
     "self": "https://restapi.e-conomic.com/customers?skippages=0&pagesize=20&filter=name$like:acme"
@@ -29,5 +27,73 @@
     "name": "Consulting hour",
     "salesPrice": 950.0,
     "self": "https://restapi.e-conomic.com/products/A_6_1"
-  }
+  },
+  "env": { "ECONOMIC_APP_SECRET_TOKEN": "demo", "ECONOMIC_AGREEMENT_GRANT_TOKEN": "demo" },
+  "headers": { "X-AppSecretToken": "demo", "X-AgreementGrantToken": "demo" },
+  "writes": [
+    {
+      "tool": "economic_create_customer",
+      "args": { "name": "Adatum ApS", "paymentTerms": 1, "email": "ap@adatum.example" },
+      "method": "POST",
+      "url": "https://restapi.e-conomic.com/customers",
+      "body": {
+        "name": "Adatum ApS",
+        "currency": "DKK",
+        "customerGroup": { "customerGroupNumber": 1 },
+        "paymentTerms": { "paymentTermsNumber": 1 },
+        "vatZone": { "vatZoneNumber": 1 },
+        "email": "ap@adatum.example"
+      },
+      "answer": { "customerNumber": 102, "name": "Adatum ApS", "self": "https://restapi.e-conomic.com/customers/102" },
+      "result": { "customerNumber": 102 }
+    },
+    {
+      "tool": "economic_create_draft_invoice",
+      "args": {
+        "customer": 102,
+        "recipient": "Adatum ApS",
+        "date": "2026-12-16",
+        "paymentTerms": 1,
+        "layout": 19,
+        "lines": [{ "product": "A/1", "description": "Consulting hour", "quantity": 3, "price": 950 }]
+      },
+      "method": "POST",
+      "url": "https://restapi.e-conomic.com/invoices/drafts",
+      "body": {
+        "date": "2026-12-16",
+        "currency": "DKK",
+        "customer": { "customerNumber": 102 },
+        "paymentTerms": { "paymentTermsNumber": 1 },
+        "layout": { "layoutNumber": 19 },
+        "recipient": { "name": "Adatum ApS", "vatZone": { "vatZoneNumber": 1 } },
+        "lines": [{ "lineNumber": 1, "product": { "productNumber": "A/1" }, "description": "Consulting hour", "quantity": 3, "unitNetPrice": 950 }]
+      },
+      "answer": { "draftInvoiceNumber": 31, "self": "https://restapi.e-conomic.com/invoices/drafts/31" },
+      "result": { "draftInvoiceNumber": 31 }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "economic_create_customer",
+      "args": { "name": "A", "paymentTerms": 1, "vatZone": 7 },
+      "match": "may be at most 4"
+    },
+    {
+      "tool": "economic_create_draft_invoice",
+      "args": {
+        "customer": 102,
+        "recipient": "A",
+        "date": "16-12-2026",
+        "paymentTerms": 1,
+        "layout": 19,
+        "lines": [{ "product": "A/1", "description": "x", "quantity": 1, "price": 1 }]
+      },
+      "match": "must look like 2026-12-31"
+    },
+    {
+      "tool": "economic_create_draft_invoice",
+      "args": { "customer": 102, "recipient": "A", "date": "2026-12-16", "paymentTerms": 1, "layout": 19, "lines": [] },
+      "match": "at least one item"
+    }
+  ]
 }

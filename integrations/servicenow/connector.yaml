@@ -1,8 +1,9 @@
-# ServiceNow connector: IT service management, read only, through the Table API with OAuth client credentials.
+# ServiceNow connector: IT service management through the Table API with OAuth client credentials. It can open incidents and add
+# work notes (write), each after a person approves, and only once SN_WRITES is on.
 # The Connect form asks for the instance name and an OAuth client's ID and secret. The Wizard mints a token of at most 60 minutes from
 # them; the connector never sees the secret. See feature-map.md for setup in ServiceNow.
 name: servicenow
-description: ServiceNow (incidents, changes, problems, CMDB, knowledge), read only, through the Table API
+description: ServiceNow (incidents, changes, problems, CMDB, knowledge) through the Table API; can open incidents and add work notes
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -14,6 +15,7 @@ hosts:
   - "${SN_INSTANCE}.service-now.com"
 settings:
   SN_INSTANCE: { label: Instance name, help: "The part before .service-now.com, such as dev12345" }
+  SN_WRITES: { label: Allow changes, help: "on lets agents open incidents and add work notes, after you approve each one. Test instance only.", default: "off" }
 keys:
   SN_CLIENT_ID: { label: Client ID, help: "System OAuth, Application Registry, your client credentials app" }
   SN_CLIENT_SECRET: { label: Client secret }
@@ -33,7 +35,9 @@ tools:
     - sn_list_problems
     - sn_list_config_items
     - sn_list_knowledge
-  write: []
+  write:
+    - sn_create_incident
+    - sn_add_work_note
   irreversible: []
   deny: []
 tags:
