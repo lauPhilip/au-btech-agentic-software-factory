@@ -1,7 +1,7 @@
 // Feature test for motion: the real Wizard keeps the Motion setting from Settings, and Off, or System with reduced motion on the computer,
 // stops every animation. A page window zooms open and closed, and the Waiting buttons flash when the lead asks to start a thread;
 // with Workbench removed from the taskbar, Desktop flashes instead.
-// The logo smokes while a thread works, and Stop all dims it. The lead caret, the busy ticker and the checks bar run on real states.
+// The logo smokes while a thread works, and Stop all dims it. The lead box caret (only while the lead works, with a "Lead is working…" hint), the busy ticker and the checks bar run on real states.
 // The Numbers page shows the loading ticker, with the words for screen readers, until its numbers come; a watcher set up first catches it.
 // A plan step ticks in and a Verify verdict lands like a stamp. The repo has one slow check, so the checks bar can be seen, and room for 8 threads.
 // Run all checks waits for the checks after the turn first: a late result from those replaced the run's bar before the test saw it on Windows.
@@ -95,8 +95,9 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   await page.getByRole("navigation", { name: "Taskbar" }).getByRole("button", { name: "Workbench" }).click();
   await tellLead(page, "start thread: Fix the login form");
   await page.getByRole("button", { name: "Waiting for you: 1" }).waitFor();
-  await page.locator(".lead__caret .caret:not(.caret--idle)").waitFor();
-  assert.deepEqual(await playing(page, ".lead__caret .caret"), []);
+  await page.locator(".composer__prompt .caret").waitFor();
+  assert.deepEqual(await playing(page, ".composer__prompt .caret"), []);
+  assert.equal(await page.getByRole("textbox", { name: "Message the lead" }).getAttribute("placeholder"), "Lead is working…");
   assert.deepEqual(await playing(page, ".appbar__waiting"), ["fds-flash"]);
   assert.deepEqual(await playing(page, ".taskbar__item--wait"), ["fds-flash"]);
   const taskbar = page.getByRole("navigation", { name: "Taskbar" });
@@ -114,8 +115,8 @@ test("a page window zooms open and closed, and the Waiting buttons flash when th
   await page.getByRole("button", { name: "Waiting for you: 1" }).click();
   await page.locator(".taskbar__item--wait", { hasText: "Workbench" }).waitFor();
   await page.locator(".card", { hasText: "Start a thread? Fix the login form" }).getByRole("button", { name: "Decline" }).click();
-  await page.locator(".caret--idle").waitFor();
-  assert.deepEqual(await playing(page, ".lead__caret .caret"), ["fds-blink"]);
+  await page.locator(".composer__prompt .caret").waitFor({ state: "detached" });
+  assert.equal(await page.getByRole("textbox", { name: "Message the lead" }).getAttribute("placeholder"), "Message the lead…");
 });
 
 test("the logo smokes while a thread works, a working thread ticks, and Stop all turns the lights out", async () => {
