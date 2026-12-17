@@ -8,18 +8,26 @@ Xero is accounting for small firms. This connector is our own MCP server in `src
 
 ## Access
 
-Xero has no free way to sign in without a person. The connector needs an app that uses client credentials:
+There are two ways in. Both give the connector read scopes only.
 
-- a single organisation app on Xero's Maker plan or higher, or
-- a custom connection you already have. Xero no longer sells new ones.
+**Free: sign in with the browser once.** This works on Xero's free developer plan.
 
-1. On developer.xero.com, open your app and connect it to the demo company or a test organisation.
-2. Give it read scopes only: `accounting.settings.read`, `accounting.contacts.read`, `accounting.invoices.read`, `accounting.payments.read` and `accounting.banktransactions.read`.
-3. In the Wizard Store, open this card's Connect form. Fill in the client ID and the client secret.
+1. On developer.xero.com, make a **Web app**. Set its redirect URI to `http://localhost:47621/callback`.
+2. In the Wizard Store, open this card's Connect form. Fill in the client ID and the client secret, then Save.
+3. Click **Sign in with the browser**. Log in to Xero, pick the demo company or a test organisation, and allow access.
 
-The Wizard swaps them for a 30-minute token with `factory token oauth` each time the connector starts. The connector never sees the secret. One app reaches one organisation, so no tenant header is needed.
+The Wizard saves the refresh token encrypted on this PC. When the connector starts, the Wizard swaps it for a 30-minute token. It saves the new refresh token Xero sends back. A refresh token that is not used for 60 days stops working; then sign in again.
 
-Apps made before 2 March 2026 may still have the broad `accounting.transactions.read` scope. Then change the scope list in `connector.yaml` to use it in place of the invoices, payments and bank transactions scopes.
+After a browser sign-in, Xero wants the organisation in a `xero-tenant-id` header. The connector asks `GET /connections` once and uses the first organisation. If you connected several, put the one you want under Organisation ID.
+
+**Paid: client credentials.** This needs a single organisation app on the Maker plan or higher, or an old custom connection. Xero no longer sells new ones.
+
+1. Connect the app to a test organisation and give it the read scopes listed in `connector.yaml`.
+2. Fill in the client ID and the client secret. Leave the refresh token blank.
+
+The Wizard then swaps the ID and secret for a 30-minute token each time the connector starts. No organisation header is needed.
+
+Either way, the connector never sees the secret or the refresh token. Apps made before 2 March 2026 may still have the broad `accounting.transactions.read` scope. Then use it in place of the invoices, payments and bank transactions scopes.
 
 ## Tools now
 
