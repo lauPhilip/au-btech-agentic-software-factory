@@ -1,0 +1,39 @@
+# Billy connector: Danish accounting for small firms, read only, through the Billy API v2 for the one company the token belongs to.
+# A Billy access token does not expire and cannot be minted shorter, so set rotate_by once reviewed.
+name: billy
+description: Billy accounting (organization, accounts, contacts, products, invoices, bills, postings), read only, for one company
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/billy/src/server.mts"]
+hosts:
+  - api.billysbilling.com
+keys:
+  BILLY_ACCESS_TOKEN: { label: Access token, help: "Billy, Settings, Access tokens, Create access token" }
+secrets:
+  - BILLY_ACCESS_TOKEN
+check: billy_get_organization
+
+tools:
+  read:
+    - billy_get_organization
+    - billy_list_accounts
+    - billy_list_contacts
+    - billy_list_products
+    - billy_list_invoices
+    - billy_get_invoice
+    - billy_list_bills
+    - billy_list_postings
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - billy_list_contacts
+    - billy_list_invoices
+    - billy_get_invoice
+    - billy_list_bills
+    - billy_list_postings

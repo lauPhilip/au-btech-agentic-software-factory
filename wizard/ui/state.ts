@@ -21,6 +21,7 @@ const STORED: Record<string, keyof State | undefined> = {
   triggers: "triggers",
   update: "update",
   background: "background",
+  install: "install",
   context: "context",
 };
 

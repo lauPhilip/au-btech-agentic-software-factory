@@ -37,5 +37,42 @@
     { "tool": "hubspot_get_object", "args": { "type": "contacts", "id": "1/../../x" }, "match": "must be a number" },
     { "tool": "hubspot_list_contacts", "args": { "limit": 500 }, "match": "at most 100" }
   ],
-  "missing": "set HUBSPOT_SERVICE_KEY"
+  "missing": "set HUBSPOT_SERVICE_KEY",
+  "writes": [
+    {
+      "tool": "hubspot_create_contact",
+      "args": { "email": "ada@example.com", "firstname": "Ada" },
+      "method": "POST",
+      "url": "https://api.hubapi.com/crm/v3/objects/contacts",
+      "body": { "properties": { "email": "ada@example.com", "firstname": "Ada" } },
+      "answer": { "id": "501", "properties": { "email": "ada@example.com", "firstname": "Ada" }, "createdAt": "2026-12-16T22:00:00Z", "archived": false },
+      "result": { "id": "501", "properties": { "email": "ada@example.com", "firstname": "Ada" } }
+    },
+    {
+      "tool": "hubspot_update_deal_stage",
+      "args": { "id": "9001", "stage": "contractsent" },
+      "method": "PATCH",
+      "url": "https://api.hubapi.com/crm/v3/objects/deals/9001",
+      "body": { "properties": { "dealstage": "contractsent" } },
+      "answer": { "id": "9001", "properties": { "dealstage": "contractsent" } },
+      "result": { "id": "9001", "properties": { "dealstage": "contractsent" } }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "hubspot_create_contact",
+      "args": { "email": "not an email" },
+      "match": "must be an email address"
+    },
+    {
+      "tool": "hubspot_update_deal_stage",
+      "args": { "id": "../owners", "stage": "x" },
+      "match": "\"id\" must be a number"
+    },
+    {
+      "tool": "hubspot_update_deal_stage",
+      "args": { "id": "9001", "stage": "a b" },
+      "match": "must be a stage id"
+    }
+  ]
 }

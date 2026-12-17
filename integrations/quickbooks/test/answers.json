@@ -1,0 +1,41 @@
+{
+  "note": "Shaped from Intuit's QuickBooks Online API docs, not recorded from a live company.",
+  "env": { "QBO_TOKEN": "test-token", "QBO_REALM_ID": "9341453172471531" },
+  "headers": { "authorization": "Bearer test-token" },
+  "calls": [
+    {
+      "tool": "quickbooks_get_company_info",
+      "args": {},
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/companyinfo/9341453172471531?minorversion=75",
+      "answer": { "CompanyInfo": { "CompanyName": "Sandbox Company_US_1", "Country": "US", "Id": "1" }, "time": "2026-12-16T10:00:00-08:00" },
+      "result": { "CompanyInfo": { "CompanyName": "Sandbox Company_US_1", "Country": "US", "Id": "1" }, "time": "2026-12-16T10:00:00-08:00" }
+    },
+    {
+      "tool": "quickbooks_list_invoices",
+      "args": { "where": "Balance > '0'", "maxResults": 10 },
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/query?query=SELECT+*+FROM+Invoice+WHERE+Balance+%3E+%270%27+STARTPOSITION+1+MAXRESULTS+10&minorversion=75",
+      "answer": { "QueryResponse": { "Invoice": [{ "Id": "130", "DocNumber": "1037", "Balance": 362.07 }], "startPosition": 1, "maxResults": 1 } },
+      "result": { "QueryResponse": { "Invoice": [{ "Id": "130", "DocNumber": "1037", "Balance": 362.07 }], "startPosition": 1, "maxResults": 1 } }
+    },
+    {
+      "tool": "quickbooks_get_invoice",
+      "args": { "id": "130" },
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/invoice/130?minorversion=75",
+      "answer": { "Invoice": { "Id": "130", "DocNumber": "1037", "Line": [] } },
+      "result": { "Invoice": { "Id": "130", "DocNumber": "1037", "Line": [] } }
+    },
+    {
+      "tool": "quickbooks_list_customers",
+      "args": {},
+      "url": "https://sandbox-quickbooks.api.intuit.com/v3/company/9341453172471531/query?query=SELECT+*+FROM+Customer+STARTPOSITION+1+MAXRESULTS+100&minorversion=75",
+      "answer": { "QueryResponse": { "Customer": [{ "Id": "1", "DisplayName": "Amy's Bird Sanctuary" }] } },
+      "result": { "QueryResponse": { "Customer": [{ "Id": "1", "DisplayName": "Amy's Bird Sanctuary" }] } }
+    }
+  ],
+  "refused": [
+    { "tool": "quickbooks_get_invoice", "args": { "id": "../companyinfo" }, "match": "digits only" },
+    { "tool": "quickbooks_list_bills", "args": { "where": "Balance > '0'; DELETE" }, "match": "one filter" },
+    { "tool": "quickbooks_list_items", "args": { "maxResults": 5000 }, "match": "at most 1000" }
+  ],
+  "missing": "set QBO_TOKEN, QBO_REALM_ID"
+}

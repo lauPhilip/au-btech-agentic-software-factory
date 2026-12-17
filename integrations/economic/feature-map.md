@@ -4,7 +4,7 @@ What an agent needs to know before working with e-conomic. Domain experts own th
 
 ## What it is
 
-e-conomic is a cloud accounting system used by many Danish companies. This connector is our own MCP server in `src/`. It calls only the REST API at `restapi.e-conomic.com` and sends only GET requests for now.
+e-conomic is a cloud accounting system used by many Danish companies. This connector is our own MCP server in `src/`. It calls only the REST API at `restapi.e-conomic.com`. Read tools send GET, and the two write tools send POST.
 
 ## Access
 
@@ -28,14 +28,23 @@ All read, so the agent may call them without asking.
 
 List tools take `page` (from 0), `pageSize` (1 to 1000, default 20) and `filter`, such as `name$like:acme`.
 
+Write tools, off until `ECONOMIC_WRITES` is `on` in the Connect form. A person approves each call.
+
+| Tool | Class | API | Why this class |
+| --- | --- | --- | --- |
+| `economic_create_customer` | write | `POST /customers` | Customer records can be edited back |
+| `economic_create_draft_invoice` | write | `POST /invoices/drafts` | Drafts are not in the books yet |
+
+A draft invoice needs a layout number and payment terms from the agreement. VAT zone 1 is domestic. The demo agreement is read only, so test writes need a sandbox agreement.
+
 ## Tools later, already classified
 
 Each gets its own issue and review before it is built.
 
 | Tool | Class | Why |
 | --- | --- | --- |
-| Create or update a customer | write | Customer records can be edited back |
-| Create, update or delete a draft invoice | write | Drafts are not in the books yet |
+| Update a customer | write | Customer records can be edited back |
+| Update or delete a draft invoice | write | Drafts are not in the books yet |
 | Upload a voucher attachment | write | Can be replaced |
 | Book a draft invoice | irreversible | A booked invoice is a legal record; it can only be credited, never deleted |
 | Delete a voucher attachment | irreversible | Cannot be restored |

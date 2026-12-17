@@ -1,5 +1,5 @@
 // Tests for the e-conomic connector against recorded answers: the client builds paths, sends the tokens and calls only its own host,
-// and the MCP server offers read tools only.
+// and the MCP server offers read tools, plus write tools from integrations/_lib/write.mts when it is given them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -62,4 +62,27 @@ test("feature: the e-conomic connector answers over MCP with read tools only", a
   assert.equal((await call("economic_book_draft_invoice", { number: 1 })).isError, true);
   assert.equal(seen.length, 4);
   await client.close();
+});
+
+test("the e-conomic server serves write tools next to its read tools, and they stay off until the writes setting is on", async () => {
+  const sent: unknown[] = [];
+  const tools = [{ name: "economic_x", description: "X.", inputs: {}, method: "POST" as const, path: () => "/x", body: () => ({ a: 1 }) }];
+  const open = async (on: boolean) => {
+    const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+    const send = async (...args: unknown[]) => (sent.push(args), { ok: true });
+    await createEconomic(async () => ({}), { tools, send, setting: "ECONOMIC_WRITES", on }).connect(serverSide);
+    const client = new Client({ name: "test", version: "0.1.0" });
+    await client.connect(clientSide);
+    return client;
+  };
+  const off = await open(false);
+  const listed = (await off.listTools()).tools;
+  assert.deepEqual([listed.length, listed.at(-1)?.name, listed.at(-1)?.annotations?.readOnlyHint], [READ_TOOLS.length + 1, "economic_x", false]);
+  const text = async (client: Client) => ((await client.callTool({ name: "economic_x", arguments: {} })) as { content: { text: string }[] }).content[0].text;
+  assert.match(await text(off), /writes are off: set ECONOMIC_WRITES to on/);
+  await off.close();
+  const on = await open(true);
+  assert.equal(await text(on), '{"ok":true}');
+  assert.deepEqual(sent, [["POST", "/x", { a: 1 }]]);
+  await on.close();
 });

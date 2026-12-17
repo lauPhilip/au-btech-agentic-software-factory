@@ -25,6 +25,7 @@
     "hooks": "git config core.hooksPath .githooks",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "flakes": "tsx test/bench/flakes.ts",
+    "prompt-size": "tsx test/demo/prompt-size.ts",
     "demo:gif": "tsx test/demo/record.ts",
     "demo:eshop": "tsx test/demo/eshop.ts",
     "desk": "npm run wizard --",
@@ -67,6 +68,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@vscode/ripgrep": "1.18.0",
     "ajv": "^8.20.0",
+    "electron-updater": "^6.8.11",
     "tsx": "^4.21.0",
     "yaml": "^2.9.1"
   },

@@ -14,6 +14,7 @@ import type { DeskEvent, State } from "./types.ts";
 
 export const LOADS: Record<string, string[]> = {
   desktop: ["triggers.get"],
+  settings: ["agents.get", "models.get", "choices.get"],
   numbers: ["metrics.get", "replay.list"],
   deliver: ["deliver.get"],
   store: ["connector.keys"],
@@ -52,6 +53,7 @@ export function pageBody(id: string, ctx: PageContext): TemplateResult | undefin
         save,
         tested: state.connectorTest,
         test: (connector) => send({ type: "connector.test", data: { connector } }),
+        signin: (connector) => send({ type: "connector.signin", data: { connector } }),
       },
     );
   }
