@@ -14,7 +14,7 @@ import { initial, reduce } from "../wizard/ui/state.ts";
 import { noteForm } from "../wizard/ui/notes.ts";
 import { keyParts } from "../wizard/ui/docblock.ts";
 import { zoomStep } from "../wizard/zoom.ts";
-import { HEADER_HEIGHT, windowAction } from "../wizard/frame.ts";
+import { HEADER_HEIGHT, useGpu, windowAction } from "../wizard/frame.ts";
 import { external } from "../wizard/links.ts";
 import { GUIDE, welcomeHtml } from "../wizard/welcome-page.ts";
 import { about, wrapTab } from "../wizard/ui/about.ts";
@@ -127,7 +127,7 @@ test("the header counts what waits for a person and notifies only in the backgro
   assert.equal(shouldNotify(1, 1, false), false);
 });
 
-test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons minimize, toggle maximize and close", () => {
+test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the window buttons minimize, toggle maximize and close, and the graphics card stays off unless asked", () => {
   const key = (k: string, control = true, type = "keyDown") => zoomStep({ type, key: k, control, meta: false });
   assert.deepEqual([key("="), key("+"), key("-"), key("0")], [0.5, 0.5, -0.5, 0]);
   assert.deepEqual([key("a"), key("=", false), key("=", true, "keyUp")], [undefined, undefined, undefined]);
@@ -145,6 +145,7 @@ test("Ctrl or Cmd with + - 0 zooms the window, other keys do nothing, and the wi
   assert.deepEqual([handled, calls, max], [[true, true, true, false, false], ["min", "close"], true]);
   windowAction(win, "window.maximize");
   assert.equal(max, false);
+  assert.deepEqual([useGpu({}), useGpu({ FACTORY_WIZARD_GPU: "1" }), useGpu({ FACTORY_WIZARD_GPU: "on" })], [false, false, true]);
 });
 
 test("the About window shows the version and where it was made, only https links leave the app, and the Welcome page has no script", () => {
