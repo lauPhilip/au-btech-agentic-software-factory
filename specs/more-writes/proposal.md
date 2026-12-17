@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-17
-- **Status:** draft
+- **Status:** approved (Lau, 2026-12-17)
 
 ## Problem
 
@@ -61,5 +61,5 @@ Touches `integrations/` (manual) and `test/` (auto). No zone needs more access.
 
 ## Open questions
 
-- [ ] Go with option 1? Recommended: yes.
+- [x] Go with option 1? Yes (Lau, 2026-12-17).
 - [ ] QuickBooks production host later, not now? Recommended: later.
