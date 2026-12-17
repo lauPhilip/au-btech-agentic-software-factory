@@ -5,15 +5,16 @@
 // Closing the window first tells the UI (window.closing) so it can play its switch-off; it closes when the UI sends window.close, or after QUIT_MS.
 // Without --repo it opens the current folder (from a checkout) or the last repo, and shows the Welcome window the first time (welcome.ts).
 // At start it takes every secret a connector or deploy names out of its own environment, so agents never inherit them. On Mac and Linux the installed app first reads PATH from the login shell (server/start-path.ts).
-// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks.
+// It checks GitHub for a newer release once a day (server/updates.ts); FACTORY_WIZARD_UPDATES=off stops it, FACTORY_WIZARD_UPDATE_URL asks another server. The Store build never checks. Update now installs it (server/install.ts).
 // While open it re-runs the depends-on check on a linked change's waiting parts when the part they wait on merges (server/merge-watch.ts).
 // FACTORY_WIZARD_DEV (set by npm run wizard:dev, wizard/dev.ts) reloads the window when the dev script rebuilds the UI.
 // Its first import (server/consoles.ts) hides the console window of every process it starts, so Windows opens no terminals.
 import "./server/consoles.ts";
 import "./server/start-path.ts";
-import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage } from "electron";
+import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from "electron";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { execFile } from "node:child_process";
 import { Hub } from "./server/hub.ts";
 import { registerAgents } from "./server/signin.ts";
 import { registerSignOut } from "./server/signout.ts";
@@ -56,6 +57,7 @@ import { addRecent, startRepo } from "./server/repos.ts";
 import { welcome } from "./welcome.ts";
 import { registerCheckouts } from "./server/checkouts.ts";
 import { connectorHosts, projectServers, registerProjectConnector, secretNames } from "./server/connectors.ts";
+import { registerSignin } from "./server/connector-signin.ts";
 import { takeSecrets } from "../src/credentials.ts";
 import { Vault } from "./server/keys.ts";
 import { AGENT, startProxy } from "./server/proxy.ts";
@@ -72,6 +74,7 @@ import { appPaths } from "./paths.ts";
 import { openWindow, serveUi } from "./window.ts";
 import { registerUpdates, Updates } from "./server/updates.ts";
 import { backgroundMode, oneWizard } from "./tray.ts";
+import { startInstall } from "./server/install-start.ts";
 import pkg from "../package.json" with { type: "json" };
 
 const PATHS = appPaths(import.meta.dirname);
@@ -188,6 +191,9 @@ function start(repo: string): void {
     parent: (github) => folder(`Clone ${github} into which folder?`),
   });
   registerProjectConnector(hub, repo, log, vault, proxy);
+  const browser = process.env.FACTORY_WIZARD_BROWSER;
+  const runAsNode = { ...process.env, ELECTRON_RUN_AS_NODE: "1" };
+  registerSignin(hub, repo, log, vault, (url) => (browser ? execFile(process.execPath, [browser, url], { env: runAsNode }) : shell.openExternal(url)));
   registerModels(hub);
   registerGitHub(hub);
   registerNumbers(hub, repo, log);
@@ -201,7 +207,8 @@ function start(repo: string): void {
     packaged: app.isPackaged,
     store: process.windowsStore === true || process.env.FACTORY_WIZARD_STORE === "1",
   };
-  registerUpdates(hub, new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source));
+  const updates = new Updates(join(app.getPath("userData"), "updates.json"), pkg.version, source);
+  registerUpdates(hub, updates);
   const idle = { seconds: () => powerMonitor.getSystemIdleTime(), onLock: (fn: () => void) => void powerMonitor.on("lock-screen", fn) };
   const stopAgents = async () => {
     approvals.declineAll();
@@ -213,6 +220,7 @@ function start(repo: string): void {
   };
   const busy = () =>
     leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+  startInstall(hub, updates, busy, source.store);
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
   const night = new NightShift(config.night ?? DEFAULT_NIGHT, {

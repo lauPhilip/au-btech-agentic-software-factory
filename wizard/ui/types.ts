@@ -61,6 +61,7 @@ export interface Connector {
   tags?: { private_data?: string[]; untrusted_input?: string[] };
   settings?: Record<string, ConnectField>;
   keys?: Record<string, ConnectField>;
+  signin?: { port: number };
   check?: string;
   added: boolean;
 }
@@ -180,6 +181,8 @@ export interface SetupItemView {
   name: string;
   ok: boolean;
   fix: string;
+  install?: boolean;
+  page?: string;
 }
 
 export interface State {
@@ -214,6 +217,7 @@ export interface State {
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
   update?: UpdateView;
+  install?: InstallView;
   stopped?: string;
   closing?: boolean;
 }
@@ -309,6 +313,16 @@ export interface UpdateView {
   on: boolean;
   latest?: { version: string; url: string; notes: string[] };
   skipped?: string;
+}
+
+export interface InstallView {
+  can: boolean;
+  why?: string;
+  phase: "idle" | "downloading" | "ready" | "error";
+  version?: string;
+  percent?: number;
+  error?: string;
+  busy?: boolean;
 }
 
 interface ProofView {

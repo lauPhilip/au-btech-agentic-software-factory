@@ -1,7 +1,8 @@
 // Factory Wizard tray mode: closing the window keeps the app running with a tray icon when keep running is on and a job or trigger is set
 // to run, so jobs, triggers and the night shift go on (server/background.ts). The first time, a system notice says so. Click the icon or
 // Open to bring the window back, Quit to stop. Any quit, from the tray or an update install (app.quit), first runs the cleanup and skips
-// the window's switch-off. One Wizard runs per data folder: starting it again opens the window of the one that runs.
+// the window's switch-off. One Wizard runs per data folder: starting it again opens the window of the one that runs. A desktop with no tray
+// or notices still keeps running; starting the Wizard again opens the window.
 // While no window is open, a system notice says when a thread asks a person, once per kind until the window opens; a click opens it.
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray } from "electron";
 import { join } from "node:path";
@@ -63,8 +64,12 @@ function runInTray(deps: TrayDeps, hidden: boolean): () => void {
     win.focus();
   };
   const toTray = () => {
-    tray ??= makeTray(deps, show);
-    tray.setContextMenu(menu(deps, show));
+    try {
+      tray ??= makeTray(deps, show);
+      tray.setContextMenu(menu(deps, show));
+    } catch {
+      tray = undefined;
+    }
   };
   reopen = show;
   app.on("window-all-closed", () => {
@@ -106,8 +111,12 @@ function menu(deps: TrayDeps, show: () => void): Menu {
 }
 
 function tell(body: string, click?: () => void): void {
-  if (!Notification.isSupported()) return;
-  const note = new Notification({ title: "Factory Wizard", body });
-  if (click) note.on("click", click);
-  note.show();
+  try {
+    if (!Notification.isSupported()) return;
+    const note = new Notification({ title: "Factory Wizard", body });
+    if (click) note.on("click", click);
+    note.show();
+  } catch {
+    return;
+  }
 }

@@ -16,18 +16,18 @@ integrations/<name>/
 
 `connector.yaml`:
 
-| Field | What it says |
-| --- | --- |
-| `run` | The command and arguments that start the connector, from the repo root |
-| `status` | `draft` while you build it, `reviewed` once a person has checked the code and the tool classes |
-| `environment` | `sandbox` or `test`. Production credentials never enter the factory |
-| `hosts` | The only hosts it may call. `*.example.com` matches any subdomain |
-| `secrets` | Names of the environment variables it needs, never the values |
-| `tools` | Every tool, sorted into `read`, `write`, `irreversible` or `deny` |
-| `settings` | Plain values the user fills in once, such as a tenant or instance name. The connector gets them as environment variables |
-| `keys` | What the user types in, such as a client secret. Kept encrypted on the PC, never in the repo |
-| `check` | A read tool that tests the connection, such as listing companies |
-| `rotate_by` | For a key no mint can shorten, the date by which it must be replaced |
+| Field         | What it says                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `run`         | The command and arguments that start the connector, from the repo root                                                   |
+| `status`      | `draft` while you build it, `reviewed` once a person has checked the code and the tool classes                           |
+| `environment` | `sandbox` or `test`. Production credentials never enter the factory                                                      |
+| `hosts`       | The only hosts it may call. `*.example.com` matches any subdomain                                                        |
+| `secrets`     | Names of the environment variables it needs, never the values                                                            |
+| `tools`       | Every tool, sorted into `read`, `write`, `irreversible` or `deny`                                                        |
+| `settings`    | Plain values the user fills in once, such as a tenant or instance name. The connector gets them as environment variables |
+| `keys`        | What the user types in, such as a client secret. Kept encrypted on the PC, never in the repo                             |
+| `check`       | A read tool that tests the connection, such as listing companies                                                         |
+| `rotate_by`   | For a key no mint can shorten, the date by which it must be replaced                                                     |
 
 `${NAME}` in `hosts` and `mint` is filled from `settings`, so one connector works for every company's own instance:
 
@@ -41,12 +41,12 @@ A filled host must still be one plain host name. So a setting can never add a wi
 
 ## Tool classes
 
-| Class | Meaning | The agent may call it |
-| --- | --- | --- |
-| `read` | Reads data, changes nothing | Yes |
-| `write` | Changes data that can be changed back | After asking, against the sandbox only |
-| `irreversible` | Cannot be undone, such as booking an invoice | Only with your approval, every time |
-| `deny` | Never for agents, such as raw API passthrough | No |
+| Class          | Meaning                                       | The agent may call it                  |
+| -------------- | --------------------------------------------- | -------------------------------------- |
+| `read`         | Reads data, changes nothing                   | Yes                                    |
+| `write`        | Changes data that can be changed back         | After asking, against the sandbox only |
+| `irreversible` | Cannot be undone, such as booking an invoice  | Only with your approval, every time    |
+| `deny`         | Never for agents, such as raw API passthrough | No                                     |
 
 ## Make a connector
 
@@ -87,6 +87,32 @@ mint:
 
 Add `--auth basic` when the system wants the client in a Basic header. Add `--grant password --username <VAR> --password <VAR>` for a password grant.
 
+Some systems, such as NetSuite, want a signed token instead of a secret. Use `--key <VAR> --kid <VAR>` in place of `--client-secret`. The key is the private key of a certificate you gave the system. `--kid` is the ID the system gave that certificate. The default is `PS256`; add `--alg ES256` for an EC key. Add `--jwt-scope` for the scopes the system wants in the token.
+
+### Sign in with the browser
+
+Some systems, such as QuickBooks, only let an app in after a person approves it once in a browser. Add `signin` to `connector.yaml`:
+
+```yaml
+keys:
+  QBO_CLIENT_ID: { label: Client ID }
+  QBO_CLIENT_SECRET: { label: Client secret }
+  QBO_REFRESH_TOKEN: { label: Refresh token, help: "Filled in by Sign in" }
+signin:
+  authorize: https://appcenter.intuit.com/connect/oauth2
+  token: https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer
+  scope: com.intuit.quickbooks.accounting
+  client_id: QBO_CLIENT_ID
+  client_secret: QBO_CLIENT_SECRET
+  refresh: QBO_REFRESH_TOKEN
+  port: 8973
+  from_callback: { realmId: QBO_REALM_ID }
+```
+
+The Connect form then shows **Sign in with the browser**. The Wizard opens your browser and waits on `http://localhost:<port>/callback`, so add that address to the app at the vendor. It uses PKCE and checks the state. It saves the refresh token encrypted, and values named in `from_callback` as settings.
+
+The mint then uses `factory token oauth --refresh <VAR>`. That swaps the refresh token for a short token and hands back the new refresh token, which the Wizard saves. Add `--grant refresh_token` when the system has no other way in.
+
 ## Add a connector to a project
 
 In Factory Wizard, open **Store** in the projects column. It shows every connector as a card. You can search, and filter by Draft, Reviewed or Added. Open a card to see its hosts and what each tool may do, then click **Add to <project>**. Drafts can be added too, with a warning.
@@ -102,7 +128,8 @@ For the test keys each built-in connector needs, see [Where to get your keys](co
 ## Safety
 
 - **Hosts:** the Wizard starts each connector behind a local proxy. It lets through only the hosts in `connector.yaml`, refuses everything else, and logs each refusal. Connectors use HTTPS only.
-- **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused.
+- **Gate:** every tool call goes through the Wizard gate. Read tools are allowed, write tools ask, irreversible tools always ask, and denied tools are refused. Write tools ask in auto zones too, and the card says the call changes data in a connected system.
+- **Writes lock:** our built-in connectors keep their write tools off until you set `<NAME>_WRITES` to `on` in the Connect form. Do that only for a test or sandbox account.
 - **Secrets:** a connector gets only the secrets it names. When the Wizard starts, it takes every secret a connector or deploy names out of its own environment, so agents never inherit them.
 - **Short-lived tokens:** give a secret a `mint` command instead of keeping a long-lived secret. The Wizard runs it each time the connector starts. The command prints `{"value": "...", "expires_at": "<ISO time>"}` or just the token, like AWS `credential_process`. Tokens may live at most 60 minutes. A reviewed connector must mint every secret. A static key may instead have a `rotate_by` date that has not passed. `factory check connectors` fails otherwise.
 
@@ -113,6 +140,7 @@ For the test keys each built-in connector needs, see [Where to get your keys](co
   ```
 
   The command can call anything your company already uses: Vault, `az account get-access-token`, `aws sts assume-role`, or a GitHub App token script.
+
 - **Contract check:** `integrations verify` catches tools that slipped in without a class.
 
 ## Event log

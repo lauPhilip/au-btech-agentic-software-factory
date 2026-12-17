@@ -85,3 +85,41 @@ The zone is the one that holds `integrations/<connector>/` in `factory/autonomy.
 - The last result is in `.factory/jobs/<job>.json`.
 - Three fails in a row pause the job. A run by a person that works starts it again.
 - The **Triggers** page lists each job with its runs today and its last run. **Run now** runs it at once.
+
+## Job issues
+
+A job can open a GitHub issue when something needs work. People and [issue triggers](wizard.md#triggers) then pick it up like any issue. It is off until a job sets `issue:`:
+
+```yaml
+triggers:
+  - name: Stock check
+    on: every
+    then: tool
+    tool: erp-reports/erp_stock_level
+    args: { item: A-100 }
+    issue: match
+    issue_match: "LOW|OUT"
+    issue_label: factory
+```
+
+| Setting        | What it does                                                                   |
+| -------------- | ------------------------------------------------------------------------------ |
+| `issue`        | `paused`: after three fails in a row. `failed`: on a fail. `match`: see below. |
+| `issue_match`  | For `issue: match`. A pattern; a result that matches it opens an issue.        |
+| `issue_label`  | An extra label. `factory` lets a label trigger pick the issue up.              |
+| `issue_output` | `false` keeps the result out of the issue. Use it for a public repo.           |
+
+Start with `issue: paused`, so a one-off blip opens nothing.
+
+### Guards
+
+So a job never floods your issues:
+
+- One open issue per job. Every job issue has the label `factory-job` and a hidden line with the job's name.
+- At most one new issue per job a day, and three a day over all jobs.
+- The `factory/STOP` file stops new issues.
+- When the job works again, the Wizard comments once on its open issue. It never closes it: you or the factory do that.
+
+The issue holds the job, tool, time, fails in a row and the first 1,000 characters of the result. Connector secrets and anything that looks like a key are replaced with `***` first. The Wizard opens the issue with your `gh` sign-in.
+
+Each step logs `job.issue`, `job.issue_skipped` (with the reason) or `job.issue_failed`. What is open is in `.factory/jobs/issues.json`. See [the proposal](../specs/job-issues/proposal.md).

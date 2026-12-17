@@ -1,10 +1,13 @@
-// Agent setup: the Project tab's Agent box is one dropdown of the agents in factory/wizard.yaml, each with its state, and under it the setup
-// for the picked agent only: its status, Sign in (a "Sign in with" list when it has several ways), an API key folded away, and for local agents
-// the models found in Ollama or LM Studio, with the ones too big for this machine greyed out. The pick goes to project.yaml; sign-ins, keys and
-// model picks stay on this machine. Sign-in methods that only read an API key from the environment are left out, since the key field covers them.
+// Agent setup: the Settings page lists every agent with its setup (the wizard-agents element, so settings.ts needs no import of app.ts),
+// so you can sign in before any project exists. The Project page's Agent box is one dropdown of the agents in factory/wizard.yaml, each
+// with its state, and under it the setup for the picked agent only: its status, Sign in (a "Sign in with" list when it has several ways),
+// an API key folded away, and for local agents the models found in Ollama or LM Studio, with the ones too big for this machine greyed out.
+// The pick goes to project.yaml; sign-ins, keys and model picks stay on this machine. Sign-in methods that only read an API key from the
+// environment are left out, since the key field covers them.
 import { html, nothing, type TemplateResult } from "lit";
-import { store } from "./app.ts";
+import { Light, store } from "./app.ts";
 import { agentOption, signInText } from "./state.ts";
+import { loader } from "./loader.ts";
 import type { AgentStatusView, ProjectView, State } from "./types.ts";
 
 const GB = 1024 ** 3;
@@ -25,8 +28,10 @@ function picker(a: AgentStatusView, state: State): TemplateResult {
   return html`<label>Model
     <select class="field" @change=${pick}>
       <option value="" ?selected=${!chosen}>as set in wizard.yaml</option>
-      ${found.map((m) => html`<option value=${m.id} ?disabled=${!m.fits} ?selected=${m.id === chosen}>
-        ${m.id}${m.bytes ? ` (${(m.bytes / GB).toFixed(1)} GB)` : ""}${m.fits ? "" : `, too big: ${m.reason}`}</option>`)}
+      ${found.map(
+        (m) => html`<option value=${m.id} ?disabled=${!m.fits} ?selected=${m.id === chosen}>
+        ${m.id}${m.bytes ? ` (${(m.bytes / GB).toFixed(1)} GB)` : ""}${m.fits ? "" : `, too big: ${m.reason}`}</option>`,
+      )}
     </select></label>`;
 }
 
@@ -44,7 +49,8 @@ function signInFor(a: AgentStatusView, waiting: boolean): TemplateResult | typeo
   if (a.local || a.state === "authenticated" || a.state === "not_required") return nothing;
   const ways = a.methods.filter((m) => !KEY_METHOD.test(`${m.id} ${m.name}`));
   const go = (method: string) => store.send({ type: "agents.signin", data: { name: a.name, method } });
-  if (ways.length === 1) return html`<button class="button" type="button" title=${ways[0].description} ?disabled=${waiting} @click=${() => go(ways[0].id)}>${ways[0].name}</button>`;
+  if (ways.length === 1)
+    return html`<button class="button" type="button" title=${ways[0].description} ?disabled=${waiting} @click=${() => go(ways[0].id)}>${ways[0].name}</button>`;
   if (ways.length === 0) return nothing;
   const chosen = (e: Event) => ((e.target as HTMLElement).parentElement?.querySelector("select") as HTMLSelectElement).value;
   return html`<label>Sign in with
@@ -59,11 +65,32 @@ function keyFold(a: AgentStatusView, state: State): TemplateResult {
     <p>Some providers limit using a personal plan in other apps. An API key always works.</p></details>`;
 }
 
+function statusLine(a: AgentStatusView, state: State): TemplateResult | string {
+  if (state.signingIn === a.name) return "Finish signing in in the window that opened.";
+  return a.state === "checking" && !a.error ? loader("Checking sign-in") : signInText(a, state.models);
+}
+
+function agentSetup(a: AgentStatusView, state: State): TemplateResult {
+  return html`<p class="agent__status">${statusLine(a, state)}</p>
+    <div class="agent__signin">${signInFor(a, state.signingIn === a.name)}</div>
+    ${a.key ? keyFold(a, state) : nothing}
+    ${a.local && a.model ? picker(a, state) : nothing}
+    <button class="button" type="button" @click=${loadAgents}>Check again</button>`;
+}
+
+function agentList(state: State): TemplateResult {
+  if (!state.agents) return html`<p>${loader("Checking which agents are ready")}</p>`;
+  return html`${state.agents.map(
+    (a) => html`<section class="agent" aria-label="Agent ${a.name}"><h4>${agentOption(a, state.models)}</h4>${agentSetup(a, state)}</section>`,
+  )}
+    <p>Sign-ins and keys stay on this computer. Each project picks its agent on the Project page.</p>`;
+}
+
 export function agentBox(project: ProjectView, state: State): TemplateResult {
   const { agents, models } = state;
   if (!agents) {
     loadAgents();
-    return html`<p>${project.agent ?? "The default agent"}. Checking which agents are ready…</p>`;
+    return html`<p>${project.agent ?? "The default agent"}. ${loader("Checking which agents are ready")}</p>`;
   }
   const name = project.agent ?? agents.find((a) => a.default)?.name ?? agents[0]?.name;
   const a = agents.find((x) => x.name === name);
@@ -73,13 +100,15 @@ export function agentBox(project: ProjectView, state: State): TemplateResult {
       ${agents.map((x) => html`<option value=${x.name} ?selected=${x.name === name}>${agentOption(x, models)}</option>`)}
       ${a ? nothing : html`<option value=${name ?? ""} selected>${name} · not in wizard.yaml</option>`}
     </select>
-    ${a
-      ? html`<p class="agent__status">${state.signingIn === a.name ? "Finish signing in in the window that opened." : signInText(a, models)}</p>
-        <div class="agent__signin">${signInFor(a, state.signingIn === a.name)}</div>
-        ${a.key ? keyFold(a, state) : nothing}
-        ${a.local && a.model ? picker(a, state) : nothing}
-        <button class="button" type="button" @click=${loadAgents}>Check again</button>`
-      : nothing}
+    ${a ? agentSetup(a, state) : nothing}
     <p>The pick is saved in project.yaml, so commit it. Sign-ins and keys stay on this computer.</p>
   </div>`;
 }
+
+export class AgentList extends Light {
+  render(): TemplateResult {
+    return agentList(store.state);
+  }
+}
+
+customElements.define("wizard-agents", AgentList);

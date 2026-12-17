@@ -1,0 +1,42 @@
+# Uniconta connector: Danish ERP and accounting, read only, through Uniconta's OData endpoint at odata.uniconta.com for one company.
+# It signs in as a Uniconta user (Basic). A password cannot be minted shorter, so use a read-only API user and set rotate_by once reviewed.
+name: uniconta
+description: Uniconta ERP (debtors, creditors, items, sales orders, debtor transactions, ledger postings), read only, for one company
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/uniconta/src/server.mts"]
+hosts:
+  - odata.uniconta.com
+settings:
+  UNICONTA_COMPANY_ID: { label: Company ID, help: "Shown in Uniconta under Company, Company info" }
+keys:
+  UNICONTA_USER: { label: User name, help: "A Uniconta user with read rights in this company only" }
+  UNICONTA_PASSWORD: { label: Password }
+secrets:
+  - UNICONTA_USER
+  - UNICONTA_PASSWORD
+check: uniconta_list_debtors
+
+tools:
+  read:
+    - uniconta_list_endpoints
+    - uniconta_list_debtors
+    - uniconta_list_creditors
+    - uniconta_list_items
+    - uniconta_list_sales_orders
+    - uniconta_list_debtor_transactions
+    - uniconta_list_postings
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - uniconta_list_debtors
+    - uniconta_list_creditors
+    - uniconta_list_sales_orders
+    - uniconta_list_debtor_transactions
+    - uniconta_list_postings
