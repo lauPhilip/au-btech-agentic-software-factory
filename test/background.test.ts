@@ -1,12 +1,14 @@
 // Tests for the Wizard's background mode: the saved keep-running and start-at-login switches and their defaults, when closing hides the
-// window, the --background start, the Linux autostart file, where start at login is not offered, and the hub messages the Settings page sends,
-// and which events give a notice while the window is closed.
+// window, the --background start, the Linux autostart file, where start at login is not offered, the hub messages the Settings page sends,
+// the Settings page text, and which events give a notice while the window is closed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { initial, reduce } from "../wizard/ui/state.ts";
+import { backgroundText } from "../wizard/ui/background.ts";
 import {
   autostartText,
   Background,
@@ -91,6 +93,14 @@ test("the Settings page reads and changes the switches over the hub", () => {
       { keep: false, login: false, loginAllowed: true },
     ],
   );
+});
+
+test("the Settings page keeps the view and says what closing the window does", () => {
+  const view = { keep: true, login: false, loginAllowed: false, why: "Start at login works in the installed app." };
+  assert.deepEqual(reduce(initial, { type: "background", data: view }).background, view);
+  assert.equal(backgroundText(undefined), "Checking...");
+  assert.match(backgroundText(view), /keeps running in the tray .* Start at login works in the installed app\.$/);
+  assert.equal(backgroundText({ ...view, keep: false, loginAllowed: true }), "Closing the window quits the Wizard, and jobs and triggers stop.");
 });
 
 test("a new thread to OK or a question gives a notice, other events do not", () => {
