@@ -1,7 +1,7 @@
 // Feature test for background mode: with a tool job on, closing the window keeps the Wizard running in the tray, and the job's first run
-// is logged. Starting the Wizard again on the same data folder does not start a second one: it quits and the running one opens its window.
+// is logged. Starting the Wizard again on the same data folder does not start a second one: it says so, quits, and the running one opens its window.
 // The second start runs with --no-sandbox, as Playwright starts the first, since CI runners have no setuid sandbox helper.
-// With nothing set to run, or with Keep jobs and triggers running turned off on the Settings page, closing the window quits the app.
+// Run from a checkout, its data folder is "Factory Wizard Dev", not Electron's default. With nothing set to run, or with Keep jobs and triggers running turned off on the Settings page, closing the window quits the app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -80,6 +80,7 @@ test("with a job on, closing the window keeps the Wizard running, and starting i
     opened.catch(() => undefined);
     const second = await startAgain(wizard);
     assert.equal(second.code, 0, `the second start did not quit cleanly: ${second.err}`);
+    assert.match(second.err, /Factory Wizard already runs on .+\. Opened its window instead\./);
     const page = await opened.catch((err: Error) => assert.fail(`${err.message}: ${out}`));
     await page.waitForSelector("wizard-app");
     assert.equal(await windows(wizard), 1);
@@ -88,9 +89,11 @@ test("with a job on, closing the window keeps the Wizard running, and starting i
   }
 });
 
-test("with nothing set to run, closing the window quits the Wizard", async () => {
-  const wizard = await openWizard();
+test("from a checkout the Wizard uses its own data folder, and with nothing set to run, closing the window quits it", async () => {
+  const wizard = await openWizard({ env: { FACTORY_WIZARD_DATA: "" } });
   try {
+    const { data, appData } = await wizard.app.evaluate(({ app }) => ({ data: app.getPath("userData"), appData: app.getPath("appData") }));
+    assert.equal(data, join(appData, "Factory Wizard Dev"));
     await quits(wizard);
   } finally {
     await wizard.close();

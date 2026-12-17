@@ -6,7 +6,7 @@
 // While no window is open, a system notice says when a thread asks a person, once per kind until the window opens; a click opens it.
 import { app, BrowserWindow, Menu, nativeImage, Notification, Tray } from "electron";
 import { join } from "node:path";
-import { Background, hideOnClose, loginItem, noticeFor, registerBackground, startHidden } from "./server/background.ts";
+import { alreadyRunning, Background, dataFolder, hideOnClose, loginItem, noticeFor, registerBackground, startHidden } from "./server/background.ts";
 import type { Hub } from "./server/hub.ts";
 
 export interface AppParts {
@@ -30,7 +30,12 @@ export function isQuitting(): boolean {
 }
 
 export function oneWizard(): boolean {
-  if (!app.requestSingleInstanceLock()) return false;
+  const folder = dataFolder(process.env.FACTORY_WIZARD_DATA, app.isPackaged, app.getPath("appData"));
+  if (folder) app.setPath("userData", folder);
+  if (!app.requestSingleInstanceLock()) {
+    console.error(alreadyRunning(app.getPath("userData")));
+    return false;
+  }
   app.on("second-instance", () => reopen());
   return true;
 }

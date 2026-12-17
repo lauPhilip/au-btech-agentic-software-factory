@@ -181,7 +181,7 @@ export interface SetupItemView {
   name: string;
   ok: boolean;
   fix: string;
-  install?: boolean;
+  install?: boolean | string;
   page?: string;
 }
 

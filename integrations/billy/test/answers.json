@@ -29,5 +29,57 @@
     { "tool": "billy_get_invoice", "args": { "id": "../contacts" }, "match": "must be a Billy id" },
     { "tool": "billy_list_postings", "args": { "pageSize": 5000 }, "match": "at most 1000" }
   ],
-  "missing": "set BILLY_ACCESS_TOKEN"
+  "missing": "set BILLY_ACCESS_TOKEN",
+  "writes": [
+    {
+      "tool": "billy_create_contact",
+      "args": { "organization": "aBcD1234", "name": "Adatum ApS" },
+      "method": "POST",
+      "url": "https://api.billysbilling.com/v2/contacts",
+      "body": { "contact": { "organizationId": "aBcD1234", "type": "company", "name": "Adatum ApS", "countryId": "DK", "isCustomer": true } },
+      "answer": { "meta": { "statusCode": 200, "success": true }, "contacts": [{ "id": "cT9xY2zQ", "name": "Adatum ApS" }] },
+      "result": { "id": "cT9xY2zQ" }
+    },
+    {
+      "tool": "billy_create_draft_invoice",
+      "args": {
+        "organization": "aBcD1234",
+        "contact": "cT9xY2zQ",
+        "date": "2026-12-17",
+        "lines": [{ "product": "pR0d1234", "text": "Consulting", "quantity": 3, "price": 950 }]
+      },
+      "method": "POST",
+      "url": "https://api.billysbilling.com/v2/invoices",
+      "body": {
+        "invoice": {
+          "organizationId": "aBcD1234",
+          "contactId": "cT9xY2zQ",
+          "entryDate": "2026-12-17",
+          "paymentTermsDays": 8,
+          "currencyId": "DKK",
+          "state": "draft",
+          "lines": [{ "productId": "pR0d1234", "description": "Consulting", "quantity": 3, "unitPrice": 950 }]
+        }
+      },
+      "answer": {
+        "meta": { "statusCode": 200, "success": true },
+        "invoices": [{ "id": "iNv0ice1", "state": "draft" }],
+        "invoiceLines": [{ "id": "lIne0001" }]
+      },
+      "result": { "id": "iNv0ice1" }
+    }
+  ],
+  "refusedWrites": [
+    { "tool": "billy_create_contact", "args": { "organization": "aBcD1234", "name": "A", "country": "Denmark" }, "match": "two-letter code" },
+    {
+      "tool": "billy_create_draft_invoice",
+      "args": { "organization": "aBcD1234", "contact": "cT9xY2zQ", "date": "17-12-2026", "lines": [{ "product": "pR0d1234", "quantity": 1, "price": 1 }] },
+      "match": "\"date\" must look like"
+    },
+    {
+      "tool": "billy_create_draft_invoice",
+      "args": { "organization": "aBcD1234", "contact": "../x", "date": "2026-12-17", "lines": [{ "product": "pR0d1234", "quantity": 1, "price": 1 }] },
+      "match": "\"contact\" must be a Billy id"
+    }
+  ]
 }

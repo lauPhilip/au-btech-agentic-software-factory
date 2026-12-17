@@ -1,8 +1,9 @@
-# QuickBooks Online connector: accounting, read only, for one sandbox company. A person signs in with the browser once; the Wizard saves
+# QuickBooks Online connector: accounting for one sandbox company. It can add customers and estimates (write), which do not post to the
+# books, each after a person approves, and only once QBO_WRITES is on. A person signs in with the browser once; the Wizard saves
 # the refresh token and the company (realm) ID. Each start, the Wizard swaps the refresh token for a 60-minute token and saves the new
 # refresh token Intuit sends back. The connector never sees the client secret or the refresh token.
 name: quickbooks
-description: QuickBooks Online accounting (company, accounts, customers, vendors, items, invoices, bills, payments), read only, sandbox
+description: QuickBooks Online accounting (company, accounts, customers, vendors, items, invoices, bills, payments), sandbox; can add customers and estimates
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -14,6 +15,7 @@ hosts:
   - sandbox-quickbooks.api.intuit.com
 settings:
   QBO_REALM_ID: { label: Company ID, help: "Set by Sign in with the browser" }
+  QBO_WRITES: { label: Allow changes, help: "on lets agents add customers and estimates, after you approve each one. Sandbox only.", default: "off" }
 keys:
   QBO_CLIENT_ID: { label: Client ID, help: "developer.intuit.com, your app, Keys and credentials (Development)" }
   QBO_CLIENT_SECRET: { label: Client secret }
@@ -46,7 +48,9 @@ tools:
     - quickbooks_get_invoice
     - quickbooks_list_bills
     - quickbooks_list_payments
-  write: []
+  write:
+    - quickbooks_create_customer
+    - quickbooks_create_estimate
   irreversible: []
   deny: []
 tags:
