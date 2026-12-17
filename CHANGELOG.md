@@ -26,6 +26,11 @@ Connectors (#927, #1115, #1220):
 - `factory token oauth` gets OAuth tokens, also with a signed JWT client assertion, and keeps keys a system rotates.
 - [docs/connector-keys.md](docs/connector-keys.md) says where to get the keys for each connector.
 
+Keep jobs running when the window closes (#1119):
+
+- Closing the window keeps the Wizard in the tray while a job or trigger is on, so tool jobs and issue triggers go on. Turn it off, or start at login with no window, on the Settings page.
+- With the window closed, a system notice says when a thread waits for your OK or asks a question.
+
 Your own tools and tool jobs (#967):
 
 - Add your own script tools in `tools.yaml`; `factory integrations serve` serves them to agents.
@@ -69,6 +74,7 @@ Mac and Linux installers (#937):
 - Factory Wizard for Mac (Apple silicon `.dmg`) and Linux (`.deb` and AppImage), built, installed and tested in CI and published with each release, with checksums.
 - On Mac and Linux the installed app reads PATH from your login shell, so Node, git and gh from Homebrew or nvm are found.
 - Install guide for Mac and Linux in [docs/install.md](docs/install.md).
+- A push to main no longer cancels a release build (#1245).
 
 Windows and the Microsoft Store:
 
@@ -91,7 +97,7 @@ A new company's first run works (#750):
 - Try each check on the Project page runs every check once and says what to fix.
 - The lead shows starter tasks and keeps one report line per thread.
 - New project fills in the GitHub repo from `origin`.
-- Sign in to any agent on the Settings page before you have a project (#1141).
+- Sign in to any agent on the Settings page before you have a project (#1141). A sign-in that is still running no longer gets undone by the idle sign-out (#1142).
 - A short `project.yaml` no longer blanks the Project page (#1103).
 - `factory init` adds `.factory/` to `.gitignore`, drops the format check when there's no Prettier, and sets the owner on connectors (#1191).
 - Copier copies each connector's code and leaves out our own lint files (#1187). `factory health` skips connector files (#1192).
