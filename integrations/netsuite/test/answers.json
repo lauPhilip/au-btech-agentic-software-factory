@@ -39,5 +39,41 @@
     { "tool": "netsuite_get_record", "args": { "type": "employee", "id": "1" }, "match": "must be one of" },
     { "tool": "netsuite_get_record", "args": { "type": "customer", "id": "1/../../x" }, "match": "internal id" }
   ],
-  "missing": "set NETSUITE_ACCOUNT, NETSUITE_TOKEN"
+  "missing": "set NETSUITE_ACCOUNT, NETSUITE_TOKEN",
+  "writes": [
+    {
+      "tool": "netsuite_create_customer",
+      "args": { "name": "Adatum Inc", "email": "ap@adatum.example", "subsidiary": "1" },
+      "method": "POST",
+      "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/customer",
+      "body": { "isPerson": false, "companyName": "Adatum Inc", "email": "ap@adatum.example", "subsidiary": { "id": "1" } },
+      "answer": { "location": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/customer/1842" },
+      "result": { "id": "1842", "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/customer/1842" }
+    },
+    {
+      "tool": "netsuite_create_estimate",
+      "args": { "customer": "1842", "date": "2026-12-17", "lines": [{ "item": "55", "text": "Consulting", "quantity": 3, "price": 150 }] },
+      "method": "POST",
+      "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/estimate",
+      "body": {
+        "entity": { "id": "1842" },
+        "tranDate": "2026-12-17",
+        "item": { "items": [{ "item": { "id": "55" }, "quantity": 3, "rate": 150, "description": "Consulting" }] }
+      },
+      "answer": { "location": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/estimate/9031" },
+      "result": { "id": "9031", "url": "https://1234567-sb1.suitetalk.api.netsuite.com/services/rest/record/v1/estimate/9031" }
+    }
+  ],
+  "refusedWrites": [
+    {
+      "tool": "netsuite_create_estimate",
+      "args": { "customer": "abc", "lines": [{ "item": "55", "quantity": 1, "price": 1 }] },
+      "match": "\"customer\" must be a NetSuite internal id"
+    },
+    {
+      "tool": "netsuite_create_estimate",
+      "args": { "customer": "1842", "lines": [{ "item": "x", "quantity": 1, "price": 1 }] },
+      "match": "\"item\" must be a NetSuite internal id"
+    }
+  ]
 }

@@ -1,8 +1,8 @@
 // Shared HTTP client for our connectors: JSON only, and only to the one origin the connector was started for (its host from
 // connector.yaml, filled from settings). makeGet reads: GET, or POST when a read tool gives a body it built itself, for systems that only
 // read over POST (a GraphQL query, a SuiteQL select, an Odoo search_read). makeSend is for write tools (POST, PATCH or PUT with a JSON body).
-// Headers come from a function, so a connector can send a minted bearer token, an API key or a session cookie. An error names the
-// status and the system's own message, never the headers.
+// Headers come from a function, so a connector can send a minted bearer token, an API key or a session cookie. A 204 answer with a
+// Location header (a new record) gives back { location }. An error names the status and the system's own message, never the headers.
 export type Fetch = (url: string, init: { method?: string; headers: Record<string, string>; body?: string }) => Promise<Response>;
 export type Get = (path: string, body?: unknown) => Promise<unknown>;
 export type Method = "POST" | "PATCH" | "PUT";
@@ -62,7 +62,9 @@ function client(base: string, headers: Headers, fetcher: Fetch, retry?: () => Pr
       response = await fetcher(url.href, await init());
     }
     if (!response.ok) throw new Error(`${method} ${url.pathname}: ${response.status} ${await reason(response)}`);
-    const text = response.status === 204 ? "" : await response.text();
+    const location = response.headers.get("location");
+    if (response.status === 204) return location ? { location } : {};
+    const text = await response.text();
     return text ? JSON.parse(text) : {};
   };
 }
