@@ -1,5 +1,5 @@
-// Setup window page (setup.html): sets up a new factory in six steps, shown as a strip at the top: 1 your code (pick a folder or clone
-// from GitHub), 2 tools (with Install and Repair, tools.ts), 3 questions (setup-form.ts, from copier.yml), 4 set up, 5 agent, 6 check and
+// Setup window page (setup.html): sets up a new factory in six steps, shown as a strip at the top: 1 tools (with Install and Repair,
+// tools.ts), first because a clean PC has no git or gh yet, 2 your code (pick a folder or clone from GitHub), 3 questions (setup-form.ts, from copier.yml), 4 set up, 5 agent, 6 check and
 // share. The agent comes after the setup, so its sign-in uses the new factory's own agent settings and carries over to the Wizard.
 // Next stays off until a step is done. It reuses the Wizard's store for the tool list and errors, and keeps its own state for the rest.
 // The main process side is wizard/server/setup-flow.ts; the styles are in styles/_setup.scss.
@@ -20,7 +20,7 @@ import copierYml from "../../copier.yml?raw";
 import { agentBody, NO_RUN, reduceRun, runBody, shareBody, type RunState } from "./setup-run.ts";
 import { loadAgents } from "./agents.ts";
 
-export const STEPS = ["Your code", "Tools", "Questions", "Set up", "Agent", "Check and share"];
+export const STEPS = ["Tools", "Your code", "Questions", "Set up", "Agent", "Check and share"];
 const QUESTIONS = questions(copierYml);
 const NEEDED = ["Node", "npx", "git", "uv"];
 
@@ -54,8 +54,8 @@ export function reduceSetup(state: SetupState, e: DeskEvent): SetupState {
 }
 
 export function canGoOn(s: SetupState, tools = store.state.setup): boolean {
-  if (s.step === 0) return !!s.folder && !s.folder.problem;
-  if (s.step === 1) return !!tools && NEEDED.every((n) => tools.find((t) => t.name === n)?.ok);
+  if (s.step === 0) return !!tools && NEEDED.every((n) => tools.find((t) => t.name === n)?.ok);
+  if (s.step === 1) return !!s.folder && !s.folder.problem;
   if (s.step === 2) return !answersProblem(s.answers, s.folder?.github, QUESTIONS);
   if (s.step === 3) return s.run.done;
   return s.step === 4;
@@ -157,8 +157,8 @@ export class WizardSetup extends Light {
   }
 
   private body(): TemplateResult {
-    if (this.s.step === 0) return this.code();
-    if (this.s.step === 1) return this.tools();
+    if (this.s.step === 0) return this.tools();
+    if (this.s.step === 1) return this.code();
     if (this.s.step === 2) {
       const problem = answersProblem(this.s.answers, this.s.folder?.github, QUESTIONS);
       return html`${questionsBody(this.s.answers, this.s.folder?.hosts ?? [], (answers) => this.set({ answers }), QUESTIONS)}
