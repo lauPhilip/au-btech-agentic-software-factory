@@ -15,7 +15,11 @@ export function modeOf(zone: { mode?: string; closed?: boolean }): ZoneMode {
 }
 
 export function allowed(mode: ZoneMode): string {
-  return mode === "auto" ? "read, edit and run commands; ask on sensitive things" : mode === "manual" ? "read; ask before each edit or command" : "nothing; they never see these files";
+  return mode === "auto"
+    ? "read, edit and run commands; ask on sensitive things"
+    : mode === "manual"
+      ? "read; ask before each edit or command"
+      : "nothing; they never see these files";
 }
 
 const ACTIONS: Record<string, string> = {
@@ -33,6 +37,7 @@ const REASONS: [RegExp, string][] = [
   [/outside the worktree/, "It touches files outside this thread's own folder."],
   [/no file location/, "The agent did not say which files it touches, so no rule can allow it."],
   [/irreversible/, "This connector action cannot be undone."],
+  [/connector write tool/, "This connector action changes data in a connected system. Allow it only for a test account; you can change it back."],
   [/^(.+) is a sensitive command$/, "$1 is on the sensitive commands list, so it always needs a person."],
   [/fetching from the network/, "Fetching from the internet always needs a person."],
   [/always asks/, "This kind of tool always needs a person."],

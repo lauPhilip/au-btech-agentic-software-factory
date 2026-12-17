@@ -25,6 +25,7 @@
     "hooks": "git config core.hooksPath .githooks",
     "bench": "npm run wizard:build && tsx test/bench/bench.ts",
     "flakes": "tsx test/bench/flakes.ts",
+    "prompt-size": "tsx test/demo/prompt-size.ts",
     "demo:gif": "tsx test/demo/record.ts",
     "demo:eshop": "tsx test/demo/eshop.ts",
     "desk": "npm run wizard --",

@@ -1,13 +1,19 @@
 // Unit tests for the setup steps (src/setup/steps.ts) and the `factory setup` flags (src/setup/cli.ts). git runs for real in a temp repo;
 // uvx and npm are fakes that record their calls, so these tests need no network. The real Copier run is in test/feature/copier.feature.test.ts.
+// The Wizard's tool list for setup (uv, Install with winget, npx cache Repair) is tested here too; its feature test is agent-check.feature.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { BRANCH, checkAnswers, PACKAGE, realRun, runSetup, setupSteps, undoSetup, type Answers, type Context, type Run } from "../src/setup/steps.ts";
 import { ownVersion, readAnswers } from "../src/setup/cli.ts";
+import { addInstallDirs, installCommand, npxCache, registerInstall } from "../wizard/server/tool-install.ts";
+import { checkTools, SETUP_TOOLS } from "../wizard/server/setup.ts";
+import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
+import { npxBroken } from "../wizard/ui/tools.ts";
+import type { AgentStatusView } from "../wizard/ui/types.ts";
 
 const ANSWERS: Answers = { organisation: "Acme Corp", owner: "@acme-lead", mode: "manual", ref: "v9.9.9" };
 
@@ -124,4 +130,45 @@ test("factory setup flags default to manual and the tag of the CLI's own version
     ref: "HEAD",
     template: "/t",
   });
+});
+
+test("Install runs winget in a console on Windows only, and the folders it installs into join PATH once they exist", () => {
+  const [command, args] = installCommand("uv", "win32")!;
+  assert.match(command, /cmd/i);
+  assert.deepEqual(args.slice(args.indexOf("winget")), ["winget", "install", "--id", "astral-sh.uv", "-e"]);
+  assert.equal(installCommand("uv", "linux"), undefined);
+  assert.equal(installCommand("Repo packages", "win32"), undefined);
+  const env: NodeJS.ProcessEnv = { Path: "/bin", LOCALAPPDATA: "/L", ProgramFiles: "/P" };
+  const links = join("/L", "Microsoft", "WinGet", "Links");
+  addInstallDirs(env, (dir) => dir === links);
+  assert.equal(env.Path, ["/bin", links].join(delimiter));
+  addInstallDirs(env, (dir) => dir === links);
+  assert.equal(env.Path, ["/bin", links].join(delimiter), "no folder twice");
+});
+
+test("the setup tools add uv, each with Install on Windows or a download page, and Repair deletes the npx cache", async () => {
+  const items = checkTools({ PATH: "" }, "win32", SETUP_TOOLS);
+  assert.deepEqual(items.map((i) => [i.name, i.ok, i.install]).at(-1), ["uv", false, true]);
+  assert.equal(checkTools({ PATH: "" }, "linux", SETUP_TOOLS).at(-1)?.page, "https://docs.astral.sh/uv/getting-started/installation/");
+  assert.equal(npxCache({ LOCALAPPDATA: "C:\\L" }, "win32"), join("C:\\L", "npm-cache", "_npx"));
+  assert.equal(npxCache({ npm_config_cache: "/c" }, "linux"), join("/c", "_npx"));
+  const cache = join(mkdtempSync(join(tmpdir(), "npx-")), "_npx");
+  mkdirSync(join(cache, "1a2b"), { recursive: true });
+  const hub = new Hub(() => ({ type: "hello" }));
+  const opened: string[] = [];
+  registerInstall(
+    hub,
+    () => ["fresh"],
+    (c, a) => Promise.resolve(void opened.push([c, ...a].join(" "))),
+    cache,
+  );
+  const got: DeskEvent[] = [];
+  const client = hub.attach((e) => got.push(e));
+  client.receive({ type: "setup.repair" });
+  assert.ok(!existsSync(cache));
+  assert.deepEqual(got.at(-1), { type: "setup", data: ["fresh"] });
+  client.receive({ type: "setup.install", data: { name: "uv" } });
+  if (process.platform !== "win32") assert.match(String(got.at(-1)?.data), /Install uv from https:\/\/docs\.astral\.sh/);
+  assert.ok(npxBroken([{ name: "claude", error: "Cannot find module C:\\npm-cache\\_npx\\1a2b\\index.js" } as AgentStatusView]));
+  assert.ok(!npxBroken([{ name: "claude", error: "no answer in 30 seconds" } as AgentStatusView]));
 });
