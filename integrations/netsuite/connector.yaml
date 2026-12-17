@@ -1,7 +1,8 @@
-# NetSuite connector: ERP, read only, through SuiteTalk REST web services (record API and SuiteQL) for one account.
+# NetSuite connector: ERP, through SuiteTalk REST web services (record API and SuiteQL) for one account. It can add customers and
+# estimates (write), which do not post to the ledger, each after a person approves, and only once NETSUITE_WRITES is on.
 # The Wizard signs a short JWT with your certificate's private key and swaps it for a 60-minute token; the connector never sees the key.
 name: netsuite
-description: NetSuite ERP (customers, vendors, items, sales orders, invoices, SuiteQL selects), read only, through REST web services
+description: NetSuite ERP (customers, vendors, items, sales orders, invoices, SuiteQL selects) through REST web services; can add customers and estimates
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -14,6 +15,7 @@ hosts:
 settings:
   NETSUITE_ACCOUNT: { label: Account ID, help: "Your sandbox account in lower case with - for _, such as 1234567-sb1" }
   NETSUITE_CERT_ID: { label: Certificate ID, help: "Setup, Integration, OAuth 2.0 Client Credentials (M2M) Setup" }
+  NETSUITE_WRITES: { label: Allow changes, help: "on lets agents add customers and estimates, after you approve each one. Sandbox only.", default: "off" }
 keys:
   NETSUITE_CLIENT_ID: { label: Client ID, help: "From the integration record. Turn on Client Credentials (M2M) Grant" }
   NETSUITE_PRIVATE_KEY: { label: Private key, help: "The PEM private key of the certificate you uploaded" }
@@ -34,7 +36,9 @@ tools:
     - netsuite_list_invoices
     - netsuite_get_record
     - netsuite_query
-  write: []
+  write:
+    - netsuite_create_customer
+    - netsuite_create_estimate
   irreversible: []
   deny: []
 tags:

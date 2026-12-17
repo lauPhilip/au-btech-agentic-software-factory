@@ -3,7 +3,7 @@
 - **Author:** Claude (agent)
 - **Accountable human:** @lauPhilip
 - **Date:** 2026-12-17
-- **Status:** approved (Lau, 2026-12-17)
+- **Status:** done (approved by Lau, 2026-12-17)
 
 ## Problem
 

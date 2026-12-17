@@ -32,6 +32,7 @@ const WRITERS = [
   "business-central",
   "dinero",
   "economic",
+  "netsuite",
   "shopify",
   "xero",
   "quickbooks",

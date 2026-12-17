@@ -4,7 +4,7 @@ What an agent needs to know before working with NetSuite. The system owner owns 
 
 ## What it is
 
-NetSuite (Oracle) is cloud ERP. This connector is our own MCP server in `src/`. It calls only your account's `suitetalk.api.netsuite.com` host. It reads records with GET, and runs SuiteQL selects over POST. A query must start with SELECT; SuiteQL cannot change data.
+NetSuite (Oracle) is cloud ERP. This connector is our own MCP server in `src/`. It calls only your account's `suitetalk.api.netsuite.com` host. It reads records with GET, and runs SuiteQL selects over POST. The two write tools send POST to the record API. A query must start with SELECT; SuiteQL cannot change data.
 
 ## Access
 
@@ -31,11 +31,20 @@ All read. Lists take `limit` (20 if left out), `offset` and a record filter `q`,
 | `netsuite_get_record`                                  | `/record/v1/{type}/{id}` for the types above |
 | `netsuite_query`                                       | `POST /query/v1/suiteql` with a SELECT       |
 
+Write tools, off until `NETSUITE_WRITES` is `on` in the Connect form. A person approves each call. The role needs create rights on customers and estimates.
+
+| Tool                       | Class | API                        | Why this class                               |
+| -------------------------- | ----- | -------------------------- | -------------------------------------------- |
+| `netsuite_create_customer` | write | `POST /record/v1/customer` | The customer can be edited or made inactive  |
+| `netsuite_create_estimate` | write | `POST /record/v1/estimate` | Estimates are non-posting and can be deleted |
+
+NetSuite answers a new record with 204 and its URL; the tools give back its id. OneWorld accounts need a subsidiary id for a new customer.
+
 ## Tools later, already classified
 
 | Tool                                     | Class        | Why                                           |
 | ---------------------------------------- | ------------ | --------------------------------------------- |
-| Create a customer or vendor              | write        | Can be made inactive again                    |
+| Create a vendor                          | write        | Can be made inactive again                    |
 | Create a sales order as pending approval | write        | Nothing ships until someone approves it       |
 | Approve a sales order                    | irreversible | Starts fulfilment                             |
 | Create an invoice or post a journal      | irreversible | Posted to the ledger; it can only be reversed |

@@ -126,7 +126,10 @@ const WRITES: WriteTool[] = [
 
 test("write tools are off until their setting is on, check inputs and lists before any call, and send JSON to the one origin", async () => {
   const sent: { url: string; method?: string; body?: string; headers: Record<string, string> }[] = [];
-  const fetcher: Fetch = async (url, init) => (sent.push({ url, ...init }), sent.length === 2 ? new Response(null, { status: 204 }) : json({ id: "7" }, 201));
+  const fetcher: Fetch = async (url, init) => (
+    sent.push({ url, ...init }),
+    sent.length === 2 ? new Response(null, { status: 204, headers: { location: "https://api.example.com/v1/things/7" } }) : json({ id: "7" }, 201)
+  );
   const send = makeSend("https://api.example.com/v1", () => ({ authorization: "Bearer t" }), fetcher);
   const open = async (on: boolean) => {
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -149,7 +152,7 @@ test("write tools are off until their setting is on, check inputs and lists befo
   await off.client.close();
   const on = await open(true);
   assert.equal((await on.call("x_create", { title: "a", lines: [{ qty: 2 }] })).content[0]?.text, '{"id":"7"}');
-  assert.equal((await on.call("x_update", { id: "7" })).content[0]?.text, "{}");
+  assert.equal((await on.call("x_update", { id: "7" })).content[0]?.text, '{"location":"https://api.example.com/v1/things/7"}');
   assert.match((await on.call("x_create", { title: "a" })).content[0]?.text ?? "", /x_create needs "lines"/);
   assert.match((await on.call("x_create", { title: "a", lines: [] })).content[0]?.text ?? "", /at least one item/);
   assert.match((await on.call("x_create", { title: "a", lines: [{ qty: 1 }, { qty: 1 }, { qty: 1 }] })).content[0]?.text ?? "", /at most 2 items/);
