@@ -7,7 +7,9 @@
   box-sizing: border-box;
 }
 
-html, body, wizard-app {
+html,
+body,
+wizard-app {
   display: block;
   height: 100%;
   margin: 0;
@@ -23,7 +25,9 @@ body {
   display: grid;
   grid-template-rows: auto 1fr auto;
   height: 100%;
-  &:has(> .setup) { grid-template-rows: auto auto 1fr auto; }
+  &:has(> .setup) {
+    grid-template-rows: auto auto 1fr auto;
+  }
 }
 
 .home {
@@ -35,9 +39,15 @@ body {
   overflow: auto;
   padding: map.get($fds-space, 4);
 
-  &__today { max-height: 100%; }
+  &__today {
+    max-height: 100%;
+  }
 
-  &__icons { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: map.get($fds-space, 2) map.get($fds-space, 3); }
+  &__icons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 104px);
+    gap: map.get($fds-space, 2) map.get($fds-space, 3);
+  }
 
   &__icon {
     display: flex;
@@ -49,10 +59,24 @@ body {
     background: none;
     cursor: pointer;
     font: 15px $fds-font-ui;
-    span { padding: 0 6px; background: $fds-accent-ink; color: $fds-accent-glow; }
-    &:hover span, &:focus-visible span { background: $fds-accent-glow; color: $fds-accent-ink; }
-    &:focus-visible { outline: 2px dotted $fds-accent-glow; outline-offset: 2px; }
-    &--over { outline: 2px solid $fds-accent-glow; outline-offset: 2px; }
+    span {
+      padding: 0 6px;
+      background: $fds-accent-ink;
+      color: $fds-accent-glow;
+    }
+    &:hover span,
+    &:focus-visible span {
+      background: $fds-accent-glow;
+      color: $fds-accent-ink;
+    }
+    &:focus-visible {
+      outline: 2px dotted $fds-accent-glow;
+      outline-offset: 2px;
+    }
+    &--over {
+      outline: 2px solid $fds-accent-glow;
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -60,8 +84,13 @@ body {
   display: flex;
   min-height: 0;
   padding: map.get($fds-space, 4);
-  > .window { flex: 1; min-width: 0; }
-  > .window > .window__body { overflow: auto; }
+  > .window {
+    flex: 1;
+    min-width: 0;
+  }
+  > .window > .window__body {
+    overflow: auto;
+  }
 }
 
 .taskbar {
@@ -83,18 +112,37 @@ body {
     font: 15px $fds-font-ui;
     white-space: nowrap;
     cursor: pointer;
-    &[aria-pressed="true"] { @include fds-sunken($fds-surface-light); font-weight: 600; }
-    &[draggable="true"] { cursor: grab; }
-    &--over { outline: 2px solid $fds-accent-factory; outline-offset: -2px; }
-    &--update { margin-left: auto; background: $fds-accent-glow; font-weight: 600; }
-    &--update + .taskbar__link { margin-left: 0; }
+    &[aria-pressed="true"] {
+      @include fds-sunken($fds-surface-light);
+      font-weight: 600;
+    }
+    &[draggable="true"] {
+      cursor: grab;
+    }
+    &--over {
+      outline: 2px solid $fds-accent-factory;
+      outline-offset: -2px;
+    }
+    &--update {
+      margin-left: auto;
+      background: $fds-accent-glow;
+      font-weight: 600;
+    }
+    &--update + .taskbar__link {
+      margin-left: 0;
+    }
   }
 
   &__slot {
     position: relative;
     display: flex;
-    > .taskbar__item { padding-right: 26px; }
-    &:hover .taskbar__close, &:focus-within .taskbar__close { visibility: visible; }
+    > .taskbar__item {
+      padding-right: 26px;
+    }
+    &:hover .taskbar__close,
+    &:focus-within .taskbar__close {
+      visibility: visible;
+    }
   }
 
   &__close {
@@ -112,14 +160,23 @@ body {
     transform: translateY(-50%);
     visibility: hidden;
     cursor: pointer;
-    &:hover { @include fds-raised; }
+    &:hover {
+      @include fds-raised;
+    }
   }
-
 }
 
-.update__buttons { display: flex; flex-wrap: wrap; gap: map.get($fds-space, 2); }
+.update__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+}
 
-.popmenu__shade { position: fixed; inset: 0; z-index: 20; }
+.popmenu__shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
 
 .popmenu {
   @include fds-raised;
@@ -137,8 +194,16 @@ body {
     font: 15px $fds-font-ui;
     text-align: left;
     cursor: pointer;
-    &:hover:not(:disabled), &:focus-visible { background: $fds-accent-factory; color: $fds-accent-glow; outline: 0; }
-    &:disabled { color: $fds-surface-shadow; cursor: default; }
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: $fds-accent-factory;
+      color: $fds-accent-glow;
+      outline: 0;
+    }
+    &:disabled {
+      color: $fds-surface-shadow;
+      cursor: default;
+    }
   }
 }
 
@@ -146,7 +211,10 @@ body {
   @include fds-sunken($fds-accent-glow);
   margin: map.get($fds-space, 4) map.get($fds-space, 4) 0;
   padding: map.get($fds-space, 3) map.get($fds-space, 4);
-  ul { margin: map.get($fds-space, 2) 0; padding-left: map.get($fds-space, 6); }
+  ul {
+    margin: map.get($fds-space, 2) 0;
+    padding-left: map.get($fds-space, 6);
+  }
 }
 
 .desktop {
@@ -157,15 +225,30 @@ body {
   padding: map.get($fds-space, 4);
   min-height: 0;
 
-  &--thread { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+  &--thread {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  }
 }
 
-.lead { grid-area: lead; }
-.threads { grid-area: threads; }
+.lead {
+  grid-area: lead;
+}
+.threads {
+  grid-area: threads;
+}
 
-wizard-threads > .window > .window__body > .list { flex: none; max-height: 24vh; overflow: auto; }
+wizard-threads > .window > .window__body > .list {
+  flex: none;
+  max-height: 24vh;
+  overflow: auto;
+}
 
-wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surface-shadow; padding-top: map.get($fds-space, 2); }
+wizard-thread {
+  flex: 1;
+  flex-direction: column;
+  border-top: 2px solid $fds-surface-shadow;
+  padding-top: map.get($fds-space, 2);
+}
 
 .thread-pane {
   display: flex;
@@ -174,16 +257,50 @@ wizard-thread { flex: 1; flex-direction: column; border-top: 2px solid $fds-surf
   gap: map.get($fds-space, 2);
   min-height: 0;
 
-  &__head { display: flex; align-items: center; gap: map.get($fds-space, 2); }
-  &__title { flex: 1; margin: 0; font: 600 15px $fds-font-ui; }
-  &__min { flex: none; min-height: 0; padding: 0 8px; font: 600 15px $fds-font-mono; line-height: 1.2; }
-  &__blocked { @include fds-sunken($fds-accent-glow); margin: 0; padding: 4px 8px; color: $fds-status-error; }
-  &__body { display: flex; flex: 1; flex-direction: column; gap: map.get($fds-space, 2); min-height: 0; }
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 2);
+  }
+  &__title {
+    flex: 1;
+    margin: 0;
+    font: 600 15px $fds-font-ui;
+  }
+  &__min {
+    flex: none;
+    min-height: 0;
+    padding: 0 8px;
+    font: 600 15px $fds-font-mono;
+    line-height: 1.2;
+  }
+  &__blocked {
+    @include fds-sunken($fds-accent-glow);
+    margin: 0;
+    padding: 4px 8px;
+    color: $fds-status-error;
+  }
+  &__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: map.get($fds-space, 2);
+    min-height: 0;
+  }
 }
 
-wizard-lead, wizard-threads, wizard-thread { display: flex; min-width: 0; min-height: 0; }
+wizard-lead,
+wizard-threads,
+wizard-thread {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
 
-wizard-lead > .window, wizard-threads > .window { flex: 1; }
+wizard-lead > .window,
+wizard-threads > .window {
+  flex: 1;
+}
 
 .window {
   @include fds-raised;
@@ -201,11 +318,23 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
     height: 30px;
     padding: 0 map.get($fds-space, 1) 0 6px;
 
-    h2 { flex: 1; margin: 0; font: inherit; }
-    .button { width: auto; min-height: 0; padding: 0 6px; }
+    h2 {
+      flex: 1;
+      margin: 0;
+      font: inherit;
+    }
+    .button {
+      width: auto;
+      min-height: 0;
+      padding: 0 6px;
+    }
   }
 
-  &--inactive &__title { @include fds-titlebar(false); background: $fds-surface-light; color: $fds-accent-ink; }
+  &--inactive &__title {
+    @include fds-titlebar(false);
+    background: $fds-surface-light;
+    color: $fds-accent-ink;
+  }
 
   &__body {
     display: flex;
@@ -224,10 +353,22 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   color: $fds-accent-ink;
   font: 16px $fds-font-mono;
 
-  &--working { color: $fds-accent-factory; }
-  &--waiting, &--blocked { @include fds-sunken($fds-accent-glow); color: $fds-status-error; }
-  &--review { color: $fds-text-ok; font-weight: 600; }
-  &--done, &--stopped { color: $fds-text-muted; }
+  &--working {
+    color: $fds-accent-factory;
+  }
+  &--waiting,
+  &--blocked {
+    @include fds-sunken($fds-accent-glow);
+    color: $fds-status-error;
+  }
+  &--review {
+    color: $fds-text-ok;
+    font-weight: 600;
+  }
+  &--done,
+  &--stopped {
+    color: $fds-text-muted;
+  }
 }
 
 .card {
@@ -235,8 +376,14 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   margin: 4px 2px;
   padding: 8px;
 
-  &--report { @include fds-raised($fds-surface-light); font: 18px $fds-font-mono; }
-  h3 { margin: 0 0 4px; font: 600 15px $fds-font-ui; }
+  &--report {
+    @include fds-raised($fds-surface-light);
+    font: 18px $fds-font-mono;
+  }
+  h3 {
+    margin: 0 0 4px;
+    font: 600 15px $fds-font-ui;
+  }
 }
 
 .thread-why {
@@ -245,9 +392,14 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   font: 14px $fds-font-ui;
 }
 
-[aria-current="true"] .thread-why { color: $fds-accent-glow; }
+[aria-current="true"] .thread-why {
+  color: $fds-accent-glow;
+}
 
-:focus-visible { outline: 2px solid $fds-accent-ink; outline-offset: 1px; }
+:focus-visible {
+  outline: 2px solid $fds-accent-ink;
+  outline-offset: 1px;
+}
 
 .entry--chat {
   display: flex;
@@ -255,12 +407,25 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   gap: map.get($fds-space, 2);
   white-space: normal;
 
-  &.entry--user { justify-content: flex-end; }
-  > .entry__text, > .entry__said { max-width: 66ch; }
-  > .entry__said { white-space: pre-wrap; }
+  &.entry--user {
+    justify-content: flex-end;
+  }
+  > .entry__text,
+  > .entry__said {
+    max-width: 66ch;
+  }
+  > .entry__said {
+    white-space: pre-wrap;
+  }
 }
 
-.avatar { flex: none; width: 20px; height: 20px; margin-top: 1px; image-rendering: pixelated; }
+.avatar {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  image-rendering: pixelated;
+}
 
 .lead__starters {
   display: flex;
@@ -268,5 +433,8 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   gap: map.get($fds-space, 2);
   padding: map.get($fds-space, 2) 0;
 
-  p { flex-basis: 100%; margin: 0; }
+  p {
+    flex-basis: 100%;
+    margin: 0;
+  }
 }
