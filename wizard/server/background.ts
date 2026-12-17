@@ -3,9 +3,11 @@
 // Keep running is on by default, start at login is off. The window only hides when keep running is on and something is set to run.
 // Start at login uses the per-user login item on Windows and Mac (no admin rights) and an XDG autostart file on Linux. It works in the
 // installed app only, and not in the Store build. The hub messages background.get and background.set serve the Settings page.
+// dataFolder picks the data folder: FACTORY_WIZARD_DATA if set, else "Factory Wizard Dev" when run from a checkout (Electron would name it
+// "Electron" and share it with other apps), else the installed app's own. One Wizard runs per data folder; a second start says so and quits.
 // noticeFor gives the system notice text for an event that needs a person while the window is closed: a new thread to OK, or a question.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { Hub } from "./hub.ts";
 
 const HIDDEN_FLAG = "--background";
@@ -110,6 +112,15 @@ export function loginItem(source: LoginSource): LoginItem | string {
     };
   }
   return { set: (on) => source.setLoginItem({ openAtLogin: on, args: [HIDDEN_FLAG] }) };
+}
+
+export function dataFolder(env: string | undefined, packaged: boolean, appData: string): string | undefined {
+  if (env) return resolve(env);
+  return packaged ? undefined : join(appData, "Factory Wizard Dev");
+}
+
+export function alreadyRunning(folder: string): string {
+  return `Factory Wizard already runs on ${folder}. Opened its window instead.`;
 }
 
 export function noticeFor(event: { type: string; data?: unknown }): string | undefined {

@@ -10,7 +10,7 @@ import { delimiter, dirname, join } from "node:path";
 import { BRANCH, checkAnswers, PACKAGE, realRun, runSetup, setupSteps, undoSetup, type Answers, type Context, type Run } from "../src/setup/steps.ts";
 import { ownVersion, readAnswers } from "../src/setup/cli.ts";
 import { addInstallDirs, installCommand, npxCache, registerInstall } from "../wizard/server/tool-install.ts";
-import { checkTools, SETUP_TOOLS } from "../wizard/server/setup.ts";
+import { checkTools, ghSignedIn, SETUP_TOOLS, signInItem } from "../wizard/server/setup.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { npxBroken } from "../wizard/ui/tools.ts";
 import { cloneTarget, registerSetupFlow, type Folder } from "../wizard/server/setup-flow.ts";
@@ -149,10 +149,26 @@ test("Install runs winget in a console on Windows only, and the folders it insta
   assert.equal(env.Path, ["/bin", links].join(delimiter), "no folder twice");
 });
 
-test("the setup tools add uv, each with Install on Windows or a download page, and Repair deletes the npx cache", async () => {
+test("the setup tools add uv, each with Install on Windows or a download page, and the GitHub sign-in; Repair deletes the npx cache", async () => {
   const items = checkTools({ PATH: "" }, "win32", SETUP_TOOLS);
   assert.deepEqual(items.map((i) => [i.name, i.ok, i.install]).at(-1), ["uv", false, true]);
   assert.equal(checkTools({ PATH: "" }, "linux", SETUP_TOOLS).at(-1)?.page, "https://docs.astral.sh/uv/getting-started/installation/");
+  assert.deepEqual(signInItem({ PATH: "" }, "linux"), [], "no GitHub sign-in without gh");
+  const bin = mkdtempSync(join(tmpdir(), "gh-bin-"));
+  writeFileSync(join(bin, "gh"), "");
+  const conf = mkdtempSync(join(tmpdir(), "gh-conf-"));
+  const ghEnv = { PATH: bin, GH_CONFIG_DIR: conf };
+  assert.deepEqual(
+    signInItem(ghEnv, "linux").map((i) => [i.name, i.ok, i.install]),
+    [["GitHub sign-in", false, "Sign in to GitHub"]],
+  );
+  writeFileSync(join(conf, "hosts.yml"), "github.com:\n    user: ada\n");
+  assert.ok(signInItem(ghEnv, "linux")[0].ok);
+  assert.ok(ghSignedIn({ GH_TOKEN: "x" }, "linux"));
+  assert.ok(!ghSignedIn({}, "win32", mkdtempSync(join(tmpdir(), "home-"))));
+  const [, login] = installCommand("GitHub sign-in", "win32")!;
+  assert.deepEqual(login.slice(login.indexOf("gh")), ["gh", "auth", "login", "--web", "--git-protocol", "https", "--hostname", "github.com"]);
+  assert.ok(installCommand("GitHub sign-in", "linux"), "sign-in works on every platform");
   assert.equal(npxCache({ LOCALAPPDATA: "C:\\L" }, "win32"), join("C:\\L", "npm-cache", "_npx"));
   assert.equal(npxCache({ npm_config_cache: "/c" }, "linux"), join("/c", "_npx"));
   const cache = join(mkdtempSync(join(tmpdir(), "npx-")), "_npx");

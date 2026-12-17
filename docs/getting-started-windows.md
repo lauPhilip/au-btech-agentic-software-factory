@@ -5,8 +5,8 @@ From a clean Windows 10 or 11 machine to your first agent proposal, in about an 
 1. Download `Factory-Wizard-Setup-<version>.exe` from the [latest release](https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest) and run it. [Install](install.md) has the details.
 2. Start Factory Wizard. In the Welcome window press **Set up a new factory**.
 3. Follow the six steps:
-   - **Your code:** pick your repo folder, or clone it from GitHub. It must have no unsaved changes.
    - **Tools:** press **Install** next to each missing tool (git, Node, uv, GitHub CLI). If an agent fails with an npx cache error, press **Repair**.
+   - **Your code:** pick your repo folder, or clone it from GitHub. It must have no unsaved changes.
    - **Questions:** your company name, the owner (filled in from GitHub), the starting mode (keep `manual`) and the first project.
    - **Set up:** copies the factory to a new branch `factory-setup` and runs the checks. A log shows each step. **Try again** starts at a failed step. **Undo** puts your repo back.
    - **Agent:** sign in to an agent and pick it for the project.

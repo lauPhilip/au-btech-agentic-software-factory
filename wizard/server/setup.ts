@@ -1,17 +1,19 @@
 // Setup check for the Wizard: finds Node, npx, git and gh on PATH and the repo's own node_modules, which the checks need. A repo with no package.json needs none: its checks use the Wizard's own factory CLI.
 // The installer does not bundle these tools, so the Wizard says what is missing and where to get it, with an Install button on Windows
-// (tool-install.ts). The check itself only looks at files. Setting up a new factory also needs uv, for Copier (SETUP_TOOLS).
-import { existsSync, statSync } from "node:fs";
+// (tool-install.ts). The check itself only looks at files. Setting up a new factory also needs uv, for Copier (SETUP_TOOLS), and a
+// GitHub sign-in to clone and open pull requests (signInItem): gh is signed in when its hosts.yml lists github.com or a token is set.
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { Hub } from "./hub.ts";
-import { addInstallDirs, installCommand, PAGES, registerInstall } from "./tool-install.ts";
+import { addInstallDirs, installCommand, PAGES, registerInstall, SIGN_IN } from "./tool-install.ts";
 import { openConsole, type Open } from "./github.ts";
 
 export interface SetupItem {
   name: string;
   ok: boolean;
   fix: string;
-  install?: boolean;
+  install?: boolean | string;
   page?: string;
 }
 
@@ -45,6 +47,21 @@ export function checkTools(env: NodeJS.ProcessEnv = process.env, platform = proc
     install: !!installCommand(name, platform),
     page: PAGES[name],
   }));
+}
+
+export function ghSignedIn(env: NodeJS.ProcessEnv = process.env, platform = process.platform, home = homedir()): boolean {
+  if (env.GH_TOKEN || env.GITHUB_TOKEN) return true;
+  const dir =
+    env.GH_CONFIG_DIR ??
+    (platform === "win32" ? join(env.APPDATA ?? join(home, "AppData", "Roaming"), "GitHub CLI") : join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "gh"));
+  const hosts = join(dir, "hosts.yml");
+  return isFile(hosts) && /^github\.com:/m.test(readFileSync(hosts, "utf8"));
+}
+
+export function signInItem(env: NodeJS.ProcessEnv = process.env, platform = process.platform, home = homedir()): SetupItem[] {
+  if (!onPath("gh", env, platform)) return [];
+  const fix = "Sign in so the Wizard can clone your repo, fill in the owner and open pull requests. A browser opens with a code to type.";
+  return [{ name: SIGN_IN, ok: ghSignedIn(env, platform, home), fix, install: "Sign in to GitHub" }];
 }
 
 export function checkSetup(repo: string, env: NodeJS.ProcessEnv = process.env, platform = process.platform): SetupItem[] {

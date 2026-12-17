@@ -4,7 +4,7 @@ What an agent needs to know before working with Billy. The system owner owns thi
 
 ## What it is
 
-Billy is accounting for small Danish firms. This connector is our own MCP server in `src/`. It calls only `api.billysbilling.com`, for the one company its token belongs to, and sends only GET requests.
+Billy is accounting for small Danish firms. This connector is our own MCP server in `src/`. It calls only `api.billysbilling.com`, for the one company its token belongs to. Read tools send GET, and the two write tools send POST.
 
 ## Access
 
@@ -27,14 +27,22 @@ All read. Lists take `page` (from 1) and `pageSize` (20 if left out, at most 100
 | `billy_list_bills`                           | `/v2/bills`                         |
 | `billy_list_postings`                        | `/v2/postings`                      |
 
+Write tools, off until `BILLY_WRITES` is `on` in the Connect form. A person approves each call.
+
+| Tool                         | Class | API                                     | Why this class                        |
+| ---------------------------- | ----- | --------------------------------------- | ------------------------------------- |
+| `billy_create_contact`       | write | `POST /v2/contacts`                     | The customer can be edited or deleted |
+| `billy_create_draft_invoice` | write | `POST /v2/invoices` with `state: draft` | Drafts are not in the books yet       |
+
+Both need the company id from `billy_get_organization`. Invoice lines need a product id from `billy_list_products`. Prices follow the company's tax mode (with or without VAT).
+
 ## Tools later, already classified
 
-| Tool                       | Class        | Why                                                          |
-| -------------------------- | ------------ | ------------------------------------------------------------ |
-| Create a draft invoice     | write        | Drafts are not in the books and can be deleted               |
-| Create or update a contact | write        | Can be changed back                                          |
-| Approve an invoice         | irreversible | An approved invoice is in the books; it can only be credited |
-| Send an invoice by mail    | irreversible | Mail cannot be called back                                   |
+| Tool                    | Class        | Why                                                          |
+| ----------------------- | ------------ | ------------------------------------------------------------ |
+| Update a contact        | write        | Can be changed back                                          |
+| Approve an invoice      | irreversible | An approved invoice is in the books; it can only be credited |
+| Send an invoice by mail | irreversible | Mail cannot be called back                                   |
 
 ## Things to know
 

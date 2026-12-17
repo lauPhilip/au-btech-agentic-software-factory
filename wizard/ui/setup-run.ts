@@ -1,7 +1,7 @@
 // Steps 4 to 6 of the setup page (setup.ts loads wizard-agents): 4 runs the setup and shows each step in a log as it starts and ends, with Try again from a failed step and
 // Undo; 5 signs in to an agent with the new factory's settings (the Settings page's wizard-agents list) and picks the project's agent;
-// 6 shows the files the setup added, the zones with their owners and the checks, then commits, with or without a draft pull request,
-// and opens the Wizard on the repo. The main process side is wizard/server/setup-run.ts.
+// 6 shows the files the setup added, the zones with their owners and the checks, asks your name and email for git when git doesn't know
+// them, then commits, with or without a draft pull request, and opens the Wizard on the repo. The main process side is wizard/server/setup-run.ts.
 import { html, nothing, type TemplateResult } from "lit";
 import type { AgentStatusView, DeskEvent } from "./types.ts";
 
@@ -18,8 +18,13 @@ export interface RunState {
   running: boolean;
   done: boolean;
   agent?: string;
-  summary?: { files: string[]; zones: { name: string; mode: string; owner: string; paths: string[] }[] };
+  summary?: { files: string[]; zones: { name: string; mode: string; owner: string; paths: string[] }[]; who?: Who & { known: boolean } };
   committed?: string;
+}
+
+export interface Who {
+  name: string;
+  email: string;
 }
 
 export const NO_RUN: RunState = { plan: [], results: [], running: false, done: false };
@@ -73,7 +78,19 @@ export function agentBody(r: RunState, agents: AgentStatusView[], pick: (agent: 
     <p>You can also sign in later, on the Settings page.</p>`;
 }
 
-export function shareBody(r: RunState, github: string | undefined, commit: (pr: boolean) => void, open: () => void): TemplateResult {
+function whoFields(who: Who & { known: boolean }): TemplateResult {
+  return html`<p>git needs your name and email for the commit. They are saved for git on this PC.</p>
+    <p class="setup-row"><label>Your name <input class="field" id="git-name" .value=${who.name} /></label>
+      <label>Your email <input class="field" id="git-email" type="email" .value=${who.email} /></label></p>`;
+}
+
+function given(): Who | undefined {
+  const value = (id: string) => (document.getElementById(id) as HTMLInputElement | null)?.value;
+  const [name, email] = [value("git-name"), value("git-email")];
+  return name === undefined || email === undefined ? undefined : { name, email };
+}
+
+export function shareBody(r: RunState, github: string | undefined, commit: (pr: boolean, who?: Who) => void, open: () => void): TemplateResult {
   const s = r.summary;
   const checks = r.results.find((x) => x.id === "check")?.log ?? [];
   return html`${
@@ -87,9 +104,9 @@ export function shareBody(r: RunState, github: string | undefined, commit: (pr: 
     ${checks.length ? html`<details><summary>Checks</summary><pre class="setup-log">${checks.join("\n")}</pre></details>` : nothing}
     ${
       r.committed === undefined
-        ? html`<p class="setup-row">
-          <button class="button" type="button" ?disabled=${!github} title=${github ? "" : "The repo has no GitHub remote"} @click=${() => commit(true)}>Commit and open a draft PR</button>
-          <button class="button" type="button" @click=${() => commit(false)}>Commit only</button></p>`
+        ? html`${s?.who && !s.who.known ? whoFields(s.who) : nothing}<p class="setup-row">
+          <button class="button" type="button" ?disabled=${!github} title=${github ? "" : "The repo has no GitHub remote"} @click=${() => commit(true, given())}>Commit and open a draft PR</button>
+          <button class="button" type="button" @click=${() => commit(false, given())}>Commit only</button></p>`
         : html`<p role="status">${r.committed}</p>
           <p><button class="button" type="button" @click=${open}>Open the Wizard</button></p>`
     }`;
