@@ -17,6 +17,8 @@ import type { Bridge } from "./state.ts";
 import type { DeskEvent } from "./types.ts";
 import { answersProblem, questions, questionsBody, type Answers } from "./setup-form.ts";
 import copierYml from "../../copier.yml?raw";
+import { agentBody, NO_RUN, reduceRun, runBody, shareBody, type RunState } from "./setup-run.ts";
+import { loadAgents } from "./agents.ts";
 
 export const STEPS = ["Your code", "Tools", "Questions", "Set up", "Agent", "Check and share"];
 const QUESTIONS = questions(copierYml);
@@ -36,9 +38,11 @@ export interface SetupState {
   cloning?: string;
   github: string;
   answers: Answers;
+  run: RunState;
 }
 
-export function reduceSetup(s: SetupState, e: DeskEvent): SetupState {
+export function reduceSetup(state: SetupState, e: DeskEvent): SetupState {
+  const s = { ...state, run: reduceRun(state.run, e) };
   if (e.type === "setup.folder") {
     const folder = e.data as Folder;
     return { ...s, folder, cloning: undefined, answers: { ...s.answers, name: folder.name ?? s.answers.name } };
@@ -53,11 +57,12 @@ export function canGoOn(s: SetupState, tools = store.state.setup): boolean {
   if (s.step === 0) return !!s.folder && !s.folder.problem;
   if (s.step === 1) return !!tools && NEEDED.every((n) => tools.find((t) => t.name === n)?.ok);
   if (s.step === 2) return !answersProblem(s.answers, s.folder?.github, QUESTIONS);
-  return false;
+  if (s.step === 3) return s.run.done;
+  return s.step === 4;
 }
 
 export class WizardSetup extends Light {
-  private s: SetupState = { step: 0, github: "", answers: { values: {}, name: "", description: "", hosts: true } };
+  private s: SetupState = { step: 0, github: "", answers: { values: {}, name: "", description: "", hosts: true }, run: NO_RUN };
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -75,8 +80,47 @@ export class WizardSetup extends Light {
   }
 
   private next(): void {
-    if (this.s.step === 1) store.send({ type: "setup.whoami" });
-    this.set({ step: this.s.step + 1 });
+    const { step, folder } = this.s;
+    if (step === 1) store.send({ type: "setup.whoami" });
+    if (step === 3) loadAgents();
+    if (step === 4) store.send({ type: "setup.summary", data: { dir: folder?.path } });
+    this.set({ step: step + 1 });
+  }
+
+  private start(from?: number): void {
+    const { folder, answers } = this.s;
+    const values = Object.fromEntries(QUESTIONS.map((q) => [q.key, answers.values[q.key] ?? q.default ?? ""]));
+    const project = {
+      name: answers.name,
+      description: answers.description,
+      github: folder?.github ?? "",
+      hosts: answers.hosts ? (folder?.hosts ?? []) : [],
+      agent: "",
+    };
+    const run = from === undefined ? NO_RUN : this.s.run;
+    this.set({ run: { ...run, running: true } });
+    store.send({
+      type: "setup.run",
+      data: { dir: folder?.path, answers: { organisation: values.organisation, owner: values.owner, mode: values.starting_mode }, project, from },
+    });
+  }
+
+  private later(): TemplateResult {
+    const dir = this.s.folder?.path;
+    const send = (type: string, data: object) => store.send({ type, data: { dir, ...data } });
+    if (this.s.step === 3)
+      return runBody(
+        this.s.run,
+        (from) => this.start(from),
+        () => send("setup.undo", {}),
+      );
+    if (this.s.step === 4) return agentBody(this.s.run, store.state.agents ?? [], (agent) => send("setup.agent", { agent }));
+    return shareBody(
+      this.s.run,
+      this.s.folder?.github,
+      (pr) => send("setup.commit", { pr }),
+      () => store.send({ type: "setup.open", data: { repo: dir } }),
+    );
   }
 
   private code(): TemplateResult {
@@ -120,7 +164,7 @@ export class WizardSetup extends Light {
       return html`${questionsBody(this.s.answers, this.s.folder?.hosts ?? [], (answers) => this.set({ answers }), QUESTIONS)}
         ${problem ? html`<p class="setup-hint" role="status">${problem}</p>` : nothing}`;
     }
-    return html`<p>Coming soon.</p>`;
+    return this.later();
   }
 
   render(): TemplateResult {
@@ -140,8 +184,8 @@ export class WizardSetup extends Light {
           `${step + 1} ${STEPS[step]}`,
           html`${this.body()}
           <div class="setup-nav">
-            <button class="button" type="button" ?disabled=${step === 0} @click=${() => this.set({ step: step - 1 })}>Back</button>
-            <button class="button" type="button" ?disabled=${!canGoOn(this.s)} @click=${() => this.next()}>Next</button>
+            <button class="button" type="button" ?disabled=${step === 0 || this.s.run.running || (step === 3 && this.s.run.results.length > 0)} @click=${() => this.set({ step: step - 1 })}>Back</button>
+            ${step < 5 ? html`<button class="button" type="button" ?disabled=${!canGoOn(this.s)} @click=${() => this.next()}>Next</button>` : nothing}
           </div>`,
         )}
       </main>

@@ -83,6 +83,8 @@ wizard-setup {
   font: 19px/1.25 $fds-font-mono;
   padding: map.get($fds-space, 3);
   min-height: 200px;
+  max-height: 45vh;
+  overflow: auto;
   margin: 0;
   white-space: pre-wrap;
 }
@@ -110,4 +112,21 @@ wizard-setup {
 
 .setup-hint {
   color: $fds-accent-factory;
+}
+
+.setup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+}
+
+.setup-zones {
+  border-collapse: collapse;
+  width: 100%;
+  th,
+  td {
+    text-align: left;
+    padding: map.get($fds-space, 1) map.get($fds-space, 2);
+    border-bottom: 1px solid $fds-surface-shadow;
+  }
 }
