@@ -3,7 +3,8 @@
 // Each agent is checked on its own with a time limit, so one slow or stuck agent never blocks the others. Profiles that run the
 // same command (say claude and local, both `npx -y <package>`) are checked one after another: two npx installs at once race into
 // one cache folder and can leave the package half installed. When an agent fails before it answers, its row shows the last error line
-// it printed, since "ACP connection closed" alone does not say why.
+// it printed, since "ACP connection closed" alone does not say why. registerAgents returns whether a sign-in is still running, which counts
+// as busy for the idle sign-out, so a slow sign-in is never undone while it happens.
 import { spawn } from "node:child_process";
 import * as acp from "@agentclientprotocol/sdk";
 import type { AgentProfile, Agents } from "./agents.ts";
@@ -117,7 +118,8 @@ export async function signIn(connect: Connect, profile: AgentProfile, method: Si
   return new Promise((done) => child.on("exit", (code) => done(code === 0)).on("error", () => done(false)));
 }
 
-export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): void {
+export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: Connect, checkSeconds = 60): () => boolean {
+  let signing = 0;
   const send = (reply: (e: { type: string; data: unknown }) => void) => {
     const profiles = Object.entries(agents.profiles);
     const mark = (s: AgentStatus): AgentStatus => (s.name === agents.default ? { ...s, default: true } : s);
@@ -141,10 +143,13 @@ export function registerAgents(hub: Hub, agents: Agents, cwd: string, connect: C
     const { name, method } = (e.data ?? {}) as { name?: string; method?: string };
     const profile = name ? agents.profiles[name] : undefined;
     if (!profile) return reply({ type: "error", data: `no agent profile "${name}"` });
+    signing++;
     void probe(connect, name!, profile, cwd, checkSeconds * 1000)
       .then((s) => s.methods.find((m) => m.id === method) ?? Promise.reject(new Error(`no sign-in method "${method}" for ${name}`)))
       .then((m) => signIn(connect, profile, m, cwd))
+      .finally(() => signing--)
       .then(() => send((ev) => hub.broadcast(ev)))
       .catch((err: Error) => reply({ type: "error", data: err.message }));
   });
+  return () => signing > 0;
 }

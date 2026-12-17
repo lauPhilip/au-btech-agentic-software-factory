@@ -180,7 +180,7 @@ function start(repo: string): void {
   const choices = new AgentChoices(join(app.getPath("userData"), "agents.json"), storeCrypt(safeStorage));
   void choices.apply(config.agents);
   registerChoices(hub, choices, config.agents);
-  registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
+  const signing = registerAgents(hub, config.agents, repo, connect, config.checkSeconds);
   registerProjectAgent(hub, repo, () => Object.keys(config.agents.profiles));
   registerProjectCreate(hub, repo);
   registerContext(hub, repo);
@@ -219,7 +219,12 @@ function start(repo: string): void {
     hub.broadcast({ type: "choices", data: choices.summary() });
   };
   const busy = () =>
-    leads.working() || night.busy() || triggers.busy() || jobs.busy() || sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
+    signing() ||
+    leads.working() ||
+    night.busy() ||
+    triggers.busy() ||
+    jobs.busy() ||
+    sessions.list().some((t) => ["queued", "working", "waiting"].includes(t.state));
   startInstall(hub, updates, busy, source.store);
   registerSignOut(hub, config.signOut ?? { minutes: 30, onLock: true }, idle, busy, stopAgents, forget);
   const gh = ghIn(repo);
