@@ -1,6 +1,6 @@
 // Feature tests for the window and thread tools that had none: the header picks the project (no repo path, no Projects or Plain
-// font) and the retro window buttons match the header and minimize, maximize and close the window, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the Classify
-// button stays inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
+// font) and the retro window buttons match the header and minimize, maximize and close the window, the Workbench has only the lead and threads columns, the Project, Settings and Help pages show the project, the log mode, the keys and where the Wizard was made, scrollbars use the retro 16px style, the message
+// box grows with its text with a 44px Send beside it and the buttons stay inside a narrow lead column, the steps line says what a command does in plain words, the Terminal tab replays the command
 // itself, Minimize closes the open thread, long paths in the lead chat wrap, and a quiet agent gets a note, then a timeout.
 // Order checks read the buttons again until they settle, since a drop re-renders after the drag ends.
 // The Desktop: the taskbar goes to it, it survives a reload, Enter on an icon opens the Workbench and focuses its first title, Escape goes back to
@@ -215,9 +215,20 @@ test("the Terminal tab replays the commands the agent ran, with their output", a
   await page.getByRole("textbox", { name: "Message the lead" }).fill("start thread: run tests");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = "320px"));
-  const button = (await page.locator("wizard-lead .composer .button").last().boundingBox())!;
   const body = (await page.locator("wizard-lead .window__body").boundingBox())!;
-  assert.ok(button.x + button.width <= body.x + body.width);
+  for (const button of await page.locator("wizard-lead .composer .button, wizard-lead .composer-jobs .button").all()) {
+    const box = (await button.boundingBox())!;
+    assert.ok(box.x + box.width <= body.x + body.width);
+  }
+  const field = page.getByRole("textbox", { name: "Message the lead" });
+  await field.fill("one line");
+  const one = (await field.boundingBox())!.height;
+  await field.fill("line\n".repeat(5) + "last line");
+  const grown = (await page.locator("wizard-lead .composer__box").boundingBox())!;
+  const send = (await page.getByRole("button", { name: "Send", exact: true }).boundingBox())!;
+  assert.ok(one <= 46 && grown.height > one * 3);
+  assert.ok(send.height >= 44 && send.x >= grown.x + grown.width && Math.abs(send.y + send.height - (grown.y + grown.height)) <= 1);
+  await field.fill("");
   await page.locator("wizard-lead").evaluate((lead: HTMLElement) => (lead.style.maxWidth = ""));
   await page
     .getByRole("list", { name: "Threads" })

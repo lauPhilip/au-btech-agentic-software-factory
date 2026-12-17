@@ -2,7 +2,7 @@
 // and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
 // to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
 // "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill. Both need GitHub, so they show only once
-// gh is signed in. Until the first message the chat shows a few starter tasks to click, and the box has an example as its hint.
+// gh is signed in. Until the first message the chat shows a few starter tasks to click. The box grows with the text and Send sits beside it.
 // Thread reports carry their thread, so the chat keeps one line per thread, the latest (state.ts).
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -25,7 +25,13 @@ const GRILL = [
   "and the result as the reason. Kill only when it fits no goal or meets a kill criterion. Then tell me the verdict in one line.",
 ].join("\n");
 
-const HINT = "Tell the lead what you want, for example: Add a README section on how to run the tests";
+const HINT = "Tell the lead what you want…";
+
+const jobs = (busy: boolean, send: (text: string) => void): TemplateResult =>
+  html`<div class="composer-jobs" role="group" aria-label="Quick jobs">
+    <button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
+    <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>
+  </div>`;
 
 export class LeadChat extends Light {
   private draft = "";
@@ -78,17 +84,14 @@ export class LeadChat extends Light {
       ${transcript(lead.items, answers)}${starters}
       <div class="lead__caret" aria-hidden="true"><span class="caret ${busy ? "" : "caret--idle"}"></span></div>
       <div class="composer">
-        <textarea class="field" rows="2" aria-label="Message the lead" placeholder=${HINT} .value=${live(this.draft)}
-          @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
-          @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
-        <button class="button" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
-        ${
-          github
-            ? html`<button class="button" type="button" ?disabled=${busy} title="The lead labels new GitHub issues or asks for more info" @click=${() => send(CLASSIFY)}>Classify new issues</button>
-        <button class="button" type="button" ?disabled=${busy} title="The lead checks an issue against the factory's intent: go, reshape or kill" @click=${() => send(GRILL)}>Grill an issue</button>`
-            : ""
-        }
-      </div>`,
+        <div class="composer__box">
+          <textarea class="composer__field" rows="1" aria-label="Message the lead" placeholder=${HINT} .value=${live(this.draft)}
+            @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
+            @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
+        </div>
+        <button class="button button--default" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
+      </div>
+      ${github ? jobs(busy, send) : ""}`,
     );
   }
 }
