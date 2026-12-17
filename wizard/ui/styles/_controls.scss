@@ -1,4 +1,4 @@
-// Factory Wizard control styles: buttons, fields, lists, labels, badges, the start bar, status colours, retro bevelled scrollbars
+// Factory Wizard control styles: buttons, fields, lists (long words such as file paths wrap instead of running past the edge), labels, badges, the start bar, status colours, retro bevelled scrollbars
 // and the Add note field on the Settings page. .sr-only hides text on screen but keeps it for screen readers.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -45,6 +45,7 @@
   overflow: auto;
   list-style: none;
   font: 19px $fds-font-mono;
+  overflow-wrap: anywhere;
 
   li button {
     display: block;

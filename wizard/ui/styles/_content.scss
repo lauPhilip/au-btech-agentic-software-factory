@@ -1,4 +1,4 @@
-// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps), tabs, review, factory documents, diff and terminal panes, Verify screenshots, the About window, the first-run steps and the readiness list.
+// Factory Wizard content styles: agent transcript (with folded steps; template whitespace must not show as gaps; code blocks wrap long lines), tabs, review, factory documents, diff and terminal panes, Verify screenshots, the About window, the first-run steps and the readiness list.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -166,7 +166,7 @@ wizard-review, wizard-terminal {
     @include fds-sunken($fds-surface-light);
     padding: 4px 8px;
     overflow: auto;
-    white-space: pre;
+    white-space: pre-wrap;
   }
 }
 
