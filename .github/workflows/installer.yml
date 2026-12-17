@@ -5,7 +5,7 @@
 # The mac job builds the Apple silicon .dmg on macOS, copies the app out of it into ~/Applications, checks its ad-hoc signature and ripgrep, runs
 # the feature test on it, deletes it, and keeps the .dmg as factory-wizard-mac for 7 days. electron-builder skips signing on pull requests, so
 # CSC_FOR_PULL_REQUEST turns the ad-hoc signature on there too (it uses no secret); an unsigned Apple silicon app does not start. macOS runners are free for public repos.
-# release.yml calls it and publishes what it keeps.
+# release.yml calls it and publishes what it keeps. The concurrency group holds the calling workflow's name, so a push to main can't cancel a release build.
 name: Installer
 
 on:
@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: installer-${{ github.ref }}
+  group: installer-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
