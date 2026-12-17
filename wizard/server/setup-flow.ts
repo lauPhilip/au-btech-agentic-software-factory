@@ -1,6 +1,7 @@
 // The setup page's side in the main process (the Electron window is in wizard/setup-window.ts): step 1 picks a folder, or clones a GitHub
 // repo into a folder you pick, and says whether it can be set up (a git repo with no unsaved changes and no factory/ yet) and which GitHub
-// repo it comes from; step 2 lists the tools setup needs (setup.ts SETUP_TOOLS) with Install and Repair (tool-install.ts).
+// repo it comes from, with a project name and the extra hosts its build needs (setup-project.ts); step 2 lists the tools setup needs
+// (setup.ts SETUP_TOOLS) with Install and Repair (tool-install.ts); step 4 fills in the owner from your gh account (setup.whoami).
 // Commands go through the Run function of src/setup/steps.ts, so tests pass fakes. Clone uses gh, which is already signed in or asks to.
 import { basename, join } from "node:path";
 import type { Hub } from "./hub.ts";
@@ -8,12 +9,15 @@ import { checkTools, SETUP_TOOLS } from "./setup.ts";
 import { registerInstall } from "./tool-install.ts";
 import { originRepo } from "./projects.ts";
 import type { Open } from "./github.ts";
+import { hostHints, projectName } from "./setup-project.ts";
 import { folderProblem, type Run } from "../../src/setup/steps.ts";
 
 export interface Folder {
   path: string;
   problem?: string;
   github?: string;
+  name?: string;
+  hosts?: string[];
 }
 
 export interface FlowDeps {
@@ -25,8 +29,9 @@ export interface FlowDeps {
 
 async function readFolder(path: string, run: Run): Promise<Folder> {
   const problem = await folderProblem(path, run);
-  const github = problem ? "" : originRepo(path);
-  return { path, ...(problem ? { problem } : {}), ...(github ? { github } : {}) };
+  if (problem) return { path, problem };
+  const github = originRepo(path);
+  return { path, ...(github ? { github } : {}), name: projectName(path), hosts: hostHints(path) };
 }
 
 export function cloneTarget(github: string, parent: string): string | undefined {
@@ -40,6 +45,9 @@ export function registerSetupFlow(hub: Hub, deps: FlowDeps): void {
   registerInstall(hub, tools, deps.open);
   hub.on("setup.pick", (_e, reply) => {
     void deps.pick().then(async (path) => path && reply({ type: "setup.folder", data: await readFolder(path, deps.run) }));
+  });
+  hub.on("setup.whoami", (_e, reply) => {
+    void deps.run("gh", ["api", "user", "--jq", ".login"], ".").then((r) => r.code === 0 && reply({ type: "setup.whoami", data: `@${r.out.trim()}` }));
   });
   hub.on("setup.clone", (e, reply) => {
     const github = String((e.data as { github?: string } | undefined)?.github ?? "").trim();

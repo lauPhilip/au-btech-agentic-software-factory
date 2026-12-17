@@ -99,3 +99,15 @@ wizard-setup {
     margin-left: auto;
   }
 }
+
+.setup-question {
+  margin: 0 0 map.get($fds-space, 2);
+  .field {
+    width: 100%;
+    max-width: 520px;
+  }
+}
+
+.setup-hint {
+  color: $fds-accent-factory;
+}
