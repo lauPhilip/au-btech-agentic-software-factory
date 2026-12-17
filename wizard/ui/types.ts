@@ -217,7 +217,7 @@ export interface State {
   log?: { mode: "off" | "local" | "research"; participant?: string };
   notes?: number;
   update?: UpdateView;
-  background?: BackgroundView;
+  background?: { keep: boolean; login: boolean; loginAllowed: boolean; why?: string };
   install?: InstallView;
   stopped?: string;
   closing?: boolean;
@@ -324,13 +324,6 @@ export interface InstallView {
   percent?: number;
   error?: string;
   busy?: boolean;
-}
-
-export interface BackgroundView {
-  keep: boolean;
-  login: boolean;
-  loginAllowed: boolean;
-  why?: string;
 }
 
 interface ProofView {

@@ -14,12 +14,11 @@ import type { DeskEvent, State } from "./types.ts";
 
 export const LOADS: Record<string, string[]> = {
   desktop: ["triggers.get"],
-  settings: ["agents.get", "models.get", "choices.get"],
+  settings: ["agents.get", "models.get", "choices.get", "background.get"],
   numbers: ["metrics.get", "replay.list"],
   deliver: ["deliver.get"],
   store: ["connector.keys"],
   night: ["triggers.get", "morning.get"],
-  settings: ["background.get"],
 };
 
 export interface PageContext {

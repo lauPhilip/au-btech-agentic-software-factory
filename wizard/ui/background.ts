@@ -1,7 +1,9 @@
 // Background mode on the Settings page: the switch that keeps jobs, triggers and the night shift running in the tray when the window
 // closes, and the switch that starts the Wizard at login with no window. Both are kept on this computer (server/background.ts).
 import { html, type TemplateResult } from "lit";
-import type { BackgroundView, DeskEvent } from "./types.ts";
+import type { DeskEvent, State } from "./types.ts";
+
+type BackgroundView = NonNullable<State["background"]>;
 
 export function backgroundText(view: BackgroundView | undefined): string {
   if (!view) return "Checking...";
