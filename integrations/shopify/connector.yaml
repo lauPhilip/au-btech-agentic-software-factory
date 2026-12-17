@@ -1,7 +1,8 @@
-# Shopify connector: online shop, read only, through the GraphQL Admin API for one store, with an app from the Dev Dashboard.
+# Shopify connector: online shop, through the GraphQL Admin API for one store, with an app from the Dev Dashboard. It can add customers
+# and draft orders (write), each after a person approves, and only once SHOPIFY_WRITES is on. Nothing is charged or mailed.
 # The Wizard swaps the app's client ID and secret for a token (client credentials grant). Every GraphQL query is fixed in the tool.
 name: shopify
-description: Shopify store (shop, products, orders, customers, locations), read only, through the GraphQL Admin API
+description: Shopify store (shop, products, orders, customers, locations) through the GraphQL Admin API; can add customers and draft orders
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -13,6 +14,7 @@ hosts:
   - "${SHOPIFY_STORE}.myshopify.com"
 settings:
   SHOPIFY_STORE: { label: Store name, help: "The part before .myshopify.com, for your dev store" }
+  SHOPIFY_WRITES: { label: Allow changes, help: "on lets agents add customers and draft orders, after you approve each one. Dev store only.", default: "off" }
 keys:
   SHOPIFY_CLIENT_ID: { label: Client ID, help: "Dev Dashboard, your app, Settings" }
   SHOPIFY_CLIENT_SECRET: { label: Client secret }
@@ -33,7 +35,9 @@ tools:
     - shopify_get_order
     - shopify_list_customers
     - shopify_list_locations
-  write: []
+  write:
+    - shopify_create_customer
+    - shopify_create_draft_order
   irreversible: []
   deny: []
 tags:
