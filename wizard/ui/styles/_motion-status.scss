@@ -1,0 +1,121 @@
+// Factory Wizard status motion: a Verify verdict lands like a rubber stamp, and a plan step that is done ticks in and lights up once.
+// The budget meter fills a cell at a time, turns amber past 80 % and blinks twice when the budget is hit.
+// The taskbar light blinks amber while the Wizard reconnects, and the Night page title fades to dusk in 4 steps as a pixel moon comes up.
+// Settings > Motion and reduced motion stop these too (see _motion.scss).
+@use "../../../brand/tokens/tokens" as *;
+
+$fds-step: 40ms;
+
+@keyframes fds-stamp {
+  from {
+    opacity: 0.3;
+    transform: rotate(-2deg) scale(1.6);
+  }
+}
+
+@keyframes fds-tick-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes fds-lit {
+  from {
+    background: $fds-accent-glow;
+  }
+}
+
+.stamp {
+  width: fit-content;
+  padding: 0 6px;
+  border: 2px solid currentColor;
+  transform: rotate(-2deg);
+  animation: fds-stamp $fds-step * 3 steps(2);
+}
+
+.plan__step--completed {
+  animation: fds-lit 0.6s steps(2);
+  .plan__mark {
+    display: inline-block;
+    color: $fds-status-ok;
+    animation: fds-tick-in $fds-step * 2 steps(2);
+  }
+}
+
+.meter {
+  @include fds-sunken;
+  display: inline-grid;
+  grid-template-columns: repeat(12, 6px);
+  gap: 1px;
+  padding: 3px;
+  vertical-align: middle;
+
+  b {
+    height: 8px;
+  }
+  b.on {
+    background: $fds-accent-moss;
+  }
+  &--warn b.on {
+    background: $fds-status-warn;
+  }
+  &--hit b.on {
+    background: $fds-status-error;
+  }
+  &--hit {
+    animation: fds-blink 0.5s steps(1) 2;
+  }
+}
+
+@keyframes fds-dusk {
+  from {
+    background: $fds-accent-factory;
+  }
+}
+
+@keyframes fds-moon {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.taskbar__link {
+  @include fds-sunken($fds-surface-light);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 2px 10px;
+  color: $fds-accent-ink;
+  font: 15px $fds-font-ui;
+  white-space: nowrap;
+
+  .led {
+    width: 10px;
+    height: 10px;
+    background: $fds-status-ok;
+    box-shadow: inset -2px -2px 0 $fds-accent-ink;
+  }
+  &--lost .led {
+    background: $fds-status-warn;
+    animation: fds-blink 1s steps(1) infinite;
+  }
+}
+
+.page--night > .window > .window__title {
+  background: $fds-accent-ink;
+  animation: fds-dusk $fds-step * 12 steps(4);
+
+  h2::after {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    vertical-align: -1px;
+    background: $fds-accent-glow;
+    box-shadow: inset -4px 0 0 $fds-accent-moss;
+    animation: fds-moon $fds-step * 12 steps(4);
+  }
+}
