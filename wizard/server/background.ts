@@ -3,6 +3,7 @@
 // Keep running is on by default, start at login is off. The window only hides when keep running is on and something is set to run.
 // Start at login uses the per-user login item on Windows and Mac (no admin rights) and an XDG autostart file on Linux. It works in the
 // installed app only, and not in the Store build. The hub messages background.get and background.set serve the Settings page.
+// noticeFor gives the system notice text for an event that needs a person while the window is closed: a new thread to OK, or a question.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Hub } from "./hub.ts";
@@ -109,6 +110,12 @@ export function loginItem(source: LoginSource): LoginItem | string {
     };
   }
   return { set: (on) => source.setLoginItem({ openAtLogin: on, args: [HIDDEN_FLAG] }) };
+}
+
+export function noticeFor(event: { type: string; data?: unknown }): string | undefined {
+  if (event.type === "thread.approval") return "A new thread waits for your OK.";
+  if (event.type === "thread.state" && (event.data as { state?: string } | undefined)?.state === "waiting") return "A thread asks you a question.";
+  return undefined;
 }
 
 export function registerBackground(hub: Hub, background: Background): void {
