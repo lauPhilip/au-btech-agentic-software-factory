@@ -1,8 +1,11 @@
-// The e-conomic tools. All of them read and change nothing, so they sit under `read` in connector.yaml.
-// Every name here must be listed there; `npm run factory -- integrations verify economic` checks it.
+// The e-conomic tools. READ_TOOLS read and change nothing, so they sit under `read` in connector.yaml. createServer can also serve
+// write tools from integrations/_lib/write.mts, listed under `write`. Every name must be listed there; `npm run factory -- integrations
+// verify economic` checks it.
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { itemPath, listPath, type Get } from "./api.mts";
+import { makeSend, type Fetch, type Send } from "../../_lib/http.mts";
+import { callWrite, listWrites, type Writes, type WriteTool } from "../../_lib/write.mts";
+import { BASE, itemPath, listPath, tokensFrom, type Get } from "./api.mts";
 
 type Read = { name: string; description: string; path: string; id?: "integer" | "string" };
 
@@ -62,19 +65,22 @@ const text = (value: unknown, isError = false) => ({
   isError,
 });
 
-export function createServer(get: Get): Server {
+export function createServer(get: Get, writes?: Writes): Server {
   const server = new Server({ name: "economic", version: "0.1.0" }, { capabilities: { tools: {} } });
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: READ_TOOLS.map((tool) => ({
-      name: tool.name,
-      description: `${tool.description} Reads only.`,
-      inputSchema: tool.id ? idInput(tool.id) : isList(tool) ? LIST_INPUT : { type: "object" as const },
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    })),
+    tools: [
+      ...READ_TOOLS.map((tool) => ({
+        name: tool.name,
+        description: `${tool.description} Reads only.`,
+        inputSchema: tool.id ? idInput(tool.id) : isList(tool) ? LIST_INPUT : { type: "object" as const },
+        annotations: { readOnlyHint: true, openWorldHint: true },
+      })),
+      ...listWrites(writes),
+    ],
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const tool = READ_TOOLS.find((t) => t.name === request.params.name);
-    if (!tool) return text(`unknown tool "${request.params.name}"`, true);
+    if (!tool) return (await callWrite(writes, request.params.name, request.params.arguments ?? {})) ?? text(`unknown tool "${request.params.name}"`, true);
     try {
       return text(await get(pathFor(tool, request.params.arguments ?? {})));
     } catch (err) {
@@ -82,4 +88,88 @@ export function createServer(get: Get): Server {
     }
   });
   return server;
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ref = (key: string, value: unknown) => ({ [key]: value });
+type Line = { product: string; description: string; quantity: number; price: number };
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "economic_create_customer",
+    description: "Add a customer. It can be edited again.",
+    inputs: {
+      name: { type: "string", description: "Customer name.", required: true },
+      group: { type: "integer", description: "Customer group number, 1 if left out." },
+      paymentTerms: { type: "integer", description: "Payment terms number, from economic_list_payment_terms.", required: true },
+      vatZone: { type: "integer", description: "VAT zone: 1 domestic, 2 EU, 3 abroad, 4 exempt. 1 if left out.", max: 4 },
+      currency: { type: "string", description: "Currency code, DKK if left out." },
+      email: { type: "string", description: "Email address." },
+    },
+    method: "POST",
+    path: () => "/customers",
+    body: (a) => ({
+      name: a.name,
+      currency: (a.currency as string | undefined) ?? "DKK",
+      customerGroup: ref("customerGroupNumber", (a.group as number | undefined) ?? 1),
+      paymentTerms: ref("paymentTermsNumber", a.paymentTerms),
+      vatZone: ref("vatZoneNumber", (a.vatZone as number | undefined) || 1),
+      ...(a.email ? { email: a.email } : {}),
+    }),
+    shape: (b) => ({ customerNumber: (b as { customerNumber?: number }).customerNumber }),
+  },
+  {
+    name: "economic_create_draft_invoice",
+    description: "Make a draft invoice. It is not booked, so it can be changed or deleted.",
+    inputs: {
+      customer: { type: "integer", description: "Customer number.", required: true },
+      recipient: { type: "string", description: "Name on the invoice.", required: true },
+      date: { type: "string", description: "Invoice date, YYYY-MM-DD.", required: true },
+      paymentTerms: { type: "integer", description: "Payment terms number.", required: true },
+      layout: { type: "integer", description: "Layout number, from the agreement's settings.", required: true },
+      vatZone: { type: "integer", description: "VAT zone, 1 domestic if left out.", max: 4 },
+      currency: { type: "string", description: "Currency code, DKK if left out." },
+      lines: {
+        type: "list",
+        description: "Invoice lines.",
+        required: true,
+        max: 50,
+        items: {
+          product: { type: "string", description: "Product number.", required: true },
+          description: { type: "string", description: "Line text.", required: true },
+          quantity: { type: "number", description: "How many.", required: true },
+          price: { type: "number", description: "Unit price without VAT.", required: true },
+        },
+      },
+    },
+    method: "POST",
+    path: () => "/invoices/drafts",
+    body: (a) => {
+      if (!DATE.test(a.date as string)) throw new Error(`"date" must look like 2026-12-31`);
+      return {
+        date: a.date,
+        currency: (a.currency as string | undefined) ?? "DKK",
+        customer: ref("customerNumber", a.customer),
+        paymentTerms: ref("paymentTermsNumber", a.paymentTerms),
+        layout: ref("layoutNumber", a.layout),
+        recipient: { name: a.recipient, vatZone: ref("vatZoneNumber", (a.vatZone as number | undefined) || 1) },
+        lines: (a.lines as Line[]).map((l, i) => ({
+          lineNumber: i + 1,
+          product: ref("productNumber", l.product),
+          description: l.description,
+          quantity: l.quantity,
+          unitNetPrice: l.price,
+        })),
+      };
+    },
+    shape: (b) => ({ draftInvoiceNumber: (b as { draftInvoiceNumber?: number }).draftInvoiceNumber }),
+  },
+];
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const t = tokensFrom(env);
+    if (!t.app || !t.grant) throw new Error("set ECONOMIC_APP_SECRET_TOKEN and ECONOMIC_AGREEMENT_GRANT_TOKEN (use a sandbox agreement)");
+    return makeSend(BASE, () => ({ "X-AppSecretToken": t.app, "X-AgreementGrantToken": t.grant }), fetcher)(method, path, body);
+  };
 }

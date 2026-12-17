@@ -7,6 +7,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { Light, store } from "./app.ts";
 import { agentOption, signInText } from "./state.ts";
+import { loader } from "./loader.ts";
 import type { AgentStatusView, ProjectView, State } from "./types.ts";
 
 const GB = 1024 ** 3;
@@ -64,8 +65,13 @@ function keyFold(a: AgentStatusView, state: State): TemplateResult {
     <p>Some providers limit using a personal plan in other apps. An API key always works.</p></details>`;
 }
 
+function statusLine(a: AgentStatusView, state: State): TemplateResult | string {
+  if (state.signingIn === a.name) return "Finish signing in in the window that opened.";
+  return a.state === "checking" && !a.error ? loader("Checking sign-in") : signInText(a, state.models);
+}
+
 function agentSetup(a: AgentStatusView, state: State): TemplateResult {
-  return html`<p class="agent__status">${state.signingIn === a.name ? "Finish signing in in the window that opened." : signInText(a, state.models)}</p>
+  return html`<p class="agent__status">${statusLine(a, state)}</p>
     <div class="agent__signin">${signInFor(a, state.signingIn === a.name)}</div>
     ${a.key ? keyFold(a, state) : nothing}
     ${a.local && a.model ? picker(a, state) : nothing}
@@ -73,7 +79,7 @@ function agentSetup(a: AgentStatusView, state: State): TemplateResult {
 }
 
 function agentList(state: State): TemplateResult {
-  if (!state.agents) return html`<p>Checking which agents are ready…</p>`;
+  if (!state.agents) return html`<p>${loader("Checking which agents are ready")}</p>`;
   return html`${state.agents.map(
     (a) => html`<section class="agent" aria-label="Agent ${a.name}"><h4>${agentOption(a, state.models)}</h4>${agentSetup(a, state)}</section>`,
   )}
@@ -84,7 +90,7 @@ export function agentBox(project: ProjectView, state: State): TemplateResult {
   const { agents, models } = state;
   if (!agents) {
     loadAgents();
-    return html`<p>${project.agent ?? "The default agent"}. Checking which agents are ready…</p>`;
+    return html`<p>${project.agent ?? "The default agent"}. ${loader("Checking which agents are ready")}</p>`;
   }
   const name = project.agent ?? agents.find((a) => a.default)?.name ?? agents[0]?.name;
   const a = agents.find((x) => x.name === name);

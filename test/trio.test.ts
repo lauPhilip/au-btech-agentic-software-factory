@@ -32,7 +32,7 @@ test("the trio needs private data, untrusted content and an outward tool togethe
   const trio = lethalTrio([crm, mail]);
   assert.deepEqual(trio, { private: ["crm"], untrusted: ["mail"], outward: ["mail"] });
   assert.equal(trioText(trio!), "reads private data (crm), reads untrusted content (mail) and writes outward (mail)");
-  assert.deepEqual(lethalTrio([loadConnector("economic"), loadConnector("signals")]), undefined);
+  assert.deepEqual(lethalTrio([loadConnector("economic"), loadConnector("signals")]), { private: ["economic"], untrusted: ["signals"], outward: ["economic"] });
 });
 
 test("a project with the trio needs allow_trio naming a decision record", () => {
@@ -45,7 +45,10 @@ test("a project with the trio needs allow_trio naming a decision record", () => 
 
 test("tags must name listed tools, and this repo's connectors and projects pass", () => {
   const schema = JSON.parse(readFileSync("integrations/connector.schema.json", "utf8"));
-  assert.deepEqual(checkConnector(make("x", { read: ["a"] }, { private_data: ["b"] }), schema, "x").map((v) => v.rule), ["connector-tag"]);
+  assert.deepEqual(
+    checkConnector(make("x", { read: ["a"] }, { private_data: ["b"] }), schema, "x").map((v) => v.rule),
+    ["connector-tag"],
+  );
   assert.deepEqual(checkConnector(make("x", { read: ["a"] }, { private_data: ["a"] }), schema, "x"), []);
   assert.deepEqual(readConnectors(), []);
   assert.deepEqual(readProjectChecks(), []);
@@ -65,8 +68,22 @@ test("the Wizard blocks threads in a trio project until a decision record allows
     assert.equal(trioBlock(repo, { name: "p", connectors: ["crm", "mail"], allow_trio: "ADR-0001" }), undefined);
     assert.equal(trioBlock(repo, { name: "p", connectors: ["crm", "gone"] }), undefined);
     const sessions = new Sessions(repo, new Hub(() => ({ type: "hello" })), { ...DEFAULT_CONFIG, eventLog: "off" });
-    const project = { name: "p", description: "", repos: [], connectors: ["crm", "mail"], threads: { approval: "auto", workspace: "local" }, context: "", notes: [] } as Project;
-    const tools = new ThreadTools(sessions, project, async () => true, () => [], () => false);
+    const project = {
+      name: "p",
+      description: "",
+      repos: [],
+      connectors: ["crm", "mail"],
+      threads: { approval: "auto", workspace: "local" },
+      context: "",
+      notes: [],
+    } as Project;
+    const tools = new ThreadTools(
+      sessions,
+      project,
+      async () => true,
+      () => [],
+      () => false,
+    );
     assert.match(await tools.call("start_thread", { title: "Answer mail", task: "Reply to customers." }), /^not started: lethal trio: /);
     assert.deepEqual(sessions.list(), []);
   } finally {

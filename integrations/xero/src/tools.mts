@@ -1,6 +1,7 @@
 // Xero tools: read only, through the Accounting API at api.xero.com for the one organisation the app is connected to. The connector gets
-// a 30-minute token that the Wizard swaps for the app's client ID and secret (`factory token oauth`, see connector.yaml). Xero allows 60
-// calls a minute. Every tool here is listed under `read` in connector.yaml.
+// a 30-minute token that the Wizard swaps for the app's client ID and secret, or for the refresh token from a browser sign-in
+// (`factory token oauth`, see connector.yaml). After a browser sign-in Xero wants the organisation in a xero-tenant-id header: it is
+// XERO_TENANT_ID, or else the first organisation GET /connections lists. Xero allows 60 calls a minute. Every tool is a `read` tool.
 import { makeGet, need, query, type Fetch, type Get } from "../../_lib/http.mts";
 import { guid } from "../../_lib/odata.mts";
 import type { Input, ReadTool } from "../../_lib/server.mts";
@@ -38,9 +39,19 @@ export const TOOLS: ReadTool[] = [
   listOf("xero_list_bank_transactions", "bank transactions (spend and receive money)", "BankTransactions"),
 ];
 
-export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
-  return (path) => {
+async function tenant(token: string, fetcher: Fetch): Promise<Record<string, string>> {
+  const response = await fetcher("https://api.xero.com/connections", { headers: { accept: "application/json", authorization: `Bearer ${token}` } });
+  const list = response.ok ? ((await response.json().catch(() => [])) as { tenantId?: string }[]) : [];
+  const id = Array.isArray(list) ? list.find((t) => t.tenantId)?.tenantId : undefined;
+  return id ? { "xero-tenant-id": id } : {};
+}
+
+export function connect(env: Record<string, string | undefined>, fetcher: Fetch = fetch): Get {
+  let org: Promise<Record<string, string>> | undefined;
+  return async (path) => {
     const { XERO_TOKEN: token } = need(env, ["XERO_TOKEN"]);
-    return makeGet("https://api.xero.com/api.xro/2.0", () => ({ authorization: `Bearer ${token}` }), fetcher)(path);
+    org ??= env.XERO_TENANT_ID ? Promise.resolve({ "xero-tenant-id": env.XERO_TENANT_ID }) : tenant(token, fetcher);
+    const headers = { authorization: `Bearer ${token}`, ...(await org) };
+    return makeGet("https://api.xero.com/api.xro/2.0", () => headers, fetcher)(path);
   };
 }

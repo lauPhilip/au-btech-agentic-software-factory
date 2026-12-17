@@ -1,7 +1,7 @@
 // Zone gate for the Wizard: answers an agent's permission request from factory/autonomy.yaml and factory/permissions.json, or hands it to a person.
 // Each zone is manual or auto (ADR-0005). Reads are always allowed. In an auto zone, edits and commands that name files go ahead; in a manual zone they ask.
 // Sensitive calls ask in both modes: a file in a manual zone (the strictest zone wins), network fetches, paths outside the worktree, calls that name no file,
-// commands on sensitive_commands, and irreversible connector tools. Denied connector tools are refused. A zone with no mode is manual.
+// commands on sensitive_commands, and connector write and irreversible tools. Denied connector tools are refused. A zone with no mode is manual.
 // Each verdict names the rule that made it: permissions.json, the autonomy map, the lead rule or local-only. The lead agent has its own rule: it reads and uses the Wizard thread tools, and never edits code or runs commands.
 // People never get "Always allow": the agent would stop asking and later calls would skip the gate, so an always-answer goes to the agent as a one-time answer.
 // A closed zone (closed: true) is shut to agents: any call that names a file there is refused, so secrets stay out of every prompt.
@@ -31,6 +31,7 @@ export interface AutonomyMap {
 }
 
 export interface ToolLists {
+  ask?: string[];
   approval: string[];
   deny: string[];
 }
@@ -88,6 +89,7 @@ export function judge(map: AutonomyMap, tools: ToolLists, call: acp.ToolCallUpda
   const guard = closed(map, call, worktree) ?? localOnly(map, call, worktree, local);
   if (guard) return guard;
   if (tools.approval.some((t) => label.includes(t))) return { verdict: "ask", rule: "permissions", reason: "irreversible connector tool" };
+  if (tools.ask?.some((t) => label.includes(t))) return { verdict: "ask", rule: "permissions", reason: "connector write tool changes data" };
 
   const kind = call.kind ?? "unknown";
   if (READS.includes(kind)) return { verdict: "allow", rule: "autonomy", reason: `${kind} is always allowed` };
@@ -123,9 +125,10 @@ export function readGate(repo: string): { map: AutonomyMap; tools: ToolLists } {
   const mapPath = join(repo, "factory/autonomy.yaml");
   const map: AutonomyMap = existsSync(mapPath) ? parse(readFileSync(mapPath, "utf8")) : { default_mode: "manual", zones: [] };
   const permissionsPath = join(repo, "factory/permissions.json");
-  const tools: ToolLists = { approval: [], deny: [] };
+  const tools: Required<ToolLists> = { ask: [], approval: [], deny: [] };
   if (existsSync(permissionsPath)) {
     for (const policy of Object.values(JSON.parse(readFileSync(permissionsPath, "utf8")) as Record<string, ToolLists>)) {
+      tools.ask.push(...(policy.ask ?? []));
       tools.approval.push(...policy.approval);
       tools.deny.push(...policy.deny);
     }
