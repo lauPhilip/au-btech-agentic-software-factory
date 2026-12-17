@@ -1,5 +1,6 @@
 // Factory Wizard styles: the v3 retro desktop look (putty-grey bevelled windows, handheld greens as accents), split into layout, content,
-// control and connector store partials, docs-style key caps and code blocks, motion, the boot screen, the bomb box and the loading ticker.
+// control and connector store partials, docs-style key caps and code blocks, motion, the boot screen, the bomb box, the loading ticker and
+// the setup window.
 @use "styles/layout";
 @use "styles/content";
 @use "styles/controls";
@@ -9,3 +10,4 @@
 @use "styles/boot";
 @use "styles/bomb";
 @use "styles/loader";
+@use "styles/setup";

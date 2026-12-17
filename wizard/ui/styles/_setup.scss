@@ -1,0 +1,101 @@
+// Setup window (wizard/ui/setup.ts): a centred window under a strip of six steps. Done steps are moss, the current one is the factory
+// green title colour, later ones are sunken. The run log in step 5 is the dark handheld screen with VT323 text.
+@use "sass:map";
+@use "../../../brand/tokens/tokens" as *;
+
+wizard-setup {
+  display: block;
+  height: 100%;
+}
+
+.setup-main {
+  display: grid;
+  align-content: start;
+  gap: map.get($fds-space, 4);
+  max-width: 880px;
+  width: 100%;
+  margin: 0 auto;
+  padding: map.get($fds-space, 4);
+  overflow: auto;
+  min-height: 0;
+}
+
+.setup-steps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: map.get($fds-space, 1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    @include fds-sunken($fds-surface-light);
+    padding: map.get($fds-space, 2);
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .done {
+    background: $fds-accent-moss;
+    box-shadow: none;
+  }
+  .now {
+    @include fds-titlebar;
+    font-weight: 600;
+  }
+}
+
+.setup-clone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: map.get($fds-space, 2);
+  align-items: end;
+}
+
+.setup-folder {
+  @include fds-sunken($fds-accent-glow);
+  padding: map.get($fds-space, 2) map.get($fds-space, 3);
+  overflow-wrap: anywhere;
+
+  &--bad {
+    background: #f3e3b5;
+  }
+}
+
+.setup-tools {
+  margin: 0;
+  padding-left: map.get($fds-space, 6);
+  li {
+    margin-bottom: map.get($fds-space, 1);
+  }
+}
+
+.setup-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 3);
+}
+
+.setup-log {
+  background: $fds-accent-ink;
+  color: $fds-accent-glow;
+  font: 19px/1.25 $fds-font-mono;
+  padding: map.get($fds-space, 3);
+  min-height: 200px;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.setup-page {
+  grid-template-rows: auto 1fr;
+
+  > .appbar {
+    display: flex;
+    align-items: center;
+    gap: map.get($fds-space, 3);
+  }
+  > .appbar > .caption {
+    margin-left: auto;
+  }
+}

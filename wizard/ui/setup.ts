@@ -1,13 +1,14 @@
 // Setup window page (setup.html): sets up a new factory in six steps, shown as a strip at the top: 1 your code (pick a folder or clone
 // from GitHub), 2 tools (with Install and Repair, tools.ts), 3 agent, 4 questions, 5 set up, 6 check and share. Next stays off until a step
 // is done. It reuses the Wizard's store for the tool list and errors, and keeps its own state for what only setup has (the folder).
-// The main process side is wizard/server/setup-flow.ts.
+// The main process side is wizard/server/setup-flow.ts; the styles are in styles/_setup.scss.
 import "@fontsource/pixelify-sans/latin-400.css";
 import "@fontsource/pixelify-sans/latin-600.css";
 import "@fontsource/vt323/latin-400.css";
 import "./digits.css";
 import "./wizard.scss";
 import { html, nothing, type TemplateResult } from "lit";
+import logo from "../../brand/logo/twin-stacks.svg";
 import { Light, store, win } from "./app.ts";
 import { setupItem, repairItem, npxBroken } from "./tools.ts";
 import { captionButtons } from "./caption.ts";
@@ -105,7 +106,7 @@ export class WizardSetup extends Light {
     const mac = navigator.userAgent.includes("Mac");
     return html`<div class="wizard setup-page">
       <header class="appbar ${mac ? "appbar--mac" : ""}">
-        <h1 class="appbar__brand">SET UP A NEW FACTORY</h1>
+        <h1 class="appbar__brand"><img src=${logo} width="36" height="36" alt="" />SET UP A NEW FACTORY</h1>
         ${store.state.error ? html`<span class="error">${store.state.error}</span>` : nothing}
         ${captionButtons(mac, (e) => store.send(e))}
       </header>

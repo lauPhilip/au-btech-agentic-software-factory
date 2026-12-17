@@ -1,5 +1,5 @@
 // Feature tests for opening Factory Wizard: the header lists the repo's projects, the Project page shows the picked one's settings, and the lead
-// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used, and with no repo at all a Welcome window says what to do.
+// starts on the project's agent and answers in the chat, with the agent icon on its replies and a person icon on yours. Runs the real app with the fake agent; see test/feature/wizard.ts. The About window opens from the header and says whether update checks run. Without --repo it opens the last repo used, and with no repo at all a Welcome window says what to do; its Set up a new factory opens the setup window.
 // With FACTORY_WIZARD_UPDATE_URL on a fake release server, a newer version shows an Update button on the taskbar; its window lists what changed, and Skip
 // this version hides it, also after a reload. About still says it is out, and the Settings switch turns checks off. The Store build (FACTORY_WIZARD_STORE=1)
 // shows no Update button, even with a newer release, and About says the Store keeps it up to date. Update now downloads the new version from the
@@ -122,7 +122,8 @@ test("with no repo yet, a Welcome window explains it, says when a folder is not 
   try {
     const { page, app } = fresh;
     await page.getByRole("heading", { name: "Welcome to Factory Wizard" }).waitFor();
-    await page.getByRole("link", { name: "How to set one up" }).waitFor();
+    await page.getByRole("link", { name: "Set up in a terminal" }).waitFor();
+    await page.getByRole("link", { name: "Set up a new factory" }).waitFor();
     await page.getByRole("link", { name: "Open a factory repo" }).click();
     await page
       .getByRole("alert")
@@ -133,6 +134,19 @@ test("with no repo yet, a Welcome window explains it, says when a folder is not 
     const next = await main;
     await next.waitForSelector("wizard-app");
     await next.locator(".appbar").getByRole("option", { name: "demo" }).waitFor({ state: "attached" });
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("with no repo yet, Set up a new factory in the Welcome window opens the setup window at step 1", async () => {
+  const fresh = await openWizard({ start: "welcome" });
+  try {
+    const opened = fresh.app.waitForEvent("window");
+    await fresh.page.getByRole("link", { name: "Set up a new factory" }).click();
+    const setup = await opened;
+    await setup.getByRole("heading", { name: "1 Your code" }).waitFor();
+    await setup.getByRole("button", { name: "Pick a folder" }).waitFor();
   } finally {
     await fresh.close();
   }

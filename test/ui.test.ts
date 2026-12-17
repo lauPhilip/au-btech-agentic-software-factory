@@ -161,7 +161,13 @@ test("the About window shows the version and where it was made, only https links
   assert.equal(external("http://example.com"), false);
   assert.equal(external("not a url"), false);
   const page = welcomeHtml("data:,", "<b>no</b>");
-  assert.ok(external(GUIDE) && page.includes('href="welcome:open"') && page.includes('href="welcome:quit"') && !page.includes("<script"));
+  assert.ok(
+    external(GUIDE) &&
+      page.includes('href="welcome:open"') &&
+      page.includes('href="welcome:setup"') &&
+      page.includes('href="welcome:quit"') &&
+      !page.includes("<script"),
+  );
   assert.match(page, /role="alert">&lt;b&gt;no&lt;\/b&gt;</);
   assert.doesNotMatch(welcomeHtml("data:,"), /role="alert"/);
   assert.equal(wrapTab(3, 4, false), 0);
