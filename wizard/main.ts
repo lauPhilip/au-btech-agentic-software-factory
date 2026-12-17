@@ -13,7 +13,7 @@
 import "./server/consoles.ts";
 import "./server/start-path.ts";
 import { app, dialog, Menu, powerMonitor, powerSaveBlocker, protocol, safeStorage, shell } from "electron";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { execFile } from "node:child_process";
 import { Hub } from "./server/hub.ts";
@@ -87,7 +87,6 @@ function main(): void {
   const setup = values.setup === true || process.env.FACTORY_WIZARD_SETUP === "1";
   protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
   app.setAppUserModelId("Factory Wizard");
-  if (process.env.FACTORY_WIZARD_DATA) app.setPath("userData", resolve(process.env.FACTORY_WIZARD_DATA));
   if (!oneWizard()) return app.quit();
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   const hold = () => undefined;
