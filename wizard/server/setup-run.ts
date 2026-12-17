@@ -2,7 +2,9 @@
 // (setup-project.ts), sending each step as it starts and ends; from starts again at a failed step. setup.undo puts the repo back on the
 // branch it was on. After a good run, ready(dir) lets the setup window sign in with the new factory's own agent settings (step 5), and
 // setup.agent sets the project's agent. setup.summary lists the files the setup added and the zones with their owners (step 6).
-// setup.commit commits on factory-setup with you as co-author and, with pr, pushes and opens a draft pull request with gh.
+// setup.commit commits on factory-setup with you as co-author and, with pr, pushes and opens a draft pull request with gh. On a new PC git
+// has no name or email: the summary says so and suggests them from your GitHub account (its noreply address), and commit saves the ones
+// you give with git config --global first.
 // The template is this Wizard's own version tag; FACTORY_WIZARD_TEMPLATE and FACTORY_WIZARD_TEMPLATE_REF point it elsewhere (tests).
 import type { Hub } from "./hub.ts";
 import { BUNDLED_CLI } from "./checks.ts";
@@ -48,11 +50,38 @@ export function summary(dir: string, status: string): { files: string[]; zones: 
   return { files, zones };
 }
 
-async function commit(dir: string, pr: boolean, run: Run): Promise<string> {
+export interface Who {
+  name: string;
+  email: string;
+}
+
+async function gitWho(dir: string, run: Run): Promise<Who> {
+  const get = async (key: string) => (await run("git", ["config", key], dir)).out.trim();
+  return { name: await get("user.name"), email: await get("user.email") };
+}
+
+export async function identity(dir: string, run: Run): Promise<Who & { known: boolean }> {
+  const who = await gitWho(dir, run);
+  if (who.name && who.email) return { ...who, known: true };
+  const gh = await run("gh", ["api", "user", "--jq", '[.login, .id, .name // ""] | @tsv'], dir);
+  const [login, id, name] = gh.code === 0 ? gh.out.trim().split("\t") : [];
+  const noreply = login && id ? `${id}+${login}@users.noreply.github.com` : "";
+  return { name: who.name || name || login || "", email: who.email || noreply, known: false };
+}
+
+async function knownWho(dir: string, run: Run, given?: Who): Promise<Who> {
+  const who = await gitWho(dir, run);
+  if ((who.name && who.email) || !given?.name.trim() || !given.email.includes("@")) return who;
+  const saved = { name: who.name || given.name.trim(), email: who.email || given.email.trim() };
+  await run("git", ["config", "--global", "user.name", saved.name], dir);
+  await run("git", ["config", "--global", "user.email", saved.email], dir);
+  return saved;
+}
+
+async function commit(dir: string, pr: boolean, run: Run, given?: Who): Promise<string> {
   const git = (...args: string[]) => run("git", args, dir);
-  const name = (await git("config", "user.name")).out.trim();
-  const email = (await git("config", "user.email")).out.trim();
-  if (!name || !email) throw new Error("git does not know your name and email. Set them with git config --global user.name and user.email.");
+  const { name, email } = await knownWho(dir, run, given);
+  if (!name || !email) throw new Error("git does not know your name and email. Fill them in above, then commit again.");
   await git("add", "-A");
   const made = await git("commit", "-q", "-m", "(add): factory setup from Factory Wizard", "-m", `Co-authored-by: ${name} <${email}>`);
   if (made.code !== 0 && !/nothing to commit/.test(made.out)) throw new Error(`git commit failed: ${made.out.trim().split("\n").at(-1)}`);
@@ -99,11 +128,14 @@ export function registerSetupRun(hub: Hub, deps: RunDeps): void {
   });
   hub.on("setup.summary", (e, reply) => {
     const dir = String((e.data as { dir?: string }).dir);
-    void deps.run("git", ["status", "--porcelain", "--untracked-files=all"], dir).then((s) => reply({ type: "setup.summary", data: summary(dir, s.out) }));
+    void (async () => {
+      const s = await deps.run("git", ["status", "--porcelain", "--untracked-files=all"], dir);
+      reply({ type: "setup.summary", data: { ...summary(dir, s.out), who: await identity(dir, deps.run) } });
+    })();
   });
   hub.on("setup.commit", (e, reply) => {
-    const { dir, pr } = e.data as { dir: string; pr: boolean };
-    commit(dir, pr, deps.run).then(
+    const { dir, pr, who } = e.data as { dir: string; pr: boolean; who?: Who };
+    commit(dir, pr, deps.run, who).then(
       (done) => reply({ type: "setup.committed", data: done }),
       (err: Error) => reply({ type: "error", data: err.message }),
     );
