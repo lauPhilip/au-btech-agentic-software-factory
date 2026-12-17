@@ -239,15 +239,6 @@ wizard-lead > .window, wizard-threads > .window { flex: 1; }
   h3 { margin: 0 0 4px; font: 600 15px $fds-font-ui; }
 }
 
-.composer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: map.get($fds-space, 2);
-
-  .field { flex: 1 1 160px; min-width: 120px; }
-  .button { width: auto; flex: none; white-space: nowrap; }
-}
-
 .thread-why {
   display: block;
   color: $fds-text-error;

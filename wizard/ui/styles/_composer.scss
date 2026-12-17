@@ -1,0 +1,71 @@
+// Lead chat message box: one sunken box that grows with the text from 1 to 8 lines (field-sizing), with Send fixed at its right edge
+// as the default button, and the quick jobs (Classify, Grill) in their own row under it. 16px text, no resize grip.
+@use "sass:map";
+@use "../../../brand/tokens/tokens" as *;
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 2);
+
+  &__box {
+    @include fds-sunken;
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  &__field {
+    flex: 1;
+    border: 0;
+    padding: 10px;
+    min-height: 44px;
+    max-height: calc(8lh + 20px);
+    background: none;
+    color: $fds-accent-ink;
+    font: 16px/1.4 $fds-font-ui;
+    field-sizing: content;
+    resize: none;
+
+    &::placeholder {
+      color: $fds-text-muted;
+    }
+    &:focus-visible {
+      outline: 2px solid $fds-accent-ink;
+      outline-offset: -4px;
+    }
+  }
+
+  .button {
+    flex: none;
+    min-width: 76px;
+    min-height: 44px;
+  }
+}
+
+.button--default {
+  box-shadow:
+    0 0 0 1px $fds-surface-dark,
+    inset -1px -1px 0 $fds-surface-dark,
+    inset 1px 1px 0 $fds-surface-highlight,
+    inset -2px -2px 0 $fds-surface-shadow,
+    inset 2px 2px 0 $fds-surface-light;
+  font-weight: 600;
+}
+
+.composer-jobs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: map.get($fds-space, 2);
+  margin-top: map.get($fds-space, 2);
+
+  .button {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
