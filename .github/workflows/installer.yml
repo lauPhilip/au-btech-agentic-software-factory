@@ -1,4 +1,4 @@
-# Builds the Windows setup .exe (with the branded art from npm run brand:art), installs it, runs a feature test on the installed app, uninstalls it, and keeps the setup file as a
+# Builds the Windows setup .exe (with the branded art from npm run brand:art), installs it, runs a feature test on the installed app, updates it to a 9.9.9 build of itself through Update now (test/feature/update.feature.test.ts), uninstalls it, and keeps the setup file as a
 # download for 7 days, with the release banner and the Microsoft Store package (.appx, unsigned: the Store signs it, so upload it in Partner Center). Runs on every push to main, and on pull requests that touch packaging, to keep Windows runners free.
 # The linux job builds the .deb and AppImage on Ubuntu, installs the .deb, runs the same feature test on the installed app (also with a short PATH,
 # as from a desktop menu), checks the AppImage holds the app and ripgrep, removes the .deb, and keeps both files as factory-wizard-linux for 7 days.
@@ -24,6 +24,9 @@ on:
       - wizard/vite.config.ts
       - test/installer.test.ts
       - test/feature/app.feature.test.ts
+      - test/feature/update.feature.test.ts
+      - wizard/server/install.ts
+      - wizard/server/install-start.ts
       - .github/workflows/installer.yml
   push:
     branches: [main]
@@ -82,6 +85,15 @@ jobs:
 
       - name: Feature test on the installed app
         run: npx tsx --test --test-timeout=180000 test/feature/app.feature.test.ts
+
+      - name: Build the same app as 9.9.9 for the update test
+        shell: bash
+        run: npx electron-builder --win nsis --x64 --publish never -c.extraMetadata.version=9.9.9 -c.directories.output=dist/update
+
+      - name: Update the installed app to 9.9.9 through Update now
+        env:
+          UPDATE_DIR: dist/update
+        run: npx tsx --test --test-timeout=420000 test/feature/update.feature.test.ts
 
       - name: Uninstall it, silently
         shell: pwsh
