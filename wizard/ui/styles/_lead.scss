@@ -1,5 +1,5 @@
 // Lead chat: the approval and report cards, why a thread is blocked, chat icons (20px, text at most 66ch wide, see rules/writing.md), the starter
-// tasks, and the message box: one sunken box that grows with the text from 1 to 8 lines (field-sizing), with Send fixed at its right edge as the
+// tasks, and the message box: one sunken box that grows with the text from 1 to 8 lines (set on input), with Send fixed at its right edge as the
 // default button, and the quick jobs (Classify, Grill) in their own row under it. 16px text, no resize grip.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
@@ -83,6 +83,8 @@
 
   &__field {
     flex: 1;
+    width: 100%;
+    min-width: 0;
     border: 0;
     padding: 10px;
     min-height: 44px;
@@ -90,7 +92,6 @@
     background: none;
     color: $fds-accent-ink;
     font: 16px/1.4 $fds-font-ui;
-    field-sizing: content;
     resize: none;
 
     &::placeholder {

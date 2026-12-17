@@ -257,7 +257,7 @@ test("an open thread can be closed again, and the styles have retro scrollbars, 
   assert.match(css, /grid-template-areas: "lead threads";/);
   assert.doesNotMatch(css, /wizard-projects|projects--collapsed/);
   assert.doesNotMatch(css, /scrollbar-(color|width)|font-plain/);
-  assert.match(css, /\.composer__field \{[^}]*font: 16px[^}]*field-sizing: content;\s*resize: none;/);
+  assert.match(css, /\.composer__field \{[^}]*min-width: 0;[^}]*max-height: calc\(8lh \+ 20px\);[^}]*font: 16px[^}]*resize: none;/);
   assert.match(css, /\.composer \.button \{[^}]*min-height: 44px;/);
   assert.match(css, /\.composer-jobs \{\s*display: flex;\s*flex-wrap: wrap;/);
   assert.match(css, /\.avatar \{[^}]*width: 20px;\s*height: 20px;/);

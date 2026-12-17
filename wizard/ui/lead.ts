@@ -2,7 +2,7 @@
 // and starts the lead for the selected project, once its agent is set up. "Classify new issues" asks the lead
 // to run the Classify station with its Wizard tools. A block caret stays solid while the lead works and blinks while it waits for you.
 // "Grill an issue" asks the lead to grill one issue against factory/intent.yaml with skills/grill. Both need GitHub, so they show only once
-// gh is signed in. Until the first message the chat shows a few starter tasks to click. The box grows with the text and Send sits beside it.
+// gh is signed in. Until the first message the chat shows a few starter tasks to click. The box grows with the text (its height follows its scroll height, up to 8 lines in the styles) and Send sits beside it.
 // Thread reports carry their thread, so the chat keeps one line per thread, the latest (state.ts).
 import { html, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -26,6 +26,12 @@ const GRILL = [
 ].join("\n");
 
 const HINT = "Tell the lead what you want…";
+
+const fit = (box: HTMLTextAreaElement | null): void => {
+  if (!box) return;
+  box.style.height = "auto";
+  if (box.value) box.style.height = `${box.scrollHeight}px`;
+};
 
 const jobs = (busy: boolean, send: (text: string) => void): TemplateResult =>
   html`<div class="composer-jobs" role="group" aria-label="Quick jobs">
@@ -70,6 +76,7 @@ export class LeadChat extends Light {
       if (!text.trim() || busy) return;
       store.send({ type: "lead.prompt", session: lead.id, data: { text } });
       if (text === this.draft) this.draft = "";
+      fit(this.querySelector("textarea"));
       this.requestUpdate();
     };
     const github = store.state.github?.signedIn === true;
@@ -86,7 +93,7 @@ export class LeadChat extends Light {
       <div class="composer">
         <div class="composer__box">
           <textarea class="composer__field" rows="1" aria-label="Message the lead" placeholder=${HINT} .value=${live(this.draft)}
-            @input=${(e: Event) => (this.draft = (e.target as HTMLTextAreaElement).value)}
+            @input=${(e: Event) => ((this.draft = (e.target as HTMLTextAreaElement).value), fit(e.target as HTMLTextAreaElement))}
             @keydown=${(e: KeyboardEvent) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())}></textarea>
         </div>
         <button class="button button--default" type="button" ?disabled=${busy} @click=${() => send()}>Send</button>
