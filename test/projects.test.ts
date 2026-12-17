@@ -260,3 +260,11 @@ test("stations pick the agent for propose, implement and verify; a thread with n
     ],
   );
 });
+
+test("a short project.yaml gets default thread settings and no repos instead of breaking", () => {
+  const repo = mkdtempSync(join(tmpdir(), "short-"));
+  mkdirSync(join(repo, "factory/projects/short"), { recursive: true });
+  writeFileSync(join(repo, "factory/projects/short/project.yaml"), "version: 1\nname: short\ndescription: d\nthreads: { approval: auto }\n");
+  const p = readProject(repo, "short");
+  assert.deepEqual([p.threads, p.repos, p.context], [{ approval: "auto", workspace: "local" }, [], ""]);
+});
