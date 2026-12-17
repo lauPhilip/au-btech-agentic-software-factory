@@ -3,7 +3,8 @@
 // When the project's connectors form the lethal trio (src/trio.ts) and project.yaml has no allow_trio, the Store warns that threads will not start.
 // A connector with settings or keys gets a Connect form: settings are shown as saved, keys only as "saved", never their value. Saving sends
 // connector.save; the Wizard keeps keys encrypted on this PC (wizard/server/keys.ts). Test connection sends connector.test, which runs the
-// connector's check tool, and shows what came back.
+// connector's check tool, and shows what came back. A connector with signin gets a Sign in button: connector.signin opens the browser
+// (wizard/server/connector-signin.ts) and the answer shows in the same line.
 import { html, nothing, type TemplateResult } from "lit";
 import { lethalTrio, trioText } from "../../src/trio.ts";
 import type { ConnectField, Connector, ConnectorKeys, FactoryView, ProjectView } from "./types.ts";
@@ -27,6 +28,7 @@ export interface Connect {
   saved?: ConnectorKeys;
   save: (connector: string, settings: Record<string, string>, keys: Record<string, string>) => void;
   test?: (connector: string) => void;
+  signin?: (connector: string) => void;
   tested?: { connector: string; ok: boolean; text: string };
 }
 
@@ -77,6 +79,7 @@ function connectForm(c: Connector, connect: Connect): TemplateResult | typeof no
     ${keys.map(([n, f]) => field(c, n, f, "", true, saved?.keys.includes(n) ?? false))}
     <div>
       <button type="submit" class="button">Save</button>
+      ${c.signin && connect.signin ? html`<button type="button" class="button" @click=${() => connect.signin!(c.name)}>Sign in with the browser</button>` : nothing}
       ${c.check && connect.test ? html`<button type="button" class="button" @click=${() => connect.test!(c.name)}>Test connection</button>` : nothing}
     </div>
     <span role="status">${done ? "Keys saved on this PC." : nothing} ${tested(c, connect)}</span>

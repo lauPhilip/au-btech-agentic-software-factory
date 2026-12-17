@@ -1,0 +1,59 @@
+# QuickBooks Online connector: accounting, read only, for one sandbox company. A person signs in with the browser once; the Wizard saves
+# the refresh token and the company (realm) ID. Each start, the Wizard swaps the refresh token for a 60-minute token and saves the new
+# refresh token Intuit sends back. The connector never sees the client secret or the refresh token.
+name: quickbooks
+description: QuickBooks Online accounting (company, accounts, customers, vendors, items, invoices, bills, payments), read only, sandbox
+owner: "@lauPhilip"
+environment: sandbox
+status: draft
+
+run:
+  command: npx
+  args: ["tsx", "integrations/quickbooks/src/server.mts"]
+hosts:
+  - sandbox-quickbooks.api.intuit.com
+settings:
+  QBO_REALM_ID: { label: Company ID, help: "Set by Sign in with the browser" }
+keys:
+  QBO_CLIENT_ID: { label: Client ID, help: "developer.intuit.com, your app, Keys and credentials (Development)" }
+  QBO_CLIENT_SECRET: { label: Client secret }
+  QBO_REFRESH_TOKEN: { label: Refresh token, help: "Set by Sign in with the browser; leave blank" }
+secrets:
+  - QBO_TOKEN
+mint:
+  QBO_TOKEN: >-
+    npm run --silent factory -- token oauth --url https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer --auth basic
+    --client-id QBO_CLIENT_ID --client-secret QBO_CLIENT_SECRET --grant refresh_token --refresh QBO_REFRESH_TOKEN
+signin:
+  authorize: https://appcenter.intuit.com/connect/oauth2
+  token: https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer
+  scope: com.intuit.quickbooks.accounting
+  client_id: QBO_CLIENT_ID
+  client_secret: QBO_CLIENT_SECRET
+  refresh: QBO_REFRESH_TOKEN
+  port: 47622
+  from_callback: { realmId: QBO_REALM_ID }
+check: quickbooks_get_company_info
+
+tools:
+  read:
+    - quickbooks_get_company_info
+    - quickbooks_list_accounts
+    - quickbooks_list_customers
+    - quickbooks_list_vendors
+    - quickbooks_list_items
+    - quickbooks_list_invoices
+    - quickbooks_get_invoice
+    - quickbooks_list_bills
+    - quickbooks_list_payments
+  write: []
+  irreversible: []
+  deny: []
+tags:
+  private_data:
+    - quickbooks_list_customers
+    - quickbooks_list_vendors
+    - quickbooks_list_invoices
+    - quickbooks_get_invoice
+    - quickbooks_list_bills
+    - quickbooks_list_payments

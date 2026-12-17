@@ -25,6 +25,8 @@ import { CLI } from "./cli-repo.ts";
 
 const schema = JSON.parse(readFileSync(new URL("../integrations/connector.schema.json", import.meta.url), "utf8"));
 
+const OFF = { name: "ECONOMIC_WRITES", value: "off" };
+
 test("connector modules are validated and each tool sits in one class", () => {
   const economic = loadConnector("economic");
   assert.deepEqual(checkConnector(economic, schema, "economic"), []);
@@ -119,14 +121,11 @@ test("feature: a project lists its connectors, the project check knows them, and
   const policy = JSON.parse(readFileSync(join(repo, "factory/permissions.json"), "utf8"));
   assert.deepEqual([policy.economic.allow.length, policy.economic.deny], [15, []]);
   const [server] = projectServers(repo, { connectors: ["economic", "gone"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo" });
-  assert.deepEqual([server.name, server.env], ["economic", [{ name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }]]);
+  assert.deepEqual([server.name, server.env], ["economic", [OFF, { name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }]]);
   const yamlPath = join(repo, "integrations/economic/connector.yaml");
   writeFileSync(yamlPath, `${readFileSync(yamlPath, "utf8")}mint:\n  ECONOMIC_AGREEMENT_GRANT_TOKEN: node -e "console.log('minted')"\n`);
   const [minted] = projectServers(repo, { connectors: ["economic"] }, { ECONOMIC_APP_SECRET_TOKEN: "demo", ECONOMIC_AGREEMENT_GRANT_TOKEN: "long-lived" });
-  assert.deepEqual(minted.env, [
-    { name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" },
-    { name: "ECONOMIC_AGREEMENT_GRANT_TOKEN", value: "minted" },
-  ]);
+  assert.deepEqual(minted.env, [OFF, { name: "ECONOMIC_APP_SECRET_TOKEN", value: "demo" }, { name: "ECONOMIC_AGREEMENT_GRANT_TOKEN", value: "minted" }]);
   writeFileSync(
     join(repo, "factory/delivery.yaml"),
     "version: 1\nenvironments:\n  - { name: prod, deploy: x, smoke: x, rollback: x, secrets: [DEPLOY_TOKEN, ECONOMIC_APP_SECRET_TOKEN] }\n",
@@ -187,7 +186,7 @@ test("the store finds connectors by words, shows drafts, reviewed or added ones,
     ["sap"],
   );
   assert.deepEqual(filterConnectors(list, "s4hana", "Draft"), []);
-  assert.equal(counts(economic), "15 read · 0 write · 0 irreversible");
+  assert.equal(counts(economic), "15 read · 2 write · 0 irreversible");
   assert.deepEqual(
     filterConnectors(list, "", "Added", ["sap"]).map((c) => c.name),
     ["sap"],
@@ -285,13 +284,13 @@ test("feature: an agent's git reaches an allowed host through the proxy with the
   }
 });
 
-test("a new connector is copied from a template with its name, tool prefix and secret filled in", () => {
+test("a new connector is copied from a template with its name, tool prefix, secret and owner filled in", () => {
   const root = mkdtempSync(join(tmpdir(), "templates-"));
   cpSync("integrations", root, { recursive: true });
-  assert.deepEqual(newIntegration("sap-orders", "typescript", root), []);
+  assert.deepEqual(newIntegration("sap-orders", "typescript", root, "@acme/erp"), []);
   const made = loadConnector("sap-orders", root);
   assert.deepEqual([made.name, made.status, made.secrets, made.tools.read], ["sap-orders", "draft", ["SAP_ORDERS_TOKEN"], ["sap_orders_list_items"]]);
-  assert.deepEqual(checkConnector(made, schema, "sap-orders"), []);
+  assert.deepEqual([checkConnector(made, schema, "sap-orders"), made.owner], [[], "@acme/erp"]);
   assert.match(readFileSync(join(root, "sap-orders/src/server.mts"), "utf8"), /registerTool\("sap_orders_list_items"/);
   assert.match(newIntegration("sap-orders", "typescript", root)[0], /already exists/);
   assert.match(newIntegration("SAP", "typescript", root)[0], /may only use/);

@@ -1,8 +1,9 @@
-# Salesforce connector: CRM, read only, through the REST API and SOQL with the OAuth client credentials flow.
+# Salesforce connector: CRM through the REST API and SOQL with the OAuth client credentials flow. It can open cases and move
+# opportunities (write), each after a person approves, and only once SF_WRITES is on.
 # The Connect form asks for the org's My Domain host and an external client app's consumer key and secret. The Wizard mints a token of
 # at most 60 minutes from them; the connector never sees the secret. See feature-map.md for setup in Salesforce.
 name: salesforce
-description: Salesforce CRM (accounts, contacts, opportunities, cases, any object through SOQL), read only
+description: Salesforce CRM (accounts, contacts, opportunities, cases, any object through SOQL); can open cases and move opportunities
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -15,6 +16,7 @@ hosts:
 settings:
   SF_DOMAIN: { label: My Domain host, help: "Setup, My Domain. Such as acme--dev.sandbox.my.salesforce.com" }
   SF_API_VERSION: { label: API version, default: v62.0 }
+  SF_WRITES: { label: Allow changes, help: "on lets agents open cases and move opportunities, after you approve each one. Sandbox org only.", default: "off" }
 keys:
   SF_CLIENT_ID: { label: Consumer key, help: "Setup, External Client App Manager, your app, OAuth settings" }
   SF_CLIENT_SECRET: { label: Consumer secret }
@@ -32,7 +34,9 @@ tools:
     - sf_describe_object
     - sf_query
     - sf_get_record
-  write: []
+  write:
+    - sf_create_case
+    - sf_update_opportunity_stage
   irreversible: []
   deny: []
 tags:

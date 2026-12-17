@@ -10,6 +10,8 @@
 # Electron fuses lock the packaged app: it loads only its own app.asar and checks its hash, ignores NODE_OPTIONS and encrypts cookies.
 # runAsNode stays on, since the Wizard runs its tool server (mcp.js) and the factory CLI (factory.js) with ELECTRON_RUN_AS_NODE. --inspect
 # stays on too: Playwright needs it to drive the packaged app in the installer test (installer.yml).
+# publish makes latest.yml (Windows) and latest-linux.yml next to the installers, for auto-update (specs/auto-update/proposal.md). It never
+# uploads by itself (--publish never); the Release workflow puts them on the release, and the Wizard reads them from the version it found.
 appId: io.github.lauphilip.factory-wizard
 productName: Factory Wizard
 copyright: Apache-2.0
@@ -29,6 +31,9 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   grantFileProtocolExtraPrivileges: false
+publish:
+  provider: generic
+  url: https://github.com/lauPhilip/au-btech-agentic-software-factory/releases/latest/download
 files:
   - dist/wizard/**
   - dist/wizard-ui/**

@@ -1,7 +1,8 @@
-# HubSpot connector: CRM, read only, through the CRM API v3 with a service key.
-# A service key cannot be minted shorter, so it is a long-lived key: give it only CRM read scopes, and set rotate_by once reviewed.
+# HubSpot connector: CRM through the CRM API v3 with a service key. It can add contacts and move deals (write), each after a person
+# approves, and only once HUBSPOT_WRITES is on. A service key cannot be minted shorter, so it is a long-lived key: give it only the
+# scopes you use, and set rotate_by once reviewed.
 name: hubspot
-description: HubSpot CRM (contacts, companies, deals, tickets, properties), read only, through the CRM API v3
+description: HubSpot CRM (contacts, companies, deals, tickets, properties) through the CRM API v3; can add contacts and move deals
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -11,8 +12,10 @@ run:
   args: ["tsx", "integrations/hubspot/src/server.mts"]
 hosts:
   - api.hubapi.com
+settings:
+  HUBSPOT_WRITES: { label: Allow changes, help: "on lets agents add contacts and move deals, after you approve each one. Test account only.", default: "off" }
 keys:
-  HUBSPOT_SERVICE_KEY: { label: Service key, help: "Settings, Integrations, Service Keys. Read scopes only" }
+  HUBSPOT_SERVICE_KEY: { label: Service key, help: "Settings, Integrations, Service Keys. Read scopes, plus write scopes only if you turn on changes" }
 secrets:
   - HUBSPOT_SERVICE_KEY
 check: hubspot_list_contacts
@@ -25,7 +28,9 @@ tools:
     - hubspot_list_tickets
     - hubspot_get_object
     - hubspot_list_properties
-  write: []
+  write:
+    - hubspot_create_contact
+    - hubspot_update_deal_stage
   irreversible: []
   deny: []
 tags:
