@@ -1,7 +1,8 @@
-# Zendesk connector: customer support, read only, through the Zendesk Support API for one account (subdomain).
-# The Wizard swaps an OAuth client's ID and secret for a 30-minute token with scope read; the connector never sees the secret.
+# Zendesk connector: customer support, through the Zendesk Support API for one account (subdomain). It can open a ticket or add an
+# internal note (write), both private, each after a person approves, and only once ZENDESK_WRITES is on.
+# The Wizard swaps an OAuth client's ID and secret for a 30-minute token; the connector never sees the secret.
 name: zendesk
-description: Zendesk Support (tickets, comments, users, organizations, search), read only, through the Support API
+description: Zendesk Support (tickets, comments, users, organizations, search); can open tickets and add internal notes
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -13,6 +14,8 @@ hosts:
   - "${ZENDESK_SUBDOMAIN}.zendesk.com"
 settings:
   ZENDESK_SUBDOMAIN: { label: Subdomain, help: "The part before .zendesk.com, for your sandbox or trial" }
+  ZENDESK_WRITES:
+    { label: Allow changes, help: "on lets agents open tickets and add internal notes, after you approve each one. Sandbox only.", default: "off" }
 keys:
   ZENDESK_CLIENT_ID: { label: Client ID, help: "Admin Center, Apps and integrations, APIs, OAuth clients. Use the unique identifier" }
   ZENDESK_CLIENT_SECRET: { label: Client secret }
@@ -21,7 +24,7 @@ secrets:
 mint:
   ZENDESK_TOKEN: >-
     npm run --silent factory -- token oauth --url https://${ZENDESK_SUBDOMAIN}.zendesk.com/oauth/tokens
-    --client-id ZENDESK_CLIENT_ID --client-secret ZENDESK_CLIENT_SECRET --scope read
+    --client-id ZENDESK_CLIENT_ID --client-secret ZENDESK_CLIENT_SECRET --scope "read tickets:write"
 check: zendesk_who_am_i
 
 tools:
@@ -33,7 +36,9 @@ tools:
     - zendesk_search
     - zendesk_list_users
     - zendesk_list_organizations
-  write: []
+  write:
+    - zendesk_create_ticket
+    - zendesk_add_internal_note
   irreversible: []
   deny: []
 tags:
