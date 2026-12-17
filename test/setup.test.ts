@@ -1,6 +1,6 @@
 // Unit tests for the setup steps (src/setup/steps.ts) and the `factory setup` flags (src/setup/cli.ts). git runs for real in a temp repo;
 // uvx and npm are fakes that record their calls, so these tests need no network. The real Copier run is in test/feature/copier.feature.test.ts.
-// The Wizard's tool list for setup (uv, Install with winget, npx cache Repair) is tested here too; its feature test is agent-check.feature.test.ts.
+// The Wizard's tool list for setup (uv, Install with winget, npx cache Repair) and the setup page's handlers (setup-flow.ts) are tested here too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -13,6 +13,7 @@ import { addInstallDirs, installCommand, npxCache, registerInstall } from "../wi
 import { checkTools, SETUP_TOOLS } from "../wizard/server/setup.ts";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { npxBroken } from "../wizard/ui/tools.ts";
+import { cloneTarget, registerSetupFlow, type Folder } from "../wizard/server/setup-flow.ts";
 import type { AgentStatusView } from "../wizard/ui/types.ts";
 
 const ANSWERS: Answers = { organisation: "Acme Corp", owner: "@acme-lead", mode: "manual", ref: "v9.9.9" };
@@ -171,4 +172,40 @@ test("the setup tools add uv, each with Install on Windows or a download page, a
   if (process.platform !== "win32") assert.match(String(got.at(-1)?.data), /Install uv from https:\/\/docs\.astral\.sh/);
   assert.ok(npxBroken([{ name: "claude", error: "Cannot find module C:\\npm-cache\\_npx\\1a2b\\index.js" } as AgentStatusView]));
   assert.ok(!npxBroken([{ name: "claude", error: "no answer in 30 seconds" } as AgentStatusView]));
+});
+
+test("the setup page picks a repo or clones one, and says whether it can be set up and where it comes from", async () => {
+  const clean = repo();
+  execFileSync("git", ["remote", "add", "origin", "https://github.com/acme/shop.git"], { cwd: clean });
+  const parent = mkdtempSync(join(tmpdir(), "clone-to-"));
+  const dirty = repo();
+  writeFileSync(join(dirty, "b.txt"), "b");
+  const picks = [clean, dirty, parent];
+  const run: Run = (command, args, cwd) => {
+    if (command !== "gh") return realRun(command, args, cwd);
+    const dest = args[3];
+    mkdirSync(dest);
+    execFileSync("git", ["init", "-q"], { cwd: dest });
+    return Promise.resolve({ code: 0, out: "" });
+  };
+  const hub = new Hub(() => ({ type: "hello" }));
+  registerSetupFlow(hub, { pick: () => Promise.resolve(picks.shift()), run, open: () => Promise.resolve() });
+  const got: DeskEvent[] = [];
+  const client = hub.attach((e) => got.push(e));
+  const next = async (type: string) => {
+    for (let i = 0; i < 100 && got.at(-1)?.type !== type; i++) await new Promise((r) => setTimeout(r, 20));
+    return got.at(-1)?.data;
+  };
+  client.receive({ type: "setup.get" });
+  assert.ok((got.at(-1)?.data as { name: string }[]).some((t) => t.name === "uv"));
+  client.receive({ type: "setup.pick" });
+  assert.deepEqual(await next("setup.folder"), { path: clean, github: "acme/shop" });
+  got.length = 0;
+  client.receive({ type: "setup.pick" });
+  assert.equal(((await next("setup.folder")) as Folder).problem, "The repo has unsaved changes. Commit or stash them first.");
+  client.receive({ type: "setup.clone", data: { github: "not a repo" } });
+  assert.deepEqual(got.at(-1), { type: "error", data: "Write the repo as owner/name, as on GitHub." });
+  client.receive({ type: "setup.clone", data: { github: "acme/shop" } });
+  assert.deepEqual(await next("setup.folder"), { path: join(parent, "shop") });
+  assert.equal(cloneTarget("acme/shop", "/p"), join("/p", "shop"));
 });
