@@ -1,7 +1,8 @@
-// The setup page's side in the main process (the Electron window is in wizard/setup-window.ts): step 1 picks a folder, or clones a GitHub
-// repo into a folder you pick, and says whether it can be set up (a git repo with no unsaved changes and no factory/ yet) and which GitHub
-// repo it comes from, with a project name and the extra hosts its build needs (setup-project.ts); step 2 lists the tools setup needs
-// (setup.ts SETUP_TOOLS) with Install and Repair (tool-install.ts); step 4 fills in the owner from your gh account (setup.whoami).
+// The setup page's side in the main process (the Electron window is in wizard/setup-window.ts): step 1 lists the tools setup needs
+// (setup.ts SETUP_TOOLS) with Install and Repair (tool-install.ts), first, since a clean PC has no git or gh; step 2 picks a folder, or
+// clones a GitHub repo into a folder you pick, and says whether it can be set up (a git repo with no unsaved changes and no factory/ yet)
+// and which GitHub repo it comes from, with a project name and the extra hosts its build needs (setup-project.ts); step 3 fills in the
+// owner from your gh account (setup.whoami).
 // Commands go through the Run function of src/setup/steps.ts, so tests pass fakes. Clone uses gh, which is already signed in or asks to.
 import { basename, join } from "node:path";
 import type { Hub } from "./hub.ts";

@@ -145,8 +145,8 @@ test("with no repo yet, Set up a new factory in the Welcome window opens the set
     const opened = fresh.app.waitForEvent("window");
     await fresh.page.getByRole("link", { name: "Set up a new factory" }).click();
     const setup = await opened;
-    await setup.getByRole("heading", { name: "1 Your code" }).waitFor();
-    await setup.getByRole("button", { name: "Pick a folder" }).waitFor();
+    await setup.getByRole("heading", { name: "1 Tools" }).waitFor();
+    await setup.getByRole("button", { name: "Check again" }).waitFor();
   } finally {
     await fresh.close();
   }
