@@ -1,5 +1,5 @@
 // Factory Wizard layout: page reset, the header bar, the Desktop home page with its icons (outlined while another is dragged over one), the Today window, full-width pages (the Store) in one window, the two-column Workbench (lead chat, threads with the open thread; an open thread gets the wider column), the bevelled window frame
-// and thread state badges. The taskbar and the lead chat have their own partials.
+// and thread state badges. An open thread scrolls when the window is too short for it. The taskbar and the lead chat have their own partials.
 @use "sass:map";
 @use "../../../brand/tokens/tokens" as *;
 
@@ -142,6 +142,7 @@ wizard-thread {
   flex-direction: column;
   gap: map.get($fds-space, 2);
   min-height: 0;
+  overflow-y: auto;
 
   &__head {
     display: flex;
