@@ -10,11 +10,14 @@
     align-items: center;
     gap: map.get($fds-space, 2);
 
-    .field { flex: 1; }
+    .field {
+      flex: 1;
+    }
   }
 }
 
-wizard-review, wizard-terminal {
+wizard-review,
+wizard-terminal {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -72,15 +75,22 @@ wizard-review, wizard-terminal {
 }
 
 .shots {
-  h4 { margin: map.get($fds-space, 1) 0; }
+  h4 {
+    margin: map.get($fds-space, 1) 0;
+  }
 
   &__pair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: map.get($fds-space, 1);
 
-    figure { margin: 0; }
-    img { width: 100%; border: 1px solid $fds-accent-ink; }
+    figure {
+      margin: 0;
+    }
+    img {
+      width: 100%;
+      border: 1px solid $fds-accent-ink;
+    }
   }
 }
 
@@ -92,12 +102,14 @@ wizard-review, wizard-terminal {
   overflow: auto;
   line-height: 1.4;
 
-  h3, h4 {
+  h3,
+  h4 {
     margin: map.get($fds-space, 3) 0 map.get($fds-space, 1);
     color: $fds-accent-factory;
   }
 
-  p, ul {
+  p,
+  ul {
     margin: map.get($fds-space, 1) 0;
   }
 }
@@ -107,7 +119,8 @@ wizard-review, wizard-terminal {
   width: 100%;
   font: 17px $fds-font-mono;
 
-  th, td {
+  th,
+  td {
     border: 1px solid $fds-surface-shadow;
     padding: 2px 6px;
     text-align: left;
@@ -129,7 +142,9 @@ wizard-review, wizard-terminal {
   letter-spacing: 1px;
 }
 
-.connector { margin-bottom: map.get($fds-space, 4); }
+.connector {
+  margin-bottom: map.get($fds-space, 4);
+}
 
 .diff {
   @include fds-sunken;
@@ -154,13 +169,28 @@ wizard-review, wizard-terminal {
   font: 15px $fds-font-ui;
 }
 
-.entry__text, .document {
+.entry__text,
+.document {
   white-space: normal;
 
-  p, ul, ol, blockquote, pre { margin: 0 0 6px; }
-  ul, ol { padding-left: 20px; }
-  blockquote { padding-left: 8px; border-left: 3px solid $fds-surface-shadow; }
-  code { font: 17px $fds-font-mono; }
+  p,
+  ul,
+  ol,
+  blockquote,
+  pre {
+    margin: 0 0 6px;
+  }
+  ul,
+  ol {
+    padding-left: 20px;
+  }
+  blockquote {
+    padding-left: 8px;
+    border-left: 3px solid $fds-surface-shadow;
+  }
+  code {
+    font: 17px $fds-font-mono;
+  }
 
   pre.code {
     @include fds-sunken($fds-surface-light);
@@ -192,9 +222,19 @@ wizard-review, wizard-terminal {
     color: $fds-accent-desktop;
     white-space: normal;
 
-    summary { cursor: pointer; font: 18px $fds-font-mono; }
-    summary:hover { color: $fds-accent-ink; }
-    .steps { margin: 4px 0 0; padding-left: 16px; list-style: none; color: $fds-accent-ink; }
+    summary {
+      cursor: pointer;
+      font: 18px $fds-font-mono;
+    }
+    summary:hover {
+      color: $fds-accent-ink;
+    }
+    .steps {
+      margin: 4px 0 0;
+      padding-left: 16px;
+      list-style: none;
+      color: $fds-accent-ink;
+    }
   }
 
   &--permission {
@@ -203,7 +243,9 @@ wizard-review, wizard-terminal {
     padding: 8px;
     white-space: normal;
 
-    code { font: 17px $fds-font-mono; }
+    code {
+      font: 17px $fds-font-mono;
+    }
   }
 
   &__why {
@@ -276,15 +318,22 @@ wizard-review, wizard-terminal {
   @include fds-sunken($fds-surface-light);
   padding: map.get($fds-space, 2) map.get($fds-space, 3);
 
-  h3 { margin: 0 0 4px; font: 600 16px $fds-font-ui; }
-  p { margin: 6px 0 0; }
+  h3 {
+    margin: 0 0 4px;
+    font: 600 16px $fds-font-ui;
+  }
+  p {
+    margin: 6px 0 0;
+  }
 
   &__steps {
     margin: 0;
     padding-left: 0;
     list-style: none;
 
-    li { padding: 2px 0; }
+    li {
+      padding: 2px 0;
+    }
 
     button {
       padding: 0;
@@ -322,7 +371,9 @@ wizard-review, wizard-terminal {
   padding-left: 0;
   list-style: none;
 
-  li { padding: 4px 0; }
+  li {
+    padding: 4px 0;
+  }
 
   &__state {
     padding: 0 4px;
@@ -330,16 +381,29 @@ wizard-review, wizard-terminal {
     border: 1px solid currentColor;
   }
 
-  &__state--linked { color: $fds-text-ok; }
-  &__state--not-linked, &__state--read-only { color: $fds-text-warn; }
-  &__about { font-size: 0.9em; }
+  &__state--linked {
+    color: $fds-text-ok;
+  }
+  &__state--not-linked,
+  &__state--read-only {
+    color: $fds-text-warn;
+  }
+  &__about {
+    font-size: 0.9em;
+  }
 }
 
 .readiness {
   list-style: none;
   padding: 0;
 
-  li { margin-bottom: map.get($fds-space, 1); }
-  &__warn b { color: $fds-text-warn; }
-  &__block b { color: $fds-text-error; }
+  li {
+    margin-bottom: map.get($fds-space, 1);
+  }
+  &__warn b {
+    color: $fds-text-warn;
+  }
+  &__block b {
+    color: $fds-text-error;
+  }
 }
