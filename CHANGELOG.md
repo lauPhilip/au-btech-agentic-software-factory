@@ -2,22 +2,78 @@
 
 What changed in each version of the template and Factory Wizard. Newest first. Each line links to its issue or pull request on GitHub.
 
-## Unreleased
+## 0.2.0
+
+Highlights:
+
+- Read-only connectors for 17 more business systems, and write tools for seven that ask a person first.
+- The Wizard installs its own updates on Windows and Linux, after you click Update now.
+- Mac (Apple silicon) and Linux installers next to the Windows one.
+- Issue triggers: a new GitHub issue can start a thread that opens a draft PR, with trust stages and a Triggers page.
+- Proof for each change: red then green tests, proof lines per "Done when", and a proof gate before a draft PR.
 
 The Wizard installs its own updates (#195):
 
 - **Update now** downloads a new version and checks the file. **Restart to update** installs it and starts again, on Windows and Linux. Nothing installs without a click.
 - Mac and Store keep the Download button. Each release carries the update files (`latest.yml`, `latest-linux.yml`).
 
+Connectors (#927, #1115, #1220):
+
+- Read-only connectors for Business Central, Salesforce, HubSpot, ServiceNow, Jira and Confluence, SAP S/4HANA, SharePoint, Dinero, SAP Business One, NetSuite, Odoo, Uniconta, Xero, Shopify, Billy, Zendesk and QuickBooks Online.
+- Write tools for Jira, ServiceNow, HubSpot, Salesforce, Business Central, Dinero and e-conomic. Writes stay off until you turn them on in the Connect form, and a person approves each call.
+- `connector.yaml` lists settings, keys, a check and `rotate_by`. A Connect form takes the settings and keys, and Test connection tries them.
+- Sign in with the browser for QuickBooks and Xero's free plan. Keys are encrypted on this PC in the connector vault.
+- `factory token oauth` gets OAuth tokens, also with a signed JWT client assertion, and keeps keys a system rotates.
+- [docs/connector-keys.md](docs/connector-keys.md) says where to get the keys for each connector.
+
+Your own tools and tool jobs (#967):
+
+- Add your own script tools in `tools.yaml`; `factory integrations serve` serves them to agents.
+- Tool jobs run a tool on a timer with no agent. They show on the Triggers page with Run now.
+- A tool job can open a GitHub issue with its result (#1132).
+- Guide: [docs/tools.md](docs/tools.md).
+
+Issue triggers (#815):
+
+- A new or changed GitHub issue can start a thread. Turn it on per project in `wizard.yaml` or on the Triggers page.
+- Trust stages decide how much a triggered thread may do. A triggered thread opens a draft PR that closes the issue.
+- A review loop runs up to 3 rounds, then marks the PR as needing a person.
+
+Proof for each change (#876):
+
+- Each thread gets proof criteria from its "Done when" lines, and Verify checks them.
+- Red then green: a change's tests run on the base commit first, to show they fail without the change.
+- A proof record per commit, a proof table on the PR, and a proof gate before a draft PR (an override is logged).
+- Storyboards show UI changes step by step. Mutation testing on changed files is opt in.
+
+Project context (#836):
+
+- Each project has a brief, notes and rule files (`context_files` in `project.yaml`). The lead gets them and picks what each thread needs.
+- Add, edit and remove context in the Context box on the Project page. Share it as an issue and a draft PR.
+
+Code health and lint rules (#802):
+
+- `factory health` with a dead-code ratchet (Knip), near-duplicate hunting in Verify, and an exceptions file for what we keep on purpose.
+- Project rules in YAML (`factory check conventions`) with ast-grep examples, and draft lint rules from repeated review findings.
+- New ESLint rules: comments only at the top of a file, size rules for functions, no duplicate imports, and type-aware promise and type rules.
+- Prettier on changed files, and a pre-push hook with CI's fast checks.
+
+Security checks:
+
+- `factory secrets` scans every commit for keys, and `factory packages` checks new npm packages. Both run in the Wizard and in CI.
+- The packaged Wizard turns on Electron fuses and closes the last Content Security Policy gaps.
+- Agents may reach NuGet and PyPI by default.
+
 Mac and Linux installers (#937):
 
-- Factory Wizard for Mac (Apple silicon `.dmg`) and Linux (`.deb` and AppImage), built, installed and tested in CI and published with each release.
+- Factory Wizard for Mac (Apple silicon `.dmg`) and Linux (`.deb` and AppImage), built, installed and tested in CI and published with each release, with checksums.
 - On Mac and Linux the installed app reads PATH from your login shell, so Node, git and gh from Homebrew or nvm are found.
+- Install guide for Mac and Linux in [docs/install.md](docs/install.md).
 
-Wizard upkeep (#893):
+Windows and the Microsoft Store:
 
-- Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
-- Saved API keys use the async OS secure store. The old sync calls go away in Electron 46.
+- A Microsoft Store package with pixel tiles is built in the installer job. The Store build has no update check of its own.
+- What to do when Windows warns about the setup file, and our code signing policy ([docs/code-signing.md](docs/code-signing.md)).
 
 Merge order across repos (#931):
 
@@ -34,14 +90,38 @@ A new company's first run works (#750):
 - Get started ticks only what is really done, and each step opens its page.
 - Try each check on the Project page runs every check once and says what to fix.
 - The lead shows starter tasks and keeps one report line per thread.
+- New project fills in the GitHub repo from `origin`.
+- Sign in to any agent on the Settings page before you have a project (#1141).
+- A short `project.yaml` no longer blanks the Project page (#1103).
+- `factory init` adds `.factory/` to `.gitignore`, drops the format check when there's no Prettier, and sets the owner on connectors (#1191).
+- Copier copies each connector's code and leaves out our own lint files (#1187). `factory health` skips connector files (#1192).
+- Try each check no longer runs checks with a literal `{base}` (#1194).
+- Setup lists missing tools with an Install button (winget) and repairs a broken npx cache (#1189). `factory setup` holds the setup steps (#1176).
+
+Wizard upkeep (#893):
+
+- Factory Wizard runs on Electron 45. Electron 42 no longer gets security fixes.
+- Saved API keys use the async OS secure store. The old sync calls go away in Electron 46.
+- Window buttons in our retro look, and clearer digits in the UI font.
+- An agent that fails at start shows its error line, and one Start makes one lead.
+- A small block ticker replaces "Loading..." text; screen readers still hear the words (#1195).
+- Small fixes: the owner for new integrations, "1 run" on the Triggers page, and no git noise in the package check (#1201).
 
 Safer agent installs (#301):
 
 - The Wizard installs pinned agents with `npm ci` from `factory/agents.lock.json`, so every package is checked by hash.
 
+Tests and speed:
+
+- A simulated first agent task on eShopOnWeb runs in Windows CI, also with a small local model.
+- Local models get a slim prompt by default, so small models can follow it (#1162).
+- `npm run flakes` lists flaky tests from CI; several flaky tests are fixed at the cause.
+- `npm run bench` works again, with memory numbers and a soak run.
+
 Docs:
 
 - The Wizard feature map lists Verify, related tests, the duplicate check and the Deliver page (#426).
+- A demo GIF of Factory Wizard in the README.
 
 ## 0.1.0
 
