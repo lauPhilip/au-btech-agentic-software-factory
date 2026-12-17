@@ -44,5 +44,35 @@
     { "tool": "zendesk_list_tickets", "args": { "size": 500 }, "match": "at most 100" },
     { "tool": "zendesk_search", "args": {}, "match": "needs \"query\"" }
   ],
-  "missing": "set ZENDESK_SUBDOMAIN, ZENDESK_TOKEN"
+  "missing": "set ZENDESK_SUBDOMAIN, ZENDESK_TOKEN",
+  "writes": [
+    {
+      "tool": "zendesk_create_ticket",
+      "args": { "subject": "Invoice 1042 is missing a line", "text": "Found by the factory; check the order.", "priority": "normal" },
+      "method": "POST",
+      "url": "https://factory-test.zendesk.com/api/v2/tickets.json",
+      "body": {
+        "ticket": {
+          "subject": "Invoice 1042 is missing a line",
+          "comment": { "body": "Found by the factory; check the order.", "public": false },
+          "priority": "normal"
+        }
+      },
+      "answer": { "ticket": { "id": 35436, "status": "open", "subject": "Invoice 1042 is missing a line" }, "audit": { "id": 1 } },
+      "result": { "id": 35436, "status": "open" }
+    },
+    {
+      "tool": "zendesk_add_internal_note",
+      "args": { "id": 35436, "text": "Order checked; line added." },
+      "method": "PUT",
+      "url": "https://factory-test.zendesk.com/api/v2/tickets/35436.json",
+      "body": { "ticket": { "comment": { "body": "Order checked; line added.", "public": false } } },
+      "answer": { "ticket": { "id": 35436, "status": "open" }, "audit": { "id": 2 } },
+      "result": { "id": 35436, "status": "open" }
+    }
+  ],
+  "refusedWrites": [
+    { "tool": "zendesk_create_ticket", "args": { "subject": "x", "text": "y", "priority": "asap" }, "match": "\"priority\" must be" },
+    { "tool": "zendesk_add_internal_note", "args": { "id": "../1", "text": "y" }, "match": "id" }
+  ]
 }
