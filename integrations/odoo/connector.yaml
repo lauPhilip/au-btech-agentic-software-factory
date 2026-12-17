@@ -1,7 +1,8 @@
-# Odoo connector: ERP, read only, through the JSON-2 API of Odoo 19 or later, with an API key for one user.
+# Odoo connector: ERP, through the JSON-2 API of Odoo 19 or later, with an API key for one user. It can add contacts and draft customer
+# invoices (write), each after a person approves, and only once ODOO_WRITES is on. Nothing is posted or sent.
 # Odoo reads over POST (search_read); every body is built by the tool. API keys last at most three months, so set rotate_by once reviewed.
 name: odoo
-description: Odoo ERP (contacts, products, sales orders, invoices and bills, accounts), read only, through the JSON-2 API
+description: Odoo ERP (contacts, products, sales orders, invoices and bills, accounts) through the JSON-2 API; can add contacts and draft invoices
 owner: "@lauPhilip"
 environment: sandbox
 status: draft
@@ -14,6 +15,7 @@ hosts:
 settings:
   ODOO_HOST: { label: Host, help: "Your test database's host, such as mycompany-test.odoo.com" }
   ODOO_DB: { label: Database, help: "Only if the server has more than one database" }
+  ODOO_WRITES: { label: Allow changes, help: "on lets agents add contacts and draft invoices, after you approve each one. Test database only.", default: "off" }
 keys:
   ODOO_API_KEY: { label: API key, help: "Odoo, My Profile, Account Security, New API Key. Pick a short duration" }
 secrets:
@@ -29,7 +31,9 @@ tools:
     - odoo_list_invoices
     - odoo_list_accounts
     - odoo_read_record
-  write: []
+  write:
+    - odoo_create_partner
+    - odoo_create_draft_invoice
   irreversible: []
   deny: []
 tags:
