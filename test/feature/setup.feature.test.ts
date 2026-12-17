@@ -1,5 +1,5 @@
 // Feature test for the setup window: the real Wizard opens with FACTORY_WIZARD_SETUP=1 and no repo. Step 1 lists the tools setup needs,
-// uv among them, each found or with a way to get it. Step 2 picks a folder (the picker answers from FACTORY_WIZARD_PICK): a repo with
+// uv and the GitHub sign-in among them, each found or with a way to get it. Step 2 picks a folder (the picker answers from FACTORY_WIZARD_PICK): a repo with
 // unsaved changes and one that already has a factory are refused, a clean one is taken. Step 3 asks the copier.yml questions and the first
 // project's name (taken from the folder) and line, and Next waits until they are all there. Step 4 runs the setup with the real Copier on
 // this checkout (FACTORY_WIZARD_TEMPLATE), Undo puts the repo back, and a second run passes every step. Step 5 lists the agents (fake ones,
@@ -59,6 +59,7 @@ test("step 1 lists the tools with uv first, since a clean PC has none; step 2 re
   const text = (await tools.allTextContents()).join("\n");
   for (const name of ["Node", "npx", "git", "GitHub CLI", "uv"]) assert.match(text, new RegExp(`${name}:`));
   assert.match(text, /git: found/);
+  assert.match(text, /GitHub sign-in: (signed in|Sign in so the Wizard can clone)/);
   await next.click();
   const pick = page.getByRole("button", { name: "Pick a folder" });
   await page.getByRole("heading", { name: "2 Your code" }).waitFor();

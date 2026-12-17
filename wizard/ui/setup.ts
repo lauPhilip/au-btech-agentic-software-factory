@@ -148,9 +148,9 @@ export class WizardSetup extends Light {
   private tools(): TemplateResult {
     const items = store.state.setup ?? [];
     const send = (e: DeskEvent) => store.send(e);
-    return html`<p>Setup needs these tools. GitHub CLI is only needed to clone and to open pull requests.</p>
+    return html`<p>Setup needs these tools. GitHub CLI and the GitHub sign-in are only needed to clone and to open pull requests.</p>
       <ul class="setup-tools">
-        ${items.map((t) => (t.ok ? html`<li><b>${t.name}:</b> found</li>` : setupItem(t, send)))}
+        ${items.map((t) => (t.ok ? html`<li><b>${t.name}:</b> ${typeof t.install === "string" ? "signed in" : "found"}</li>` : setupItem(t, send)))}
         ${npxBroken(store.state.agents) ? repairItem(send) : nothing}
       </ul>
       <p><button class="button" type="button" @click=${() => send({ type: "setup.get" })}>Check again</button></p>`;
