@@ -1,8 +1,10 @@
-// Odoo tools: read only, through the JSON-2 API (Odoo 19 and later) with a user's API key. Odoo reads over POST, so each tool fixes the
-// model and the method (search_read, read or context_get) and builds the body; the agent only gives a domain, fields and paging, which are
-// checked first. Every tool here is listed under `read` in connector.yaml.
-import { makeGet, need, origin, type Fetch, type Get } from "../../_lib/http.mts";
+// Odoo tools, through the JSON-2 API (Odoo 19 and later) with a user's API key. Odoo reads over POST, so each tool fixes the model and the
+// method (search_read, read or context_get) and builds the body; the agent only gives a domain, fields and paging, which are checked
+// first. TOOLS are listed under `read` in connector.yaml and WRITES under `write`: they call `create` on a contact or a draft customer
+// invoice (never posted or sent), and stay off until ODOO_WRITES is on.
+import { makeGet, makeSend, need, origin, type Fetch, type Get, type Send } from "../../_lib/http.mts";
 import type { Args, Input, ReadTool } from "../../_lib/server.mts";
+import type { WriteTool } from "../../_lib/write.mts";
 
 const MODELS: Record<string, { label: string; fields: string[]; domain?: unknown[] }> = {
   "res.partner": { label: "contacts and companies", fields: ["name", "email", "phone", "is_company", "vat", "country_id"] },
@@ -99,11 +101,76 @@ export const TOOLS: ReadTool[] = [
   },
 ];
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+type Line = { product: number; text?: string; quantity: number; price: number };
+const created = (b: unknown) => ({ id: Array.isArray(b) ? b[0] : b });
+
+export const WRITES: WriteTool[] = [
+  {
+    name: "odoo_create_partner",
+    description: "Add a contact or company. It can be edited or archived again.",
+    inputs: {
+      name: { type: "string", description: "Name.", required: true },
+      email: { type: "string", description: "Email address." },
+      company: { type: "boolean", description: "true for a company, false for a person. true if left out." },
+    },
+    method: "POST",
+    path: () => "res.partner/create",
+    body: (a) => ({ vals_list: [{ name: a.name, is_company: a.company ?? true, ...(a.email ? { email: a.email } : {}) }] }),
+    shape: created,
+  },
+  {
+    name: "odoo_create_draft_invoice",
+    description: "Make a draft customer invoice. It is not posted or sent, so it can be changed or deleted.",
+    inputs: {
+      partner: { type: "integer", description: "Customer id, from odoo_list_partners.", required: true },
+      date: { type: "string", description: "Invoice date, YYYY-MM-DD. Set when posted if left out." },
+      lines: {
+        type: "list",
+        description: "Invoice lines.",
+        required: true,
+        max: 50,
+        items: {
+          product: { type: "integer", description: "Product id, from odoo_list_products.", required: true },
+          text: { type: "string", description: "Line text. The product name if left out." },
+          quantity: { type: "number", description: "How many.", required: true },
+          price: { type: "number", description: "Unit price.", required: true },
+        },
+      },
+    },
+    method: "POST",
+    path: () => "account.move/create",
+    body: (a) => {
+      if (a.date !== undefined && !DATE.test(a.date as string)) throw new Error(`"date" must look like 2026-12-31`);
+      const lines = (a.lines as Line[]).map((l) => [
+        0,
+        0,
+        { product_id: l.product, quantity: l.quantity, price_unit: l.price, ...(l.text ? { name: l.text } : {}) },
+      ]);
+      const move = { move_type: "out_invoice", partner_id: a.partner, ...(a.date ? { invoice_date: a.date } : {}) };
+      return { vals_list: [{ ...move, invoice_line_ids: lines }] };
+    },
+    shape: created,
+  },
+];
+
+function server(env: Record<string, string | undefined>) {
+  const v = need(env, ["ODOO_HOST", "ODOO_API_KEY"]);
+  const headers: Record<string, string> = { authorization: `bearer ${v.ODOO_API_KEY}` };
+  if (env.ODOO_DB) headers["x-odoo-database"] = env.ODOO_DB;
+  return { base: `${origin(v.ODOO_HOST!)}/json/2`, headers: () => headers };
+}
+
 export function connect(env: Record<string, string | undefined>, fetcher?: Fetch): Get {
   return (path, body) => {
-    const v = need(env, ["ODOO_HOST", "ODOO_API_KEY"]);
-    const headers: Record<string, string> = { authorization: `bearer ${v.ODOO_API_KEY}` };
-    if (env.ODOO_DB) headers["x-odoo-database"] = env.ODOO_DB;
-    return makeGet(`${origin(v.ODOO_HOST!)}/json/2`, () => headers, fetcher)(path, body);
+    const s = server(env);
+    return makeGet(s.base, s.headers, fetcher)(path, body);
+  };
+}
+
+export function connectSend(env: Record<string, string | undefined>, fetcher?: Fetch): Send {
+  return (method, path, body) => {
+    const s = server(env);
+    return makeSend(s.base, s.headers, fetcher)(method, path, body);
   };
 }

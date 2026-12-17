@@ -1,6 +1,7 @@
 // Install buttons and the npx cache repair for the Wizard's setup check (setup.ts). On Windows, Install runs `winget install --id <id> -e`
 // in a console window you can watch, so winget asks you about its terms itself; Mac and Linux get a link to the download page (setup.ts). A tool that winget
 // just installed is not on the Wizard's PATH until a restart, so after each install addInstallDirs adds the folders these tools install into.
+// GitHub sign-in is not a tool but uses the same button: it runs `gh auth login --web` in a console window, on every platform.
 // Repair deletes the npx cache (npm-cache/_npx), which a broken `npx -y` install leaves half written; the UI asks first. Both answer with a
 // fresh setup list, so the bar updates.
 import { existsSync, rmSync } from "node:fs";
@@ -19,7 +20,14 @@ export const PAGES: Record<string, string> = {
   "GitHub CLI": "https://cli.github.com",
 };
 
+export const SIGN_IN = "GitHub sign-in";
+const LOGIN = ["auth", "login", "--web", "--git-protocol", "https", "--hostname", "github.com"];
+
 export function installCommand(name: string, platform = process.platform): [string, string[]] | undefined {
+  if (name === SIGN_IN) {
+    const method = { id: "signin", name: "Sign in to GitHub", description: "", terminal: true, args: LOGIN, env: {} };
+    return terminalCommand({ command: "gh", args: [], env: {}, local: false }, method, platform);
+  }
   const id = WINGET[name];
   if (platform !== "win32" || !id) return undefined;
   const method = { id: "install", name: `Install ${name}`, description: "", terminal: true, args: ["install", "--id", id, "-e"], env: {} };

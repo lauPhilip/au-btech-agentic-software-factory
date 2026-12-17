@@ -5,13 +5,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { Hub, type DeskEvent } from "../wizard/server/hub.ts";
 import { initial, reduce } from "../wizard/ui/state.ts";
 import { backgroundText } from "../wizard/ui/background.ts";
 import {
+  alreadyRunning,
   autostartText,
   Background,
+  dataFolder,
   hideOnClose,
   loginItem,
   noticeFor,
@@ -52,12 +54,16 @@ test("closing hides the window only when keep running is on and something is set
   assert.equal(hideOnClose(false, [{ enabled: true }]), false);
 });
 
-test("the first hide is told once, and --background or a login start opens with no window", () => {
+test("the first hide is told once, --background opens with no window, and each build has its own data folder", () => {
   const background = new Background(join(dir(), "background.json"), "no");
   assert.deepEqual([background.firstHide(), background.firstHide()], [true, false]);
   assert.equal(startHidden(["electron", "main.js", "--background"]), true);
   assert.equal(startHidden(["app.exe"], true), true);
   assert.equal(startHidden(["app.exe", "--repo", "x"]), false);
+  assert.equal(dataFolder(undefined, true, "/appdata"), undefined);
+  assert.equal(dataFolder(undefined, false, "/appdata"), join("/appdata", "Factory Wizard Dev"));
+  assert.equal(dataFolder("/tmp/w", false, "/appdata"), resolve("/tmp/w"));
+  assert.match(alreadyRunning("/appdata/Factory Wizard"), /already runs on \/appdata\/Factory Wizard\. Opened its window/);
 });
 
 test("on Linux start at login writes and removes an autostart file", () => {

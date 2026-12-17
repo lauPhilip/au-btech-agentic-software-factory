@@ -4,7 +4,7 @@ What an agent needs to know before working with QuickBooks Online. The system ow
 
 ## What it is
 
-QuickBooks Online is accounting for small firms, mostly in the US, UK, Canada and Australia. This connector is our own MCP server in `src/`. It calls only the sandbox host `sandbox-quickbooks.api.intuit.com`, for one company, and sends only GET requests.
+QuickBooks Online is accounting for small firms, mostly in the US, UK, Canada and Australia. This connector is our own MCP server in `src/`. It calls only the sandbox host `sandbox-quickbooks.api.intuit.com`, for one company. Read tools send GET, and the two write tools send POST.
 
 ## Access
 
@@ -33,15 +33,23 @@ All read. Lists use the query endpoint with a fixed entity. They take `where` (a
 | `quickbooks_list_bills`                                | `SELECT * FROM Bill`                     |
 | `quickbooks_list_payments`                             | `SELECT * FROM Payment`                  |
 
+Write tools, off until `QBO_WRITES` is `on` in the Connect form. A person approves each call.
+
+| Tool                         | Class | API              | Why this class                                        |
+| ---------------------------- | ----- | ---------------- | ----------------------------------------------------- |
+| `quickbooks_create_customer` | write | `POST /customer` | The customer can be edited or made inactive           |
+| `quickbooks_create_estimate` | write | `POST /estimate` | Estimates do not post to the books and can be deleted |
+
+Estimate lines need an item id from `quickbooks_list_items`. Each line's amount is quantity times price; QuickBooks adds tax by the company's settings.
+
 ## Tools later, already classified
 
-| Tool                        | Class        | Why                                                         |
-| --------------------------- | ------------ | ----------------------------------------------------------- |
-| Create or update a customer | write        | Can be changed back                                         |
-| Create a draft estimate     | write        | Estimates can be deleted                                    |
-| Create an invoice           | irreversible | An invoice is in the books; it can only be voided           |
-| Send an invoice by email    | irreversible | Mail cannot be called back                                  |
-| Use a production company    | irreversible | Real books; needs production keys and an https redirect URI |
+| Tool                     | Class        | Why                                                         |
+| ------------------------ | ------------ | ----------------------------------------------------------- |
+| Update a customer        | write        | Can be changed back                                         |
+| Create an invoice        | irreversible | An invoice is in the books; it can only be voided           |
+| Send an invoice by email | irreversible | Mail cannot be called back                                  |
+| Use a production company | irreversible | Real books; needs production keys and an https redirect URI |
 
 ## Things to know
 

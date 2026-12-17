@@ -1,4 +1,4 @@
-// Write tools for our connectors: each one is a table row (name, inputs, POST or PATCH, path and JSON body) served next to the read
+// Write tools for our connectors: each one is a table row (name, inputs, POST, PATCH or PUT, path and JSON body) served next to the read
 // tools. Every write sits under `write` in connector.yaml, so the Wizard asks a person before each call. On top of that, writes stay
 // off until the person sets the connector's writes setting (such as JIRA_WRITES) to "on" in the Connect form, for a test or sandbox
 // account only. While it is off, or when an input is wrong, the call stops here and never reaches the network.
